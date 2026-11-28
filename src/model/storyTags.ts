@@ -66,7 +66,6 @@ export interface TagAssets {
 /** What a tag turned out to be. A tag with a problem does nothing. */
 export type TagResult =
   | { command: StageCommand }
-  | { modifier: 'display' }
   | { modifier: 'voice'; voice: string }
   | { problem: string };
 
@@ -80,7 +79,6 @@ const USAGE: Record<string, string> = {
   ambience: '#ambience <sound> [volume 0-1], #ambience <sound> stop, or #ambience stop',
   sfx: '#sfx <sound>',
   voice: '#voice <key|none>',
-  display: '#display',
 };
 
 /** Every tag name writers can use. */
@@ -96,7 +94,7 @@ export function parseTag(tag: string, assets: TagAssets): TagResult {
 
   switch (name) {
     case 'display':
-      return args.length === 0 ? { modifier: 'display' } : problem('nothing can follow #display');
+      return { problem: `#display is gone: start the line with who says it instead, e.g. "thief: You're late."` };
 
     case 'voice': {
       if (!count(1)) return problem('needs one voice');
@@ -221,6 +219,30 @@ function parseFx(args: string[], assets: TagAssets, problem: (text: string) => T
   return { command };
 }
 
+/** The speaker name for the player's own lines: `you: I can't sleep.` */
+export const PLAYER_SPEAKER = 'you';
+
+/** Who says a line: a character's key (`thief`), the player, or nobody (narration). */
+export type Speaker = string | null;
+
+/** `name: text` at the start of a line. `else:` is ink's, not a speaker. */
+const SPEAKER_PREFIX = /^([a-z][a-z0-9_-]*):\s*/;
+
+/** A speaker key names someone: the player, or a character with art in images/characters. */
+const isSpeaker = (key: string, assets: TagAssets): boolean =>
+  key === PLAYER_SPEAKER || assets.image(`characters/${key}`);
+
+/**
+ * Splits a line into who says it and what they say: `thief: You're late.` is
+ * the thief, `you: Who are you?` the player. A line without a known speaker
+ * is narration and is left whole (so `Note: ...` stays text).
+ */
+export function parseSpeaker(text: string, assets: TagAssets): { speaker: Speaker; text: string } {
+  const match = SPEAKER_PREFIX.exec(text);
+  if (!match || !isSpeaker(match[1], assets)) return { speaker: null, text };
+  return { speaker: match[1], text: text.slice(match[0].length) };
+}
+
 /** A tag in a story's source, with its 1-based line number. */
 export interface SourceTag {
   line: number;
@@ -235,12 +257,24 @@ export interface SourceTag {
  */
 export function findTags(source: string): SourceTag[] {
   const found: SourceTag[] = [];
+  codeLines(source).forEach((line, index) => {
+    const parts = line.replace(/\\#/g, '').split('#');
+    parts.slice(1).forEach((part) => {
+      const tag = part.trim();
+      if (tag && !tag.includes('{')) found.push({ line: index + 1, tag });
+    });
+  });
+  return found;
+}
+
+/** A story's lines with comments (`//` and block comments) blanked out; same count, so indexes are line numbers. */
+function codeLines(source: string): string[] {
   let inBlockComment = false;
-  source.split('\n').forEach((raw, index) => {
+  return source.split('\n').map((raw) => {
     let line = raw;
     if (inBlockComment) {
       const end = line.indexOf('*/');
-      if (end < 0) return;
+      if (end < 0) return '';
       line = line.slice(end + 2);
       inBlockComment = false;
     }
@@ -251,12 +285,20 @@ export function findTags(source: string): SourceTag[] {
       inBlockComment = true;
     }
     const comment = line.indexOf('//');
-    if (comment >= 0) line = line.slice(0, comment);
-    const parts = line.replace(/\\#/g, '').split('#');
-    parts.slice(1).forEach((part) => {
-      const tag = part.trim();
-      if (tag && !tag.includes('{')) found.push({ line: index + 1, tag });
-    });
+    return comment >= 0 ? line.slice(0, comment) : line;
+  });
+}
+
+/**
+ * Finds `name:` at the start of lines whose name isn't a speaker, most likely
+ * a typo (`theif: Hi`). Looks past ink's choice and gather marks (`* `, `- `).
+ */
+function findUnknownSpeakers(source: string, assets: TagAssets): { line: number; key: string }[] {
+  const found: { line: number; key: string }[] = [];
+  codeLines(source).forEach((line, index) => {
+    const text = line.replace(/^[\s*+-]*(\([\w-]+\)\s*)?/, '');
+    const key = SPEAKER_PREFIX.exec(text)?.[1];
+    if (key && key !== 'else' && !isSpeaker(key, assets)) found.push({ line: index + 1, key });
   });
   return found;
 }
@@ -268,12 +310,18 @@ export interface TagProblem {
   problem: string;
 }
 
-/** Checks every tag in a story's source. */
+/** Checks every tag in a story's source, and the speakers at the start of its lines. */
 export function checkStory(story: string, source: string, assets: TagAssets): TagProblem[] {
   const problems: TagProblem[] = [];
   for (const { line, tag } of findTags(source)) {
     const result = parseTag(tag, assets);
     if ('problem' in result) problems.push({ story, line, problem: result.problem });
   }
-  return problems;
+  for (const { line, key } of findUnknownSpeakers(source, assets)) {
+    problems.push({
+      story, line,
+      problem: `"${key}:" isn't a speaker: use "${PLAYER_SPEAKER}:" or a character in images/characters. As narration, the line shows "${key}:" as written`,
+    });
+  }
+  return problems.sort((a, b) => a.line - b.line);
 }

@@ -5,5 +5,5 @@ INCLUDE game.ink
 
 #enter mage
 The mage slides a stack of notes across the library table.
-You actually read the last ones. Fine. These too. #display
+mage: You actually read the last ones. Fine. These too.
 -> END

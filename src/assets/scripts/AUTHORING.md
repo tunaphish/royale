@@ -29,29 +29,36 @@ stage directions, text effects and game state.
 
 | You write | It shows as |
 | --- | --- |
-| `Plain text` | A line in the message box at the bottom. The player is speaking. |
-| `Text #display` | Large text over the stage. The character on stage is speaking. |
+| `thief: You're late.` | The thief speaking, with a name plate ("The Thief") over the line. |
+| `you: Who are you?` | The player speaking, in quotes. |
+| `Plain text` | Narration, in italics. |
 | `* [Choice]` | A choice button, as in normal ink. |
 
+- Every line shows in the message box at the bottom.
+- The speaker is any character with art in `images/characters/` (the same key
+  `#enter` takes), or `you` for the player. Their name plate uses their school
+  name, or their key with a capital letter.
+- A name that isn't a speaker stays part of the line, so narration like
+  `Note: the doors lock at nine.` is fine. Loading the game in dev flags a
+  line that starts with an unknown lowercase name (`theif:`), in case it's a typo.
+- When choices come up, the line before them stays above them, dimmed, so the
+  player can see what they're answering.
 - Lines type out one letter at a time, pausing briefly after `.` `,` `!` `?`.
   The first tap finishes the line, the next tap continues.
-- The message box and `#display` text both stay on screen, so the two can show
-  different information at the same time.
-- `#display` on a line by itself applies to the next line of text.
 
 ### Voices
 
 Typing plays little blips, like speech.
 
-- Message box lines use the player's voice.
-- `#display` lines use the voice of the character on stage (the last `#enter`).
+- A character's lines use that character's voice.
+- The player's lines and narration use the player's voice.
 - `#voice <key>` gives one line a different voice; `#voice none` makes it silent.
 - Voices are defined in `src/data/voices.ts`. A character without one gets the default voice.
 
 ```ink
-Who's there?
-It's only me. #display
-... #voice none
+you: Who's there?
+witch: It's only me.
+The fire pops. #voice none
 ```
 
 ## Text effects
@@ -254,19 +261,19 @@ INCLUDE game.ink
 #fx campfire at bottom
 #ambience fire 0.6
 The fire crackles.
-You're still awake? #display
+rena: You're still awake?
 * [I can't sleep] -> talk
 * [Just keeping watch] -> watch
 
 === talk ===
 ~ add_disposition("rena", 1)
-Me neither. #display
+rena: Me neither.
 -> END
 
 === watch ===
 // the fire and the moon go out
 #fx stop
 #light pitch-dark 2000
-Suit yourself. #display
+rena: Suit yourself.
 -> END
 ```

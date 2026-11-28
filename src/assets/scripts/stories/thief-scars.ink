@@ -5,5 +5,5 @@ INCLUDE game.ink
 
 #enter thief
 The thief tugs the bandages tighter over an old burn.
-Don't ask. Not yet. #display
+thief: Don't ask. Not yet.
 -> END

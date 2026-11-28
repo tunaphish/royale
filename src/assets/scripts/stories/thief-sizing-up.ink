@@ -5,5 +5,5 @@ INCLUDE game.ink
 
 #enter thief
 The thief is already deep in the morning drills.
-You again. Pick up a sword or get out of the way. #display
+thief: You again. Pick up a sword or get out of the way.
 -> END

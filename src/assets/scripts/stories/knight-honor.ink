@@ -5,5 +5,5 @@ INCLUDE game.ink
 
 #enter knight
 The knight is waiting by the gate, arms folded.
-You had me beaten and you let me stand. Why? #display
+knight: You had me beaten and you let me stand. Why?
 -> END

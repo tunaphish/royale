@@ -5,5 +5,5 @@ INCLUDE game.ink
 
 #enter mage
 In town, the mage tugs the wide hat lower as you pass a shop window.
-It's not for show. It keeps the world out. Mostly. #display
+mage: It's not for show. It keeps the world out. Mostly.
 -> END

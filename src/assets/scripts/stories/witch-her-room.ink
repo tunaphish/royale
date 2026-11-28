@@ -5,5 +5,5 @@ INCLUDE game.ink
 
 #enter witch
 The witch's room smells of smoke and dried herbs.
-Shut the door. The walls listen. #display
+witch: Shut the door. The walls listen.
 -> END

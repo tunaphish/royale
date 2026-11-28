@@ -6,7 +6,7 @@ INCLUDE game.ink
 Orientation day. Eight new students, one arena, and the whole school watching.
 You didn't win. But you put the thief on the ground in front of everyone.
 #enter thief
-This isn't over. #display
+thief: This isn't over.
 #enter none
 Saturday morning. The first week begins.
 -> END

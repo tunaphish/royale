@@ -23,24 +23,6 @@
   touch-action: none;
 }
 
-.displayText {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-
-  font-family: verdana;
-  font-weight: bold;
-  font-size: 20px;
-  text-align: center;
-
-
-  padding-bottom: 20px;
-
-  -webkit-text-stroke: 2px black;
-  -webkit-text-fill-color: yellow;
-}
-
 .menu {
   flex: 1;
   /* border-top: 2px solid currentColor; */
@@ -108,4 +90,61 @@
 
 .optionDiv:hover {
   color: yellow;
+}
+.choiceList {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Who says a line: a character's name plate, the player's quotes, narration in italics */
+
+.namePlate {
+  display: block;
+  width: fit-content;
+  margin: 10px 0 0 10px;
+  padding: 2px 10px;
+  font-size: 16px;
+  letter-spacing: 1px;
+  color: var(--ink-black);
+  background: var(--paper-offwhite);
+}
+
+.characterLine {
+  padding-top: 6px;
+}
+
+/* index.html sizes every element at 12px; the line's text keeps the box's size */
+.lineText {
+  font-size: inherit;
+}
+
+.playerLine .lineText::before {
+  content: "\201C";
+}
+
+.playerLine .lineText::after {
+  content: "\201D";
+}
+
+.narration {
+  font-style: italic;
+  opacity: 0.8;
+}
+
+/* <i> inside italic narration still stands out */
+.narration i {
+  font-style: normal;
+}
+
+/* the line the choices answer, kept above them */
+.answeredLine {
+  opacity: 0.55;
+}
+
+.answeredLine .actorDialogue {
+  font-size: 18px;
+}
+
+.answered::after {
+  display: none;
 }

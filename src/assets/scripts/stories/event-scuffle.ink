@@ -5,5 +5,5 @@ INCLUDE game.ink
 
 #enter thief
 The thief shoulders past you in the hall, hard.
-Watch where you walk. #display
+thief: Watch where you walk.
 -> END

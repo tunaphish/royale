@@ -5,5 +5,5 @@ INCLUDE game.ink
 
 #enter witch
 The witch sets a small bundle in your hands.
-I pay my debts. Remember that. #display
+witch: I pay my debts. Remember that.
 -> END

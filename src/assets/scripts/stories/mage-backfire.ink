@@ -5,5 +5,5 @@ INCLUDE game.ink
 
 #enter mage
 The mage finds you after the royale, singed at the edges.
-That spell would've hit me too. You pulled me out. I owe you. #display
+mage: That spell would've hit me too. You pulled me out. I owe you.
 -> END

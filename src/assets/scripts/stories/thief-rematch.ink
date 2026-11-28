@@ -5,5 +5,5 @@ INCLUDE game.ink
 
 #enter thief
 The thief tosses you a practice blade.
-Again. And don't hold back this time. #display
+thief: Again. And don't hold back this time.
 -> END

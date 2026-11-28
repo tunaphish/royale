@@ -5,5 +5,5 @@ INCLUDE game.ink
 
 #enter rena
 Rena won't quite meet your eyes.
-You could have finished me. Why didn't you? #display
+rena: You could have finished me. Why didn't you?
 -> END

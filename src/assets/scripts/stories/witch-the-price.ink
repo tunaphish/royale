@@ -5,5 +5,5 @@ INCLUDE game.ink
 
 #enter witch
 The witch closes her book.
-Everything has a price here. Even answers. #display
+witch: Everything has a price here. Even answers.
 -> END

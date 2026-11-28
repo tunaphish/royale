@@ -5,5 +5,5 @@ INCLUDE game.ink
 
 #enter rena
 Rena slides a tray across the table toward you.
-You're the new one. Sit, before someone worse does. #display
+rena: You're the new one. Sit, before someone worse does.
 -> END

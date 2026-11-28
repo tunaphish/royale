@@ -5,5 +5,5 @@ INCLUDE game.ink
 
 #enter witch
 A candle burns blue on the witch's table.
-Sit if you like. Don't touch the flame. #display
+witch: Sit if you like. Don't touch the flame.
 -> END

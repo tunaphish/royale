@@ -75,10 +75,11 @@ Dev-only URL params (ignored in production builds):
 - Every story starts with `INCLUDE game.ink`.
 - **Lines:**
   - Plain text goes in the message box.
-  - A line ending in `#display` is large text over the stage.
-  - Lines and `#display` text type out one letter at a time (`LETTER_MS` in `story/StoryPlayer.ts`). A tap finishes the line; the next tap continues.
-  - **Voices:** typing plays blips. Message box lines use the `player` voice; `#display` lines use the voice of the character on stage (the last `#enter`). `#voice <key>` picks another for that line, `#voice none` makes it silent. Voices live in `data/voices.ts`; characters without one use `DEFAULT_VOICE`.
-  - `#display` and `#voice` change the line they're on (or the next line, from a tag-only line): `parseTag` returns them as modifiers, which `collectCommands` folds into the `line`/`display` command.
+  - Every line goes in the message box. `thief: Hi.` is a character speaking (name plate; any key with art in `images/characters/`), `you: Hi.` the player (in quotes), anything else narration (italic). `parseSpeaker` in `model/storyTags.ts` splits them; a name that isn't a speaker stays part of the text, and `checkStory` flags unknown lowercase names as likely typos.
+  - When choices show, the line before them stays above them, dimmed (`StoryBox`).
+  - Lines type out one letter at a time (`LETTER_MS` in `story/StoryPlayer.ts`). A tap finishes the line; the next tap continues.
+  - **Voices:** typing plays blips. A character's lines use their voice; the player's lines and narration use `player`. `#voice <key>` picks another for that line, `#voice none` makes it silent. Voices live in `data/voices.ts`; characters without one use `DEFAULT_VOICE`.
+  - `#voice` changes the line it's on (or the next line, from a tag-only line): `parseTag` returns it as a modifier, which `collectCommands` folds into the `line` command. `#display` is gone; `parseTag` points writers at speakers instead.
 - **Text markup:** lines and choices can use HTML-like tags: `<frenzy>Huh?</frenzy>`, `<span class="red big">me</span>`, `<b>`, `<i>`.
   - Parsed by `model/markup.ts`, rendered by `scenes/ui/RichText.tsx`. Unknown tags or classes warn; the text still shows.
   - One-off styles: add a class to `scenes/ui/textStyles.module.css`.
@@ -139,7 +140,7 @@ scenes assign their fields in `init`/`create`, not in the constructor.
 
 - **Don't remove existing behavior, defaults or assets unless asked.** Keep changes to what was requested.
 - **Propose a design before structural changes,** then wait for a go-ahead.
-- **UX decisions are the owner's.** Some things that look like bugs are intentional: the message box and `#display` text both stay on screen, because several pieces of information are meant to be visible at once.
+- **UX decisions are the owner's.** Some things that look like bugs are intentional: the line a choice answers stays above the choices, because several pieces of information are meant to be visible at once.
 - **Don't commit unless asked.** The owner commits between steps.
 - **Before saying something works:** run `npm run typecheck`, and play the change in the browser when it's visible on screen.
   - The browser pane has to be visible. When it's hidden, animations stall and Boot's fade never finishes.

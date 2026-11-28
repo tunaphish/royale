@@ -1,16 +1,17 @@
 import { makeAutoObservable } from 'mobx';
 
 import type { MarkupNode } from '../ui/markup';
+import type { Speaker } from '../../model/storyTags';
 
 /** A line of text from ink, parsed for markup like `<frenzy>`. */
 export type Line = { text: string; nodes: MarkupNode[] };
+
+/** A line in the message box, and who says it: a character, the player (`you`), or nobody (narration). */
+export type Message = Line & { speaker: Speaker };
 export type Choice = { index: number; nodes: MarkupNode[] };
 
-/** Where the line being typed out is shown. */
-export type TypingTarget = 'message' | 'display';
-
-/** The line being typed out: `revealed` of its `length` letters show. */
-export type Typing = { target: TypingTarget; revealed: number; length: number };
+/** The message being typed out: `revealed` of its `length` letters show. */
+export type Typing = { revealed: number; length: number };
 
 export type Portrait = { character: string; emotion?: string };
 
@@ -27,8 +28,8 @@ export class StoryStore {
   /** Draw the foreground lit from behind (`#foreground <key> backlit`). */
   foregroundBacklit = false;
 
-  message: Line | null = null;
-  display: Line | null = null;
+  /** The last line said. It stays, dimmed, above the choices that answer it. */
+  message: Message | null = null;
   typing: Typing | null = null;
   choices: Choice[] | null = null;
 
@@ -52,13 +53,9 @@ export class StoryStore {
     this.foregroundBacklit = backlit;
   }
 
-  setMessage(line: Line | null): void {
-    this.message = line;
+  setMessage(message: Message | null): void {
+    this.message = message;
     this.choices = null;
-  }
-
-  setDisplay(line: Line | null): void {
-    this.display = line;
   }
 
   setTyping(typing: Typing | null): void {
@@ -77,10 +74,9 @@ export class StoryStore {
     this.playing = playing;
   }
 
-  /** Clears the message box and `#display` text. */
+  /** Clears the message box. */
   clearText(): void {
     this.message = null;
-    this.display = null;
     this.typing = null;
     this.choices = null;
   }

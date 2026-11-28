@@ -8,12 +8,12 @@ import type { FxSystem } from '../../fx/FxSystem';
 import { addCrt, removeCrt, type CrtFilter } from '../../fx/crt';
 import type { FxHandle } from '../../fx/FxHandle';
 import type { FxTarget } from '../../fx/types';
-import { CHARACTER_PARTS, parseTag, type StageCommand } from '../../model/storyTags';
+import { CHARACTER_PARTS, parseSpeaker, parseTag, PLAYER_SPEAKER, type Speaker, type StageCommand } from '../../model/storyTags';
 import type GameSession from '../../plugins/GameSession';
 import type { Stage } from '../../stage/Stage';
 import { parseMarkup, plainText } from '../ui/markup';
 import { bindGameFunctions } from './inkBindings';
-import { Choice, Line, StoryStore, TypingTarget } from './storyStore';
+import { Choice, Line, StoryStore } from './storyStore';
 import { TAG_ASSETS } from './tagAssets';
 
 /** A scene a story can play in: it has FX and the game session. */
@@ -73,8 +73,7 @@ const resolveVoice = (key: string | undefined): Voice | null =>
  */
 type Command =
   | StageCommand
-  | { kind: 'line'; text: string; voice?: string }
-  | { kind: 'display'; text: string; voice?: string }
+  | { kind: 'line'; text: string; speaker: Speaker; voice?: string }
   | { kind: 'choices'; choices: Choice[] }
   | { kind: 'end' };
 
@@ -215,8 +214,7 @@ export class StoryPlayer {
   private collectCommands(): Command[] {
     const story = this.story!;
     const commands: Command[] = [];
-    // #display and #voice apply to the next line of text, even from a tag-only line above it
-    let display = false;
+    // #voice applies to the next line of text, even from a tag-only line above it
     let voice: string | undefined;
 
     while (story.canContinue) {
@@ -225,13 +223,12 @@ export class StoryPlayer {
         const result = parseTag(tag, TAG_ASSETS);
         if ('problem' in result) console.warn(`[story] ${result.problem}`);
         else if ('command' in result) commands.push(result.command);
-        else if (result.modifier === 'display') display = true;
         else voice = result.voice;
       }
 
       if (!text) continue;
 
-      commands.push(display ? { kind: 'display', text, voice } : { kind: 'line', text, voice });
+      commands.push({ kind: 'line', ...parseSpeaker(text, TAG_ASSETS), voice });
       return commands;
     }
 
@@ -277,16 +274,10 @@ export class StoryPlayer {
         break;
       case 'line': {
         const line = toLine(command.text);
-        store.setMessage(line);
-        // message box lines are the player speaking
-        this.startTyping('message', line, resolveVoice(command.voice ?? 'player'));
-        break;
-      }
-      case 'display': {
-        const line = toLine(command.text);
-        store.setDisplay(line);
-        // display lines are the character on stage speaking
-        this.startTyping('display', line, resolveVoice(command.voice ?? store.portrait?.character));
+        store.setMessage({ ...line, speaker: command.speaker });
+        // characters speak in their own voice; the player and narration in the player's
+        const speaker = command.speaker === PLAYER_SPEAKER ? null : command.speaker;
+        this.startTyping(line, resolveVoice(command.voice ?? speaker ?? 'player'));
         break;
       }
       case 'choices':
@@ -333,7 +324,7 @@ export class StoryPlayer {
   }
 
   /** Types a line out one letter at a time; `finishTyping` shows the rest at once. */
-  private startTyping(target: TypingTarget, line: Line, voice: Voice | null): void {
+  private startTyping(line: Line, voice: Voice | null): void {
     this.typingTimer?.remove();
     this.voice = voice;
     this.blipCount = 0;
@@ -343,7 +334,7 @@ export class StoryPlayer {
       return;
     }
 
-    this.store.setTyping({ target, revealed: 0, length: text.length });
+    this.store.setTyping({ revealed: 0, length: text.length });
 
     const typeNext = () => {
       const revealed = (this.store.typing?.revealed ?? 0) + 1;

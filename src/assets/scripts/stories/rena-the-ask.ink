@@ -5,5 +5,5 @@ INCLUDE game.ink
 
 #enter rena
 Rena leans in close.
-I need a favor, and you owe me lunch. #display
+rena: I need a favor, and you owe me lunch.
 -> END

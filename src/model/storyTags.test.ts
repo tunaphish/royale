@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkStory, findTags, parseTag, STAGE_SPOTS, type TagAssets } from './storyTags';
+import { checkStory, findTags, parseSpeaker, parseTag, STAGE_SPOTS, type TagAssets } from './storyTags';
 
 /** A small, fixed world to check tags against. */
 const assets: TagAssets = {
@@ -109,15 +109,18 @@ describe('parseTag: fx', () => {
 });
 
 describe('parseTag: line modifiers and unknown tags', () => {
-  it('reads #display and #voice as modifiers', () => {
-    expect(parseTag('display', assets)).toEqual({ modifier: 'display' });
+  it('reads #voice as a modifier', () => {
     expect(parseTag('voice witch', assets)).toEqual({ modifier: 'voice', voice: 'witch' });
     expect(parseTag('voice none', assets)).toEqual({ modifier: 'voice', voice: 'none' });
     expect(problem('voice nobody')).toContain('no voice "nobody"');
   });
 
   it('names an unknown tag and lists the real ones', () => {
-    expect(problem('dispaly')).toMatch(/unknown tag.*#display/);
+    expect(problem('vioce')).toMatch(/unknown tag.*#voice/);
+  });
+
+  it('points #display, which is gone, at speakers', () => {
+    expect(problem('display')).toContain('thief: You\'re late.');
   });
 });
 
@@ -126,7 +129,7 @@ describe('findTags', () => {
     const source = [
       'INCLUDE game.ink',
       '#bg forest',
-      'Hello there. #display #voice witch',
+      'Hello there. #sfx fire #voice witch',
       'A comment // #not-a-tag',
       'Escaped \\# hash',
       '/* block #hidden',
@@ -136,7 +139,7 @@ describe('findTags', () => {
     ].join('\n');
     expect(findTags(source)).toEqual([
       { line: 2, tag: 'bg forest' },
-      { line: 3, tag: 'display' },
+      { line: 3, tag: 'sfx fire' },
       { line: 3, tag: 'voice witch' },
       { line: 7, tag: 'sfx bomb' },
       { line: 8, tag: 'music knight' },
@@ -146,10 +149,41 @@ describe('findTags', () => {
 
 describe('checkStory', () => {
   it('reports each problem with its story and line', () => {
-    const source = ['#bg forrest', 'Fine. #display', '#light campfire'].join('\n');
+    const source = ['#bg forrest', 'Fine. #voice witch', '#light campfire'].join('\n');
     expect(checkStory('test', source, assets)).toEqual([
       { story: 'test', line: 1, problem: expect.stringContaining('forrest') },
       { story: 'test', line: 3, problem: expect.stringContaining('campfire') },
     ]);
+  });
+
+  it('finds speakers that are not characters, past choice marks and comments', () => {
+    const source = [
+      'thief: Fine.',
+      'you: Fine.',
+      'theif: Fine.',
+      '* [Ask] rena: What?',
+      '  * (asked) renna: What?',
+      '- else:',
+      '// nobdy: a comment',
+      'Note: plain narration',
+    ].join('\n');
+    expect(checkStory('test', source, assets)).toEqual([
+      { story: 'test', line: 3, problem: expect.stringContaining('"theif:" isn\'t a speaker') },
+      { story: 'test', line: 5, problem: expect.stringContaining('"renna:"') },
+    ]);
+  });
+});
+
+describe('parseSpeaker', () => {
+  it('splits off a character or the player', () => {
+    expect(parseSpeaker('thief: You\'re late.', assets)).toEqual({ speaker: 'thief', text: 'You\'re late.' });
+    expect(parseSpeaker('you: Who are you?', assets)).toEqual({ speaker: 'you', text: 'Who are you?' });
+    expect(parseSpeaker('thief:no space', assets)).toEqual({ speaker: 'thief', text: 'no space' });
+  });
+
+  it('leaves narration and unknown names whole', () => {
+    expect(parseSpeaker('The fire crackles.', assets)).toEqual({ speaker: null, text: 'The fire crackles.' });
+    expect(parseSpeaker('Note: it rains.', assets)).toEqual({ speaker: null, text: 'Note: it rains.' });
+    expect(parseSpeaker('nobody: hi', assets)).toEqual({ speaker: null, text: 'nobody: hi' });
   });
 });

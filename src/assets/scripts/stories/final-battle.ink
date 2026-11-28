@@ -11,14 +11,14 @@ INCLUDE game.ink
 #fx moonlight
 // the souls they saved, drifting around them for the rest of the scene
 #fx green-motes
-We saved those <span class="red big">souls</span>... Without <b>reaping</b> them, and that changed <frenzy>everything about who we are</frenzy> forever.
+you: We saved those <span class="red big">souls</span>... Without <b>reaping</b> them, and that changed <frenzy>everything about who we are</frenzy> forever.
 #sfx bomb
 #fx impact
-What was the <frenzy>point?</frenzy> #display
-Everyone's still dead #display
-Did it change the world? #display
-Or did it just feel good #display
-Did it change anything? Huh, Thief? #display
+rena: What was the <frenzy>point?</frenzy>
+rena: Everyone's still dead
+rena: Did it change the world?
+rena: Or did it just feel good
+rena: Did it change anything? Huh, Thief?
 * [Fight On] -> fight
 * [Give Up] -> giveup
 
@@ -29,10 +29,10 @@ Did it change anything? Huh, Thief? #display
 #fx moonlight stop
 #fx warm-light
 #fx heal-burst at rena
-It changed me.
+you: It changed me.
 #foreground layers/sakura backlit
 > ... the wind is howling
-So be it #display
+rena: So be it
 -> END
 
 === giveup ===
@@ -40,6 +40,6 @@ So be it #display
 #fx green-motes stop
 #fx moonlight stop
 #light pitch-dark 2000
-Glad you could see reason #display
-This is for the best #display
+rena: Glad you could see reason
+rena: This is for the best
 -> END

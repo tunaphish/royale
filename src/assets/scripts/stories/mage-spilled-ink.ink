@@ -5,5 +5,5 @@ INCLUDE game.ink
 
 #enter mage
 An inkpot tips over the mage's notes, and the mage just stares at it.
-...That was three weeks of work. Don't laugh. #display
+mage: ...That was three weeks of work. Don't laugh.
 -> END

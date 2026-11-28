@@ -5,5 +5,5 @@ INCLUDE game.ink
 
 #enter thief
 The thief is waiting outside your door.
-You made a fool of me out there. Everyone saw. #display
+thief: You made a fool of me out there. Everyone saw.
 -> END

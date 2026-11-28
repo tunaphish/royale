@@ -27,9 +27,9 @@ Branches snap under your feet. The crackling gets louder.
 #fx moon-behind
 #fx campfire at bottom
 { flag("met_witch"):
-    Back again? You must like the cold. #display
+    witch: Back again? You must like the cold.
 - else:
-    You're late. #display
+    witch: You're late.
 }
 * [Late for what?] -> late
 * [Who are you?] -> who
@@ -37,11 +37,11 @@ Branches snap under your feet. The crackling gets louder.
 
 === late ===
 ~ add_relationship("witch", 1)
-For the <span class="red">fire</span>, of course. It only burns like this once a year. #display
+witch: For the <span class="red">fire</span>, of course. It only burns like this once a year.
 -> flare
 
 === who ===
-Someone who knows better than to ask that in these woods. #display
+witch: Someone who knows better than to ask that in these woods.
 -> flare
 
 === flare ===
@@ -49,7 +49,7 @@ She flicks her fingers at the flames.
 #sfx magic
 #fx heal-burst at bottom
 The fire <frenzy>roars</frenzy> up, then settles.
-Look. They come for the warmth. #display
+witch: Look. They come for the warmth.
 // spirits drift in around the fire
 #fx green-motes
 Little lights rise out of the grass, circling the camp.
@@ -57,14 +57,14 @@ Little lights rise out of the grass, circling the camp.
 * [What happened to your arms?] -> arms
 
 === souls ===
-What's left of them. They don't remember their names, but they remember fire. #display
+witch: What's left of them. They don't remember their names, but they remember fire.
 -> farewell
 
 === arms ===
 ~ add_relationship("witch", 1)
 She glances at the bandages, then away.
 #fx heal-burst at witch
-A price. Nothing is <i>free</i> out here, not even warmth. #display
+witch: A price. Nothing is <i>free</i> out here, not even warmth.
 -> farewell
 
 === farewell ===
@@ -73,15 +73,15 @@ A price. Nothing is <i>free</i> out here, not even warmth. #display
 #fx green-motes stop
 The lights scatter into the dark. The fire keeps burning.
 { relationship("witch") >= 2:
-    You can stay until dawn. I won't bite. #display
+    witch: You can stay until dawn. I won't bite.
 - else:
-    Go on, then. Before the woods notice you. #display
+    witch: Go on, then. Before the woods notice you.
 }
 -> douse
 
 === leave ===
 You step back into the trees. She doesn't follow.
-Smart. #display
+witch: Smart.
 -> douse
 
 === douse ===

@@ -1,9 +1,8 @@
 /**
  * Blip voices: the sound played as a line types out.
  *
- * - Message box lines are the player speaking, so they use `player`.
- * - `#display` lines are the character on stage speaking (the last `#enter`),
- *   so they use that character's key, e.g. `thief`.
+ * - A character's lines (`thief: ...`) use that character's key, e.g. `thief`.
+ * - The player's lines (`you: ...`) and narration use `player`.
  * - A line can pick a voice with `#voice <key>`, or go silent with `#voice none`.
  * - Anyone without an entry here uses DEFAULT_VOICE.
  *

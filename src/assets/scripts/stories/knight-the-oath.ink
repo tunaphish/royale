@@ -5,5 +5,5 @@ INCLUDE game.ink
 
 #enter knight
 The knight bows, stiffly, before speaking to you.
-You were polite to me. Few here bother. #display
+knight: You were polite to me. Few here bother.
 -> END
