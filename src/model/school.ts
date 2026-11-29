@@ -119,6 +119,8 @@ export type EventDef = {
 export type SchoolData = {
   items: Record<string, ItemDef>;
   locations: Record<string, LocationDef>;
+  /** The location every day starts at (the player's room). */
+  home: string;
   activities: Record<string, ActivityDef>;
   students: Record<string, StudentDef>;
   stars: Record<string, StarDef>;
@@ -161,6 +163,10 @@ export const studentsAt = (where: Record<string, string>, location: string): str
 
 export const openLocations = (data: SchoolData, state: ConditionState): string[] =>
   Object.keys(data.locations).filter((id) => check(data.locations[id].open, { state, location: id }));
+
+/** Where the player is, kept if it's still a place that's open; home otherwise (a reload after the place closed). */
+export const checkedPlace = (data: SchoolData, state: ConditionState, place: string): string =>
+  place in data.locations && openLocations(data, state).includes(place) ? place : data.home;
 // #endregion
 
 // #region What the player can do

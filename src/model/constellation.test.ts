@@ -7,6 +7,7 @@ import type { SchoolData } from './school';
 const DATA: SchoolData = {
   items: {},
   locations: {},
+  home: 'room',
   activities: {},
   students: { rena: { name: 'Rena', schedule: {}, gifts: { loved: [], hated: [] } } },
   stars: {

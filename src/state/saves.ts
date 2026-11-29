@@ -1,6 +1,7 @@
 import type { GameStateData } from './gameState';
 import { clampDisposition } from '../model/disposition';
 import { newSeed, STARTING_ELO } from '../data/new-game';
+import { HOME_LOCATION } from '../data/school/locations';
 
 /**
  * Where saves are kept. Browser localStorage for now; a phone build can swap
@@ -19,7 +20,7 @@ export const localStorageStorage: SaveStorage = {
 };
 
 /** Bump this whenever GameStateData changes shape, and add a migration below. */
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 /**
  * Upgrades a save from version N to N + 1. To change the save format:
@@ -47,6 +48,8 @@ const MIGRATIONS: Record<number, (state: any) => any> = {
     intel: [],
     inventory: {},
   }),
+  // v4 saves where the player is; old saves start at home
+  3: (state) => ({ ...state, calendar: { ...state.calendar, place: HOME_LOCATION } }),
 };
 
 export type SaveFile = { version: number; savedAt: number; state: GameStateData };

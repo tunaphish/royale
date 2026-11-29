@@ -263,7 +263,7 @@ The pieces that make up each royale. Royale runs are built from these; the schoo
 ## School Sim (slice)
 
 - **Scope:** 5 students (Rena, the witch, the thief, the knight, the mage), one week, 6 locations, 3 social stats, about 4 stars per student.
-- **One screen:** the school uses the same screen as stories (and, later, battle): the stage on top shows where you are, the message box below holds the map grid, actions, results and Friday. The week's status is a tab in the menu, opened from a button in the stage's corner. No modals. Scenes play in place, over the location; the constellation is drawn on the stage.
+- **One screen:** the school uses the same screen as stories (and, later, battle): the stage on top shows where you are, the message box below holds what you can do where you are, the list of places to go, results and Friday. Every morning and afternoon starts in your room. The week's status is a tab in the menu, opened from a button in the stage's corner. No modals. Scenes play in place, over the location; the constellation is drawn on the stage.
 - **Opening:** the game starts on Saturday, after an orientation royale told as a cutscene, so the first weekend has history to react to.
 - **The week**
 	- Sat–Thu, two slots a day: **Morning** and **Afternoon**. 12 actions.
@@ -283,7 +283,7 @@ The pieces that make up each royale. Royale runs are built from these; the schoo
 | Town | Weekends | Shop for gifts, part-time job (gold) |
 | Dorm | Always | Rest (heals injuries), visit a student's room (needs Warm or better) |
 
-- **Schedules:** each student has a weekly table of slot → location, with some randomness. Disposition and events can override it (a student who hates you avoids you). Shown on the map.
+- **Schedules:** each student has a weekly table of slot → location, with some randomness. Disposition and events can override it (a student who hates you avoids you). Shown in the list of places.
 - **Social stats:** Persona-style ranks 1–5 with points to the next rank. They gate activities, dialogue choices and stars. Placeholder names: **Nerve**, **Wit**, **Charm**.
 - **Disposition:** a number in named bands, plus short moods.
 

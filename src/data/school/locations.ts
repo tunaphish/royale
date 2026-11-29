@@ -6,7 +6,12 @@ import { when } from '../../model/conditions';
  * Placeholder backgrounds. Lighting is daytime (school slots are mornings and
  * afternoons); scenes played at a place start in its lighting.
  */
+/** Where every day starts: the player's own room. */
+export const HOME_LOCATION = 'room';
+
 export const LOCATIONS: Record<string, LocationDef> = {
+  // the player's room, where each day starts
+  room: { name: 'Your room', background: 'indoor-dorm', lighting: { mood: 'dim', fx: ['soft-light'] } },
   // sun through tall windows, dust in the air
   classroom: { name: 'Classroom', background: 'classroom', lighting: { mood: 'dim', fx: ['god-rays'] } },
   // a yard under the trees
@@ -23,5 +28,5 @@ export const LOCATIONS: Record<string, LocationDef> = {
   // a weekend afternoon, the sun low behind whoever you meet
   town: { name: 'Town', background: 'pikrepo', open: when.weekend(), lighting: { mood: 'dim', fx: ['god-rays-behind'] } },
   // a quiet room, soft light from the window
-  dorm: { name: 'Dorm', background: 'main-menu', lighting: { mood: 'dim', fx: ['soft-light'] } },
+  dorm: { name: 'Dorm', background: 'dorm', lighting: { mood: 'dim', fx: ['soft-light'] } },
 };

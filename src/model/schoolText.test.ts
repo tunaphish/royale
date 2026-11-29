@@ -5,6 +5,7 @@ import type { SchoolData } from './school';
 const DATA: SchoolData = {
   items: { pie: { name: 'Pie', price: 5 } },
   locations: {},
+  home: 'room',
   activities: {},
   students: { rena: { name: 'Rena', schedule: {}, gifts: { loved: [], hated: [] } } },
   stars: { 'rena-1': { student: 'rena', name: 'First words', hint: '', scene: 'rena-1' } },

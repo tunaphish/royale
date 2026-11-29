@@ -82,19 +82,6 @@
   50% { opacity: 1; }
 }
 
-.optionDiv {
-  padding: 10px;
-  font-size: 22px;
-  cursor: pointer;
-}
-
-.optionDiv:hover {
-  color: yellow;
-}
-.choiceList {
-  display: flex;
-  flex-direction: column;
-}
 
 /* Who says a line: a character's name plate, the player's quotes, narration in italics */
 

@@ -38,6 +38,8 @@ export type CalendarState = {
   lostSlots: number[];
   /** Fixed for the whole game, so random schedules come out the same after a reload. */
   seed: number;
+  /** The location the player is at. Each day starts at home (`SchoolData.home`). */
+  place: string;
 };
 
 /**
@@ -203,6 +205,10 @@ export class GameState {
 
   setTime(time: number): void {
     this.calendar.time = time;
+  }
+
+  setPlace(place: string): void {
+    this.calendar.place = place;
   }
 
   loseSlots(times: number[]): void {

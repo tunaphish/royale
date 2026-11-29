@@ -99,6 +99,9 @@ export const checkSchoolData = (data: SchoolData, storyKeys: readonly string[], 
     }
   };
 
+  exists('home', 'location', data.home, data.locations);
+  if (data.locations[data.home]?.open) problems.push(`home "${data.home}" must always be open (no "open" condition)`);
+
   for (const [id, location] of Object.entries(data.locations)) {
     condition(`location "${id}"`, location.open, false);
     if (!imageKeys.includes(`backgrounds/${location.background}`)) {

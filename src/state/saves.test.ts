@@ -28,7 +28,7 @@ describe('save migrations', () => {
 
     const state = new SaveManager(storage).load('main');
 
-    expect(SAVE_VERSION).toBe(3);
+    expect(SAVE_VERSION).toBe(4);
     expect(state).toEqual({
       player,
       gold: 12,
@@ -40,7 +40,7 @@ describe('save migrations', () => {
         witch: { disposition: 3, moods: [] },
         thief: { disposition: -10, moods: [] },
       },
-      calendar: { time: 0, lostSlots: [], seed: expect.any(Number) },
+      calendar: { time: 0, lostSlots: [], seed: expect.any(Number), place: 'room' },
       stars: [],
       history: [],
       intel: [],

@@ -1,0 +1,74 @@
+.list {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 0;
+}
+
+/* index.html sizes every element at 12px; inside a choice, text keeps the choice's size */
+.choice :where(*) {
+  font-size: inherit;
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  font-family: inherit;
+  font-size: 22px;
+  text-align: left;
+  color: inherit;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+
+.marker {
+  width: 0.6em;
+  flex: none;
+  color: var(--dust-gray);
+  transition: transform 0.1s;
+}
+
+.label {
+  flex: 1;
+}
+
+.note {
+  font-size: 16px;
+  color: var(--dust-gray);
+}
+
+.aside {
+  display: flex;
+  gap: 4px;
+  flex: none;
+}
+
+.choice:hover:not(:disabled),
+.choice:focus-visible {
+  color: yellow;
+  outline: none;
+}
+
+.choice:hover:not(:disabled) .marker,
+.choice:focus-visible .marker {
+  color: yellow;
+  transform: translateX(3px);
+}
+
+.choice:active:not(:disabled) {
+  background: rgba(255, 255, 0, 0.08);
+}
+
+.highlight,
+.highlight .marker {
+  color: yellow;
+}
+
+.choice:disabled {
+  opacity: 0.35;
+  cursor: default;
+}

@@ -5,7 +5,7 @@ import { timeOf } from './calendar';
 import { when } from './conditions';
 import { seededRoll } from './random';
 import {
-  applyEffects, eventFlag, scriptedEvent, finishScene, giftEffect, giveGift, sceneStory, usesSlot, openLocations, optionsAt, pickDayEvent, possibleEvents,
+  applyEffects, eventFlag, checkedPlace, scriptedEvent, finishScene, giftEffect, giveGift, sceneStory, usesSlot, openLocations, optionsAt, pickDayEvent, possibleEvents,
   readyAutoStar, starStatus, studentLocation, studentLocations, type SchoolData,
 } from './school';
 
@@ -16,6 +16,7 @@ const DATA: SchoolData = {
     library: { name: 'Library', background: 'bg' },
     town: { name: 'Town', background: 'bg', open: when.weekend() },
   },
+  home: 'cafeteria',
   activities: {
     study: { name: 'Study', location: 'library', effects: [{ kind: 'stat', stat: 'wit', points: 2 }] },
     hangout: {
@@ -85,6 +86,16 @@ describe('openLocations', () => {
     expect(openLocations(DATA, state)).toEqual(['cafeteria', 'library', 'town']);
     state.setTime(timeOf(1, 'mon', 'morning'));
     expect(openLocations(DATA, state)).toEqual(['cafeteria', 'library']);
+  });
+});
+
+describe('checkedPlace', () => {
+  it('keeps an open place, and goes home from one that has closed or does not exist', () => {
+    const state = fresh();
+    expect(checkedPlace(DATA, state, 'library')).toBe('library');
+    state.setTime(timeOf(1, 'mon', 'afternoon'));
+    expect(checkedPlace(DATA, state, 'town')).toBe('cafeteria');
+    expect(checkedPlace(DATA, state, 'moon')).toBe('cafeteria');
   });
 });
 

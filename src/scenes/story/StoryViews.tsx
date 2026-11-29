@@ -3,6 +3,7 @@ import { observer } from 'mobx-react-lite';
 
 import styles from './story.module.css';
 import { RichText } from '../ui/RichText';
+import { Choice, ChoiceList } from '../ui/Choices';
 import type { StoryPlayer } from './StoryPlayer';
 import type { Message, Typing } from './storyStore';
 import { PLAYER_SPEAKER } from '../../model/storyTags';
@@ -99,11 +100,11 @@ const MessageLine = observer(({ message, typing, answered }: { message: Message;
 });
 
 export const ChoicesView = observer(({ player }: { player: StoryPlayer }): JSX.Element => (
-  <div className={styles.choiceList}>
+  <ChoiceList>
     {player.store.choices?.map((choice) => (
-      <div key={choice.index} className={styles.optionDiv} onClick={() => player.selectChoice(choice)}>
+      <Choice key={choice.index} onPick={() => player.selectChoice(choice)}>
         <RichText nodes={choice.nodes} />
-      </div>
+      </Choice>
     ))}
-  </div>
+  </ChoiceList>
 ));

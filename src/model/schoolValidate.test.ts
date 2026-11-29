@@ -6,6 +6,7 @@ import type { SchoolData } from './school';
 const valid = (): SchoolData => ({
   items: { pie: { name: 'Pie', price: 5 } },
   locations: { cafeteria: { name: 'Cafeteria', background: 'bg' } },
+  home: 'cafeteria',
   activities: {
     'hang-out': {
       name: 'Hang out',
@@ -54,6 +55,17 @@ describe('checkSchoolData', () => {
     expect(checkSchoolData(data, ['rena-1', 'rain'], ['backgrounds/bg'])).toEqual([
       'location "cafeteria": no mood "murky"',
       'location "cafeteria": no FX "candlelite"',
+    ]);
+  });
+
+  it('needs a home that exists and is always open', () => {
+    const data = valid();
+    data.home = 'attic';
+    expect(checkSchoolData(data, ['rena-1', 'rain'], ['backgrounds/bg'])).toEqual(['home: no location "attic"']);
+    data.home = 'cafeteria';
+    data.locations.cafeteria.open = when.weekend();
+    expect(checkSchoolData(data, ['rena-1', 'rain'], ['backgrounds/bg'])).toEqual([
+      'home "cafeteria" must always be open (no "open" condition)',
     ]);
   });
 

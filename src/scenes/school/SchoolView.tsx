@@ -15,6 +15,7 @@ import { starStatus } from '../../model/school';
 import { BAND_NAMES, intelName, studentName } from '../../model/schoolText';
 import { MAX_RANK, pointsToNextRank, RANK_POINTS, rankOf, SOCIAL_STATS, SOCIAL_STAT_NAMES } from '../../model/socialStats';
 import { StageView, StoryBox } from '../story/StoryViews';
+import { Choice, ChoiceList } from '../ui/Choices';
 import { MENU_TABS, type MenuTab } from './schoolStore';
 
 type Props = { school: School };
@@ -57,11 +58,11 @@ const BoxContent = observer(({ school }: Props) => {
   if (store.friday?.stage === 'briefing') return <Briefing school={school} />;
   if (store.friday?.stage === 'results') return <RoyaleResults school={school} />;
   if (store.result) return <Result school={school} />;
-  if (store.location) return <LocationActions school={school} location={store.location} />;
-  return <CampusMap school={school} />;
+  if (store.choosingPlace) return <PlaceList school={school} />;
+  return <Here school={school} />;
 });
 
-// #region Building blocks: lines and choices, styled like a story's
+// #region Building blocks: lines, styled like a story's (choices are `ui/Choices`)
 
 const Lines = ({ lines, dim }: { lines: string[]; dim?: boolean }) => (
   <div className={`${styles.lines} ${dim ? styles.dimLines : ''}`}>
@@ -69,35 +70,36 @@ const Lines = ({ lines, dim }: { lines: string[]; dim?: boolean }) => (
   </div>
 );
 
-const ChoiceButton = ({ onClick, children, star, note }: { onClick: () => void; children: React.ReactNode; star?: boolean; note?: string }) => (
-  <div className={`${story.optionDiv} ${star ? styles.starChoice : ''}`} onClick={onClick}>
-    {children}
-    {note && <span className={styles.note}> {note}</span>}
-  </div>
-);
 // #endregion
 
-/** Every location as a tile, with who's there this slot. */
-const CampusMap = observer(({ school }: Props) => {
+/** "Go somewhere else…": every other place, with a ★ where a star is ready and the faces of who's there. */
+const PlaceList = observer(({ school }: Props) => {
   const open = school.openLocations;
   return (
-    <div className={styles.map}>
-      {Object.entries(SCHOOL.locations).map(([id, location]) => {
-        const isOpen = open.includes(id);
-        const hasStar = isOpen && school.options(id).some((option) => option.kind === 'star');
-        return (
-          <button key={id} className={styles.tile} disabled={!isOpen} onClick={() => school.selectLocation(id)}>
-            <span className={styles.tileName}>
+    <>
+      <Lines lines={['Where to?']} dim />
+      <ChoiceList>
+        {Object.entries(SCHOOL.locations).filter(([id]) => id !== school.place).map(([id, location]) => {
+          const isOpen = open.includes(id);
+          const hasStar = isOpen && school.options(id).some((option) => option.kind === 'star');
+          const faces = school.studentsAt(id).map((student) => <Face key={student} school={school} student={student} />);
+          return (
+            <Choice
+              key={id}
+              onPick={() => school.goTo(id)}
+              onHover={school.hover}
+              disabled={!isOpen}
+              note={isOpen ? undefined : '(closed)'}
+              aside={isOpen && faces.length > 0 ? faces : undefined}
+            >
               {location.name}
               {hasStar && <span className={styles.starMark}> ★</span>}
-            </span>
-            <span className={styles.faces}>
-              {school.studentsAt(id).map((student) => <Face key={student} school={school} student={student} />)}
-            </span>
-          </button>
-        );
-      })}
-    </div>
+            </Choice>
+          );
+        })}
+        <Choice onPick={() => school.choosePlace(false)} onHover={school.hover}>Back</Choice>
+      </ChoiceList>
+    </>
   );
 });
 
@@ -111,26 +113,27 @@ const Face = observer(({ school, student }: Props & { student: string }) => {
     : <span className={`${styles.faceName} ${styles[band]}`}>{name}</span>;
 });
 
-/** What can be done at a location, and the way back to the map. */
-const LocationActions = observer(({ school, location }: Props & { location: string }) => {
+/** Where the player is: who's here, what can be done here, and the way to somewhere else. */
+const Here = observer(({ school }: Props) => {
+  const location = school.place;
   const here = school.studentsAt(location).map((student) => studentName(SCHOOL, student));
-  const who = here.length === 0 ? 'Nobody you know is here.' : `${here.join(' and ')} ${here.length === 1 ? 'is' : 'are'} here.`;
+  const who = here.length === 0 ? 'Nobody else is here.' : `${here.join(' and ')} ${here.length === 1 ? 'is' : 'are'} here.`;
   const notice = school.store.notice;
   return (
     <>
       <Lines lines={[`${SCHOOL.locations[location].name}. ${who}`]} />
       {notice && notice.length > 0 && <Lines lines={notice.map(school.describe)} dim />}
-      <div className={styles.choices}>
+      <ChoiceList>
         {school.options(location).map((option, i) => {
           const free = option.kind === 'activity' && SCHOOL.activities[option.activity].free;
           return (
-            <ChoiceButton key={i} onClick={() => school.pick(option)} star={option.kind === 'star'} note={free ? '(free)' : undefined}>
+            <Choice key={i} onPick={() => school.pick(option)} onHover={school.hover} highlight={option.kind === 'star'} note={free ? '(free)' : undefined}>
               {school.optionName(option)}
-            </ChoiceButton>
+            </Choice>
           );
         })}
-        <ChoiceButton onClick={() => school.selectLocation(null)}>Back</ChoiceButton>
-      </div>
+        <Choice onPick={() => school.choosePlace(true)} onHover={school.hover}>Go somewhere else…</Choice>
+      </ChoiceList>
     </>
   );
 });
@@ -145,16 +148,16 @@ const Result = observer(({ school }: Props) => {
     <>
       <Lines lines={[`${result.title}.`]} dim />
       <Lines lines={lines} />
-      <div className={styles.choices}>
+      <ChoiceList>
         {canGift && gifts.map((item) => (
-          <ChoiceButton key={item} onClick={() => school.gift(item)} note={`×${school.state.items(item)}`}>
+          <Choice key={item} onHover={school.hover} onPick={() => school.gift(item)} note={`×${school.state.items(item)}`}>
             Give {studentName(SCHOOL, result.student!)} the {SCHOOL.items[item].name.toLowerCase()}
-          </ChoiceButton>
+          </Choice>
         ))}
-        <ChoiceButton onClick={() => school.continue()}>
+        <Choice onHover={school.hover} onPick={() => school.continue()}>
           {result.usedSlot && school.now.lastOfWeek ? 'On to Friday' : 'Continue'}
-        </ChoiceButton>
-      </div>
+        </Choice>
+      </ChoiceList>
     </>
   );
 });
@@ -166,9 +169,9 @@ const Briefing = observer(({ school }: Props) => {
     <>
       <Lines lines={['The night before the royale. What you know about Friday:']} dim />
       <Lines lines={intel.length === 0 ? ['Nothing. You go in blind.'] : intel.map((id) => intelName(SCHOOL, INTEL, id))} />
-      <div className={styles.choices}>
-        <ChoiceButton onClick={() => school.continue()}>To the royale</ChoiceButton>
-      </div>
+      <ChoiceList>
+        <Choice onHover={school.hover} onPick={() => school.continue()}>To the royale</Choice>
+      </ChoiceList>
     </>
   );
 });
@@ -185,9 +188,9 @@ const RoyaleResults = observer(({ school }: Props) => {
         `You placed ${ordinal(result.placement)} of ${ROYALE_SIZE}. ELO ${result.elo >= 0 ? '+' : ''}${result.elo}, now ${school.state.elo}. Gold +${result.gold}.`,
         ...result.history.map(({ student, event }) => `${studentName(SCHOOL, student)} won't forget: ${event}.`),
       ]} />
-      <div className={styles.choices}>
-        <ChoiceButton onClick={() => school.continue()}>On to week {school.now.week}</ChoiceButton>
-      </div>
+      <ChoiceList>
+        <Choice onHover={school.hover} onPick={() => school.continue()}>On to week {school.now.week}</Choice>
+      </ChoiceList>
     </>
   );
 });
@@ -262,9 +265,9 @@ const Menu = observer(({ school, tab }: Props & { tab: MenuTab }) => (
     {tab === 'constellation' && <StarDetails school={school} />}
     {tab === 'students' && <StudentProfile school={school} />}
     {tab === 'settings' && <SettingsPanel school={school} />}
-    <div className={styles.choices}>
-      <ChoiceButton onClick={() => school.openMenu(null)}>Back</ChoiceButton>
-    </div>
+    <ChoiceList>
+      <Choice onHover={school.hover} onPick={() => school.openMenu(null)}>Back</Choice>
+    </ChoiceList>
   </>
 ));
 
@@ -439,9 +442,9 @@ const SettingsPanel = observer(({ school }: Props) => {
         value={settings.crt}
         onPick={(crt) => update({ crt })}
       />
-      <div className={styles.choices}>
-        <ChoiceButton onClick={() => school.quitToMenu()}>Save and quit to the main menu</ChoiceButton>
-      </div>
+      <ChoiceList>
+        <Choice onHover={school.hover} onPick={() => school.quitToMenu()}>Save and quit to the main menu</Choice>
+      </ChoiceList>
     </div>
   );
 });

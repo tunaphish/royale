@@ -24,7 +24,7 @@
   flex-direction: column;
 }
 
-/* Lines and choices, alongside the story's message and option styles */
+/* Lines, alongside the story's message styles; choices are ui/Choices */
 
 .lines {
   padding: 10px 10px 0;
@@ -36,65 +36,24 @@
   font-size: 18px;
 }
 
-.choices {
-  display: flex;
-  flex-direction: column;
-  padding-top: 4px;
-}
 
-.starChoice {
-  color: yellow;
-}
 
 .note {
   font-size: 16px;
   color: var(--dust-gray);
 }
 
-/* The map */
+/* Faces: who's at a place */
 
-.map {
-  flex: 1;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  grid-auto-rows: 1fr;
-  gap: 6px;
-  padding: 8px;
-}
 
-.tile {
-  min-height: 52px;
-  padding: 4px 8px;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: space-between;
-  text-align: left;
-  background: transparent;
-  border: 1px solid var(--dust-gray);
-}
 
-.tile:hover:not(:disabled) {
-  border-color: yellow;
-}
 
-.tile:disabled {
-  opacity: 0.3;
-  cursor: default;
-}
 
-.tileName {
-  font-size: 18px;
-}
 
 .starMark {
   color: yellow;
 }
 
-.faces {
-  display: flex;
-  gap: 4px;
-}
 
 .face {
   width: 26px;

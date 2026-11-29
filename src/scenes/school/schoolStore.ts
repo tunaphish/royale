@@ -5,7 +5,7 @@ import type { RoyaleResult } from '../../model/royaleStub';
 /** Between Thursday afternoon and Saturday: the briefing, then the royale's results. */
 export type Friday = { stage: 'briefing' } | { stage: 'results'; result: RoyaleResult };
 
-/** What just happened, shown over the map until the player continues. */
+/** What just happened, shown in the box until the player continues. */
 export type SlotResult = {
   title: string;
   changes: Change[];
@@ -21,8 +21,8 @@ export const MENU_TABS = ['status', 'constellation', 'students', 'settings'] as 
 export type MenuTab = (typeof MENU_TABS)[number];
 
 export class SchoolStore {
-  /** The location whose options show, if any. */
-  location: string | null = null;
+  /** The list of places is open ("Go somewhere else…"), instead of what to do here. */
+  choosingPlace = false;
   /** The outcome of the slot just played; continuing moves to the next slot. */
   result: SlotResult | null = null;
   /** What a free activity (shopping) just did; shown in the location panel. */
@@ -44,9 +44,8 @@ export class SchoolStore {
     makeAutoObservable(this);
   }
 
-  setLocation(location: string | null): void {
-    this.location = location;
-    this.notice = null;
+  setChoosingPlace(choosing: boolean): void {
+    this.choosingPlace = choosing;
   }
 
   setResult(result: SlotResult | null): void {
