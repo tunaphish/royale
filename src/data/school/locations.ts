@@ -13,7 +13,7 @@ export const LOCATIONS: Record<string, LocationDef> = {
   // the player's room, where each day starts
   room: { name: 'Your room', background: 'indoor-dorm', lighting: { mood: 'dim', fx: ['soft-light'] } },
   // sun through tall windows, dust in the air
-  classroom: { name: 'Classroom', background: 'classroom', lighting: { mood: 'dim', fx: ['god-rays'] } },
+  classroom: { name: 'Classroom', background: 'classroom', lighting: { mood: 'dim', fx: ['god-rays'] }, foreground: 'layers/desks', },
   // a yard under the trees
   training: {
     name: 'Training grounds',
