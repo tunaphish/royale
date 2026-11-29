@@ -33,7 +33,8 @@ const LIGHTING_FADE_MS = 500;
 /**
  * The school week, on the same screen as stories: the stage on top shows
  * where the player is, the message box below shows the map, what can be done
- * and what happened, with the week's status along its bottom.
+ * and what happened; the menu (status, stars, students, settings) opens from
+ * a button in the stage's corner.
  *
  * Pick a location, pick an activity, see what changed, move on to the next
  * slot. Rules live in `model/school.ts`; this scene runs them against the
@@ -191,9 +192,8 @@ export class School extends Phaser.Scene {
     if (this.player.playing || tab === this.store.menu) return;
     this.sound.play(tab ? 'choice-select' : 'menu-exit');
     this.store.setMenu(tab);
-    if (tab === 'students' && !this.store.selectedStudent) {
-      this.store.selectStudent(Object.keys(SCHOOL.students)[0] ?? null);
-    }
+    // the students tab always opens with nobody picked, on an empty stage
+    if (tab === 'students') this.store.selectStudent(null);
     this.showPlace();
   }
 

@@ -16,8 +16,8 @@ export type SlotResult = {
   usedSlot: boolean;
 };
 
-/** The menu's tabs, opened from the status strip. */
-export const MENU_TABS = ['constellation', 'students', 'settings'] as const;
+/** The menu's tabs, opened from the button on the stage. */
+export const MENU_TABS = ['status', 'constellation', 'students', 'settings'] as const;
 export type MenuTab = (typeof MENU_TABS)[number];
 
 export class SchoolStore {
@@ -32,7 +32,7 @@ export class SchoolStore {
   /** The open menu tab, over everything but a story; null when the menu is closed. */
   menu: MenuTab | null = null;
   /** The menu opens on the tab it was last left on. */
-  lastTab: MenuTab = 'constellation';
+  lastTab: MenuTab = 'status';
   /** The constellation's star picked to read about. */
   selectedStar: string | null = null;
   /** The student whose profile the students tab shows. */

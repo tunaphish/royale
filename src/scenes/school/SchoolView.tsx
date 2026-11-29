@@ -13,26 +13,41 @@ import { dispositionBand, DISPOSITION_MAX, DISPOSITION_MIN } from '../../model/d
 import { ordinal, ROYALE_SIZE } from '../../model/royaleStub';
 import { starStatus } from '../../model/school';
 import { BAND_NAMES, intelName, studentName } from '../../model/schoolText';
-import { pointsToNextRank, rankOf, SOCIAL_STATS, SOCIAL_STAT_NAMES } from '../../model/socialStats';
+import { MAX_RANK, pointsToNextRank, RANK_POINTS, rankOf, SOCIAL_STATS, SOCIAL_STAT_NAMES } from '../../model/socialStats';
 import { StageView, StoryBox } from '../story/StoryViews';
 import { MENU_TABS, type MenuTab } from './schoolStore';
 
 type Props = { school: School };
 
-/** The story screen's layout: the stage on top, the message box below, the week's status along its bottom. */
+/**
+ * The story screen's layout: the stage on top, the message box below. The
+ * menu button sits in the stage's corner, out of the way of the box.
+ */
 export const SchoolView = observer(({ school }: Props): JSX.Element => (
   <motion.div className={story.container} initial={{ opacity: 0 }} animate={{ opacity: school.store.leaving ? 0 : 1 }} transition={{ duration: 0.5 }}>
     <StageView player={school.player}>
       {school.store.menu === 'constellation' && !school.player.playing && <ConstellationSky school={school} />}
+      {!school.player.playing && <MenuButton school={school} />}
     </StageView>
     <div className={`${story.menu} ${styles.box}`}>
       <div className={styles.boxContent}>
         <BoxContent school={school} />
       </div>
-      <StatusStrip school={school} />
     </div>
   </motion.div>
 ));
+
+/** Opens and closes the menu; shows the day and slot, the one thing worth a glance. */
+const MenuButton = observer(({ school }: Props) => {
+  const { now } = school;
+  const open = school.store.menu !== null;
+  return (
+    <button className={`${styles.menuButton} ${open ? styles.active : ''}`} onClick={() => school.toggleMenu()} aria-label={open ? 'Close menu' : 'Menu'}>
+      <span className={styles.menuWhen}>{DAY_NAMES[now.day].slice(0, 3)} {now.slot === 'morning' ? 'AM' : 'PM'}</span>
+      <span className={styles.menuIcon}>{open ? '✕' : '☰'}</span>
+    </button>
+  );
+});
 
 /** What the message box shows, most pressing first. */
 const BoxContent = observer(({ school }: Props) => {
@@ -177,48 +192,6 @@ const RoyaleResults = observer(({ school }: Props) => {
   );
 });
 
-/** The day, the week's slots, gold, ELO, stats, and the menu button. */
-const StatusStrip = observer(({ school }: Props) => {
-  const { now, state } = school;
-  const { time, lostSlots } = state.calendar;
-  return (
-    <div className={styles.status}>
-      <div className={styles.statusRow}>
-        <span className={styles.when}>Wk {now.week} {DAY_NAMES[now.day].slice(0, 3)} {now.slot === 'morning' ? 'AM' : 'PM'}</span>
-        <span className={styles.calendar}>
-          {DAYS.map((day) => SLOTS.map((slot) => {
-            const t = timeOf(now.week, day, slot);
-            const status = lostSlots.includes(t) ? styles.lost : t < time ? styles.past : t === time ? styles.current : '';
-            return <span key={`${day}-${slot}`} className={`${styles.slot} ${status} ${slot === 'afternoon' ? styles.dayEnd : ''}`} />;
-          }))}
-          <span className={styles.royale}>⚔</span>
-        </span>
-        <span className={styles.gold}>{state.gold}g</span>
-      </div>
-      <div className={styles.statusRow}>
-        <span className={styles.elo}>ELO {state.elo}</span>
-        {SOCIAL_STATS.map((stat) => {
-          const points = state.stat(stat);
-          const next = pointsToNextRank(points);
-          return (
-            <span key={stat} className={styles.stat} title={next === null ? 'max rank' : `${next} to the next rank`}>
-              {SOCIAL_STAT_NAMES[stat]} <b>{rankOf(points)}</b>
-            </span>
-          );
-        })}
-        <button
-          className={`${styles.menuButton} ${school.store.menu ? styles.active : ''}`}
-          disabled={school.player.playing}
-          onClick={() => school.toggleMenu()}
-          aria-label="Menu"
-        >
-          ☰
-        </button>
-      </div>
-    </div>
-  );
-});
-
 /** The constellation, drawn over the (empty) stage: lit, ready and dim stars around each student. */
 const ConstellationSky = observer(({ school }: Props) => {
   const layout = React.useMemo(() => constellationLayout(SCHOOL), []);
@@ -273,7 +246,7 @@ const StarDetails = observer(({ school }: Props) => {
 
 // #region The menu
 
-const TAB_NAMES: Record<MenuTab, string> = { constellation: '★ Stars', students: 'Students', settings: 'Settings' };
+const TAB_NAMES: Record<MenuTab, string> = { status: 'Status', constellation: '★ Stars', students: 'Students', settings: 'Settings' };
 
 /** The menu in the message box: its tabs along the top, the open one, and the way back. */
 const Menu = observer(({ school, tab }: Props & { tab: MenuTab }) => (
@@ -285,6 +258,7 @@ const Menu = observer(({ school, tab }: Props & { tab: MenuTab }) => (
         </button>
       ))}
     </div>
+    {tab === 'status' && <StatusPanel school={school} />}
     {tab === 'constellation' && <StarDetails school={school} />}
     {tab === 'students' && <StudentProfile school={school} />}
     {tab === 'settings' && <SettingsPanel school={school} />}
@@ -293,6 +267,79 @@ const Menu = observer(({ school, tab }: Props & { tab: MenuTab }) => (
     </div>
   </>
 ));
+
+/** The week so far, money and standing, social stats, the bag and what's known about Friday. */
+const StatusPanel = observer(({ school }: Props) => {
+  const { now, state } = school;
+  const { time, lostSlots } = state.calendar;
+  const items = Object.keys(state.inventory);
+  return (
+    <div className={styles.statusPanel}>
+      <section className={styles.section}>
+        <div className={styles.sectionHead}>
+          <span>Week {now.week}, {DAY_NAMES[now.day]} {now.slot}</span>
+        </div>
+        <div className={styles.week}>
+          {DAYS.map((day) => (
+            <div key={day} className={styles.day}>
+              <div className={styles.daySlots}>
+                {SLOTS.map((slot) => {
+                  const t = timeOf(now.week, day, slot);
+                  const status = lostSlots.includes(t) ? styles.lost : t < time ? styles.past : t === time ? styles.current : '';
+                  return <span key={slot} className={`${styles.slot} ${status}`} />;
+                })}
+              </div>
+              <span className={styles.dayName}>{DAY_NAMES[day].slice(0, 3)}</span>
+            </div>
+          ))}
+          <div className={styles.day}>
+            <span className={styles.royale}>⚔</span>
+            <span className={`${styles.dayName} ${styles.royaleName}`}>Fri</span>
+          </div>
+        </div>
+      </section>
+
+      <section className={`${styles.section} ${styles.standing}`}>
+        <span>Gold <b className={styles.gold}>{state.gold}g</b></span>
+        <span>ELO <b>{state.elo}</b></span>
+      </section>
+
+      <section className={styles.section}>
+        {SOCIAL_STATS.map((stat) => {
+          const points = state.stat(stat);
+          const rank = rankOf(points);
+          const next = pointsToNextRank(points);
+          const floor = RANK_POINTS[rank - 1];
+          const fill = next === null ? 1 : (points - floor) / (RANK_POINTS[rank] - floor);
+          return (
+            <div key={stat} className={styles.statRow}>
+              <span className={styles.statName}>{SOCIAL_STAT_NAMES[stat]}</span>
+              <span className={styles.rank}>{'◆'.repeat(rank)}<span className={styles.rankEmpty}>{'◇'.repeat(MAX_RANK - rank)}</span></span>
+              <span className={styles.statBar}><span style={{ width: `${fill * 100}%` }} /></span>
+              <span className={styles.note}>{next === null ? 'max' : `${next} to go`}</span>
+            </div>
+          );
+        })}
+      </section>
+
+      <section className={styles.section}>
+        <div className={styles.sectionHead}>Bag</div>
+        <div className={styles.dimLines}>
+          {items.length === 0
+            ? 'Nothing.'
+            : items.map((item) => `${SCHOOL.items[item]?.name ?? item} ×${state.items(item)}`).join(', ')}
+        </div>
+      </section>
+
+      <section className={styles.section}>
+        <div className={styles.sectionHead}>Known about Friday</div>
+        <div className={styles.dimLines}>
+          {state.intel.length === 0 ? 'Nothing yet.' : state.intel.map((id) => <div key={id}>{intelName(SCHOOL, INTEL, id)}</div>)}
+        </div>
+      </section>
+    </div>
+  );
+});
 
 /** Every student to pick from, then the picked one's disposition, moods, stars and history. */
 const StudentProfile = observer(({ school }: Props) => {
@@ -310,7 +357,7 @@ const StudentProfile = observer(({ school }: Props) => {
           );
         })}
       </div>
-      {id && <Profile school={school} student={id} />}
+      {id ? <Profile school={school} student={id} /> : <Lines lines={['Pick a student to see where you stand with them.']} dim />}
     </>
   );
 });
