@@ -1,7 +1,7 @@
 import { IMAGES, MUSIC, SFX } from '../../assets/manifest';
+import { VOICES } from '../../data/characters';
 import { FX } from '../../data/fx';
 import { LIGHTING } from '../../data/lighting';
-import { VOICES } from '../../data/voices';
 import type { TagAssets } from '../../model/storyTags';
 
 /** What ink tags can refer to: the asset manifest and `data/`. */

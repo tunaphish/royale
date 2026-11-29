@@ -48,12 +48,14 @@ stage directions, text effects and game state.
 
 ### Voices
 
-Typing plays little blips, like speech.
+Typing plays a little blip on every letter, like old RPG text boxes. Each speaker has one steady sound, so you can tell who's talking by ear.
 
 - A character's lines use that character's voice.
 - The player's lines and narration use the player's voice.
 - `#voice <key>` gives one line a different voice; `#voice none` makes it silent.
-- Characters' names and voices are in `src/data/characters.ts`; the player's voice is in `src/data/voices.ts`. A character without a voice gets the default one.
+- Every voice is in `src/data/characters.ts`: each character's next to their name, and the player's and the default one at the top. A character without a voice gets the default one.
+- A voice is a tone: a `wave` (`square` is buzzy, `saw` raspy, `triangle` soft, `sine` pure) and a `freq` in Hz (around 150 is low and gruff, 600 high and small). Optional: `length` of each blip in ms (50 by default), `duty` for square waves (0.5 hollow, 0.125 thin and nasal), and `slide` to bend each blip's pitch in cents (negative falls, positive rises). Example: `{ wave: 'square', freq: 140 }`.
+- A voice can play a sound file instead: `{ sound: 'my_blip', pitch: -200 }`, with the file in `src/assets/audio/sfx`.
 
 ```ink
 you: Who's there?

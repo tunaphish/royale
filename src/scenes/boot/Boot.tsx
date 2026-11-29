@@ -7,6 +7,8 @@ import ReactOverlay from '../../plugins/ReactOverlay';
 import { compileStories } from '../../assets/ink';
 import { checkFxData } from '../../fx/validate';
 import { checkSchoolData } from '../../model/schoolValidate';
+import { renderBlip, voiceSoundKey } from '../../model/blip';
+import { VOICES } from '../../data/characters';
 import { SCHOOL } from '../../data/school';
 import { IMAGES, INK_INCLUDES, INK_STORIES, MUSIC, SFX, STORY_KEYS } from '../../assets/manifest';
 import { checkStory, type TagProblem } from '../../model/storyTags';
@@ -146,9 +148,31 @@ export class Boot extends Phaser.Scene {
     Object.entries(IMAGES).forEach(([key, url]) => this.load.image(key, url));
   }
 
+  /**
+   * Renders every synthesized voice into the audio cache, so blips play like
+   * any other sound, through Phaser's volume and mute. Only Web Audio can take
+   * generated sounds; without it, synthesized voices are silent.
+   */
+  private registerBlips(): void {
+    const { sound } = this;
+    if (!(sound instanceof Phaser.Sound.WebAudioSoundManager)) {
+      console.warn('[Boot] no Web Audio: synthesized voices are silent');
+      return;
+    }
+    const { context } = sound;
+    Object.entries(VOICES).forEach(([key, voice]) => {
+      if ('sound' in voice) return;
+      const samples = renderBlip(voice, context.sampleRate);
+      const buffer = context.createBuffer(1, samples.length, context.sampleRate);
+      buffer.copyToChannel(samples, 0);
+      this.cache.audio.add(voiceSoundKey(key, voice), buffer);
+    });
+  }
+
   public create(): void {
     const compiled = compileStories(INK_STORIES, INK_INCLUDES);
     Object.entries(compiled).forEach(([key, json]) => this.cache.json.add(key, json));
+    this.registerBlips();
     // Bad FX or lighting data fails here, not halfway through a story.
     checkFxData(this.textures);
     // Same for the school sim's data: students, stars, events and the stories they play.

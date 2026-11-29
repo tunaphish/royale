@@ -2,7 +2,7 @@ import type { StudentDef } from '../../model/school';
 
 /**
  * The slice's students: where they are each slot and what gifts they like.
- * Keys match their art in images/characters/ and their voices in data/voices.ts.
+ * Keys match their art in images/characters/ and their names and voices in data/characters.ts.
  * Slots left out are off campus. Placeholder schedules and gifts.
  */
 export const STUDENTS: Record<string, StudentDef> = {

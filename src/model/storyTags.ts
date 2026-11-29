@@ -99,7 +99,7 @@ export function parseTag(tag: string, assets: TagAssets): TagResult {
     case 'voice': {
       if (!count(1)) return problem('needs one voice');
       const voice = args[0];
-      if (voice !== 'none' && !assets.voice(voice)) return problem(`no voice "${voice}" in data/voices.ts`);
+      if (voice !== 'none' && !assets.voice(voice)) return problem(`no voice "${voice}" in data/characters.ts`);
       return { modifier: 'voice', voice };
     }
 

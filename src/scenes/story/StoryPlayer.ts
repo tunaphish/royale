@@ -3,11 +3,12 @@ import type { Story } from 'inkjs/engine/Story';
 import { comparer, reaction } from 'mobx';
 import { createStory } from '../../assets/ink';
 import { SFX } from '../../assets/manifest';
-import { DEFAULT_VOICE, Voice, VOICES } from '../../data/voices';
+import { VOICES } from '../../data/characters';
 import type { FxSystem } from '../../fx/FxSystem';
 import { addCrt, removeCrt, type CrtFilter } from '../../fx/crt';
 import type { FxHandle } from '../../fx/FxHandle';
 import type { FxTarget } from '../../fx/types';
+import { voiceSoundKey } from '../../model/blip';
 import { CHARACTER_PARTS, parseSpeaker, parseTag, PLAYER_SPEAKER, type Speaker, type StageCommand } from '../../model/storyTags';
 import type GameSession from '../../plugins/GameSession';
 import type { Stage } from '../../stage/Stage';
@@ -50,21 +51,16 @@ export const toLine = (text: string): Line => {
 };
 
 /**
- * Blips while typing. Only letters and digits blip, and only every
- * BLIP_EVERY of them, at least BLIP_MIN_GAP_MS apart. Each blip's pitch and
- * volume vary a little so a long line doesn't sound like one repeated beep.
+ * Blips while typing: every letter and digit plays the line's voice, the same
+ * sound each time, cutting off the blip before it. Blips are at least
+ * BLIP_MIN_GAP_MS apart, so fast text doesn't turn into a buzz.
  */
-const BLIP_EVERY = 2;
-const BLIP_MIN_GAP_MS = 60;
-const BLIP_PITCH_JITTER = 80;
+const BLIP_MIN_GAP_MS = 25;
 const BLIP_VOLUME = 0.5;
-const BLIP_VOLUME_JITTER = 0.15;
 
-const randomBetween = (min: number, max: number): number => min + Math.random() * (max - min);
-
-/** The voice for a key: `none` is silent, and keys without an entry use the default. */
-const resolveVoice = (key: string | undefined): Voice | null =>
-  key === 'none' ? null : (key && VOICES[key]) || DEFAULT_VOICE;
+/** The voice key for a line: `none` is silent, and keys without an entry use the default. */
+const resolveVoice = (key: string | undefined): string | null =>
+  key === 'none' ? null : key && key in VOICES ? key : 'default';
 
 /**
  * One thing the player does, read from ink in script order. Stage directions
@@ -98,11 +94,11 @@ export class StoryPlayer {
   /** FX started by `#fx`, by ID, so `#fx <id> stop` can find them. */
   private runningFx = new Map<string, FxHandle[]>();
 
-  /** Blip state for the line being typed. */
-  private voice: Voice | null = null;
-  private blipCount = 0;
+  /** The voice of the line being typed, by key; null is silent. */
+  private voice: string | null = null;
+  /** One sound for the current voice, replayed per blip so each cuts off the last. */
+  private blipSound?: { voice: string; sound: Phaser.Sound.BaseSound };
   private lastBlipAt = -Infinity;
-  private lastBlipSound?: string;
 
   constructor(private scene: StoryHost, readonly stage: Stage, store = new StoryStore()) {
     this.store = store;
@@ -113,6 +109,7 @@ export class StoryPlayer {
       this.typingTimer?.remove();
       this.stopMusic();
       this.stopAmbience(undefined, true);
+      this.blipSound?.sound.destroy();
     });
   }
 
@@ -324,10 +321,9 @@ export class StoryPlayer {
   }
 
   /** Types a line out one letter at a time; `finishTyping` shows the rest at once. */
-  private startTyping(line: Line, voice: Voice | null): void {
+  private startTyping(line: Line, voice: string | null): void {
     this.typingTimer?.remove();
     this.voice = voice;
-    this.blipCount = 0;
     const text = plainText(line.nodes);
     if (text.length === 0) {
       this.store.setTyping(null);
@@ -362,35 +358,44 @@ export class StoryPlayer {
 
   /** Plays the line's voice for a newly revealed letter, if it should blip. */
   private blip(char: string): void {
-    const { voice } = this;
-    if (!voice || !/[\p{L}\p{N}]/u.test(char)) return;
-
-    this.blipCount += 1;
-    if ((this.blipCount - 1) % BLIP_EVERY !== 0) return;
+    const { voice: key } = this;
+    if (!key || !/[\p{L}\p{N}]/u.test(char)) return;
 
     const now = this.scene.time.now;
     if (now - this.lastBlipAt < BLIP_MIN_GAP_MS) return;
 
-    // a random sound, but not the same one twice in a row
-    const { cache } = this.scene;
-    const choices = voice.sounds.filter((key) => key !== this.lastBlipSound && cache.audio.exists(key));
-    const sound = choices[Math.floor(Math.random() * choices.length)] ?? voice.sounds.find((key) => cache.audio.exists(key));
+    const sound = this.soundForVoice(key);
     if (!sound) return;
-
-    this.scene.sound.play(sound, {
-      detune: (voice.pitch ?? 0) + randomBetween(-BLIP_PITCH_JITTER, BLIP_PITCH_JITTER),
-      volume: (voice.volume ?? BLIP_VOLUME) * randomBetween(1 - BLIP_VOLUME_JITTER, 1),
+    const voice = VOICES[key];
+    // replaying the same sound restarts it, cutting off the blip before
+    sound.play({
+      detune: 'pitch' in voice ? (voice.pitch ?? 0) : 0,
+      volume: voice.volume ?? BLIP_VOLUME,
     });
     this.lastBlipAt = now;
-    this.lastBlipSound = sound;
+  }
+
+  /**
+   * The sound a voice blips with, made once and kept while that voice speaks.
+   * It's added rather than played one-off so a new blip can cut off the last;
+   * it's destroyed when another voice speaks or the scene shuts down.
+   */
+  private soundForVoice(key: string): Phaser.Sound.BaseSound | undefined {
+    if (this.blipSound?.voice === key) return this.blipSound.sound;
+    this.blipSound?.sound.destroy();
+    this.blipSound = undefined;
+    const soundKey = voiceSoundKey(key, VOICES[key]);
+    if (!this.scene.cache.audio.exists(soundKey)) return undefined;
+    this.blipSound = { voice: key, sound: this.scene.sound.add(soundKey) };
+    return this.blipSound.sound;
   }
 
   /** Warns once per player about voices that point at sounds that don't exist. */
   private warnMissingVoiceSounds(): void {
-    Object.entries({ default: DEFAULT_VOICE, ...VOICES }).forEach(([key, voice]) => {
-      voice.sounds
-        .filter((sound) => !(sound in SFX))
-        .forEach((sound) => console.warn(`[story] voice "${key}": no sound "${sound}" in src/assets/audio/sfx`));
+    Object.entries(VOICES).forEach(([key, voice]) => {
+      if ('sound' in voice && !(voice.sound in SFX)) {
+        console.warn(`[story] voice "${key}": no sound "${voice.sound}" in src/assets/audio/sfx`);
+      }
     });
   }
 
