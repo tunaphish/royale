@@ -36,8 +36,8 @@ stage directions, text effects and game state.
 
 - Every line shows in the message box at the bottom.
 - The speaker is any character with art in `images/characters/` (the same key
-  `#enter` takes), or `you` for the player. Their name plate uses their school
-  name, or their key with a capital letter.
+  `#enter` takes), or `you` for the player. Their name plate uses their name from
+  `src/data/characters.ts`, or their key with a capital letter.
 - A name that isn't a speaker stays part of the line, so narration like
   `Note: the doors lock at nine.` is fine. Loading the game in dev flags a
   line that starts with an unknown lowercase name (`theif:`), in case it's a typo.
@@ -53,7 +53,7 @@ Typing plays little blips, like speech.
 - A character's lines use that character's voice.
 - The player's lines and narration use the player's voice.
 - `#voice <key>` gives one line a different voice; `#voice none` makes it silent.
-- Voices are defined in `src/data/voices.ts`. A character without one gets the default voice.
+- Characters' names and voices are in `src/data/characters.ts`; the player's voice is in `src/data/voices.ts`. A character without a voice gets the default one.
 
 ```ink
 you: Who's there?

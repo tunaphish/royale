@@ -16,7 +16,7 @@ const valid = (): SchoolData => ({
       effects: [{ kind: 'disposition', amount: 1 }],
     },
   },
-  students: { rena: { name: 'Rena', schedule: { sat: { morning: 'cafeteria' } }, gifts: { loved: ['pie'], hated: [] } } },
+  students: { rena: { schedule: { sat: { morning: 'cafeteria' } }, gifts: { loved: ['pie'], hated: [] } } },
   stars: { 'rena-1': { student: 'rena', name: 'One', hint: '', scene: 'rena-1', when: when.rank('charm', 2) } },
   events: { rain: { name: 'Rain', scene: 'rain' } },
 });

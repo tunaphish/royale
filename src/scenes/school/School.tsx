@@ -1,5 +1,6 @@
 import * as Phaser from 'phaser';
 import * as React from 'react';
+import { comparer, reaction } from 'mobx';
 import ReactOverlay from '../../plugins/ReactOverlay';
 import GameSession from '../../plugins/GameSession';
 import type { FxSystem } from '../../fx/FxSystem';
@@ -15,6 +16,7 @@ import {
   sceneStory, scriptedEvent, studentLocations, usesSlot, type PlayedScene, type SchoolOption,
 } from '../../model/school';
 import { describeChange, studentName } from '../../model/schoolText';
+import { stageFor, type SchoolStage } from '../../model/schoolStage';
 import { StoryPlayer } from '../story/StoryPlayer';
 import { SchoolStore, type MenuTab } from './schoolStore';
 import type { Settings } from '../../state/saves';
@@ -54,10 +56,6 @@ export class School extends Phaser.Scene {
   store: SchoolStore;
   player: StoryPlayer;
 
-  /** The student the player is doing something with (an activity or star), shown on the stage until they continue. */
-  private with: string | null = null;
-  /** A day event is playing or its result shows: the stage is blank, not the place, until the player continues. */
-  private inEvent = false;
 
   /** The place the stage is lit for ('' for none) and the light FX it started. */
   private lit: { place: string; fx: FxHandle[] } | null = null;
@@ -69,8 +67,6 @@ export class School extends Phaser.Scene {
   init(): void {
     this.store = new SchoolStore();
     this.lit = null;
-    this.with = null;
-    this.inEvent = false;
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.session.save());
   }
 
@@ -78,7 +74,13 @@ export class School extends Phaser.Scene {
     // a save may name a place that's gone, or closed since
     this.state.setPlace(checkedPlace(SCHOOL, this.state, this.state.calendar.place));
     this.player = new StoryPlayer(this, new Stage(this, this.fx));
-    this.showPlace();
+    // the stage follows the game and the store; a story holds it while it plays
+    const stop = reaction(
+      () => (this.store.stageHeld ? null : this.schoolStage),
+      (stage) => stage && this.showStage(stage),
+      { fireImmediately: true, equals: comparer.structural },
+    );
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, stop);
     this.cameras.main.fadeIn(FADE_MS);
     this.reactOverlay.create(<SchoolView school={this} />, this);
     // a reload, or a new game: only scripted beats (the opening), so random events aren't rolled twice
@@ -97,6 +99,18 @@ export class School extends Phaser.Scene {
   /** Where each student is this slot. */
   get where(): Record<string, string> {
     return studentLocations(SCHOOL.students, this.state.calendar.time, this.state.calendar.seed);
+  }
+
+  /** What the stage shows outside a story (`model/schoolStage.ts`). */
+  get schoolStage(): SchoolStage {
+    const { store } = this;
+    return stageFor(SCHOOL, {
+      place: this.place,
+      menu: store.menu,
+      selectedStudent: store.selectedStudent,
+      withStudent: store.withStudent,
+      inEvent: store.inEvent,
+    });
   }
 
   /** Where the player is. */
@@ -120,7 +134,7 @@ export class School extends Phaser.Scene {
   optionName(option: SchoolOption | { kind: 'activity'; activity: string; student?: string }): string {
     if (option.kind === 'star') return `★ ${SCHOOL.stars[option.star].name}`;
     const activity = SCHOOL.activities[option.activity];
-    return option.student ? `${activity.name} with ${studentName(SCHOOL, option.student)}` : activity.name;
+    return option.student ? `${activity.name} with ${studentName(option.student)}` : activity.name;
   }
 
   describe = (change: Parameters<typeof describeChange>[2]): string => describeChange(SCHOOL, INTEL, change);
@@ -146,7 +160,6 @@ export class School extends Phaser.Scene {
     this.state.setPlace(location);
     this.store.setChoosingPlace(false);
     this.store.setNotice(null);
-    this.showPlace();
   }
 
   hover(): void {
@@ -186,8 +199,7 @@ export class School extends Phaser.Scene {
     this.store.setResult(null);
     this.store.setChoosingPlace(false);
     this.store.setNotice(null);
-    this.with = null;
-    this.inEvent = false;
+    this.store.setScene(null, false);
 
     if (friday?.stage === 'briefing') {
       this.runRoyale();
@@ -195,12 +207,10 @@ export class School extends Phaser.Scene {
     }
     if (friday?.stage === 'results') {
       this.store.setFriday(null);
-      this.showPlace();
       this.arrive('all');
       return;
     }
     if (result && !result.usedSlot) {
-      this.showPlace();
       this.arrive('none');
       return;
     }
@@ -226,13 +236,11 @@ export class School extends Phaser.Scene {
     this.store.setMenu(tab);
     // the students tab always opens with nobody picked, on an empty stage
     if (tab === 'students') this.store.selectStudent(null);
-    this.showPlace();
   }
 
   selectStudent(student: string): void {
     this.sound.play('choice-hover');
     this.store.selectStudent(student);
-    this.showPlace();
   }
 
   /** Saves (on shutdown) and fades out to the main menu. */
@@ -260,36 +268,13 @@ export class School extends Phaser.Scene {
 
   // #region The stage
 
-  /**
-   * Sets the stage for where the player is: with the menu open, an empty
-   * stage (under the constellation's sky, or with the student whose profile
-   * shows); otherwise where the player is (its background, foreground and
-   * lighting), with the student the player is doing something with.
-   */
-  private showPlace(): void {
+  /** Puts `stage` on the Stage and lights it. Run by the reaction in `create`, whenever it changes. */
+  private showStage(stage: SchoolStage): void {
     const { store } = this.player;
-    if (this.inEvent) {
-      store.setBackground(null);
-      store.setPortrait(null);
-      store.setForeground(null);
-      this.showLighting(null);
-      return;
-    }
-    if (this.store.menu) {
-      const student = this.store.menu === 'students' ? this.store.selectedStudent : null;
-      store.setBackground(null);
-      store.setPortrait(student ? { character: student } : null);
-      store.setForeground(null);
-      this.showLighting(null);
-      return;
-    }
-    const location = this.place;
-    const place = SCHOOL.locations[location];
-    store.setBackground(place?.background ?? null);
-    store.setForeground(place?.foreground ?? null);
-    // nobody on stage until the player picks something to do with a student
-    store.setPortrait(this.with ? { character: this.with } : null);
-    this.showLighting(location);
+    store.setBackground(stage.background);
+    store.setForeground(stage.foreground);
+    store.setPortrait(stage.portrait ? { character: stage.portrait } : null);
+    this.showLighting(stage.lighting);
   }
 
   /**
@@ -317,20 +302,18 @@ export class School extends Phaser.Scene {
    * Without a story, applies it straight away.
    */
   private async play(played: PlayedScene): Promise<void> {
-    // a picked activity or star with a student puts them on the stage; events and auto stars bring their own
-    this.with = this.playedStudent(played) ?? null;
-    // events happen anywhere, so they play on a blank stage for now
-    this.inEvent = played.kind === 'event';
+    // a picked activity or star with a student puts them on the stage; events play on a blank one
+    this.store.setScene(this.playedStudent(played) ?? null, played.kind === 'event');
     const storyKey = sceneStory(SCHOOL, played);
     if (storyKey) {
       if (this.store.menu) this.store.setMenu(null);
       this.store.setNotice(null);
-      this.showPlace();
+      this.store.setStageHeld(true);
       await this.player.play(storyKey);
-      // reset() stops every FX and fades to flat, the place's lights included
+      // reset() stops every FX and fades to flat, the place's lights included; releasing the stage puts them back
       this.player.reset();
       this.lit = null;
-      this.showPlace();
+      this.store.setStageHeld(false);
     }
     this.finish(played);
   }
@@ -346,8 +329,6 @@ export class School extends Phaser.Scene {
       giftGiven: false,
       usedSlot: usesSlot(SCHOOL, played),
     });
-    // an activity without a story: its student steps onto the stage for the result
-    this.showPlace();
   }
 
   /**
@@ -375,7 +356,6 @@ export class School extends Phaser.Scene {
     this.state.setTime(time);
     this.state.setPlace(SCHOOL.home);
     this.session.save();
-    this.showPlace();
   }
 
   /** Friday: the stub royale's results go into the game, and the next week starts. */

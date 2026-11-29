@@ -112,5 +112,5 @@ const renderNodes = (nodes: MarkupNode[], budget: Budget, keyPrefix: string): Re
  * rest are hidden but keep their space, so words don't move while typing.
  */
 export const RichText = ({ nodes, revealed = Infinity }: { nodes: MarkupNode[]; revealed?: number }): JSX.Element => (
-  <span className={textStyles.richText}>{renderNodes(nodes, { left: revealed }, '')}</span>
+  <span>{renderNodes(nodes, { left: revealed }, '')}</span>
 );

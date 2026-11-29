@@ -29,11 +29,10 @@ const DATA: SchoolData = {
   },
   students: {
     rena: {
-      name: 'Rena',
       schedule: { sat: { morning: 'cafeteria', afternoon: [{ location: 'library', weight: 1 }, { location: null, weight: 1 }] } },
       gifts: { loved: ['pie'], hated: ['onion'] },
     },
-    thief: { name: 'The Thief', schedule: { sat: { morning: 'cafeteria' } }, gifts: { loved: [], hated: [] } },
+    thief: { schedule: { sat: { morning: 'cafeteria' } }, gifts: { loved: [], hated: [] } },
   },
   stars: {
     'rena-1': { student: 'rena', name: 'First words', hint: '', scene: 'rena-1' },

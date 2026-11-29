@@ -7,7 +7,6 @@ import type { StudentDef } from '../../model/school';
  */
 export const STUDENTS: Record<string, StudentDef> = {
   thief: {
-    name: 'The Thief',
     schedule: {
       sat: { morning: 'training', afternoon: 'town' },
       sun: { morning: 'training', afternoon: [{ location: 'cafeteria', weight: 1 }, { location: 'dorm', weight: 1 }] },
@@ -19,7 +18,6 @@ export const STUDENTS: Record<string, StudentDef> = {
     gifts: { loved: ['whetstone'], hated: ['pressed-flower'] },
   },
   rena: {
-    name: 'Rena',
     schedule: {
       sat: { morning: 'cafeteria', afternoon: 'town' },
       sun: { afternoon: 'dorm' },
@@ -31,7 +29,6 @@ export const STUDENTS: Record<string, StudentDef> = {
     gifts: { loved: ['sweet-bun', 'pressed-flower'], hated: ['cheap-cologne'] },
   },
   witch: {
-    name: 'The Witch',
     schedule: {
       sat: { morning: 'library', afternoon: 'library' },
       sun: { morning: 'dorm' },
@@ -43,7 +40,6 @@ export const STUDENTS: Record<string, StudentDef> = {
     gifts: { loved: ['old-grimoire'], hated: ['sweet-bun'] },
   },
   knight: {
-    name: 'The Knight',
     schedule: {
       sat: { morning: 'training', afternoon: 'library' },
       sun: { morning: 'dorm', afternoon: 'training' },
@@ -55,7 +51,6 @@ export const STUDENTS: Record<string, StudentDef> = {
     gifts: { loved: ['whetstone'], hated: ['cheap-cologne'] },
   },
   mage: {
-    name: 'The Mage',
     schedule: {
       sat: { morning: [{ location: 'dorm', weight: 1 }, { location: null, weight: 1 }], afternoon: 'town' },
       sun: { morning: 'cafeteria', afternoon: 'library' },

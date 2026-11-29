@@ -9,7 +9,7 @@ const DATA: SchoolData = {
   locations: {},
   home: 'room',
   activities: {},
-  students: { rena: { name: 'Rena', schedule: {}, gifts: { loved: [], hated: [] } } },
+  students: { rena: { schedule: {}, gifts: { loved: [], hated: [] } } },
   stars: {
     a: { student: 'rena', name: 'A', hint: '', scene: 'a' },
     b: { student: 'rena', name: 'B', hint: '', scene: 'b', when: when.all(when.star('a'), when.rank('wit', 2)) },

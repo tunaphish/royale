@@ -7,11 +7,7 @@ import { Choice, ChoiceList } from '../ui/Choices';
 import type { StoryPlayer } from './StoryPlayer';
 import type { Message, Typing } from './storyStore';
 import { PLAYER_SPEAKER } from '../../model/storyTags';
-import { SCHOOL } from '../../data/school';
-
-/** A character's name for their name plate: their school name (`The Thief`), else their key, capitalized. */
-const speakerName = (key: string): string =>
-  SCHOOL.students[key]?.name ?? key.charAt(0).toUpperCase() + key.slice(1);
+import { characterName } from '../../data/characters';
 
 /**
  * The stage's box. Phaser draws the background, character and foreground
@@ -89,7 +85,7 @@ const MessageLine = observer(({ message, typing, answered }: { message: Message;
   const classes = [styles.actorDialogue, kind, typing ? styles.typing : '', answered ? styles.answered : ''].join(' ');
   return (
     <div className={answered ? styles.answeredLine : undefined}>
-      {speaker && speaker !== PLAYER_SPEAKER && <div className={styles.namePlate}>{speakerName(speaker)}</div>}
+      {speaker && speaker !== PLAYER_SPEAKER && <div className={styles.namePlate}>{characterName(speaker)}</div>}
       <div className={classes}>
         <span className={styles.lineText}>
           <RichText nodes={message.nodes} revealed={typing ? typing.revealed : undefined} />

@@ -39,6 +39,12 @@ export class SchoolStore {
   selectedStudent: string | null = null;
   /** Fading out to the main menu. */
   leaving = false;
+  /** The student the player is doing something with (a picked activity or star): on the stage until they continue. */
+  withStudent: string | null = null;
+  /** A day event is playing, or its result shows: the stage is blank. */
+  inEvent = false;
+  /** A story owns the stage (its tags set it); School leaves it alone until the story is over and reset. */
+  stageHeld = false;
 
   constructor() {
     makeAutoObservable(this);
@@ -70,6 +76,16 @@ export class SchoolStore {
     this.menu = tab;
     if (tab) this.lastTab = tab;
     this.selectedStar = null;
+  }
+
+  /** What's on the stage during and after a scene: who the player is with, and whether it's a day event. */
+  setScene(withStudent: string | null, inEvent: boolean): void {
+    this.withStudent = withStudent;
+    this.inEvent = inEvent;
+  }
+
+  setStageHeld(held: boolean): void {
+    this.stageHeld = held;
   }
 
   setLeaving(leaving: boolean): void {

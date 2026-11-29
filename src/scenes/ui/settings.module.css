@@ -1,0 +1,44 @@
+.settings {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 10px 0;
+  font-size: 18px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.slider {
+  flex: 1;
+  accent-color: yellow;
+}
+
+.note {
+  font-size: 16px;
+  color: var(--dust-gray);
+}
+
+.segments {
+  display: flex;
+  gap: 4px;
+}
+
+.segment {
+  padding: 4px 10px;
+  font-family: inherit;
+  font-size: 16px;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--dust-gray);
+  cursor: pointer;
+}
+
+.picked {
+  border-color: yellow;
+  background: #443;
+}

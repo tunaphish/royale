@@ -45,3 +45,18 @@
   opacity: 0.35;
   cursor: default;
 }
+
+/* the settings, in place of the items, on a panel so they read over the art */
+.settings {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(100%, 420px);
+  padding-bottom: 10px;
+  background: rgba(0, 0, 0, 0.75);
+  border: 1px solid var(--dust-gray);
+}
+
+.settings .item {
+  margin: 0 10px;
+}

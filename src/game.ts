@@ -4,6 +4,7 @@ import ReactOverlay from './plugins/ReactOverlay';
 import GameSession from './plugins/GameSession';
 import { FxSystem } from './fx/FxSystem';
 import { configure } from "mobx";
+import { installDevHook } from './devHook';
 import './assets/fonts/fonts.css';
 
 configure({
@@ -38,6 +39,7 @@ const gameConfig: Phaser.Types.Core.GameConfig = {
 };
 
 const game = new Phaser.Game(gameConfig);
+installDevHook(game);
 
 export default game;
 

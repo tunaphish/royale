@@ -73,8 +73,8 @@ export type ItemDef = {
 /** Where a student is in one slot: a location, `null` for off campus, or a weighted choice. */
 export type ScheduleEntry = string | null | { location: string | null; weight: number }[];
 
+/** A student's place in the school sim. Their name and voice are in `data/characters.ts`, under the same key. */
 export type StudentDef = {
-  name: string;
   /** Slots left out are off campus. */
   schedule: Partial<Record<Day, Partial<Record<Slot, ScheduleEntry>>>>;
   gifts: { loved: string[]; hated: string[] };

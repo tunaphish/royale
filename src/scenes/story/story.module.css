@@ -100,11 +100,6 @@
   padding-top: 6px;
 }
 
-/* index.html sizes every element at 12px; the line's text keeps the box's size */
-.lineText {
-  font-size: inherit;
-}
-
 .playerLine .lineText::before {
   content: "\201C";
 }

@@ -7,6 +7,8 @@ import styles from './mainmenu.module.css';
 import ReactOverlay from '../../plugins/ReactOverlay';
 import GameSession from '../../plugins/GameSession';
 import { imageUrl } from '../../assets/manifest';
+import { SettingsPanel } from '../ui/SettingsPanel';
+import type { Settings } from '../../state/saves';
 
 const sceneConfig: Phaser.Types.Scenes.SettingsConfig = {
   active: false,
@@ -23,8 +25,8 @@ type Destination = 'continue' | 'new-game' | 'stories' | 'fx-lab';
 
 /**
  * The game's front door, where Boot goes once loading finishes: continue the
- * save, start a new game (both into the school week), the story list, or the
- * FX lab.
+ * save, start a new game (both into the school week), the story list, the
+ * FX lab, or the settings (shown in place of the menu).
  */
 export class MainMenu extends Phaser.Scene {
   reactOverlay: ReactOverlay;
@@ -33,6 +35,8 @@ export class MainMenu extends Phaser.Scene {
   readonly leaving = observable.box<Destination | null>(null);
   /** "New game" over a save needs a second tap. */
   readonly confirmingNewGame = observable.box(false);
+  /** The settings show in place of the menu's items. */
+  readonly showingSettings = observable.box(false);
 
   constructor() {
     super(sceneConfig);
@@ -41,6 +45,17 @@ export class MainMenu extends Phaser.Scene {
   init(): void {
     this.leaving.set(null);
     this.confirmingNewGame.set(false);
+    this.showingSettings.set(false);
+  }
+
+  showSettings(show: boolean): void {
+    this.sound.play(show ? 'choice-select' : 'menu-exit');
+    this.showingSettings.set(show);
+  }
+
+  updateSettings(changes: Partial<Settings>): void {
+    this.session.updateSettings(changes);
+    this.sound.play('choice-hover');
   }
 
   create(): void {
@@ -120,12 +135,20 @@ const MainMenuView = observer(({ menu }: { menu: MainMenu }) => {
       }}
     >
       <h1 className={styles.title}>royale</h1>
-      <nav className={styles.items}>
-        {item('continue', 'Continue', !hasSave)}
-        {item('new-game', menu.confirmingNewGame.get() ? 'Replace your save? Tap again' : 'New game')}
-        {item('stories', 'Stories')}
-        {item('fx-lab', 'FX lab')}
-      </nav>
+      {menu.showingSettings.get() ? (
+        <div className={styles.settings}>
+          <SettingsPanel settings={menu.session.settings} onChange={(changes) => menu.updateSettings(changes)} />
+          <button className={styles.item} onClick={() => menu.showSettings(false)} onMouseEnter={() => menu.hover()}>Back</button>
+        </div>
+      ) : (
+        <nav className={styles.items}>
+          {item('continue', 'Continue', !hasSave)}
+          {item('new-game', menu.confirmingNewGame.get() ? 'Replace your save? Tap again' : 'New game')}
+          {item('stories', 'Stories')}
+          {item('fx-lab', 'FX lab')}
+          <button className={styles.item} onClick={() => menu.showSettings(true)} onMouseEnter={() => menu.hover()}>Settings</button>
+        </nav>
+      )}
     </motion.div>
   );
 });

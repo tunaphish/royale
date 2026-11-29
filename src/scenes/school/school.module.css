@@ -1,9 +1,3 @@
-/* index.html sets every element to 12px; let text inherit its container's size instead.
-   :where keeps this weaker than any class, so the story's own sizes still apply. */
-:where(.box) * {
-  font-size: inherit;
-}
-
 .box {
   min-height: 0;
   font-size: 20px;
@@ -324,8 +318,7 @@
   padding: 8px 10px 0;
 }
 
-.chip,
-.segment {
+.chip {
   padding: 4px 10px;
   font-size: 16px;
   background: transparent;
@@ -375,31 +368,4 @@
   height: 14px;
   margin-left: -3px;
   background: currentColor;
-}
-
-/* Settings */
-
-.settings {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 10px 10px 0;
-  font-size: 18px;
-}
-
-.settingRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.slider {
-  flex: 1;
-  accent-color: yellow;
-}
-
-.segments {
-  display: flex;
-  gap: 4px;
 }

@@ -1,3 +1,4 @@
+import { characterName } from '../data/characters';
 import { calendarAt, DAY_NAMES } from './calendar';
 import type { DispositionBand } from './disposition';
 import type { Change, SchoolData } from './school';
@@ -21,13 +22,14 @@ export const slotName = (time: number): string => {
   return `${DAY_NAMES[day]} ${slot}`;
 };
 
-export const studentName = (data: SchoolData, student: string): string => data.students[student]?.name ?? student;
+/** A student's name, from `data/characters.ts`. */
+export const studentName = (student: string): string => characterName(student);
 
 /** An intel ID as words: `deck:rena` is "Rena's deck". */
 export const intelName = (data: SchoolData, names: Record<string, string>, intel: string): string => {
   const [base, student] = intel.split(':');
   const name = names[base] ?? base;
-  return student ? name.replace('{student}', studentName(data, student)) : name;
+  return student ? name.replace('{student}', studentName(student)) : name;
 };
 
 /** One line per change: "Wit +2, rank 2!", "Rena +1, now Warm". */
@@ -38,13 +40,13 @@ export const describeChange = (data: SchoolData, intelNames: Record<string, stri
       return change.rankAfter > change.rankBefore ? `${line}, rank ${change.rankAfter}!` : line;
     }
     case 'disposition': {
-      const line = `${studentName(data, change.student)} ${signed(change.amount)}`;
+      const line = `${studentName(change.student)} ${signed(change.amount)}`;
       return change.bandAfter !== change.bandBefore ? `${line}, now ${BAND_NAMES[change.bandAfter]}` : line;
     }
     case 'mood':
       return change.slots > 0
-        ? `${studentName(data, change.student)} is ${change.mood}`
-        : `${studentName(data, change.student)} is no longer ${change.mood}`;
+        ? `${studentName(change.student)} is ${change.mood}`
+        : `${studentName(change.student)} is no longer ${change.mood}`;
     case 'gold':
       return `Gold ${signed(change.amount)}`;
     case 'item': {
@@ -58,6 +60,6 @@ export const describeChange = (data: SchoolData, intelNames: Record<string, stri
     case 'star':
       return `★ ${data.stars[change.star]?.name ?? change.star}`;
     case 'history':
-      return `${studentName(data, change.student)} won't forget: ${change.event}`;
+      return `${studentName(change.student)} won't forget: ${change.event}`;
   }
 };

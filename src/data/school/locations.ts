@@ -24,7 +24,7 @@ export const LOCATIONS: Record<string, LocationDef> = {
   // deep stacks, read by candle
   library: { name: 'Library', background: 'library', lighting: { mood: 'dim', fx: ['candlelight'] } },
   // warm, from the kitchen fires
-  cafeteria: { name: 'Cafeteria', background: 'cafeteria', lighting: { mood: 'dim', fx: ['warm-light'] } },
+  cafeteria: { name: 'Cafeteria', background: 'cafeteria', lighting: { mood: 'dim', fx: ['warm-light'] }, foreground: 'layers/foliage' },
   // a weekend afternoon, the sun low behind whoever you meet
   town: { name: 'Town', background: 'pikrepo', open: when.weekend(), lighting: { mood: 'dim', fx: ['god-rays-behind'] } },
   // a quiet room, soft light from the window

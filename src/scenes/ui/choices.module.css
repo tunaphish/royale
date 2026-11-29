@@ -4,11 +4,6 @@
   padding: 4px 0;
 }
 
-/* index.html sizes every element at 12px; inside a choice, text keeps the choice's size */
-.choice :where(*) {
-  font-size: inherit;
-}
-
 .choice {
   display: flex;
   align-items: center;

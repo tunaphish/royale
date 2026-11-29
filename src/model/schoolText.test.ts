@@ -7,7 +7,7 @@ const DATA: SchoolData = {
   locations: {},
   home: 'room',
   activities: {},
-  students: { rena: { name: 'Rena', schedule: {}, gifts: { loved: [], hated: [] } } },
+  students: { rena: { schedule: {}, gifts: { loved: [], hated: [] } } },
   stars: { 'rena-1': { student: 'rena', name: 'First words', hint: '', scene: 'rena-1' } },
   events: {},
 };

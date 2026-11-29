@@ -23,10 +23,11 @@ Dev-only URL params (ignored in production builds):
 - `?scene=` runs load and save the `dev-test` slot (`DEV_TEST_SLOT` in `GameSession`), never the real save. `?scene=…&newgame` resets that slot.
 - `?scene=FxLab` — the FX lab, for tuning FX and lighting: `?scene=FxLab&fx=campfire&mood=night`.
 - `?scene=School` — the school week. Add `&newgame` to start the week over.
+- `window.royale` (dev builds, `src/devHook.ts`): the game from the console or scripts. `royale.scene('School')`, `royale.session()`, `await royale.skipStory()` plays the current story through, taking first choices.
 
 ## Layout
 
-- `src/scenes/<name>/` — one folder per scene: the scene class, its MobX store, its views, a CSS module
+- `src/scenes/<name>/` — one folder per scene: the scene class, its MobX store, its views, a CSS module. School's views are split: `SchoolView` (layout), `placeViews`, `menuViews`, `viewParts`.
 - `src/scenes/story/` — the story screen shared by scenes: `StoryPlayer` (plays ink on a `Stage` and message box: typing, voices, tags, FX, sounds), `StoryStore`, the stage and message box views, ink bindings and tag assets. Dialogue and School both use it.
 - `src/plugins/` — global Phaser plugins: `ReactOverlay` (`this.reactOverlay`), `GameSession` (`this.session`)
 - `src/fx/` — the FX and lighting package, types and pure helpers included: the `FxSystem` scene plugin (`this.fx`), lit materials and their shaders, the light map
@@ -47,6 +48,8 @@ Dev-only URL params (ignored in production builds):
   - **View:** `observer` components that take the scene as a prop.
 - Put logic that doesn't need Phaser in plain modules under `src/model/` so it can be tested on its own. FX is the exception: its pure modules stay in `src/fx/` with the rest of the package.
 - To use a plugin in a scene, declare the field (`session: GameSession;`). Phaser fills it in before `init`.
+- Settings (`royale:settings`) live in `GameSession` (`session.settings`, changed with `updateSettings`). `SettingsPanel` (`scenes/ui/`) shows them; the main menu and School's settings tab both use it.
+- Text is 12px unless a class says otherwise: `index.html` sets it on `body`, and everything inherits (buttons and inputs too).
 - One-off sounds use `this.sound.play(key)`. Only music uses `this.sound.add`, and it must be destroyed on the scene's `shutdown` event, because Phaser's sound manager is global.
 - **Assets are found automatically:** drop a file in the right `src/assets/` folder; there's no list to update. Boot loads everything up front.
   - Audio keys are the file name (`attack`, `knight`). Image keys are the path under `images/` without extension (`backgrounds/supermarket`, `characters/thief`).
@@ -79,7 +82,7 @@ Dev-only URL params (ignored in production builds):
   - When choices show, the line before them stays above them, dimmed (`StoryBox`).
 - **Every choice looks the same:** dialogue choices, School's places and actions, continue and back all use `ChoiceList` and `Choice` in `scenes/ui/Choices.tsx` (a "›" marker, a grey `note`, things on the right in `aside`, `highlight` for stars, `disabled` for closed places). New choice lists should use them too.
   - Lines type out one letter at a time (`LETTER_MS` in `story/StoryPlayer.ts`). A tap finishes the line; the next tap continues.
-  - **Voices:** typing plays blips. A character's lines use their voice; the player's lines and narration use `player`. `#voice <key>` picks another for that line, `#voice none` makes it silent. Voices live in `data/voices.ts`; characters without one use `DEFAULT_VOICE`.
+  - **Voices:** typing plays blips. A character's lines use their voice; the player's lines and narration use `player`. `#voice <key>` picks another for that line, `#voice none` makes it silent. Characters (name and voice, by the key stories and art use) live in `data/characters.ts`; the player's voice and `VOICES` (every voice by key) in `data/voices.ts`; characters without a voice use `DEFAULT_VOICE`. School students are characters: `data/school/students.ts` holds only schedules and gifts.
   - `#voice` changes the line it's on (or the next line, from a tag-only line): `parseTag` returns it as a modifier, which `collectCommands` folds into the `line` command. `#display` is gone; `parseTag` points writers at speakers instead.
 - **Text markup:** lines and choices can use HTML-like tags: `<frenzy>Huh?</frenzy>`, `<span class="red big">me</span>`, `<b>`, `<i>`.
   - Parsed by `model/markup.ts`, rendered by `scenes/ui/RichText.tsx`. Unknown tags or classes warn; the text still shows.
@@ -126,6 +129,7 @@ Dev-only URL params (ignored in production builds):
 - **One screen:** School is a story screen like Dialogue: the stage on top shows where the player is (`LocationDef.background`, `foreground` and `lighting`) with no student on it until the player picks something to do with one; the message box shows what can be done there, the list of places ("Go somewhere else…"), results and Friday. No modals.
 - **Where the player is** (`calendar.place`, saved): every slot, morning and afternoon, starts at `SchoolData.home` (`room`, "Your room"). Going somewhere doesn't use the slot; a reload keeps the place unless it has closed (`checkedPlace` in `model/school.ts`).
 - **The menu:** a button in the stage's top-right corner (showing the day and slot) opens tabs in the message box (`MenuTab` in `schoolStore.ts`): status (the week, gold, ELO, social stats, the bag, intel), the constellation (drawn over an empty stage), students (a profile of the picked one, their portrait on an empty stage) and settings. Hidden during a story.
+- **The stage is derived:** `stageFor` (`model/schoolStage.ts`) works out background, foreground, portrait and lighting from where the player is, the menu, `withStudent` and `inEvent` (in the store). One reaction in `School.create` applies it whenever it changes, so nothing calls a "show the place" method. While a story plays, `stageHeld` keeps the reaction off the stage; releasing it after `player.reset()` puts the place back.
 - **Scenes play in place:** School plays star and activity stories through its own `StoryPlayer`, over the current place (day events play on a blank stage for now); when one ends it calls `player.reset()`, puts the place back, and `finishScene` lights the star or marks the event, then applies its effects.
 - **Places are lit and framed:** a location's `lighting` (a mood and light FX) and `foreground` (an image key, as `#foreground` takes it), both on `LocationDef` in `model/school.ts`, are shown while the player is there, and scenes there start with them. `reset()` stops every FX and clears the foreground, so School puts the place back after each scene. The menu's tabs show an empty, `flat` stage. Picked stars and activities use up the slot; events and `auto` stars don't.
 - Events are checked when a day starts, `auto` stars whenever the player arrives at a slot. Event rolls come from the save's `calendar.seed`, so they're repeatable. `always` events (the opening) skip the roll and happen as soon as their conditions hold; after a reload only those are checked.
@@ -153,5 +157,4 @@ scenes assign their fields in `init`/`create`, not in the constructor.
 - Battle's rules live in the scene class, and enemy AI (`getNextStateIndex`) takes the scene as an argument.
 - `Battle` and `GameOver` still create sounds with `this.sound.add` on every visit.
 - Battle doesn't use `Stage` or lighting yet; it's meant to adopt the story screen (stage on top, message box below) later.
-- Settings (`royale:settings`) live in `GameSession` (`session.settings`, changed with `updateSettings`). The only screen for them is School's settings tab.
 - Friday's royale is a stub (`model/royaleStub.ts`): it makes up a placement, ELO, gold and history so the school loop can be played. The main menu's Continue and New game start the School scene.

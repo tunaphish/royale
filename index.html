@@ -12,15 +12,24 @@
 
       * {
         margin: 0;
-        font-size: 12px;
       }
 
+      /* the base text size; everything inherits it unless a class sets its own */
       html,
       body {
         height: 100%;
+        font-size: 12px;
 
         color: white;
         font-family: 'rainyhearts';
+      }
+
+      /* form controls use the browser's own font unless told to inherit */
+      button,
+      input,
+      select,
+      textarea {
+        font: inherit;
       }
 
       img {
