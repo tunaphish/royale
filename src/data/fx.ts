@@ -156,6 +156,78 @@ export const FX: Record<string, FxDef> = {
     ],
   },
 
+  /** A blade connecting: a quick spray of white-hot sparks and a brief glow. Play it `at` the spot that's hit. */
+  'strike-spark': {
+    duration: 250,
+    layers: [
+      {
+        kind: 'particles',
+        sprite: 'builtin:square',
+        depth: 'top',
+        burst: 14,
+        lifespan: [180, 320],
+        velocity: { x: [-320, 320], y: [-320, 320] },
+        size: [0.6, 1.1],
+        endSize: 0,
+        colors: ['#ffffff', '#ffe9b0'],
+        fade: 'out',
+        glow: 0.8,
+        light: { mode: 'map', radius: 90, strength: 1.2 },
+      },
+    ],
+  },
+
+  /**
+   * A critical hit: a big burst of gold sparks and crosses, a flash of light,
+   * and a hard shake. Play it `at` the spot that's hit.
+   */
+  'crit-burst': {
+    duration: 450,
+    layers: [
+      {
+        kind: 'particles',
+        sprite: 'builtin:square',
+        depth: 'top',
+        burst: 32,
+        lifespan: [250, 500],
+        velocity: { x: [-520, 520], y: [-520, 520] },
+        size: [0.8, 1.6],
+        endSize: 0,
+        colors: ['#ffffff', '#ffd25e', '#ff9b3d'],
+        fade: 'out',
+        glow: 1,
+      },
+      {
+        kind: 'particles',
+        sprite: 'builtin:cross',
+        depth: 'top',
+        burst: 6,
+        lifespan: [300, 450],
+        velocity: { x: [-160, 160], y: [-160, 160] },
+        size: [1.4, 2.2],
+        spin: [-360, 360],
+        endSize: 0,
+        colors: ['#fff6d6'],
+        fade: 'out',
+        glow: 1,
+      },
+      {
+        kind: 'particles',
+        sprite: 'builtin:orb',
+        depth: 'top',
+        burst: 1,
+        lifespan: 300,
+        size: 2.5,
+        endSize: 0.5,
+        colors: ['#ffe39a'],
+        fade: 'out',
+        light: { mode: 'point', radius: 260, strength: 2.5, height: 0.2, priority: 3 },
+      },
+      { kind: 'shake', time: 220, intensity: 0.014 },
+      { kind: 'flash', time: 120, color: '#fff2c8' },
+    ],
+  },
+
   /**
    * A campfire with its own glow, flames, embers drifting up past the character,
    * and smoke behind them. Play it `at bottom`.

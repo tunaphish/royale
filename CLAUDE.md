@@ -152,5 +152,5 @@ scenes assign their fields in `init`/`create`, not in the constructor.
 
 ## Known gaps
 - `ReactOverlay` shows one scene's UI at a time, so UI can't stack (e.g. dialogue over another scene's UI).
-- There is no battle system: the old card battle (and its game-over screen) was removed, and a new one is being designed.
+- Battle is a prototype of the ring battle (`scenes/battle/`, tuned in `data/battle.ts`), only reachable at `?scene=Battle`. It doesn't touch game state or saves yet.
 - Friday's royale is a stub (`model/royaleStub.ts`): it makes up a placement, ELO, gold and history so the school loop can be played. The main menu's Continue and New game start the School scene.

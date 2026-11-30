@@ -1,0 +1,164 @@
+/**
+ * Battle tuning, as plain data. Angles are degrees clockwise from the top of
+ * the ring; speeds are degrees per second; times are ms.
+ */
+
+export const PLAYER_HEALTH = 100;
+
+export const STAMINA = {
+  max: 100,
+  /** Refilled per second, continuously. */
+  perSecond: 8,
+  /** Refilling waits this long after stamina is spent. */
+  pauseMs: 500,
+};
+
+/** Sound key played when a strike, evade or parry misses. */
+export const MISS_SOUND = 'menu-exit';
+
+/** What a landed strike looks like: an FX from `data/fx.ts` played where it hit, and a freeze-frame. */
+export const STRIKE_JUICE = {
+  hit: { fx: 'strike-spark', hitStopMs: 45 },
+  crit: { fx: 'crit-burst', hitStopMs: 120 },
+};
+
+/** How fast the indicator spins with no action readied. */
+export const IDLE_SPEED = 80;
+
+/** How long a guard break (blocking until stamina runs out) leaves the player unable to act. */
+export const GUARD_BREAK_MS = 1000;
+
+export type ActionId = 'strike' | 'evade' | 'parry' | 'block';
+
+interface ActionBase {
+  name: string;
+  /** Indicator speed while this action is readied. */
+  speed: number;
+}
+
+/** Tapped. Costs `cost` when fired, hit or miss. */
+export interface StrikeAction extends ActionBase {
+  kind: 'strike';
+  cost: number;
+  damage: number;
+  critDamage: number;
+}
+
+/** Tapped inside an incoming attack's arc to take no damage from it. */
+export interface EvadeAction extends ActionBase {
+  kind: 'evade';
+  cost: number;
+}
+
+/** Like evade, and reflects part of the attack's damage back. */
+export interface ParryAction extends ActionBase {
+  kind: 'parry';
+  cost: number;
+  /** Fraction of the parried hit's damage dealt to the enemy. */
+  reflect: number;
+}
+
+/** Held. Drains stamina while held and cuts the damage of everything that lands. */
+export interface BlockAction extends ActionBase {
+  kind: 'block';
+  costPerSecond: number;
+  /** Fraction of damage taken away. */
+  reduction: number;
+  /** Fraction taken away when the indicator is inside the hit's arc as it lands. */
+  perfectReduction: number;
+}
+
+export type ActionDef = StrikeAction | EvadeAction | ParryAction | BlockAction;
+
+/** The four action slots, in order. */
+export const ACTIONS: Record<ActionId, ActionDef> = {
+  strike: { kind: 'strike', name: 'Strike', speed: 120, cost: 20, damage: 8, critDamage: 20 },
+  evade: { kind: 'evade', name: 'Evade', speed: 200, cost: 25 },
+  parry: { kind: 'parry', name: 'Parry', speed: 280, cost: 30, reflect: 0.5 },
+  block: { kind: 'block', name: 'Block', speed: 120, costPerSecond: 35, reduction: 0.5, perfectReduction: 0.9 },
+};
+
+export const ACTION_ORDER: ActionId[] = ['strike', 'evade', 'parry', 'block'];
+
+/** A body zone on the ring: hit anywhere in `width`, crit inside `critWidth`, both centered on `angle`. */
+export interface ZoneDef {
+  name: string;
+  angle: number;
+  width: number;
+  critWidth: number;
+}
+
+export const ZONES: ZoneDef[] = [
+  { name: 'head', angle: 0, width: 20, critWidth: 8 },
+  { name: 'right arm', angle: 65, width: 20, critWidth: 8 },
+  { name: 'right leg', angle: 145, width: 20, critWidth: 8 },
+  { name: 'left leg', angle: 215, width: 20, critWidth: 8 },
+  { name: 'left arm', angle: 295, width: 20, critWidth: 8 },
+];
+
+/** One blow of an enemy action: an arc on the ring, with a countdown box beside it, that lands `windupMs` after it appears. */
+export interface HitDef {
+  /** Shown in its countdown box; the action's name if left out. */
+  name?: string;
+  /** Degrees from where the attack is aimed (a random zone). */
+  offset: number;
+  width: number;
+  windupMs: number;
+  damage: number;
+}
+
+/** A named enemy action, announced at the top of the stage. Its hits can be on the ring at once. */
+export interface EnemyAttackDef {
+  name: string;
+  hits: HitDef[];
+}
+
+export interface EnemyDef {
+  name: string;
+  /** Character art key, as `#enter` takes it. */
+  character: string;
+  /** Background key, as `#bg` takes it. */
+  background: string;
+  health: number;
+  attacks: EnemyAttackDef[];
+  /**
+   * Pacing, never shown to the player: actions come in rounds of `actions`
+   * (one at a time, `gapMs` apart), then the enemy rests for `restMs` so the
+   * player can breathe. Each range is picked from at random.
+   */
+  rounds: { actions: [number, number]; gapMs: [number, number]; restMs: [number, number] };
+  /** How long an action is announced before its hits appear on the ring. */
+  announceMs: number;
+  /** Sound key played when an action is announced. */
+  announceSound: string;
+  /** Song key, looped during the fight. */
+  music: string;
+}
+
+export const ENEMIES: Record<string, EnemyDef> = {
+  thief: {
+    name: 'Thief',
+    character: 'thief',
+    background: 'forest',
+    health: 120,
+    rounds: { actions: [2, 3], gapMs: [600, 1200], restMs: [5000, 7000] },
+    announceMs: 1000,
+    announceSound: 'action-ready',
+    music: 'knight',
+    attacks: [
+      { name: 'Crescent Cleave', hits: [{ offset: 0, width: 60, windupMs: 3400, damage: 25 }] },
+      { name: 'Needle Jab', hits: [{ offset: 0, width: 26, windupMs: 2000, damage: 10 }] },
+      {
+        name: 'Thousand Cuts',
+        hits: [
+          { offset: 0, width: 20, windupMs: 2600, damage: 6 },
+          { offset: 100, width: 20, windupMs: 3100, damage: 6 },
+          { offset: 220, width: 20, windupMs: 3600, damage: 6 },
+        ],
+      },
+    ],
+  },
+};
+
+/** Enemy hits' color, on the ring and their countdown boxes. */
+export const ATTACK_COLOR = 0xe8505b;

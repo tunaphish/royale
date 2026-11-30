@@ -13,9 +13,10 @@ import { characterName } from '../../data/characters';
  * The stage's box. Phaser draws the background, character and foreground
  * (`StoryPlayer.stage`) inside it; this view reports where the box is, forwards
  * the pointer for parallax. `children` draw over the stage (the school's
- * constellation).
+ * constellation, the battle's countdowns). Anything with a stage will do, not
+ * only a story player: Battle passes itself.
  */
-export const StageView = observer((props: { player: StoryPlayer; children?: React.ReactNode }): React.JSX.Element => {
+export const StageView = observer((props: { player: Pick<StoryPlayer, 'stage'>; children?: React.ReactNode }): React.JSX.Element => {
   const { player, children } = props;
   const stageRef = React.useRef<HTMLDivElement>(null);
 

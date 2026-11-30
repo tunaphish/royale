@@ -1,0 +1,199 @@
+/* The layout is the story screen's (story.module.css: container, stage, menu); these are battle's own parts. */
+
+.enemyBar {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  right: 8px;
+}
+
+.announce {
+  position: absolute;
+  top: 36px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 16px;
+  border: 2px solid #e8505b;
+  background: rgba(28, 28, 28, 0.8);
+  font-size: 20px;
+  white-space: nowrap;
+  animation: announce 0.25s ease-out;
+}
+
+@keyframes announce {
+  from { transform: translateX(-50%) scale(1.4); opacity: 0; }
+  to { transform: translateX(-50%) scale(1); opacity: 1; }
+}
+
+/* a hit's countdown box, centred just inside its arc on the ring */
+.marker {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 2px 8px;
+  border: 2px solid;
+  background: rgba(28, 28, 28, 0.75);
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* drains from full to empty as the hit winds up */
+.markerFill {
+  position: absolute;
+  inset: 0;
+  opacity: 0.5;
+  transform-origin: left;
+  animation-name: drain;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+@keyframes drain {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+
+.markerName {
+  position: relative;
+}
+
+.popups {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding-bottom: 20%;
+  pointer-events: none;
+}
+
+.popup {
+  font-size: 24px;
+  animation: rise 0.8s ease-out forwards;
+  text-shadow: 0 0 4px #000, 0 0 2px #000;
+}
+
+@keyframes rise {
+  from { transform: translateY(0); opacity: 1; }
+  to { transform: translateY(-40px); opacity: 0; }
+}
+
+.hit { color: var(--paper-offwhite); font-size: 28px; }
+
+/* crits slam in big, then rise and fade */
+.crit {
+  color: #ffd25e;
+  font-size: 36px;
+  animation: slam 0.9s ease-out forwards;
+}
+
+@keyframes slam {
+  0% { transform: scale(2.2) rotate(-8deg); opacity: 0; }
+  12% { transform: scale(0.9) rotate(-4deg); opacity: 1; }
+  22% { transform: scale(1.1) rotate(-4deg); }
+  60% { transform: scale(1) rotate(-4deg) translateY(-10px); opacity: 1; }
+  100% { transform: scale(1) rotate(-4deg) translateY(-40px); opacity: 0; }
+}
+
+/* a popup at a point on the stage, centred on it */
+.popupAt {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  white-space: nowrap;
+}
+.miss { color: var(--dust-gray); }
+.avoid { color: #7fd38a; }
+.hurt { color: #e8505b; }
+.block { color: #4ea8de; }
+
+/* the message box, like School's */
+.box {
+  min-height: 0;
+  font-size: 20px;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.boxContent {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  padding: 0 10px 10px;
+}
+
+.lines {
+  padding: 10px 10px 0;
+  font-size: 22px;
+}
+
+.bars {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 10px 4px;
+}
+
+/* like School's stat bars */
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 16px;
+}
+
+.barLabel {
+  width: 64px;
+}
+
+.barTrack {
+  flex: 1;
+  height: 6px;
+  background: #333;
+}
+
+.barTrack > span {
+  display: block;
+  height: 100%;
+}
+
+.barValue {
+  width: 32px;
+  text-align: right;
+  color: var(--dust-gray);
+}
+
+.health { background: #e8505b; }
+.stamina { background: #7fd38a; }
+
+.short {
+  color: #e8505b;
+}
+
+.activate {
+  min-height: 64px;
+  margin-top: 8px;
+  font-family: inherit;
+  font-size: 24px;
+  color: var(--ink-black);
+  background: var(--paper-offwhite);
+  border: none;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.activate:disabled {
+  color: var(--dust-gray);
+  background: transparent;
+  border: 2px solid var(--dust-gray);
+  cursor: default;
+}
+
+.held {
+  background: #4ea8de;
+}

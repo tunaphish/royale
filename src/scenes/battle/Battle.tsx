@@ -1,0 +1,445 @@
+import * as Phaser from 'phaser';
+import * as React from 'react';
+import ReactOverlay from '../../plugins/ReactOverlay';
+import type { FxSystem } from '../../fx/FxSystem';
+import { Stage } from '../../stage/Stage';
+import {
+  ACTIONS,
+  ATTACK_COLOR,
+  ENEMIES,
+  GUARD_BREAK_MS,
+  IDLE_SPEED,
+  MISS_SOUND,
+  PLAYER_HEALTH,
+  STAMINA,
+  STRIKE_JUICE,
+  ZONES,
+  type ActionId,
+  type EnemyAttackDef,
+  type EnemyDef,
+} from '../../data/battle';
+import { BattleStore, type PopupKind } from './battleStore';
+import { Ring, type RingHit } from './Ring';
+import { BattleView } from './BattleView';
+
+const sceneConfig: Phaser.Types.Scenes.SettingsConfig = {
+  active: false,
+  visible: false,
+  key: 'Battle',
+};
+
+export type BattleData = { enemy?: string };
+
+/** How long the screen fades in and out, like School's. */
+const FADE_MS = 500;
+/** Ring flash colors for a strike and a crit. */
+const HIT_FLASH = 0xffffff;
+const CRIT_FLASH = 0xffd25e;
+/** How far inside the ring a strike's popup appears, in stage pixels. */
+const POPUP_INSET = 30;
+/** How long a popup stays over the stage. */
+const POPUP_MS = 900;
+/** Furthest a tap is judged from the last frame, either way (a stalled frame shouldn't move the judgement far). */
+const MAX_TAP_OFFSET_MS = 100;
+/** Where a hit's countdown box sits from the ring, in stage pixels: inside it, clear of the stage's edges and the announcement. */
+const MARKER_BEYOND = -38;
+
+/** One blow of the enemy's action on the ring. */
+interface IncomingHit extends RingHit {
+  /** Also its countdown box's ID. */
+  id: number;
+  damage: number;
+  landsAt: number;
+  landed: boolean;
+}
+
+/** Shortest distance between two ring angles, in degrees (0 to 180). */
+const angleBetween = (a: number, b: number): number => Math.abs((((a - b) % 360) + 540) % 360 - 180);
+
+const cssColor = (color: number): string => `#${color.toString(16).padStart(6, '0')}`;
+
+const randomBetween = ([min, max]: [number, number]): number => min + Math.random() * (max - min);
+
+/** A whole number from `min` to `max`, both included. */
+const randomCount = ([min, max]: [number, number]): number => min + Math.floor(Math.random() * (max - min + 1));
+
+/**
+ * The ring battle prototype: 1v1 in real time. Stamina refills continuously;
+ * the player readies an action, then fires it with the activate button while
+ * the indicator spins around the enemy. Strikes land on body zones; evade and
+ * parry only count inside an incoming attack's arc; block is held.
+ */
+export class Battle extends Phaser.Scene {
+  reactOverlay: ReactOverlay;
+  fx: FxSystem;
+  /** Made once and reset each fight. */
+  readonly store = new BattleStore();
+  /** The view reports the stage's box to it. */
+  stage: Stage;
+
+  private ring: Ring;
+  private enemy: EnemyDef;
+
+  /** Battle time in ms, advanced by frame deltas so it stops while the game is paused. */
+  private clock = 0;
+  /** `performance.now()` at the last frame, to judge taps between frames. */
+  private frameWall = 0;
+  /** `performance.now()` a hit-stop ends at: until then the battle holds still. */
+  private hitStopUntil = 0;
+  private indicator = 0;
+  private stamina = 0;
+  private lastSpentAt = -Infinity;
+  private stunnedUntil = 0;
+  private playerHealth = 0;
+  private enemyHealth = 0;
+  private hits: IncomingHit[] = [];
+  private nextAttackAt = 0;
+  /** Actions left in the enemy's current round; a rest follows the last. */
+  private actionsLeftInRound = 0;
+  /** An announced action whose hits haven't appeared yet, and when they will. */
+  private announced: { attack: EnemyAttackDef; hitsAt: number } | null = null;
+  private nextId = 0;
+  /** Counts fights, to remount the view on each (see `create`). */
+  private fight = 0;
+
+  constructor() {
+    super(sceneConfig);
+  }
+
+  init(data: BattleData): void {
+    const enemy = ENEMIES[data.enemy ?? 'thief'];
+    if (!enemy) throw new Error(`[Battle] no enemy "${data.enemy}" in data/battle.ts`);
+    this.enemy = enemy;
+  }
+
+  create(): void {
+    this.stage = new Stage(this, this.fx);
+    this.stage.setBackground(this.enemy.background);
+    this.stage.setPortrait({ character: this.enemy.character });
+    this.fx.setMood('flat', { fade: 0 });
+    this.ring = new Ring(this);
+    this.cameras.main.fadeIn(FADE_MS);
+
+    this.clock = 0;
+    this.frameWall = performance.now();
+    this.indicator = 0;
+    this.stamina = STAMINA.max;
+    this.lastSpentAt = -Infinity;
+    this.stunnedUntil = 0;
+    this.playerHealth = PLAYER_HEALTH;
+    this.enemyHealth = this.enemy.health;
+    this.hits = [];
+    this.announced = null;
+    this.actionsLeftInRound = randomCount(this.enemy.rounds.actions);
+    this.nextAttackAt = randomBetween(this.enemy.rounds.gapMs);
+
+    this.store.reset();
+    this.store.setPlayerHealth(this.playerHealth, PLAYER_HEALTH);
+    this.store.setEnemy(this.enemy.name, this.enemyHealth, this.enemy.health);
+    this.store.setStamina(this.stamina, STAMINA.max);
+
+    // music is the one sound made with sound.add, so it must go when the scene does
+    const music = this.sound.add(this.enemy.music, { loop: true });
+    music.play();
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      music.stop();
+      music.destroy();
+    });
+
+    // a new key each fight: the overlay renders the same view for this same scene on a restart,
+    // and without it React keeps the old view, which never hands the new Stage its box
+    this.fight += 1;
+    this.reactOverlay.create(<BattleView key={this.fight} battle={this} />, this);
+  }
+
+  update(_time: number, delta: number): void {
+    this.frameWall = performance.now();
+    this.ring.layout(this.stage.width, this.stage.height);
+    if (this.store.result) {
+      this.ring.draw(this.indicator, [], this.clock);
+      return;
+    }
+    // hit-stop: everything holds for a beat when a strike lands
+    if (this.frameWall < this.hitStopUntil) {
+      this.ring.draw(this.indicator, this.hits, this.clock);
+      return;
+    }
+
+    const seconds = delta / 1000;
+    this.clock += delta;
+    this.indicator = (this.indicator + this.speed() * seconds) % 360;
+
+    if (this.store.stunned && this.clock >= this.stunnedUntil) this.store.setStunned(false);
+    this.updateStamina(seconds);
+    this.updateEnemy();
+    this.landHits();
+
+    this.ring.draw(this.indicator, this.hits, this.clock);
+  }
+
+  /** Readies an action, or puts it down if it's already readied. */
+  ready(action: ActionId): void {
+    if (this.store.result) return;
+    this.stopBlocking();
+    this.store.setReadied(this.store.readied === action ? null : action);
+    this.sound.play('choice-select');
+  }
+
+  hover(): void {
+    this.sound.play('choice-hover');
+  }
+
+  /** Whether the activate button can be used now. */
+  canActivate(): boolean {
+    const { readied, stunned, result } = this.store;
+    if (!readied || stunned || result) return false;
+    const action = ACTIONS[readied];
+    return action.kind === 'block' ? this.store.stamina > 0 : this.store.stamina >= action.cost;
+  }
+
+  /** The activate button was pressed. `timeStamp` is the pointer event's, to judge where the indicator was. */
+  press(timeStamp: number): void {
+    if (!this.canActivate() || !this.store.readied) return;
+    const action = ACTIONS[this.store.readied];
+    if (action.kind === 'block') {
+      this.store.setBlocking(true);
+      this.sound.play('block');
+      return;
+    }
+
+    this.spend(action.cost);
+    const angle = this.indicatorAt(timeStamp);
+
+    if (action.kind === 'strike') {
+      const zone = ZONES.find((z) => angleBetween(angle, z.angle) <= z.width / 2);
+      if (!zone) {
+        this.miss();
+        return;
+      }
+      const crit = angleBetween(angle, zone.angle) <= zone.critWidth / 2;
+      const damage = crit ? action.critDamage : action.damage;
+      this.damageEnemy(damage);
+      this.landStrike(zone.angle, crit ? zone.critWidth : zone.width, crit, crit ? `CRIT ${damage}!` : `${damage}`);
+      return;
+    }
+
+    // evade and parry: the soonest unanswered hit whose arc the indicator is in
+    let target: IncomingHit | undefined;
+    for (const hit of this.hits) {
+      if (hit.landed || hit.avoided || angleBetween(angle, hit.angle) > hit.width / 2) continue;
+      if (!target || hit.landsAt < target.landsAt) target = hit;
+    }
+    if (!target) {
+      this.miss();
+      return;
+    }
+    target.avoided = true;
+    this.store.removeMarker(target.id);
+    if (action.kind === 'parry') {
+      const reflected = Math.round(target.damage * action.reflect);
+      this.damageEnemy(reflected);
+      this.popup(`parry ${reflected}`, 'crit');
+      this.sound.play('block');
+    } else {
+      this.popup('evaded', 'avoid');
+      this.sound.play('choice-select');
+    }
+  }
+
+  /** The activate button was let go (ends a block). */
+  release(): void {
+    this.stopBlocking();
+  }
+
+  restart(): void {
+    this.sound.play('choice-select');
+    this.scene.restart();
+  }
+
+  /** Fades out, like School, then goes back to the main menu. */
+  leave(): void {
+    if (this.store.leaving) return;
+    this.sound.play('choice-select');
+    this.store.setLeaving(true);
+    this.cameras.main.fadeOut(FADE_MS);
+    this.time.delayedCall(FADE_MS, () => this.scene.start('MainMenu'));
+  }
+
+  private speed(): number {
+    return this.store.readied ? ACTIONS[this.store.readied].speed : IDLE_SPEED;
+  }
+
+  /**
+   * The juice of a strike that lands: the zone flashes, an FX bursts where it
+   * hit (`STRIKE_JUICE`), the battle freezes for a beat, and the damage pops up there.
+   */
+  private landStrike(angle: number, width: number, crit: boolean, text: string): void {
+    const juice = crit ? STRIKE_JUICE.crit : STRIKE_JUICE.hit;
+    this.ring.flash(angle, width, crit ? CRIT_FLASH : HIT_FLASH, this.clock);
+    const at = this.ring.placeAt(angle, 0);
+    this.fx.play(juice.fx, { at: { stage: [at.x, at.y] } });
+    this.hitStopUntil = performance.now() + juice.hitStopMs;
+    const above = this.ring.placeAt(angle, -POPUP_INSET);
+    this.popup(text, crit ? 'crit' : 'hit', above);
+    this.sound.play('attack');
+  }
+
+  /** Where the indicator was at a pointer event's time, working from the last frame. */
+  private indicatorAt(timeStamp: number): number {
+    // it isn't moving during a hit-stop
+    if (timeStamp < this.hitStopUntil) return this.indicator;
+    const offset = Phaser.Math.Clamp(timeStamp - this.frameWall, -MAX_TAP_OFFSET_MS, MAX_TAP_OFFSET_MS);
+    return (((this.indicator + (this.speed() * offset) / 1000) % 360) + 360) % 360;
+  }
+
+  private spend(amount: number): void {
+    this.stamina = Math.max(0, this.stamina - amount);
+    this.lastSpentAt = this.clock;
+    this.store.setStamina(Math.floor(this.stamina));
+  }
+
+  private updateStamina(seconds: number): void {
+    if (this.store.blocking) {
+      const block = ACTIONS.block;
+      if (block.kind === 'block') this.spend(block.costPerSecond * seconds);
+      if (this.stamina <= 0) {
+        // guard break
+        this.stopBlocking();
+        this.stunnedUntil = this.clock + GUARD_BREAK_MS;
+        this.store.setStunned(true);
+        this.popup('guard break', 'hurt');
+        this.sound.play('stamina-depleted');
+      }
+      return;
+    }
+    if (this.clock - this.lastSpentAt < STAMINA.pauseMs || this.stamina >= STAMINA.max) return;
+    this.stamina = Math.min(STAMINA.max, this.stamina + STAMINA.perSecond * seconds);
+    const whole = Math.floor(this.stamina);
+    if (whole !== this.store.stamina) this.store.setStamina(whole);
+  }
+
+  private stopBlocking(): void {
+    if (this.store.blocking) this.store.setBlocking(false);
+  }
+
+  /**
+   * One action at a time: once the last one is over and its gap has passed,
+   * announces the next, then puts its hits on the ring after `announceMs`.
+   */
+  private updateEnemy(): void {
+    if (this.announced) {
+      if (this.clock < this.announced.hitsAt) return;
+      this.placeHits(this.announced.attack);
+      this.announced = null;
+      return;
+    }
+    if (this.hits.length > 0 || this.clock < this.nextAttackAt) return;
+    this.announce(Phaser.Utils.Array.GetRandom(this.enemy.attacks) as EnemyAttackDef);
+  }
+
+  private announce(attack: EnemyAttackDef): void {
+    this.store.setEnemyAction(attack.name);
+    this.sound.play(this.enemy.announceSound);
+    this.announced = { attack, hitsAt: this.clock + this.enemy.announceMs };
+  }
+
+  /** Puts all of an action's hits on the ring, each with a countdown box. */
+  private placeHits(attack: EnemyAttackDef): void {
+    // aimed at a body zone, so the blow comes from somewhere on the body
+    const aim = Phaser.Utils.Array.GetRandom(ZONES).angle as number;
+    for (const def of attack.hits) {
+      const hit: IncomingHit = {
+        id: this.nextId++,
+        angle: (aim + def.offset) % 360,
+        width: def.width,
+        color: ATTACK_COLOR,
+        avoided: false,
+        damage: def.damage,
+        landsAt: this.clock + def.windupMs,
+        landed: false,
+      };
+      this.hits.push(hit);
+      const place = this.ring.placeAt(hit.angle, MARKER_BEYOND);
+      this.store.addMarker({
+        id: hit.id,
+        name: def.name ?? attack.name,
+        color: cssColor(ATTACK_COLOR),
+        x: place.x,
+        y: place.y,
+        durationMs: def.windupMs,
+      });
+    }
+  }
+
+  /** Lands every hit whose wind-up is over; the action ends with its last hit. */
+  private landHits(): void {
+    let landedAny = false;
+    for (const hit of this.hits) {
+      if (hit.landed || this.clock < hit.landsAt) continue;
+      hit.landed = true;
+      landedAny = true;
+      this.store.removeMarker(hit.id);
+      if (hit.avoided) continue;
+
+      let damage = hit.damage;
+      const block = ACTIONS.block;
+      if (this.store.blocking && block.kind === 'block') {
+        const perfect = angleBetween(this.indicator, hit.angle) <= hit.width / 2;
+        damage = Math.round(damage * (1 - (perfect ? block.perfectReduction : block.reduction)));
+        this.popup(perfect ? `perfect guard -${damage}` : `blocked -${damage}`, 'block');
+      } else {
+        this.popup(`-${damage}`, 'hurt');
+        this.cameras.main.shake(120, 0.006);
+      }
+      this.playerHealth = Math.max(0, this.playerHealth - damage);
+      this.store.setPlayerHealth(this.playerHealth);
+      if (this.playerHealth === 0) this.end('lost');
+    }
+    if (!landedAny || this.hits.some((hit) => !hit.landed)) return;
+
+    this.hits = [];
+    this.store.setEnemyAction(null);
+    this.pauseAfterAction();
+  }
+
+  /** A short gap before the round's next action, or a rest once the round is over. */
+  private pauseAfterAction(): void {
+    const { rounds } = this.enemy;
+    this.actionsLeftInRound -= 1;
+    if (this.actionsLeftInRound > 0) {
+      this.nextAttackAt = this.clock + randomBetween(rounds.gapMs);
+      return;
+    }
+    this.actionsLeftInRound = randomCount(rounds.actions);
+    this.nextAttackAt = this.clock + randomBetween(rounds.restMs);
+  }
+
+  /** A strike, evade or parry that found nothing. */
+  private miss(): void {
+    this.popup('miss', 'miss');
+    this.sound.play(MISS_SOUND);
+  }
+
+  private damageEnemy(damage: number): void {
+    this.enemyHealth = Math.max(0, this.enemyHealth - damage);
+    this.store.setEnemy(this.enemy.name, this.enemyHealth);
+    if (this.enemyHealth === 0) this.end('won');
+  }
+
+  private end(result: 'won' | 'lost'): void {
+    if (this.store.result) return;
+    this.stopBlocking();
+    this.hits = [];
+    this.announced = null;
+    this.store.setEnemyAction(null);
+    this.store.clearMarkers();
+    this.store.setResult(result);
+  }
+
+  /** Text over the stage; at a point (fractions of the stage) if given, else low in the middle. */
+  private popup(text: string, kind: PopupKind, at?: { x: number; y: number }): void {
+    const id = this.nextId++;
+    this.store.addPopup({ id, text, kind, ...at });
+    this.time.delayedCall(POPUP_MS, () => this.store.removePopup(id));
+  }
+}
