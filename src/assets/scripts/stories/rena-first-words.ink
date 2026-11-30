@@ -3,6 +3,7 @@
 
 INCLUDE game.ink
 
+#music day-with-coffee
 #enter rena
 Rena slides a tray across the table toward you.
 rena: You're the new one. Sit, before someone worse does.

@@ -3,6 +3,7 @@
 
 INCLUDE game.ink
 
+#music day-with-coffee
 #enter mage
 The mage slides a stack of notes across the library table.
 mage: You actually read the last ones. Fine. These too.

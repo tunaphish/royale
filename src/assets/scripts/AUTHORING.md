@@ -106,7 +106,7 @@ Two words remove things, always the same way:
 
 | Tag | What it does |
 | --- | --- |
-| `#music <song>` | Loops a song from `audio/music/`, replacing the current one. |
+| `#music <song>` | Loops a song from `audio/music/`, replacing the current one. In the school, it pauses the school's song (`night-market`) until the scene ends; scenes without `#music` play over the school's song. |
 | `#music stop` | Stops the music. |
 | `#sfx <sound>` | Plays a sound from `audio/sfx/` once. |
 | `#ambience <sound> [volume]` | Loops a background sound (fire, wind, rain) alongside the music, fading in. Volume is 0 to 1, default 1. Several can play at once; the same sound again changes its volume. |

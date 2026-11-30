@@ -3,6 +3,7 @@
 
 INCLUDE game.ink
 
+#music day-with-coffee
 #enter rena
 Rena drags you from stall to stall in town.
 rena: No uniforms, no rankings. Just today.

@@ -29,6 +29,8 @@ const sceneConfig: Phaser.Types.Scenes.SettingsConfig = {
 };
 
 const FADE_MS = 500;
+/** The song that loops while the player gets around school. Stories with their own `#music` pause it. */
+const SCHOOL_MUSIC = 'night-market';
 /** How long the lights take to change between places. */
 const LIGHTING_FADE_MS = 500;
 
@@ -57,6 +59,9 @@ export class School extends Phaser.Scene {
   player: StoryPlayer;
 
 
+  /** The school's song: paused while a story plays its own, resumed after. */
+  private music?: Phaser.Sound.BaseSound;
+
   /** The place the stage is lit for ('' for none) and the light FX it started. */
   private lit: { place: string; fx: FxHandle[] } | null = null;
 
@@ -74,6 +79,7 @@ export class School extends Phaser.Scene {
     // a save may name a place that's gone, or closed since
     this.state.setPlace(checkedPlace(SCHOOL, this.state, this.state.calendar.place));
     this.player = new StoryPlayer(this, new Stage(this, this.fx));
+    this.startMusic();
     // the stage follows the game and the store; a story holds it while it plays
     const stop = reaction(
       () => (this.store.stageHeld ? null : this.schoolStage),
@@ -266,6 +272,28 @@ export class School extends Phaser.Scene {
   }
   // #endregion
 
+  // #region Music
+
+  /** Loops the school's song for as long as the scene runs. A story's `#music` pauses it until the story ends. */
+  private startMusic(): void {
+    if (!this.cache.audio.exists(SCHOOL_MUSIC)) {
+      console.warn(`[school] no song loaded with key: ${SCHOOL_MUSIC}`);
+      return;
+    }
+    const music = this.sound.add(SCHOOL_MUSIC, { loop: true });
+    this.music = music;
+    music.play();
+    this.player.onSong = () => {
+      if (music.isPlaying) music.pause();
+    };
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      music.stop();
+      music.destroy();
+      this.music = undefined;
+    });
+  }
+  // #endregion
+
   // #region The stage
 
   /** Puts `stage` on the Stage and lights it. Run by the reaction in `create`, whenever it changes. */
@@ -312,6 +340,7 @@ export class School extends Phaser.Scene {
       await this.player.play(storyKey);
       // reset() stops every FX and fades to flat, the place's lights included; releasing the stage puts them back
       this.player.reset();
+      if (this.music?.isPaused) this.music.resume();
       this.lit = null;
       this.store.setStageHeld(false);
     }

@@ -100,6 +100,12 @@ export class StoryPlayer {
   private blipSound?: { voice: string; sound: Phaser.Sound.BaseSound };
   private lastBlipAt = -Infinity;
 
+  /**
+   * Called when a story starts a song with `#music`, so a screen with its own
+   * music (School) can pause it until the story ends.
+   */
+  onSong?: (song: string) => void;
+
   constructor(private scene: StoryHost, readonly stage: Stage, store = new StoryStore()) {
     this.store = store;
     this.warnMissingVoiceSounds();
@@ -412,6 +418,7 @@ export class StoryPlayer {
     }
     this.music = this.scene.sound.add(songKey, { loop: true });
     this.music.play();
+    this.onSong?.(songKey);
   }
 
   /** Starts a looping ambience sound, fading in. If it's already playing, fades to the new volume. */
