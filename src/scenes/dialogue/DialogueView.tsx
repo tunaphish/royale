@@ -7,7 +7,7 @@ import { Dialogue } from './Dialogue';
 import { StageView, StoryBox } from '../story/StoryViews';
 
 /** One story on the stage and in the message box, fading out when it ends. */
-export const DialogueView = observer(({ dialogue }: { dialogue: Dialogue }): JSX.Element => {
+export const DialogueView = observer(({ dialogue }: { dialogue: Dialogue }): React.JSX.Element => {
   const isLeaving = dialogue.leaving.get();
 
   const onAnimationComplete = (definition: { opacity: number }) => {

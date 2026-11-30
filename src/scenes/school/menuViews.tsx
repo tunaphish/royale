@@ -86,7 +86,7 @@ export const Menu = observer(({ school, tab }: Props & { tab: MenuTab }) => (
     {tab === 'students' && <StudentProfile school={school} />}
     {tab === 'settings' && <SettingsTab school={school} />}
     <ChoiceList>
-      <Choice onHover={school.hover} onPick={() => school.openMenu(null)}>Back</Choice>
+      <Choice onHover={() => school.hover()} onPick={() => school.openMenu(null)}>Back</Choice>
     </ChoiceList>
   </>
 ));
@@ -225,7 +225,7 @@ const Profile = observer(({ school, student }: Props & { student: string }) => {
 const SettingsTab = observer(({ school }: Props) => (
   <SettingsPanel settings={school.session.settings} onChange={(changes) => school.updateSettings(changes)}>
     <ChoiceList>
-      <Choice onHover={school.hover} onPick={() => school.quitToMenu()}>Save and quit to the main menu</Choice>
+      <Choice onHover={() => school.hover()} onPick={() => school.quitToMenu()}>Save and quit to the main menu</Choice>
     </ChoiceList>
   </SettingsPanel>
 ));

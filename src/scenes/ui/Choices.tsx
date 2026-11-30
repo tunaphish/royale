@@ -6,7 +6,7 @@ import styles from './choices.module.css';
  * what to do there, continuing, going back. A list of rows, each with a "›"
  * that lights up on hover or tap.
  */
-export const ChoiceList = ({ children }: { children: React.ReactNode }): JSX.Element => (
+export const ChoiceList = ({ children }: { children: React.ReactNode }): React.JSX.Element => (
   <div className={styles.list} role="list">{children}</div>
 );
 
@@ -24,7 +24,7 @@ type ChoiceProps = {
   onHover?: () => void;
 };
 
-export const Choice = ({ onPick, children, note, aside, highlight, disabled, onHover }: ChoiceProps): JSX.Element => (
+export const Choice = ({ onPick, children, note, aside, highlight, disabled, onHover }: ChoiceProps): React.JSX.Element => (
   <button
     role="listitem"
     className={[styles.choice, highlight ? styles.highlight : ''].join(' ')}

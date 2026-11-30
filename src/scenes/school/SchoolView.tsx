@@ -13,7 +13,7 @@ import type { Props } from './viewParts';
  * The story screen's layout: the stage on top, the message box below. The
  * menu button sits in the stage's corner, out of the way of the box.
  */
-export const SchoolView = observer(({ school }: Props): JSX.Element => (
+export const SchoolView = observer(({ school }: Props): React.JSX.Element => (
   <motion.div className={story.container} initial={{ opacity: 0 }} animate={{ opacity: school.store.leaving ? 0 : 1 }} transition={{ duration: 0.5 }}>
     <StageView player={school.player}>
       {school.store.menu === 'constellation' && !school.player.playing && <ConstellationSky school={school} />}

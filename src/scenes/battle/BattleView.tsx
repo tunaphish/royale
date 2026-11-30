@@ -13,7 +13,7 @@ import { PileType } from './battleStore';
 import { toJS } from 'mobx';
 import { CardInstance, cardDef } from '../../data/cards';
 
-export const BattleView = observer((props: { battle: Battle }): JSX.Element => {
+export const BattleView = observer((props: { battle: Battle }): React.JSX.Element => {
   const { battle } = props;
 
   return (
@@ -26,7 +26,7 @@ export const BattleView = observer((props: { battle: Battle }): JSX.Element => {
   )
 });
 
-export const EnemyContainer = observer((props: { battle: Battle }): JSX.Element => {
+export const EnemyContainer = observer((props: { battle: Battle }): React.JSX.Element => {
   const { battle } = props;
   return (
     <div className={classNames.enemyContainer}>
@@ -35,7 +35,7 @@ export const EnemyContainer = observer((props: { battle: Battle }): JSX.Element 
   )
 });
 
-export const EnemyView = observer((props: { battle: Battle, enemyCombatant: EnemyCombatant }): JSX.Element => {
+export const EnemyView = observer((props: { battle: Battle, enemyCombatant: EnemyCombatant }): React.JSX.Element => {
   const { battle, enemyCombatant } = props;
   console.log(toJS(enemyCombatant));
   return (
@@ -47,7 +47,7 @@ export const EnemyView = observer((props: { battle: Battle, enemyCombatant: Enem
   )
 });
 
-export const PlayerContainer = observer((props: { battle: Battle }): JSX.Element => {
+export const PlayerContainer = observer((props: { battle: Battle }): React.JSX.Element => {
   const { battle } = props;
   const { playerCombatant } = battle.store;
 
@@ -59,7 +59,7 @@ export const PlayerContainer = observer((props: { battle: Battle }): JSX.Element
   )
 });
 
-export const CombatantView = observer((props: { battle: Battle, combatant: Combatant, isPlayer: boolean }): JSX.Element => { 
+export const CombatantView = observer((props: { battle: Battle, combatant: Combatant, isPlayer: boolean }): React.JSX.Element => { 
   const { battle, combatant, isPlayer } = props;
   const onClick = () => {
     battle.selectTarget(combatant);
@@ -81,7 +81,7 @@ export const CombatantView = observer((props: { battle: Battle, combatant: Comba
   )
 });
 
-export const TechniqueView  = observer((props: { battle: Battle, activeTechnique: ActiveTechnique, idx: number, isPlayer: boolean }): JSX.Element => { 
+export const TechniqueView  = observer((props: { battle: Battle, activeTechnique: ActiveTechnique, idx: number, isPlayer: boolean }): React.JSX.Element => { 
   // battle, idx and isPlayer are for sacrificing a technique (commented out below)
   const { activeTechnique } = props;
 
@@ -95,7 +95,7 @@ export const TechniqueView  = observer((props: { battle: Battle, activeTechnique
   )
 });
 
-export const CardSelector = observer((props: { battle: Battle }): JSX.Element => {
+export const CardSelector = observer((props: { battle: Battle }): React.JSX.Element => {
   const { battle } = props;
 
   const onClickCardIndex = (index: number) => {
@@ -126,7 +126,7 @@ export const CardSelector = observer((props: { battle: Battle }): JSX.Element =>
   );
 });
 
-export const SelectedCard = observer((props: { battle: Battle }): JSX.Element => {
+export const SelectedCard = observer((props: { battle: Battle }): React.JSX.Element => {
   const { battle } = props; 
   const { selectedCard } = battle.store;
   if (!selectedCard) return <div className={classNames.selectedCard}></div>;
@@ -140,7 +140,7 @@ export const SelectedCard = observer((props: { battle: Battle }): JSX.Element =>
   );
 });
 
-export const PileSelector = observer((props: { battle: Battle }): JSX.Element => {
+export const PileSelector = observer((props: { battle: Battle }): React.JSX.Element => {
   const { battle } = props;
   const piles = {
     deck: battle.store.playerCombatant.deck,

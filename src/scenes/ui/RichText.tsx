@@ -111,6 +111,6 @@ const renderNodes = (nodes: MarkupNode[], budget: Budget, keyPrefix: string): Re
  * Renders parsed markup. With `revealed`, only that many letters show; the
  * rest are hidden but keep their space, so words don't move while typing.
  */
-export const RichText = ({ nodes, revealed = Infinity }: { nodes: MarkupNode[]; revealed?: number }): JSX.Element => (
+export const RichText = ({ nodes, revealed = Infinity }: { nodes: MarkupNode[]; revealed?: number }): React.JSX.Element => (
   <span>{renderNodes(nodes, { left: revealed }, '')}</span>
 );

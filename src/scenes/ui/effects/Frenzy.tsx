@@ -10,7 +10,7 @@ const INTERVAL_MS = 50;
  * Each letter jitters in its own random direction. One timer moves every
  * letter of the phrase by writing transforms directly, without re-rendering.
  */
-export const Frenzy = ({ letters, className }: PerLetterEffectProps): JSX.Element => {
+export const Frenzy = ({ letters, className }: PerLetterEffectProps): React.JSX.Element => {
   const letterRefs = React.useRef<(HTMLSpanElement | null)[]>([]);
 
   React.useEffect(() => {

@@ -150,7 +150,7 @@ interface FieldProps {
   removable?: boolean;
 }
 
-const Field = observer(({ scene, path, name, value, removable }: FieldProps): JSX.Element | null => {
+const Field = observer(({ scene, path, name, value, removable }: FieldProps): React.JSX.Element | null => {
   const { store } = scene;
   const set = (v: unknown) => store.setDraft(path, v);
   const remove = removable ? <Small onClick={() => store.removeDraft(path)} title="remove">x</Small> : undefined;

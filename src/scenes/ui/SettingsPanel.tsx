@@ -15,7 +15,7 @@ type Props = {
 };
 
 /** Volume, text speed, FX and CRT settings, for any screen. Changes apply straight away and are saved. */
-export const SettingsPanel = observer(({ settings, onChange, children }: Props): JSX.Element => (
+export const SettingsPanel = observer(({ settings, onChange, children }: Props): React.JSX.Element => (
   <>
     <div className={styles.settings}>
       <label className={styles.row}>

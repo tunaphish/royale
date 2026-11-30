@@ -1,6 +1,6 @@
 import * as Phaser from 'phaser';
 import * as React from 'react';
-import { comparer, reaction } from 'mobx';
+import { compareStructural, reaction } from 'mobx';
 import ReactOverlay from '../../plugins/ReactOverlay';
 import GameSession from '../../plugins/GameSession';
 import type { FxSystem } from '../../fx/FxSystem';
@@ -78,7 +78,7 @@ export class School extends Phaser.Scene {
     const stop = reaction(
       () => (this.store.stageHeld ? null : this.schoolStage),
       (stage) => stage && this.showStage(stage),
-      { fireImmediately: true, equals: comparer.structural },
+      { fireImmediately: true, equals: compareStructural },
     );
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, stop);
     this.cameras.main.fadeIn(FADE_MS);

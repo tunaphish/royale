@@ -4,7 +4,7 @@ import { motion } from 'framer-motion';
 
 import cursorUrl from '../../assets/images/ui/cursor.png';
 
-export const MenuCursor = (props: { size: number }): JSX.Element => (
+export const MenuCursor = (props: { size: number }): React.JSX.Element => (
   <motion.img
     src={cursorUrl}
     alt=""
@@ -39,7 +39,7 @@ type MenuOptionsViewProps<T> = {
   initialIndex?: number
 }
 
-export const MenuOptionsView = <T,>({items,getKey,renderLabel,onSelect,initialIndex = -1}: MenuOptionsViewProps<T>): JSX.Element => {
+export const MenuOptionsView = <T,>({items,getKey,renderLabel,onSelect,initialIndex = -1}: MenuOptionsViewProps<T>): React.JSX.Element => {
   const [selectedIndex, setSelectedIndex] = React.useState(initialIndex)
 
   return (

@@ -8,7 +8,7 @@ Dialogue is written in ink. Built with Vite and TypeScript.
 
 - `npm run dev` — dev server at `http://localhost:5173/royale/` (Vite `base` is `/royale`)
 - `npm run typecheck` — `tsc --noEmit`
-- `npm run build` — checks the writers' guide tables (warns only), then typecheck, lint (without fixing), tests, and `vite build`. GitLab Pages runs this, so a type error, a lint error or a failing test blocks deploys.
+- `npm run build` — checks the writers' guide tables (warns only), then typecheck, lint (without fixing), tests, and `vite build`. GitHub Actions (`.github/workflows/main.yml`) runs this on every push to `main` and deploys `dist` to GitHub Pages, so a type error, a lint error or a failing test blocks deploys.
 - `npm run docs` — rewrites the mood and FX tables in `src/assets/scripts/AUTHORING.md` from the doc comments in `data/lighting.ts` and `data/fx.ts` (`scripts/authoring-tables.mjs`).
 - `npm test` — Vitest, once (`npm run test:watch` to keep it running). Tests sit next to their module: `storyTags.test.ts`.
 - `npm run lint` — ESLint 9 (`eslint.config.mjs`: typescript-eslint and React hooks, no formatting rules), fixing what it can.

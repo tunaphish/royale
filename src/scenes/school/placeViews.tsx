@@ -25,7 +25,7 @@ export const PlaceList = observer(({ school }: Props) => {
             <Choice
               key={id}
               onPick={() => school.goTo(id)}
-              onHover={school.hover}
+              onHover={() => school.hover()}
               disabled={!isOpen}
               note={isOpen ? undefined : '(closed)'}
               aside={isOpen && faces.length > 0 ? faces : undefined}
@@ -35,7 +35,7 @@ export const PlaceList = observer(({ school }: Props) => {
             </Choice>
           );
         })}
-        <Choice onPick={() => school.choosePlace(false)} onHover={school.hover}>Back</Choice>
+        <Choice onPick={() => school.choosePlace(false)} onHover={() => school.hover()}>Back</Choice>
       </ChoiceList>
     </>
   );
@@ -55,12 +55,12 @@ export const Here = observer(({ school }: Props) => {
         {school.options(location).map((option, i) => {
           const free = option.kind === 'activity' && SCHOOL.activities[option.activity].free;
           return (
-            <Choice key={i} onPick={() => school.pick(option)} onHover={school.hover} highlight={option.kind === 'star'} note={free ? '(free)' : undefined}>
+            <Choice key={i} onPick={() => school.pick(option)} onHover={() => school.hover()} highlight={option.kind === 'star'} note={free ? '(free)' : undefined}>
               {school.optionName(option)}
             </Choice>
           );
         })}
-        <Choice onPick={() => school.choosePlace(true)} onHover={school.hover}>Go somewhere else…</Choice>
+        <Choice onPick={() => school.choosePlace(true)} onHover={() => school.hover()}>Go somewhere else…</Choice>
       </ChoiceList>
     </>
   );
@@ -78,11 +78,11 @@ export const Result = observer(({ school }: Props) => {
       <Lines lines={lines} />
       <ChoiceList>
         {canGift && gifts.map((item) => (
-          <Choice key={item} onHover={school.hover} onPick={() => school.gift(item)} note={`×${school.state.items(item)}`}>
+          <Choice key={item} onHover={() => school.hover()} onPick={() => school.gift(item)} note={`×${school.state.items(item)}`}>
             Give {studentName(result.student!)} the {SCHOOL.items[item].name.toLowerCase()}
           </Choice>
         ))}
-        <Choice onHover={school.hover} onPick={() => school.continue()}>
+        <Choice onHover={() => school.hover()} onPick={() => school.continue()}>
           {result.usedSlot && school.now.lastOfWeek ? 'On to Friday' : 'Continue'}
         </Choice>
       </ChoiceList>
@@ -98,7 +98,7 @@ export const Briefing = observer(({ school }: Props) => {
       <Lines lines={['The night before the royale. What you know about Friday:']} dim />
       <Lines lines={intel.length === 0 ? ['Nothing. You go in blind.'] : intel.map((id) => intelName(SCHOOL, INTEL, id))} />
       <ChoiceList>
-        <Choice onHover={school.hover} onPick={() => school.continue()}>To the royale</Choice>
+        <Choice onHover={() => school.hover()} onPick={() => school.continue()}>To the royale</Choice>
       </ChoiceList>
     </>
   );
@@ -117,7 +117,7 @@ export const RoyaleResults = observer(({ school }: Props) => {
         ...result.history.map(({ student, event }) => `${studentName(student)} won't forget: ${event}.`),
       ]} />
       <ChoiceList>
-        <Choice onHover={school.hover} onPick={() => school.continue()}>On to week {school.now.week}</Choice>
+        <Choice onHover={() => school.hover()} onPick={() => school.continue()}>On to week {school.now.week}</Choice>
       </ChoiceList>
     </>
   );

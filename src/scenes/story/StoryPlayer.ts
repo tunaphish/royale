@@ -1,6 +1,6 @@
 import * as Phaser from 'phaser';
 import type { Story } from 'inkjs/engine/Story';
-import { comparer, reaction } from 'mobx';
+import { compareStructural, reaction } from 'mobx';
 import { createStory } from '../../assets/ink';
 import { SFX } from '../../assets/manifest';
 import { VOICES } from '../../data/characters';
@@ -190,11 +190,11 @@ export class StoryPlayer {
     return [
       reaction(() => store.background, (bg) => stage.setBackground(bg), { fireImmediately: true }),
       // the same character and emotion again doesn't re-enter (or fade in again)
-      reaction(() => store.portrait, (portrait) => stage.setPortrait(portrait), { fireImmediately: true, equals: comparer.structural }),
+      reaction(() => store.portrait, (portrait) => stage.setPortrait(portrait), { fireImmediately: true, equals: compareStructural }),
       reaction(
         () => [store.foreground, store.foregroundBacklit] as const,
         ([foreground, backlit]) => stage.setForeground(foreground, { backlit }),
-        { fireImmediately: true, equals: comparer.structural },
+        { fireImmediately: true, equals: compareStructural },
       ),
     ];
   }

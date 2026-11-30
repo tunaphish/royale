@@ -15,7 +15,7 @@ import { characterName } from '../../data/characters';
  * the pointer for parallax. `children` draw over the stage (the school's
  * constellation).
  */
-export const StageView = observer((props: { player: StoryPlayer; children?: React.ReactNode }): JSX.Element => {
+export const StageView = observer((props: { player: StoryPlayer; children?: React.ReactNode }): React.JSX.Element => {
   const { player, children } = props;
   const stageRef = React.useRef<HTMLDivElement>(null);
 
@@ -53,7 +53,7 @@ export const StageView = observer((props: { player: StoryPlayer; children?: Reac
  * The message box's story content: the line being said, or the choices with
  * the line they answer dimmed above them.
  */
-export const StoryBox = observer(({ player }: { player: StoryPlayer }): JSX.Element => {
+export const StoryBox = observer(({ player }: { player: StoryPlayer }): React.JSX.Element => {
   const { choices, message } = player.store;
   if (!choices) return <MessageView player={player} />;
   return (
@@ -65,7 +65,7 @@ export const StoryBox = observer(({ player }: { player: StoryPlayer }): JSX.Elem
 });
 
 /** The line in the message box; a tap finishes typing, then continues. */
-export const MessageView = observer(({ player }: { player: StoryPlayer }): JSX.Element => {
+export const MessageView = observer(({ player }: { player: StoryPlayer }): React.JSX.Element => {
   const { message, typing } = player.store;
   return (
     <div className={styles.actorMessage} onClick={() => player.advance()}>
@@ -95,7 +95,7 @@ const MessageLine = observer(({ message, typing, answered }: { message: Message;
   );
 });
 
-export const ChoicesView = observer(({ player }: { player: StoryPlayer }): JSX.Element => (
+export const ChoicesView = observer(({ player }: { player: StoryPlayer }): React.JSX.Element => (
   <ChoiceList>
     {player.store.choices?.map((choice) => (
       <Choice key={choice.index} onPick={() => player.selectChoice(choice)}>

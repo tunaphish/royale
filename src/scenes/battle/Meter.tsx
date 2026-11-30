@@ -1,3 +1,4 @@
+import type { JSX } from 'react';
 import classNames from './battle.module.css';
 
 export const Meter = (props: {

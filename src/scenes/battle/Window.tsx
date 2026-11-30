@@ -1,8 +1,8 @@
 import * as React from 'react';
 import classNames from './battle.module.css';
-import { motion } from 'framer-motion';
+import { motion, type Variants } from 'framer-motion';
 
-const expandFromCenterTransition = {
+const expandFromCenterTransition: Variants = {
   initial: {
     scaleX: 0,
     transformOrigin: "center",
@@ -29,7 +29,7 @@ type WindowProps = React.HTMLAttributes<HTMLDivElement> & {
   delay?: number;
 };
 
-export const Window = ({ children, style, delay = 0, onClick }: WindowProps): JSX.Element => (
+export const Window = ({ children, style, delay = 0, onClick }: WindowProps): React.JSX.Element => (
   <motion.div 
     variants={expandFromCenterTransition}
     initial="initial"
