@@ -1,6 +1,6 @@
 # royale
 
-A narrative card game, played mostly on phones. Phaser 4 runs scenes, loading,
+A narrative game, played mostly on phones. Phaser 4 runs scenes, loading,
 audio, the story stage and FX; React draws the UI through a global plugin; MobX holds state.
 Dialogue is written in ink. Built with Vite and TypeScript.
 
@@ -17,7 +17,7 @@ The game starts at `MainMenu` (continue, new game, the story list, the FX lab). 
 
 Dev-only URL params (ignored in production builds):
 
-- `?scene=Battle` — jump straight to a scene after loading. Other params become
+- `?scene=School` — jump straight to a scene after loading. Other params become
   the scene's data: `?scene=Dialogue&storyKey=final-battle` (`SCENE_DEFAULTS` in `Boot.tsx` fills in data a scene needs).
 - `?newgame` — start a fresh game instead of loading the save. Works in any build.
 - `?scene=` runs load and save the `dev-test` slot (`DEV_TEST_SLOT` in `GameSession`), never the real save. `?scene=…&newgame` resets that slot.
@@ -33,7 +33,7 @@ Dev-only URL params (ignored in production builds):
 - `src/fx/` — the FX and lighting package, types and pure helpers included: the `FxSystem` scene plugin (`this.fx`), lit materials and their shaders, the light map
 - `src/stage/` — `Stage`: the background, character and foreground of story scenes, drawn in Phaser so they can be lit
 - `src/state/` — `GameState` (the live game) and `saves.ts` (save files, slots, settings)
-- `src/data/` — content definitions (cards, enemies, techniques, new-game state, FX, lighting moods), keyed by ID
+- `src/data/` — content definitions (new-game state, characters, school content, FX, lighting moods), keyed by ID
 - `src/model/` — cross cutting concerns, core business
 - `src/assets/` — every asset, found by `src/assets/manifest.ts` with `import.meta.glob`: `audio/sfx`, `audio/music`, `images/<category>`, `fonts`, `scripts/stories/*.ink` (one per story) and `scripts/game.ink` (shared includes)
 - `public/` — only files that need a fixed URL (`favicon.ico`)
@@ -44,7 +44,7 @@ Dev-only URL params (ignored in production builds):
 ### Scenes
 
 - Each scene follows scene + store + view:
-  - **Scene:** owns the logic and the methods the view calls (`battle.endTurn()`, `dialogue.advance()`).
+  - **Scene:** owns the logic and the methods the view calls (`school.goTo()`, `dialogue.advance()`).
   - **Store:** a `makeAutoObservable` MobX store with small setters.
   - **View:** `observer` components that take the scene as a prop.
 - Put logic that doesn't need Phaser in plain modules under `src/model/` so it can be tested on its own. FX is the exception: its pure modules stay in `src/fx/` with the rest of the package.
@@ -60,14 +60,11 @@ Dev-only URL params (ignored in production builds):
 
 ### Game state and saves
 
-- **Definitions are never changed at runtime.** Look them up by ID (`CARDS`, `ENEMIES`, `TECHNIQUES`).
-  - Decks hold `CardInstance`s (`{ uid, cardId }`); use `cardDef(card)` for name, cost and effects.
-  - Every battle gets fresh enemies from `createEnemyCombatant(id)`.
-- **Battles work on a copy** of the player and write results back at the end. For now only a win writes back; what losing does is still undecided.
+- **Definitions are never changed at runtime.** Look them up by ID (`FX`, `CHARACTERS`, the school data).
 - **`GameStateData` is plain data only** (IDs, numbers, strings), because functions don't survive JSON.
   - When it changes shape, bump `SAVE_VERSION` in `state/saves.ts` and add a migration.
 - **Saves are keyed by slot** (`royale:save:<slotId>`). Settings are stored separately (`royale:settings`). Unreadable saves are backed up, never overwritten.
-- **Autosave checkpoints:** a won battle, the end of a story, leaving the Dialogue scene, and the page being hidden.
+- **Autosave checkpoints:** the end of a story, leaving the Dialogue scene, and the page being hidden.
 - **Story progress is deliberately not saved.** Every story plays from the top. Don't add ink state or screen snapshots to saves.
 
 ### Ink
@@ -154,8 +151,6 @@ scenes assign their fields in `init`/`create`, not in the constructor.
   - Run `npm test` and `npm run lint`. Add tests for plain modules (no Phaser at import time); `test/stories.test.ts` compiles every story and checks its tags, like Boot does.
 
 ## Known gaps
-- `ReactOverlay` shows one scene's UI at a time, so UI can't stack (e.g. dialogue over a battle).
-- Battle's rules live in the scene class, and enemy AI (`getNextStateIndex`) takes the scene as an argument.
-- `Battle` and `GameOver` still create sounds with `this.sound.add` on every visit.
-- Battle doesn't use `Stage` or lighting yet; it's meant to adopt the story screen (stage on top, message box below) later.
+- `ReactOverlay` shows one scene's UI at a time, so UI can't stack (e.g. dialogue over another scene's UI).
+- There is no battle system: the old card battle (and its game-over screen) was removed, and a new one is being designed.
 - Friday's royale is a stub (`model/royaleStub.ts`): it makes up a placement, ELO, gold and history so the school loop can be played. The main menu's Continue and New game start the School scene.

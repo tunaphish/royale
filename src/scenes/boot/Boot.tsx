@@ -28,7 +28,7 @@ const SCENE_DEFAULTS: Record<string, Record<string, string>> = {
 const RESERVED_PARAMS = ['scene', 'newgame'];
 
 /**
- * Dev builds only: `?scene=Battle` jumps straight to a scene after loading.
+ * Dev builds only: `?scene=School` jumps straight to a scene after loading.
  * Other params become the scene's data, e.g. `?scene=Dialogue&storyKey=final-battle`.
  * Without data, a scene gets its `SCENE_DEFAULTS`.
  * Production builds always use DEFAULT_START.

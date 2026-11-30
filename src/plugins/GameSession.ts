@@ -21,7 +21,7 @@ export const DEV_TEST_SLOT = 'dev-test';
  * Add `?newgame` to the URL to start a fresh game instead of loading the save.
  * In dev builds, `?scene=` runs use their own slot (`DEV_TEST_SLOT`).
  *
- * Saves at checkpoints (a won battle, the end of a story, leaving a story)
+ * Saves at checkpoints (the end of a story, leaving a story)
  * and whenever the page is hidden, since phones can close a hidden page
  * without warning.
  *

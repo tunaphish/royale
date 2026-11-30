@@ -1,22 +1,5 @@
 import { makeAutoObservable, toJS } from 'mobx';
-import type { CardInstance } from '../data/cards';
-import type { EnemyId } from '../data/enemies';
-import type { TechniqueId } from '../data/techinques';
-import { clamp } from '../model/math';
 import { clampDisposition } from '../model/disposition';
-
-export type OwnedTechnique = { techniqueId: TechniqueId; amount: number };
-
-/** The player between battles. Battles copy this at the start and write results back at the end. */
-export type PlayerState = {
-  health: number;
-  maxHealth: number;
-  maxEnergy: number;
-  deck: CardInstance[];
-  techniques: OwnedTechnique[];
-};
-
-export type SeenEnemy = { enemyId: EnemyId; seenAt: number };
 
 /** A short-lived feeling (`embarrassed`, `grateful`), active while the calendar's time is before `until`. */
 export type Mood = { mood: string; until: number };
@@ -47,11 +30,9 @@ export type CalendarState = {
  * so it can go straight into a save file.
  */
 export type GameStateData = {
-  player: PlayerState;
   gold: number;
   /** The player's standing in the school; changes with each royale. */
   elo: number;
-  seenEnemies: SeenEnemy[];
   /** Shared with ink through stat(), flag(), disposition() and friends. */
   stats: Record<string, number>;
   flags: Record<string, boolean>;
@@ -68,10 +49,8 @@ export type GameStateData = {
 
 /** The live, observable game state for the current save slot. */
 export class GameState {
-  player: PlayerState;
   gold: number;
   elo: number;
-  seenEnemies: SeenEnemy[];
   stats: Record<string, number>;
   flags: Record<string, boolean>;
   students: Record<string, StudentState>;
@@ -82,10 +61,8 @@ export class GameState {
   inventory: Record<string, number>;
 
   constructor(data: GameStateData) {
-    this.player = data.player;
     this.gold = data.gold;
     this.elo = data.elo;
-    this.seenEnemies = data.seenEnemies;
     this.stats = data.stats;
     this.flags = data.flags;
     this.students = data.students;
@@ -100,10 +77,8 @@ export class GameState {
   /** A plain copy for saving. */
   toData(): GameStateData {
     return toJS({
-      player: this.player,
       gold: this.gold,
       elo: this.elo,
-      seenEnemies: this.seenEnemies,
       stats: this.stats,
       flags: this.flags,
       students: this.students,
@@ -215,15 +190,6 @@ export class GameState {
     for (const time of times) {
       if (!this.calendar.lostSlots.includes(time)) this.calendar.lostSlots.push(time);
     }
-  }
-
-  setPlayerHealth(health: number): void {
-    this.player.health = clamp(0, health, this.player.maxHealth);
-  }
-
-  recordEnemySeen(enemyId: EnemyId): void {
-    if (this.seenEnemies.some((seen) => seen.enemyId === enemyId)) return;
-    this.seenEnemies.push({ enemyId, seenAt: Date.now() });
   }
 
   /** The student's stored state, created neutral on first change. */

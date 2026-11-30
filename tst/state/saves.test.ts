@@ -28,12 +28,10 @@ describe('save migrations', () => {
 
     const state = new SaveManager(storage).load('main');
 
-    expect(SAVE_VERSION).toBe(4);
+    expect(SAVE_VERSION).toBe(5);
     expect(state).toEqual({
-      player,
       gold: 12,
       elo: 1000,
-      seenEnemies: [],
       stats: { nerve: 2 },
       flags: { met_witch: true },
       students: {
@@ -58,5 +56,7 @@ describe('save migrations', () => {
     expect(state).toMatchObject({ gold: 0, students: {}, stats: {}, flags: {} });
     expect(state).not.toHaveProperty('spirits');
     expect(state).not.toHaveProperty('relationships');
+    expect(state).not.toHaveProperty('player');
+    expect(state).not.toHaveProperty('seenEnemies');
   });
 });

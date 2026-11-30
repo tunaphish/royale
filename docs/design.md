@@ -17,7 +17,7 @@ flowchart LR
 
     subgraph Royale["Friday royale: one run"]
         direction TB
-        R1["Starter deck, random spawn"]
+        R1["Random spawn"]
         R2["Move and act on the map<br/>the clock advances, other students act too"]
         R3["Fauna, loot, events, rest sites"]
         R4["Meet students<br/>fight, trade, quest, aid"]
@@ -71,11 +71,11 @@ flowchart LR
 - **Variance**
 	- Runs should differ wildly: different quests, different kinds of relationships with students.
 	- This unlocks scenes, advances the main story (the requirements for challenging faction leaders) and adds variance to future runs, which adds variance to school life.
-- **Combat** started as Slay the Spire combat with a few major tweaks. Subject to change.
+- **Combat** is being redesigned; the old card combat was removed.
 
 # Structure
 
-- **A run is one royale.** Cards, relics and upgrades gained in a royale last for that royale only. Every royale starts from the starter deck.
+- **A run is one royale.** Relics and upgrades gained in a royale last for that royale only. Every royale starts fresh.
 - **The campaign** is a series of weeks, each a school week followed by a royale on Friday.
 	- Relationships, ELO, social stats and the constellation persist across weeks.
 - **Goals**, which together open an endgame route and decision:
@@ -139,7 +139,7 @@ flowchart LR
 
 # Royale Loop
 
-- **One run.** You spawn at a random place on the map with the starter deck. The goal is to be the last student standing.
+- **One run.** You spawn at a random place on the map. The goal is to be the last student standing.
 - **Time.** Moving and acting advance a clock; the other students move and act at the same time.
 	- A combat takes one action slot.
 	- Fights between other students are simulated off screen. Notices go out periodically saying who lost.
@@ -153,11 +153,10 @@ flowchart LR
 	- Hide: ambush students, or avoid them.
 	- Scout: reveal what's at neighboring nodes.
 	- Set a trap?
-- **Combat**
-	- Slay the Spire–style: build a deck, spend energy, bring the enemy to 0 HP.
+- **Combat:** being redesigned.
 - **Events and rest sites**
 	- Meet students
-		- Trade: relics, cards, potions
+		- Trade: relics, potions
 		- Quests: "kill this student", "get these potions". Some are timed or have rare conditions.
 		- Requests for help against another student
 		- Visit their tent
@@ -165,7 +164,6 @@ flowchart LR
 	- Caches: potions, gold, etc.
 	- Mini-games? (like Slay the Spire's wheel or tile reveal)
 	- Rest; lose or heal HP
-	- Upgrade cards; remove cards and curses
 	- Spend gold
 - **Faction leaders** *(undecided)*: probably revealed like a boss when you meet certain conditions during a royale. How to make them appear may be one of the mysteries the game unveils.
 - **Match variations** (differ from run to run; see Variance)
@@ -175,7 +173,7 @@ flowchart LR
 	- ELO change (win, placement or loss)
 	- Relationship changes: disposition and history
 		- Who won or lost against whom
-		- Which cards or effects stood out in fights
+		- Which moves or effects stood out in fights
 		- Events, collaborations, quests
 	- Stars unlocked
 	- Injuries (see Time)
@@ -185,8 +183,7 @@ flowchart LR
 - **Meta-progression is only variance, cosmetics, indirect royale advantages (information, manipulation), or things exclusive to the school.**
 	- No stat upgrades for the royale; no numerical advantage from meta-progression.
 	- Unlocked variance drives unlocks, and unlocks drive more variance.
-		- A student asks you to win with a certain pair of archetypes; doing so unlocks cards that fit both, which may unlock a quest that uses those cards, and so on.
-		- A teacher asks you to win with a 5-card deck, which unlocks a scene with that teacher.
+		- A student asks you to win with a certain pair of archetypes; doing so unlocks moves that fit both, which may unlock a quest that uses those moves, and so on.
 - **Time**
 	- A week between royales. The royale takes all of Friday, leaving 6 days × 2 actions = 12 actions.
 	- Events, injuries and the infirmary can take actions away. You can cripple a student, or be crippled, and lose time.
@@ -220,7 +217,6 @@ The pieces that make up each royale. Royale runs are built from these; the schoo
 - **Students**
 	- Who's taking part, each with their own variations
 	- Where they're landing, where they're going
-	- Deck composition
 	- Weaknesses
 	- Goals: "kill this student", "survive until round 5", "become clan lieutenant"
 	- Relationships
@@ -228,7 +224,7 @@ The pieces that make up each royale. Royale runs are built from these; the schoo
 - **Map**
 	- Biome (like Slay the Spire's acts): loot, fauna, events, relics, and where they are
 	- Archetype availability
-	- Match rules: "2-cost attacks do more damage", "shielded fauna"
+	- Match rules: "shielded fauna"
 	- End zones
 - **Watchers**
 	- Clan sponsors: high-ranking clan members who watch the match and grant boons (like boss relics) and quests
@@ -238,7 +234,6 @@ The pieces that make up each royale. Royale runs are built from these; the schoo
 # Cosmetics (Dorm Room)
 
 - Outfits
-- Card art
 - Rewatch cutscenes
 - Titles (achievements)
 - Trophies (achievements)
@@ -249,7 +244,7 @@ The pieces that make up each royale. Royale runs are built from these; the schoo
 
 - Does faction rank stay as a system?
 - How are faction leaders revealed and fought?
-- What does losing mean beyond ELO and respect? (The code's Battle scene doesn't decide this yet either.)
+- What does losing mean beyond ELO and respect?
 - Can the player spend gold during a royale, and on what?
 - How the crippling mechanic works.
 - Saving in the middle of a 60–70 minute royale on phones.
@@ -277,7 +272,7 @@ The pieces that make up each royale. Royale runs are built from these; the schoo
 | Location | Open | Activities |
 |---|---|---|
 | Classroom | Always | Attend class (stat), sit with a student |
-| Training grounds | Always | Spar or watch a student (intel on their deck), train (stat) |
+| Training grounds | Always | Spar or watch a student (intel on their moves), train (stat) |
 | Library | Always | Study (stat), research the match (intel on rules, biome) |
 | Cafeteria | Always | Hang out with whoever's there |
 | Town | Weekends | Shop for gifts, part-time job (gold) |
