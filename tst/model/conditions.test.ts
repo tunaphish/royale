@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { check, when, type ConditionContext } from './conditions';
-import { GameState } from '../state/gameState';
-import { newGameState } from '../data/new-game';
-import { timeOf } from './calendar';
+import { check, when, type ConditionContext } from '../../src/model/conditions';
+import { GameState } from '../../src/state/gameState';
+import { newGameState } from '../../src/data/new-game';
+import { timeOf } from '../../src/model/calendar';
 
 const context = (setup?: (state: GameState) => void, extra?: Partial<ConditionContext>): ConditionContext => {
   const state = new GameState(newGameState());

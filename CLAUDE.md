@@ -10,7 +10,7 @@ Dialogue is written in ink. Built with Vite and TypeScript.
 - `npm run typecheck` — `tsc --noEmit`
 - `npm run build` — checks the writers' guide tables (warns only), then typecheck, lint (without fixing), tests, and `vite build`. GitHub Actions (`.github/workflows/main.yml`) runs this on every push to `main` and deploys `dist` to GitHub Pages, so a type error, a lint error or a failing test blocks deploys.
 - `npm run docs` — rewrites the mood and FX tables in `src/assets/scripts/AUTHORING.md` from the doc comments in `data/lighting.ts` and `data/fx.ts` (`scripts/authoring-tables.mjs`).
-- `npm test` — Vitest, once (`npm run test:watch` to keep it running). Tests sit next to their module: `storyTags.test.ts`.
+- `npm test` — Vitest, once (`npm run test:watch` to keep it running). Tests live in `test/`, which mirrors `src/`: `src/model/storyTags.ts` is tested by `test/model/storyTags.test.ts`.
 - `npm run lint` — ESLint 9 (`eslint.config.mjs`: typescript-eslint and React hooks, no formatting rules), fixing what it can.
 
 The game starts at `MainMenu` (continue, new game, the story list, the FX lab). The story list, the FX lab and School's settings tab lead back to it.
@@ -37,6 +37,7 @@ Dev-only URL params (ignored in production builds):
 - `src/model/` — cross cutting concerns, core business
 - `src/assets/` — every asset, found by `src/assets/manifest.ts` with `import.meta.glob`: `audio/sfx`, `audio/music`, `images/<category>`, `fonts`, `scripts/stories/*.ink` (one per story) and `scripts/game.ink` (shared includes)
 - `public/` — only files that need a fixed URL (`favicon.ico`)
+- `test/` — Vitest tests, in folders that mirror `src/`
 
 ## Conventions
 
@@ -135,7 +136,7 @@ Dev-only URL params (ignored in production builds):
 - Events are checked when a day starts, `auto` stars whenever the player arrives at a slot. Event rolls come from the save's `calendar.seed`, so they're repeatable. `always` events (the opening) skip the roll and happen as soon as their conditions hold; after a reload only those are checked.
 - **The week ends** after Thursday afternoon: a briefing lists the intel, then Friday's royale, then the next Saturday. Intel is cleared after each royale.
 - The constellation view's layout (`model/constellation.ts`) comes from the data: a star sits after the stars its `when` needs.
-- Boot runs `checkSchoolData` (`model/schoolValidate.ts`) and fails loudly on missing IDs or stories; `data/school/school.test.ts` runs the same check.
+- Boot runs `checkSchoolData` (`model/schoolValidate.ts`) and fails loudly on missing IDs or stories; `test/data/school/school.test.ts` runs the same check.
 
 ### TypeScript
 
@@ -150,7 +151,7 @@ scenes assign their fields in `init`/`create`, not in the constructor.
 - **Don't commit unless asked.** The owner commits between steps.
 - **Before saying something works:** run `npm run typecheck`, and play the change in the browser when it's visible on screen.
   - The browser pane has to be visible. When it's hidden, animations stall and Boot's fade never finishes.
-  - Run `npm test` and `npm run lint`. Add tests for plain modules (no Phaser at import time); `src/stories.test.ts` compiles every story and checks its tags, like Boot does.
+  - Run `npm test` and `npm run lint`. Add tests for plain modules (no Phaser at import time); `test/stories.test.ts` compiles every story and checks its tags, like Boot does.
 
 ## Known gaps
 - `ReactOverlay` shows one scene's UI at a time, so UI can't stack (e.g. dialogue over a battle).

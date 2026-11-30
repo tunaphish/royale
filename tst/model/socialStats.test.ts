@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pointsToNextRank, rankOf } from './socialStats';
+import { pointsToNextRank, rankOf } from '../../src/model/socialStats';
 
 describe('rankOf', () => {
   it.each([

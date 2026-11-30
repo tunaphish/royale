@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkStory, findTags, parseSpeaker, parseTag, STAGE_SPOTS, type TagAssets } from './storyTags';
+import { checkStory, findTags, parseSpeaker, parseTag, STAGE_SPOTS, type TagAssets } from '../../src/model/storyTags';
 
 /** A small, fixed world to check tags against. */
 const assets: TagAssets = {

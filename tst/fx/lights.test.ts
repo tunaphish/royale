@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   applyMotion, assignSlots, CandidatePool, flickerAt, moodBetween, newCandidate,
   newPointUniforms, packPointUniforms, pointLightCandidate,
-} from './lights';
-import type { LightingMood } from './types';
+} from '../../src/fx/lights';
+import type { LightingMood } from '../../src/fx/types';
 
 const STAGE = { width: 400, height: 400 };
 

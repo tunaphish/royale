@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { advance, calendarAt, nextWeekStart, slotsToLose, SLOTS_PER_WEEK, timeOf } from './calendar';
+import { advance, calendarAt, nextWeekStart, slotsToLose, SLOTS_PER_WEEK, timeOf } from '../../src/model/calendar';
 
 describe('calendarAt', () => {
   it('starts on the first Saturday morning', () => {

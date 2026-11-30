@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { GameState } from './gameState';
-import { newGameState } from '../data/new-game';
+import { GameState } from '../../src/state/gameState';
+import { newGameState } from '../../src/data/new-game';
 
 const fresh = () => new GameState(newGameState());
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { applyRoyale, ordinal, PLACEMENT_ELO, stubRoyale } from './royaleStub';
-import { GameState } from '../state/gameState';
-import { newGameState } from '../data/new-game';
+import { applyRoyale, ordinal, PLACEMENT_ELO, stubRoyale } from '../../src/model/royaleStub';
+import { GameState } from '../../src/state/gameState';
+import { newGameState } from '../../src/data/new-game';
 
 describe('stubRoyale', () => {
   it('is repeatable and in range', () => {

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { Story } from 'inkjs/engine/Story';
-import { INK_INCLUDES } from '../../assets/manifest';
-import { compileStories } from '../../assets/ink';
-import { GameState } from '../../state/gameState';
-import { newGameState } from '../../data/new-game';
-import { bindGameFunctions } from './inkBindings';
+import { INK_INCLUDES } from '../../../src/assets/manifest';
+import { compileStories } from '../../../src/assets/ink';
+import { GameState } from '../../../src/state/gameState';
+import { newGameState } from '../../../src/data/new-game';
+import { bindGameFunctions } from '../../../src/scenes/story/inkBindings';
 
 /** Compiles a story against the real game.ink, binds it to a fresh game and plays it to the end. */
 const play = (source: string, state = new GameState(newGameState())) => {

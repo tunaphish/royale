@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { SCHOOL } from '.';
-import { IMAGES, STORY_KEYS } from '../../assets/manifest';
-import { checkSchoolData } from '../../model/schoolValidate';
-import { STARS } from './stars';
-import { STUDENTS } from './students';
+import { SCHOOL } from '../../../src/data/school';
+import { IMAGES, STORY_KEYS } from '../../../src/assets/manifest';
+import { checkSchoolData } from '../../../src/model/schoolValidate';
+import { STARS } from '../../../src/data/school/stars';
+import { STUDENTS } from '../../../src/data/school/students';
 
 /** The real school data passes the same check Boot runs. */
 describe('school data', () => {

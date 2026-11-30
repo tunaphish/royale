@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { describeChange, intelName, slotName } from './schoolText';
-import type { SchoolData } from './school';
+import { describeChange, intelName, slotName } from '../../src/model/schoolText';
+import type { SchoolData } from '../../src/model/school';
 
 const DATA: SchoolData = {
   items: { pie: { name: 'Pie', price: 5 } },

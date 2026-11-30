@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SAVE_VERSION, SaveManager, type SaveStorage } from './saves';
+import { SAVE_VERSION, SaveManager, type SaveStorage } from '../../src/state/saves';
 
 const memoryStorage = (): SaveStorage & { data: Map<string, string> } => {
   const data = new Map<string, string>();

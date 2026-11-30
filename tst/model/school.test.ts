@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
-import { GameState } from '../state/gameState';
-import { newGameState } from '../data/new-game';
-import { timeOf } from './calendar';
-import { when } from './conditions';
-import { seededRoll } from './random';
+import { GameState } from '../../src/state/gameState';
+import { newGameState } from '../../src/data/new-game';
+import { timeOf } from '../../src/model/calendar';
+import { when } from '../../src/model/conditions';
+import { seededRoll } from '../../src/model/random';
 import {
   applyEffects, eventFlag, checkedPlace, scriptedEvent, finishScene, giftEffect, giveGift, sceneStory, usesSlot, openLocations, optionsAt, pickDayEvent, possibleEvents,
   readyAutoStar, starStatus, studentLocation, studentLocations, type SchoolData,
-} from './school';
+} from '../../src/model/school';
 
 const DATA: SchoolData = {
   items: { pie: { name: 'Pie', price: 5 } },

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { INK_INCLUDES, INK_STORIES } from './assets/manifest';
-import { compileStories } from './assets/ink';
-import { checkStory } from './model/storyTags';
-import { TAG_ASSETS } from './scenes/story/tagAssets';
+import { INK_INCLUDES, INK_STORIES } from '../src/assets/manifest';
+import { compileStories } from '../src/assets/ink';
+import { checkStory } from '../src/model/storyTags';
+import { TAG_ASSETS } from '../src/scenes/story/tagAssets';
 
 /**
  * Every story in src/assets/scripts/stories: it compiles, and every tag in it

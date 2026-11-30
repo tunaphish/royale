@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { CHARACTERS, characterName } from './characters';
-import { SCHOOL } from './school';
-import { IMAGES } from '../assets/manifest';
+import { CHARACTERS, characterName } from '../../src/data/characters';
+import { SCHOOL } from '../../src/data/school';
+import { IMAGES } from '../../src/assets/manifest';
 
 describe('CHARACTERS', () => {
   it('has every school student, so they have a name and voice', () => {

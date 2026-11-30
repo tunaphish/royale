@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { patternLight, patternTile } from './patterns';
-import type { PatternLayerDef } from './types';
+import { patternLight, patternTile } from '../../src/fx/patterns';
+import type { PatternLayerDef } from '../../src/fx/types';
 
 const layer = (extra: Partial<PatternLayerDef> = {}): PatternLayerDef =>
   ({ kind: 'pattern', texture: 't', color: '#ffffff', intensity: 1, ...extra });

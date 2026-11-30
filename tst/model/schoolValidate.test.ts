@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { checkSchoolData } from './schoolValidate';
-import { when } from './conditions';
-import type { SchoolData } from './school';
+import { checkSchoolData } from '../../src/model/schoolValidate';
+import { when } from '../../src/model/conditions';
+import type { SchoolData } from '../../src/model/school';
 
 const valid = (): SchoolData => ({
   items: { pie: { name: 'Pie', price: 5 } },

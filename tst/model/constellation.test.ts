@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { constellationLayout, requiredStars } from './constellation';
-import { when } from './conditions';
-import { SCHOOL } from '../data/school';
-import type { SchoolData } from './school';
+import { constellationLayout, requiredStars } from '../../src/model/constellation';
+import { when } from '../../src/model/conditions';
+import { SCHOOL } from '../../src/data/school';
+import type { SchoolData } from '../../src/model/school';
 
 const DATA: SchoolData = {
   items: {},

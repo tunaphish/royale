@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { stageFor, type StageInputs } from './schoolStage';
-import type { SchoolData } from './school';
+import { stageFor, type StageInputs } from '../../src/model/schoolStage';
+import type { SchoolData } from '../../src/model/school';
 
 const DATA = {
   locations: {

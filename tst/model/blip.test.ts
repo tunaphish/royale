@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BLIP_LENGTH_MS, renderBlip, type BlipWave } from './blip';
+import { BLIP_LENGTH_MS, renderBlip, type BlipWave } from '../../src/model/blip';
 
 const RATE = 44100;
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clampDisposition, dispositionBand } from './disposition';
+import { clampDisposition, dispositionBand } from '../../src/model/disposition';
 
 describe('dispositionBand', () => {
   it.each([
