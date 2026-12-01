@@ -34,6 +34,19 @@ export const HURT_JUICE = {
   blocked: { fx: 'guard-hit', hitStopMs: 40, sound: 'block' },
 };
 
+/**
+ * What answering a blow looks like: the arc flashes, an FX from `data/fx.ts`
+ * where it would have landed, a freeze-frame, a sound. A parry also shakes the
+ * enemy, like a strike.
+ */
+export const DEFEND_JUICE = {
+  evade: { fx: 'evade-dash', hitStopMs: 30, sound: 'window-advance' },
+  parry: { fx: 'parry-clash', hitStopMs: 110, sound: 'block', shakePx: 10, shakeMs: 300 },
+};
+
+/** Sound key played when the activate button is pressed without enough stamina. */
+export const SHORT_SOUND = 'stamina-depleted';
+
 /** How fast the indicator spins with no action readied. */
 export const IDLE_SPEED = 80;
 

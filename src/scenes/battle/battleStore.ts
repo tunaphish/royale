@@ -13,7 +13,7 @@ export interface HitMarker {
   durationMs: number;
 }
 
-export type PopupKind = 'hit' | 'crit' | 'miss' | 'avoid' | 'hurt' | 'block';
+export type PopupKind = 'hit' | 'crit' | 'miss' | 'avoid' | 'parry' | 'hurt' | 'block';
 
 /** Short text over the stage: "crit 20", "evaded", "-12". */
 export interface Popup {
@@ -48,6 +48,8 @@ export class BattleStore {
   result: BattleResult = null;
   /** Counts blows that hurt the player, so the HP bar can replay its shake on each. */
   hurtCount = 0;
+  /** Counts presses without enough stamina, so the stamina bar and button can replay their shake. */
+  shortCount = 0;
   /** Fading out to leave. */
   leaving = false;
 
@@ -115,6 +117,10 @@ export class BattleStore {
     this.hurtCount += 1;
   }
 
+  short(): void {
+    this.shortCount += 1;
+  }
+
   setLeaving(leaving: boolean): void {
     this.leaving = leaving;
   }
@@ -129,5 +135,6 @@ export class BattleStore {
     this.result = null;
     this.leaving = false;
     this.hurtCount = 0;
+    this.shortCount = 0;
   }
 }

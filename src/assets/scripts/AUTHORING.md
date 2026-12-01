@@ -193,6 +193,8 @@ Options combine: `#fx heal-burst 800 at thief`.
 | `crit-burst` | A critical hit: a big burst of gold sparks and crosses, a flash of light, and a hard shake. Play it `at` the spot that's hit. |
 | `player-hurt` | Taking a hard hit: a red flash, a jolt, and a spray of red sparks. Play it `at` where the blow lands. |
 | `guard-hit` | A blow caught on a guard: a small jolt and a spray of blue sparks. Play it `at` where the blow lands. |
+| `evade-dash` | Slipping a blow: green afterimages scattering wide and a soft green glow. Play it `at` where the blow would have landed. |
+| `parry-clash` | Turning a blow back: a ring of white sparks, a spinning cross, a bright flash and a sharp jolt. Play it `at` where the blow is caught. |
 | `campfire` | A campfire with its own glow, flames, embers drifting up past the character, and smoke behind them. Play it `at bottom`. |
 | `falling-leaves` | Leaves drifting down and tumbling over the whole stage, some far behind the character, a few close in front. Runs until stopped. |
 | `dappled-light` | Sunlight through a leaf canopy: patches of sun over everything on stage, swaying a little in the wind, and a soft warm light from the upper left. Use with `#light forest-day`. |

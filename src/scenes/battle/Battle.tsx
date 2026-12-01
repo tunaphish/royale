@@ -8,9 +8,11 @@ import {
   ATTACK_COLOR,
   ENEMIES,
   GUARD_BREAK_MS,
+  DEFEND_JUICE,
   HURT_JUICE,
   IDLE_SPEED,
   MISS_SOUND,
+  SHORT_SOUND,
   PLAYER_HEALTH,
   STAMINA,
   STRIKE_JUICE,
@@ -39,6 +41,9 @@ const CRIT_FLASH = 0xffd25e;
 /** Ring flash colors for a blow that hurts and one that's blocked. */
 const HURT_FLASH = 0xff2a3c;
 const GUARD_FLASH = 0x4ea8de;
+/** Ring flash colors for an evade and a parry. */
+const EVADE_FLASH = 0x7fd38a;
+const PARRY_FLASH = 0xffffff;
 /** How far inside the ring a strike's popup appears, in stage pixels. */
 const POPUP_INSET = 30;
 /** How long a popup stays over the stage. */
@@ -231,14 +236,24 @@ export class Battle extends Phaser.Scene {
   canActivate(): boolean {
     const { readied, stunned, result } = this.store;
     if (!readied || stunned || result) return false;
-    const action = ACTIONS[readied];
+    return this.canAfford(readied);
+  }
+
+  /** Whether there's stamina for an action: its cost, or any at all for block. */
+  canAfford(id: ActionId): boolean {
+    const action = ACTIONS[id];
     return action.kind === 'block' ? this.store.stamina > 0 : this.store.stamina >= action.cost;
   }
 
   /** The activate button was pressed. `timeStamp` is the pointer event's, to judge where the indicator was. */
   press(timeStamp: number): void {
-    if (!this.canActivate() || !this.store.readied) return;
-    const action = ACTIONS[this.store.readied];
+    const { readied, stunned, result } = this.store;
+    if (!readied || stunned || result) return;
+    if (!this.canActivate()) {
+      this.tooTired();
+      return;
+    }
+    const action = ACTIONS[readied];
     if (action.kind === 'block') {
       this.store.setBlocking(true);
       this.sound.play('block');
@@ -275,13 +290,38 @@ export class Battle extends Phaser.Scene {
     this.store.removeMarker(target.id);
     if (action.kind === 'parry') {
       const reflected = Math.round(target.damage * action.reflect);
+      this.answer(target, 'parry', `PARRY ${reflected}`);
       this.damageEnemy(reflected);
-      this.popup(`parry ${reflected}`, 'crit');
-      this.sound.play('block');
     } else {
-      this.popup('evaded', 'avoid');
-      this.sound.play('choice-select');
+      this.answer(target, 'evade', 'EVADE');
     }
+  }
+
+  /**
+   * The juice of an evade or a parry (`DEFEND_JUICE`): the blow's arc flashes,
+   * an FX where it would have landed, a freeze-frame, a sound, the word there.
+   * A parry also shakes the enemy.
+   */
+  private answer(hit: IncomingHit, kind: 'evade' | 'parry', text: string): void {
+    const juice = DEFEND_JUICE[kind];
+    this.ring.flash(hit.angle, hit.width, kind === 'parry' ? PARRY_FLASH : EVADE_FLASH, this.clock);
+    const at = this.ring.placeAt(hit.angle, 0);
+    this.fx.play(juice.fx, { at: { stage: [at.x, at.y] } });
+    this.hitStopUntil = Math.max(this.hitStopUntil, performance.now() + juice.hitStopMs);
+    this.sound.play(juice.sound);
+    this.popup(text, kind === 'parry' ? 'parry' : 'avoid', this.ring.placeAt(hit.angle, -POPUP_INSET));
+    if (kind === 'parry') {
+      const { shakePx, shakeMs } = DEFEND_JUICE.parry;
+      this.shake.at = performance.now();
+      this.shake.ms = shakeMs;
+      this.shake.px = shakePx;
+    }
+  }
+
+  /** Pressed without enough stamina: a sound, and the stamina bar and button shake. */
+  private tooTired(): void {
+    this.sound.play(SHORT_SOUND);
+    this.store.short();
   }
 
   /** The activate button was let go (ends a block). */

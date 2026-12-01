@@ -271,6 +271,76 @@ export const FX: Record<string, FxDef> = {
     ],
   },
 
+  /** Slipping a blow: green afterimages scattering wide and a soft green glow. Play it `at` where the blow would have landed. */
+  'evade-dash': {
+    duration: 450,
+    layers: [
+      {
+        kind: 'particles',
+        sprite: 'builtin:orb',
+        depth: 'top',
+        burst: 10,
+        lifespan: [300, 450],
+        velocity: { x: [-180, 180], y: [-120, 60] },
+        size: [1, 1.8],
+        endSize: 2.4,
+        colors: ['#7fd38a', '#d6ffd9'],
+        fade: 'out',
+        glow: 0.6,
+        light: { mode: 'map', radius: 120, strength: 1 },
+      },
+      {
+        kind: 'particles',
+        sprite: 'builtin:square',
+        depth: 'top',
+        burst: 8,
+        lifespan: [200, 320],
+        velocity: { x: [-360, 360], y: [-80, 80] },
+        size: [0.5, 0.9],
+        endSize: 0,
+        colors: ['#ffffff', '#7fd38a'],
+        fade: 'out',
+        glow: 0.8,
+      },
+    ],
+  },
+
+  /** Turning a blow back: a ring of white sparks, a spinning cross, a bright flash and a sharp jolt. Play it `at` where the blow is caught. */
+  'parry-clash': {
+    duration: 450,
+    layers: [
+      {
+        kind: 'particles',
+        sprite: 'builtin:square',
+        depth: 'top',
+        burst: 24,
+        lifespan: [220, 420],
+        velocity: { x: [-460, 460], y: [-460, 460] },
+        size: [0.7, 1.3],
+        endSize: 0,
+        colors: ['#ffffff', '#bfe6ff', '#4ea8de'],
+        fade: 'out',
+        glow: 1,
+      },
+      {
+        kind: 'particles',
+        sprite: 'builtin:cross',
+        depth: 'top',
+        burst: 2,
+        lifespan: 380,
+        size: [2.4, 3],
+        spin: [-540, 540],
+        endSize: 0,
+        colors: ['#ffffff'],
+        fade: 'out',
+        glow: 1,
+        light: { mode: 'point', radius: 220, strength: 2, height: 0.2, priority: 3 },
+      },
+      { kind: 'shake', time: 160, intensity: 0.01 },
+      { kind: 'flash', time: 90, color: '#e8f6ff' },
+    ],
+  },
+
   /**
    * A campfire with its own glow, flames, embers drifting up past the character,
    * and smoke behind them. Play it `at bottom`.

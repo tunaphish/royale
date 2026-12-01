@@ -106,7 +106,28 @@
   white-space: nowrap;
 }
 .miss { color: var(--dust-gray); }
-.avoid { color: #7fd38a; }
+/* an evade slides away sideways */
+.avoid {
+  color: #7fd38a;
+  font-size: 30px;
+  font-style: italic;
+  animation: dash 0.8s ease-out forwards;
+}
+
+@keyframes dash {
+  0% { transform: translateX(-24px) skewX(-20deg); opacity: 0; }
+  15% { transform: translateX(0) skewX(-10deg); opacity: 1; }
+  60% { transform: translateX(6px) skewX(-10deg); opacity: 1; }
+  100% { transform: translateX(40px) skewX(-10deg); opacity: 0; }
+}
+
+/* a parry rings out: slams in white with a blue glow */
+.parry {
+  color: #ffffff;
+  font-size: 34px;
+  text-shadow: 0 0 8px #4ea8de, 0 0 3px #000, 0 0 2px #000;
+  animation: slam 0.9s ease-out forwards;
+}
 /* a blow that hurts jolts in */
 .hurt {
   color: #ff4d5e;
@@ -203,6 +224,49 @@
 
 .short {
   color: #e8505b;
+}
+
+/* the readied action's cost, marked on the stamina bar */
+.barTrack {
+  position: relative;
+}
+
+.costMark {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  background: var(--paper-offwhite);
+}
+
+.costMark.short {
+  background: #e8505b;
+}
+
+/* the stamina bar, dimmed while the readied action costs more than there is */
+.stamina.lacking {
+  background: #4b7a52;
+}
+
+/* pressed without enough stamina: the bar and the button shake, red */
+.shortShake {
+  animation: shortShake 0.4s ease-out;
+}
+
+@keyframes shortShake {
+  0% { transform: translateX(0); background: rgba(232, 80, 91, 0.5); }
+  20% { transform: translateX(-7px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(2px); }
+  100% { transform: translateX(0); background: transparent; }
+}
+
+/* the activate button while the readied action costs more than there is */
+.activate.tired {
+  color: #e8505b;
+  background: transparent;
+  border: 2px solid #e8505b;
 }
 
 .activate {

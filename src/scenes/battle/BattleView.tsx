@@ -90,37 +90,59 @@ const StageOverlay = observer(({ battle }: { battle: Battle }): React.JSX.Elemen
 });
 
 const PlayerBars = observer(({ battle }: { battle: Battle }): React.JSX.Element => {
-  const { playerHealth, playerMaxHealth, stamina, staminaMax, hurtCount } = battle.store;
+  const { playerHealth, playerMaxHealth, stamina, staminaMax, hurtCount, shortCount, readied } = battle.store;
+  // the readied action's cost, marked on the stamina bar (block only needs some)
+  const action = readied ? ACTIONS[readied] : null;
+  const cost = action && action.kind !== 'block' ? action.cost : undefined;
+  const lacking = readied ? !battle.canAfford(readied) : false;
   return (
     <div className={styles.bars}>
       {/* a new key on each hurt replays the shake */}
       <div key={hurtCount} className={hurtCount > 0 ? styles.hurtBar : undefined}>
         <Bar label="HP" value={playerHealth} max={playerMaxHealth} className={styles.health} />
       </div>
-      <Bar label="Stamina" value={stamina} max={staminaMax} className={styles.stamina} />
+      {/* and on each press without enough stamina */}
+      <div key={`short-${shortCount}`} className={shortCount > 0 ? styles.shortShake : undefined}>
+        <Bar
+          label="Stamina"
+          value={stamina}
+          max={staminaMax}
+          className={`${styles.stamina} ${lacking ? styles.lacking : ''}`}
+          mark={cost}
+          markShort={lacking}
+        />
+      </div>
     </div>
   );
 });
 
-/** A labelled bar, like School's stat bars. */
-const Bar = ({ label, value, max, className = styles.health }: { label: string; value: number; max: number; className?: string }) => (
-  <div className={styles.bar}>
-    <span className={styles.barLabel}>{label}</span>
-    <span className={styles.barTrack}>
-      <span className={className} style={{ width: `${max ? (value / max) * 100 : 0}%` }} />
-    </span>
-    <span className={styles.barValue}>{value}</span>
-  </div>
-);
+/** A labelled bar, like School's stat bars, with an optional tick at `mark`. */
+const Bar = (props: { label: string; value: number; max: number; className?: string; mark?: number; markShort?: boolean }) => {
+  const { label, value, max, className = styles.health, mark, markShort } = props;
+  const percent = (n: number) => `${max ? Math.min(100, (n / max) * 100) : 0}%`;
+  return (
+    <div className={styles.bar}>
+      <span className={styles.barLabel}>{label}</span>
+      <span className={styles.barTrack}>
+        <span className={className} style={{ width: percent(value) }} />
+        {mark !== undefined && <span className={`${styles.costMark} ${markShort ? styles.short : ''}`} style={{ left: percent(mark) }} />}
+      </span>
+      <span className={styles.barValue}>{value}</span>
+    </div>
+  );
+};
 
 /** The four actions and the activate button. */
 const Actions = observer(({ battle }: { battle: Battle }): React.JSX.Element => {
-  const { readied, stamina, blocking, stunned } = battle.store;
-  const enabled = battle.canActivate() || blocking;
+  const { readied, blocking, stunned, shortCount } = battle.store;
+  // pressable without enough stamina too, so the press can say so
+  const enabled = (readied !== null && !stunned) || blocking;
   const action = readied ? ACTIONS[readied] : null;
+  const tired = action !== null && !blocking && !battle.canActivate() && !stunned;
 
   let label = 'Pick an action';
   if (stunned) label = 'Guard broken';
+  else if (tired) label = action.kind === 'block' ? 'Out of stamina' : `Need ${action.cost} stamina`;
   else if (action?.kind === 'block') label = blocking ? 'Blocking…' : 'Hold to block';
   else if (action) label = action.name;
 
@@ -136,7 +158,7 @@ const Actions = observer(({ battle }: { battle: Battle }): React.JSX.Element => 
         {ACTION_ORDER.map((id) => {
           const def = ACTIONS[id];
           const cost = def.kind === 'block' ? `${def.costPerSecond}/s` : `${def.cost}`;
-          const affordable = def.kind === 'block' ? stamina > 0 : stamina >= def.cost;
+          const affordable = battle.canAfford(id);
           return (
             <Choice
               key={id}
@@ -152,7 +174,9 @@ const Actions = observer(({ battle }: { battle: Battle }): React.JSX.Element => 
         })}
       </ChoiceList>
       <button
-        className={`${styles.activate} ${blocking ? styles.held : ''}`}
+        // a new key on each press without enough stamina replays the shake
+        key={`short-${shortCount}`}
+        className={`${styles.activate} ${blocking ? styles.held : ''} ${tired ? styles.tired : ''} ${shortCount > 0 ? styles.shortShake : ''}`}
         disabled={!enabled}
         onPointerDown={onPointerDown}
         onPointerUp={() => battle.release()}
