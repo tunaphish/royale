@@ -133,7 +133,7 @@ export class Battle extends Phaser.Scene {
     this.clock = 0;
     this.frameWall = performance.now();
     this.indicator = 0;
-    this.stamina = STAMINA.max;
+    this.stamina = STAMINA.start;
     this.lastSpentAt = -Infinity;
     this.stunnedUntil = 0;
     this.playerHealth = PLAYER_HEALTH;
@@ -141,7 +141,7 @@ export class Battle extends Phaser.Scene {
     this.hits = [];
     this.announced = null;
     this.actionsLeftInRound = randomCount(this.enemy.rounds.actions);
-    this.nextAttackAt = randomBetween(this.enemy.rounds.gapMs);
+    this.nextAttackAt = randomBetween(this.enemy.openingMs);
 
     this.store.reset();
     this.store.setPlayerHealth(this.playerHealth, PLAYER_HEALTH);

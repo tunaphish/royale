@@ -7,6 +7,8 @@ export const PLAYER_HEALTH = 100;
 
 export const STAMINA = {
   max: 100,
+  /** What a fight starts with. */
+  start: 0,
   /** Refilled per second, continuously. */
   perSecond: 8,
   /** Refilling waits this long after stamina is spent. */
@@ -138,6 +140,8 @@ export interface EnemyDef {
    * player can breathe. Each range is picked from at random.
    */
   rounds: { actions: [number, number]; gapMs: [number, number]; restMs: [number, number] };
+  /** How long into the fight before the first action, picked from at random. */
+  openingMs: [number, number];
   /** How long an action is announced before its hits appear on the ring. */
   announceMs: number;
   /** Sound key played when an action is announced. */
@@ -153,6 +157,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
     background: 'forest',
     health: 120,
     rounds: { actions: [2, 3], gapMs: [600, 1200], restMs: [5000, 7000] },
+    openingMs: [5000, 6000],
     announceMs: 1000,
     announceSound: 'action-ready',
     music: 'knight',
