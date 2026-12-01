@@ -6,7 +6,6 @@ import { observer } from 'mobx-react-lite';
 import styles from './mainmenu.module.css';
 import ReactOverlay from '../../plugins/ReactOverlay';
 import GameSession from '../../plugins/GameSession';
-import { imageUrl } from '../../assets/manifest';
 import { SettingsPanel } from '../ui/SettingsPanel';
 import type { Settings } from '../../state/saves';
 
@@ -16,7 +15,6 @@ const sceneConfig: Phaser.Types.Scenes.SettingsConfig = {
   key: 'MainMenu',
 };
 
-const BACKGROUND = 'backgrounds/main-menu';
 /** How long the menu takes to fade out before the next scene starts. */
 const FADE_S = 0.5;
 
@@ -114,7 +112,6 @@ export class MainMenu extends Phaser.Scene {
 const MainMenuView = observer(({ menu }: { menu: MainMenu }) => {
   const leaving = menu.leaving.get();
   const hasSave = menu.hasSave;
-  const background = imageUrl(BACKGROUND);
   const item = (destination: Destination, label: string, disabled = false) => (
     <button
       className={styles.item}
@@ -129,7 +126,6 @@ const MainMenuView = observer(({ menu }: { menu: MainMenu }) => {
   return (
     <motion.div
       className={styles.container}
-      style={background ? { backgroundImage: `url(${background})` } : undefined}
       initial={{ opacity: 0 }}
       animate={{ opacity: leaving ? 0 : 1 }}
       transition={{ duration: FADE_S }}

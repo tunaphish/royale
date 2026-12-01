@@ -7,8 +7,6 @@
   padding: 48px 16px;
   box-sizing: border-box;
   background-color: var(--ink-black);
-  background-size: cover;
-  background-position: center bottom;
 }
 
 .title {
@@ -27,13 +25,13 @@
 }
 
 .item {
-  padding: 12px;
+  padding: 6px;
   font-family: inherit;
   font-size: 26px;
   letter-spacing: 3px;
   color: inherit;
-  background: color-mix(in srgb, var(--ink-black) 60%, transparent);
-  border: 1px solid currentColor;
+  background: none;
+  border: none;
   cursor: pointer;
 }
 
