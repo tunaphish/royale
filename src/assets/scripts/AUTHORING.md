@@ -88,7 +88,7 @@ until something changes them, across lines and choices.
 
 Two words remove things, always the same way:
 
-- **Pictures go away with `none`:** `#bg none`, `#enter none`, `#foreground none`.
+- **Pictures go away with `none`:** `#bg none`, `#enter none`, `#foreground none`, `#still none`.
 - **Sounds and effects end with `stop`:** `#music stop`, `#ambience stop`, `#fx stop`.
 
 ### Picture
@@ -101,6 +101,8 @@ Two words remove things, always the same way:
 | `#enter none` | The character leaves the stage. |
 | `#foreground <key> [backlit]` | An image over everything, e.g. leaves: `#foreground layers/sakura`. `backlit` lights it from behind. It can also be a web address, written with escaped slashes: `#foreground https:\/\/example.com/leaves.png`. |
 | `#foreground none` | Removes the foreground. |
+| `#still <key>` | A still for a big moment, from `images/stills/`: `#still witch-2`. It fades in over the character, is lit like them (a `<key>_n.png` normal map next to it is used), and hides the character and foreground while it's up. |
+| `#still none` | Fades the still out; the character and foreground come back. |
 
 ### Sound
 

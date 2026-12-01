@@ -16,6 +16,7 @@ const PARALLAX = { background: 0, portrait: 20, foreground: 40 } as const;
 /** Parallax spring, matching the feel of the old framer-motion spring. */
 const SPRING = { stiffness: 120, damping: 20 };
 const PORTRAIT_FADE_MS = 300;
+const STILL_FADE_MS = 300;
 
 export interface Portrait {
   character: string;
@@ -42,6 +43,8 @@ interface Layer {
  *   image loses its top and a wide one its sides, and the ground stays in view
  * - portrait: fits the stage, bottom-centered, never upscaled past its own size
  * - foreground: covers the stage
+ * - still: fits the stage, bottom-centered, scaled up as far as it fits; while
+ *   one is up, the character and foreground are hidden
  * Each layer extends past the stage edges by its parallax, so parallax never shows a gap.
  */
 export class Stage {
@@ -53,6 +56,7 @@ export class Stage {
   private foreground?: Layer;
   private foregroundKey: string | null = null;
   private foregroundBacklit = false;
+  private still?: Layer;
 
   /** Parallax: target and current offset (-1 to 1 on each axis), and the spring's velocity. */
   private target = new Phaser.Math.Vector2();
@@ -130,6 +134,7 @@ export class Stage {
     if (!this.exists(texture, `#enter ${character}${emotion ? ` ${emotion}` : ''}`)) return;
     const layer = this.addLayer(texture, DEPTH.characters);
     this.portrait = { ...layer, portrait };
+    this.updateCovered();
     layer.image.setAlpha(0);
     this.scene.tweens.add({ targets: layer.image, alpha: 1, duration: PORTRAIT_FADE_MS });
     this.layout();
@@ -155,6 +160,41 @@ export class Stage {
     this.showForeground(texture);
   }
 
+  /**
+   * A still from `images/stills/`, for peak moments: drawn lit like the
+   * character, in front of them, and hiding them and the foreground while it's up.
+   * It fades in over what was there; `null` fades it out.
+   */
+  setStill(key: string | null): void {
+    const old = this.still;
+    this.still = undefined;
+    if (old) {
+      this.scene.tweens.killTweensOf(old.image);
+      // a new still fades in over the old one, which goes once it's covered
+      this.scene.tweens.add({
+        targets: old.image,
+        alpha: 0,
+        duration: STILL_FADE_MS,
+        delay: key ? STILL_FADE_MS : 0,
+        onComplete: () => this.removeLayer(old),
+      });
+    }
+    if (key && this.exists(`stills/${key}`, `#still ${key}`)) {
+      const layer = this.addLayer(`stills/${key}`, DEPTH.characters + 1);
+      this.still = layer;
+      layer.image.setAlpha(0);
+      this.scene.tweens.add({
+        targets: layer.image,
+        alpha: 1,
+        duration: STILL_FADE_MS,
+        onComplete: () => this.still === layer && this.updateCovered(),
+      });
+      this.layout();
+    } else {
+      this.updateCovered();
+    }
+  }
+
   /** The character on stage, if it's `character`. For FX that follow them. */
   characterImage(character: string): Phaser.GameObjects.Image | undefined {
     return this.portrait?.portrait.character === character ? this.portrait.image : undefined;
@@ -162,6 +202,7 @@ export class Stage {
 
   private showForeground(texture: string): void {
     this.foreground = this.addLayer(texture, DEPTH.foreground, this.foregroundBacklit ? 'backlit' : 'front');
+    this.updateCovered();
     this.layout();
   }
 
@@ -179,6 +220,13 @@ export class Stage {
       if (file.key === url) console.warn(`[Stage] couldn't load foreground ${url}`);
     });
     load.start();
+  }
+
+  /** Hides the character and foreground while a still is up (once it has faded in). */
+  private updateCovered(): void {
+    const covered = this.still !== undefined && this.still.image.alpha >= 1;
+    if (this.portrait) this.portrait.material.visible = !covered;
+    if (this.foreground) this.foreground.material.visible = !covered;
   }
 
   private exists(texture: string, from: string): boolean {
@@ -214,6 +262,12 @@ export class Stage {
       const fit = Math.min((width + pad) / image.width, (height + pad) / image.height, this.cssToGame);
       image.setOrigin(0.5, 1).setScale(fit);
     }
+    if (this.still) {
+      const { image } = this.still;
+      const pad = PARALLAX.portrait * 2;
+      const fit = Math.min((width + pad) / image.width, (height + pad) / image.height);
+      image.setOrigin(0.5, 1).setScale(fit);
+    }
     if (this.foreground) {
       const { image } = this.foreground;
       const pad = PARALLAX.foreground * 2;
@@ -228,6 +282,7 @@ export class Stage {
     const { x, y } = this.offset;
     this.background?.image.setPosition(width / 2 - x * PARALLAX.background, height + PARALLAX.background - y * PARALLAX.background);
     this.portrait?.image.setPosition(width / 2 - x * PARALLAX.portrait, height + PARALLAX.portrait - y * PARALLAX.portrait);
+    this.still?.image.setPosition(width / 2 - x * PARALLAX.portrait, height + PARALLAX.portrait - y * PARALLAX.portrait);
     this.foreground?.image.setPosition(width / 2 - x * PARALLAX.foreground, height / 2 - y * PARALLAX.foreground);
   }
 

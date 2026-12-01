@@ -154,7 +154,7 @@ export class StoryPlayer {
   /**
    * Puts things back after a story, for screens that carry on afterwards:
    * stops its FX and sounds, fades the lights back to `flat`, clears the
-   * foreground and the text. The background and character are the caller's.
+   * foreground, the still and the text. The background and character are the caller's.
    */
   reset(): void {
     this.finishTyping();
@@ -163,6 +163,7 @@ export class StoryPlayer {
     this.stopAmbience();
     this.scene.fx.setMood('flat', { fade: RESET_FADE_MS });
     this.store.setForeground(null);
+    this.store.setStill(null);
     this.store.clearText();
   }
 
@@ -202,6 +203,7 @@ export class StoryPlayer {
         ([foreground, backlit]) => stage.setForeground(foreground, { backlit }),
         { fireImmediately: true, equals: compareStructural },
       ),
+      reaction(() => store.still, (still) => stage.setStill(still), { fireImmediately: true }),
     ];
   }
 
@@ -252,6 +254,9 @@ export class StoryPlayer {
         break;
       case 'foreground':
         store.setForeground(command.foreground, command.backlit);
+        break;
+      case 'still':
+        store.setStill(command.still);
         break;
       case 'fx':
         this.playFx(command);

@@ -3,7 +3,7 @@ import { checkStory, findTags, parseSpeaker, parseTag, STAGE_SPOTS, type TagAsse
 
 /** A small, fixed world to check tags against. */
 const assets: TagAssets = {
-  image: (key) => ['backgrounds/forest', 'characters/rena', 'characters/thief', 'characters/thief-angry', 'layers/sakura'].includes(key),
+  image: (key) => ['backgrounds/forest', 'characters/rena', 'characters/thief', 'characters/thief-angry', 'layers/sakura', 'stills/witch-2'].includes(key),
   sound: (key) => ['fire', 'bomb'].includes(key),
   song: (key) => key === 'knight',
   fx: (id) => ['campfire', 'heal-burst', 'moonlight'].includes(id),
@@ -36,6 +36,13 @@ describe('parseTag: pictures', () => {
     expect(command('enter none')).toEqual({ kind: 'enter', portrait: null });
     expect(problem('enter thief sad')).toContain('no image "thief-sad"');
     expect(problem('enter none angry')).toContain('nothing can follow "none"');
+  });
+
+  it('takes a still or none', () => {
+    expect(command('still witch-2')).toEqual({ kind: 'still', still: 'witch-2' });
+    expect(command('still none')).toEqual({ kind: 'still', still: null });
+    expect(problem('still witch-3')).toContain('no image "witch-3" in images/stills');
+    expect(problem('still witch-2 slow')).toContain('needs one still');
   });
 
   it('takes a foreground key, backlit, none or a URL', () => {

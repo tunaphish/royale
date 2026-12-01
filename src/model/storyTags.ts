@@ -6,7 +6,7 @@ import type { Duration, StagePoint } from '../fx/types';
  * the same way.
  *
  * The rules writers see (`src/assets/scripts/AUTHORING.md`):
- * - Pictures are removed with `none`: `#bg none`, `#enter none`, `#foreground none`.
+ * - Pictures are removed with `none`: `#bg none`, `#enter none`, `#foreground none`, `#still none`.
  * - Sounds and effects are stopped with `stop`: `#music stop`, `#ambience stop`, `#fx stop`.
  */
 
@@ -39,6 +39,7 @@ export type StageCommand =
   | { kind: 'bg'; background: string | null }
   | { kind: 'enter'; portrait: { character: string; emotion?: string } | null }
   | { kind: 'foreground'; foreground: string | null; backlit: boolean }
+  | { kind: 'still'; still: string | null }
   | { kind: 'fx'; id: string; duration?: Duration; at?: FxPlace }
   | { kind: 'fxStop'; id?: string }
   | { kind: 'light'; mood: string; fade: number }
@@ -73,6 +74,7 @@ const USAGE: Record<string, string> = {
   bg: '#bg <background|none>',
   enter: '#enter <character> [emotion], or #enter none',
   foreground: '#foreground <key|none> [backlit]',
+  still: '#still <key|none>',
   fx: '#fx <id> [ms|infinite] [at <character> [face|chest|feet] | at <spot> | at <x> <y>], #fx <id> stop, or #fx stop',
   light: '#light <mood> [fade ms]',
   music: '#music <song|stop>',
@@ -133,6 +135,13 @@ export function parseTag(tag: string, assets: TagAssets): TagResult {
         return problem(`no image "${key}" in images/foregrounds (or any image key)`);
       }
       return { command: { kind: 'foreground', foreground: key, backlit: args[1] === 'backlit' } };
+    }
+
+    case 'still': {
+      if (!count(1)) return problem('needs one still, or none');
+      if (args[0] === 'none') return { command: { kind: 'still', still: null } };
+      if (!assets.image(`stills/${args[0]}`)) return problem(`no image "${args[0]}" in images/stills`);
+      return { command: { kind: 'still', still: args[0] } };
     }
 
     case 'light': {

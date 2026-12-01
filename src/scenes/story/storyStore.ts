@@ -21,12 +21,14 @@ export type Portrait = { character: string; emotion?: string };
  * School can also set the stage themselves when no story is playing.
  */
 export class StoryStore {
-  // the script sets the whole stage with #bg / #enter / #foreground
+  // the script sets the whole stage with #bg / #enter / #foreground / #still
   background: string | null = null;
   portrait: Portrait | null = null;
   foreground: string | null = null;
   /** Draw the foreground lit from behind (`#foreground <key> backlit`). */
   foregroundBacklit = false;
+  /** A still (`#still <key>`): a key in `images/stills/`, shown in place of the character and foreground. */
+  still: string | null = null;
 
   /** The last line said. It stays, dimmed, above the choices that answer it. */
   message: Message | null = null;
@@ -51,6 +53,10 @@ export class StoryStore {
   setForeground(foreground: string | null, backlit = false): void {
     this.foreground = foreground;
     this.foregroundBacklit = backlit;
+  }
+
+  setStill(still: string | null): void {
+    this.still = still;
   }
 
   setMessage(message: Message | null): void {
