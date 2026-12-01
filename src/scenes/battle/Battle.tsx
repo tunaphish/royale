@@ -36,14 +36,14 @@ export type BattleData = { enemy?: string };
 /** How long the screen fades in and out, like School's. */
 const FADE_MS = 500;
 /** Ring flash colors for a strike and a crit. */
-const HIT_FLASH = 0xffffff;
+const HIT_FLASH = 0xf7f6f2;
 const CRIT_FLASH = 0xffd25e;
 /** Ring flash colors for a blow that hurts and one that's blocked. */
 const HURT_FLASH = 0xff2a3c;
 const GUARD_FLASH = 0x4ea8de;
 /** Ring flash colors for an evade and a parry. */
 const EVADE_FLASH = 0x7fd38a;
-const PARRY_FLASH = 0xffffff;
+const PARRY_FLASH = 0xf7f6f2;
 /** How far inside the ring a strike's popup appears, in stage pixels. */
 const POPUP_INSET = 30;
 /** How long a popup stays over the stage. */

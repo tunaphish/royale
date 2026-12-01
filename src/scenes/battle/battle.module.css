@@ -73,7 +73,7 @@
 .popup {
   font-size: 24px;
   animation: rise 0.8s ease-out forwards;
-  text-shadow: 0 0 4px #000, 0 0 2px #000;
+  text-shadow: 0 0 4px var(--ink-black), 0 0 2px var(--ink-black);
 }
 
 @keyframes rise {
@@ -123,9 +123,9 @@
 
 /* a parry rings out: slams in white with a blue glow */
 .parry {
-  color: #ffffff;
+  color: var(--paper-offwhite);
   font-size: 34px;
-  text-shadow: 0 0 8px #4ea8de, 0 0 3px #000, 0 0 2px #000;
+  text-shadow: 0 0 8px #4ea8de, 0 0 3px var(--ink-black), 0 0 2px var(--ink-black);
   animation: slam 0.9s ease-out forwards;
 }
 /* a blow that hurts jolts in */

@@ -61,7 +61,7 @@ export class Stage {
 
   constructor(private scene: Phaser.Scene, private fx: FxSystem) {
     const camera = scene.cameras.main;
-    camera.setBackgroundColor(0x000000);
+    camera.setBackgroundColor(0x1c1c1c);
     // Hidden until the UI reports where the stage is.
     camera.setVisible(false);
     scene.events.on(Phaser.Scenes.Events.UPDATE, this.update, this);

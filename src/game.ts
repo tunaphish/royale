@@ -22,7 +22,7 @@ const gameConfig: Phaser.Types.Core.GameConfig = {
   },
   scene: Scenes,
   parent: 'game',
-  backgroundColor: '#000000',
+  backgroundColor: '#1c1c1c',
   dom: {
     createContainer: true,
   },

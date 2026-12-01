@@ -15,7 +15,7 @@
   font-size: 56px;
   letter-spacing: 12px;
   margin: 0;
-  text-shadow: 0 2px 8px black;
+  text-shadow: 0 2px 8px var(--ink-black);
 }
 
 .items {
@@ -32,7 +32,7 @@
   font-size: 26px;
   letter-spacing: 3px;
   color: inherit;
-  background: rgba(0, 0, 0, 0.6);
+  background: color-mix(in srgb, var(--ink-black) 60%, transparent);
   border: 1px solid currentColor;
   cursor: pointer;
 }
@@ -53,7 +53,7 @@
   gap: 12px;
   width: min(100%, 420px);
   padding-bottom: 10px;
-  background: rgba(0, 0, 0, 0.75);
+  background: color-mix(in srgb, var(--ink-black) 75%, transparent);
   border: 1px solid var(--dust-gray);
 }
 

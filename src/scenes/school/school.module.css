@@ -84,7 +84,7 @@
   font-family: inherit;
   font-size: 16px;
   color: var(--paper-offwhite);
-  background: rgba(0, 0, 0, 0.6);
+  background: color-mix(in srgb, var(--ink-black) 60%, transparent);
   border: 1px solid var(--dust-gray);
   cursor: pointer;
 }
@@ -283,7 +283,7 @@
 }
 
 .picked {
-  stroke: white;
+  stroke: var(--paper-offwhite);
   stroke-width: 0.01;
 }
 

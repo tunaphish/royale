@@ -8,7 +8,7 @@
   padding: 10px 12px;
   border-radius: 8px;
   background: rgba(10, 10, 16, 0.85);
-  color: rgba(255, 255, 255, 0.85);
+  color: color-mix(in srgb, var(--paper-offwhite) 85%, transparent);
   font-size: 13px;
   pointer-events: auto;
 }
@@ -23,7 +23,7 @@
 .label {
   margin: 8px 0 4px;
   font-size: 11px;
-  color: rgba(255, 255, 255, 0.5);
+  color: color-mix(in srgb, var(--paper-offwhite) 50%, transparent);
 }
 
 .buttons {
@@ -43,9 +43,9 @@
 }
 
 .off {
-  color: rgba(255, 255, 255, 0.75);
+  color: color-mix(in srgb, var(--paper-offwhite) 75%, transparent);
   background: transparent;
-  border: 1px solid rgba(255, 255, 255, 0.3);
+  border: 1px solid color-mix(in srgb, var(--paper-offwhite) 30%, transparent);
 }
 
 .on {
@@ -58,14 +58,14 @@
   position: absolute;
   right: 8px;
   bottom: 8px;
-  color: rgba(255, 255, 255, 0.85);
+  color: color-mix(in srgb, var(--paper-offwhite) 85%, transparent);
   background: rgba(10, 10, 16, 0.85);
-  border: 1px solid rgba(255, 255, 255, 0.3);
+  border: 1px solid color-mix(in srgb, var(--paper-offwhite) 30%, transparent);
   pointer-events: auto;
 }
 
 .group {
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  border: 1px solid color-mix(in srgb, var(--paper-offwhite) 15%, transparent);
   border-radius: 6px;
   margin-top: 10px;
   padding: 6px 8px;
@@ -99,7 +99,7 @@
   width: 48px;
   height: 24px;
   padding: 0;
-  border: 1px solid rgba(255, 255, 255, 0.3);
+  border: 1px solid color-mix(in srgb, var(--paper-offwhite) 30%, transparent);
   border-radius: 4px;
   background: none;
 }
@@ -117,24 +117,24 @@
 .stats {
   margin-top: 6px;
   font-size: 11px;
-  color: rgba(255, 255, 255, 0.6);
+  color: color-mix(in srgb, var(--paper-offwhite) 60%, transparent);
   font-variant-numeric: tabular-nums;
 }
 
 .hint {
   font-size: 11px;
-  color: rgba(255, 255, 255, 0.5);
+  color: color-mix(in srgb, var(--paper-offwhite) 50%, transparent);
 }
 
 .subgroup {
-  border-left: 2px solid rgba(255, 255, 255, 0.15);
+  border-left: 2px solid color-mix(in srgb, var(--paper-offwhite) 15%, transparent);
   margin: 6px 0 6px 2px;
   padding-left: 8px;
 }
 
 .subTitle {
   font-size: 11px;
-  color: rgba(255, 255, 255, 0.6);
+  color: color-mix(in srgb, var(--paper-offwhite) 60%, transparent);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -146,9 +146,9 @@
   font-size: 11px;
   padding: 1px 6px;
   border-radius: 4px;
-  color: rgba(255, 255, 255, 0.75);
+  color: color-mix(in srgb, var(--paper-offwhite) 75%, transparent);
   background: transparent;
-  border: 1px solid rgba(255, 255, 255, 0.25);
+  border: 1px solid color-mix(in srgb, var(--paper-offwhite) 25%, transparent);
   cursor: pointer;
 }
 
@@ -158,8 +158,8 @@
   margin-top: 6px;
   font-family: monospace;
   font-size: 11px;
-  color: rgba(255, 255, 255, 0.85);
-  background: rgba(0, 0, 0, 0.5);
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: color-mix(in srgb, var(--paper-offwhite) 85%, transparent);
+  background: color-mix(in srgb, var(--ink-black) 50%, transparent);
+  border: 1px solid color-mix(in srgb, var(--paper-offwhite) 20%, transparent);
   border-radius: 4px;
 }

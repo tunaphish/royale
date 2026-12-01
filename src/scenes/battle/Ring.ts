@@ -13,7 +13,7 @@ export interface RingHit {
 const ZONE_COLOR = 0xfdfcfa;
 const CRIT_COLOR = 0xf2b134;
 const TRACK_COLOR = 0xfdfcfa;
-const INDICATOR_COLOR = 0xffffff;
+const INDICATOR_COLOR = 0xf7f6f2;
 /** The guard drawn around the ring while blocking: block's blue, a band this wide, pulsing this often. */
 const GUARD_COLOR = 0x4ea8de;
 const GUARD_WIDTH = 26;
