@@ -21,12 +21,12 @@ const BACKGROUND = 'backgrounds/main-menu';
 const FADE_S = 0.5;
 
 /** Where each menu item goes. */
-type Destination = 'continue' | 'new-game' | 'stories' | 'fx-lab';
+type Destination = 'continue' | 'new-game' | 'stories' | 'battle' | 'fx-lab';
 
 /**
  * The game's front door, where Boot goes once loading finishes: continue the
  * save, start a new game (both into the school week), the story list, the
- * FX lab, or the settings (shown in place of the menu).
+ * battle prototype, the FX lab, or the settings (shown in place of the menu).
  */
 export class MainMenu extends Phaser.Scene {
   reactOverlay: ReactOverlay;
@@ -101,6 +101,9 @@ export class MainMenu extends Phaser.Scene {
       case 'stories':
         this.scene.start('DialogueList');
         return;
+      case 'battle':
+        this.scene.start('Battle');
+        return;
       case 'fx-lab':
         this.scene.start('FxLab');
         return;
@@ -145,6 +148,7 @@ const MainMenuView = observer(({ menu }: { menu: MainMenu }) => {
           {item('continue', 'Continue', !hasSave)}
           {item('new-game', menu.confirmingNewGame.get() ? 'Replace your save? Tap again' : 'New game')}
           {item('stories', 'Stories')}
+          {item('battle', 'Battle')}
           {item('fx-lab', 'FX lab')}
           <button className={styles.item} onClick={() => menu.showSettings(true)} onMouseEnter={() => menu.hover()}>Settings</button>
         </nav>

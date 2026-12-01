@@ -228,6 +228,49 @@ export const FX: Record<string, FxDef> = {
     ],
   },
 
+  /** Taking a hard hit: a red flash, a jolt, and a spray of red sparks. Play it `at` where the blow lands. */
+  'player-hurt': {
+    duration: 450,
+    layers: [
+      { kind: 'shake', time: 260, intensity: 0.016 },
+      { kind: 'flash', time: 140, color: '#ff2a3c' },
+      {
+        kind: 'particles',
+        sprite: 'builtin:square',
+        depth: 'top',
+        burst: 18,
+        lifespan: [200, 380],
+        velocity: { x: [-300, 300], y: [-300, 300] },
+        size: [0.7, 1.3],
+        endSize: 0,
+        colors: ['#ff4d5e', '#ffffff'],
+        fade: 'out',
+        glow: 0.6,
+      },
+    ],
+  },
+
+  /** A blow caught on a guard: a small jolt and a spray of blue sparks. Play it `at` where the blow lands. */
+  'guard-hit': {
+    duration: 300,
+    layers: [
+      { kind: 'shake', time: 120, intensity: 0.006 },
+      {
+        kind: 'particles',
+        sprite: 'builtin:square',
+        depth: 'top',
+        burst: 12,
+        lifespan: [160, 300],
+        velocity: { x: [-240, 240], y: [-240, 240] },
+        size: [0.6, 1],
+        endSize: 0,
+        colors: ['#8fd0ff', '#ffffff'],
+        fade: 'out',
+        glow: 0.8,
+      },
+    ],
+  },
+
   /**
    * A campfire with its own glow, flames, embers drifting up past the character,
    * and smoke behind them. Play it `at bottom`.

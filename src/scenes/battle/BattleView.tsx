@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import { observer } from 'mobx-react-lite';
 
 import story from '../story/story.module.css';
@@ -43,11 +43,22 @@ const StageOverlay = observer(({ battle }: { battle: Battle }): React.JSX.Elemen
       <div className={styles.enemyBar}>
         <Bar label={enemyName} value={enemyHealth} max={enemyMaxHealth} />
       </div>
-      {enemyAction && (
-        <div key={enemyAction} className={styles.announce}>
-          {enemyAction}
-        </div>
-      )}
+      <div className={styles.announce}>
+        {/* slams in, then fades away once the hits are on the ring */}
+        <AnimatePresence>
+          {enemyAction && (
+            <motion.div
+              key={enemyAction}
+              className={styles.announceBox}
+              initial={{ opacity: 0, scale: 1.4 }}
+              animate={{ opacity: 1, scale: 1, transition: { duration: 0.25, ease: 'easeOut' } }}
+              exit={{ opacity: 0, scale: 0.92, y: -6, transition: { duration: 0.35, ease: 'easeIn' } }}
+            >
+              {enemyAction}
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
       {markers.map((marker) => (
         <div
           key={marker.id}
@@ -79,10 +90,13 @@ const StageOverlay = observer(({ battle }: { battle: Battle }): React.JSX.Elemen
 });
 
 const PlayerBars = observer(({ battle }: { battle: Battle }): React.JSX.Element => {
-  const { playerHealth, playerMaxHealth, stamina, staminaMax } = battle.store;
+  const { playerHealth, playerMaxHealth, stamina, staminaMax, hurtCount } = battle.store;
   return (
     <div className={styles.bars}>
-      <Bar label="HP" value={playerHealth} max={playerMaxHealth} className={styles.health} />
+      {/* a new key on each hurt replays the shake */}
+      <div key={hurtCount} className={hurtCount > 0 ? styles.hurtBar : undefined}>
+        <Bar label="HP" value={playerHealth} max={playerMaxHealth} className={styles.health} />
+      </div>
       <Bar label="Stamina" value={stamina} max={staminaMax} className={styles.stamina} />
     </div>
   );

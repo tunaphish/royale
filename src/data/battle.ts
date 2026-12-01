@@ -22,6 +22,12 @@ export const STRIKE_JUICE = {
   crit: { fx: 'crit-burst', hitStopMs: 120 },
 };
 
+/** What getting hit looks and sounds like: an FX from `data/fx.ts` where the blow lands, a freeze-frame, a sound. */
+export const HURT_JUICE = {
+  hurt: { fx: 'player-hurt', hitStopMs: 80, sound: 'debuff' },
+  blocked: { fx: 'guard-hit', hitStopMs: 40, sound: 'block' },
+};
+
 /** How fast the indicator spins with no action readied. */
 export const IDLE_SPEED = 80;
 
@@ -58,14 +64,12 @@ export interface ParryAction extends ActionBase {
   reflect: number;
 }
 
-/** Held. Drains stamina while held and cuts the damage of everything that lands. */
+/** Held. Drains stamina while held and takes a flat amount off every blow that lands. */
 export interface BlockAction extends ActionBase {
   kind: 'block';
   costPerSecond: number;
-  /** Fraction of damage taken away. */
+  /** Damage taken off each blow; blows this weak or weaker do nothing. */
   reduction: number;
-  /** Fraction taken away when the indicator is inside the hit's arc as it lands. */
-  perfectReduction: number;
 }
 
 export type ActionDef = StrikeAction | EvadeAction | ParryAction | BlockAction;
@@ -75,7 +79,7 @@ export const ACTIONS: Record<ActionId, ActionDef> = {
   strike: { kind: 'strike', name: 'Strike', speed: 120, cost: 20, damage: 8, critDamage: 20 },
   evade: { kind: 'evade', name: 'Evade', speed: 200, cost: 25 },
   parry: { kind: 'parry', name: 'Parry', speed: 280, cost: 30, reflect: 0.5 },
-  block: { kind: 'block', name: 'Block', speed: 120, costPerSecond: 35, reduction: 0.5, perfectReduction: 0.9 },
+  block: { kind: 'block', name: 'Block', speed: 120, costPerSecond: 35, reduction: 6 },
 };
 
 export const ACTION_ORDER: ActionId[] = ['strike', 'evade', 'parry', 'block'];
@@ -89,11 +93,14 @@ export interface ZoneDef {
 }
 
 export const ZONES: ZoneDef[] = [
-  { name: 'head', angle: 0, width: 20, critWidth: 8 },
-  { name: 'right arm', angle: 65, width: 20, critWidth: 8 },
+  // small and hard to hit
+  { name: 'head', angle: 0, width: 10, critWidth: 5 },
+  { name: 'left leg', angle: 215, width: 10, critWidth: 5 },
+  // easy to hit, hard to crit
+  { name: 'right arm', angle: 65, width: 20, critWidth: 4 },
+  { name: 'left arm', angle: 295, width: 20, critWidth: 4 },
+  // the open one
   { name: 'right leg', angle: 145, width: 20, critWidth: 8 },
-  { name: 'left leg', angle: 215, width: 20, critWidth: 8 },
-  { name: 'left arm', angle: 295, width: 20, critWidth: 8 },
 ];
 
 /** One blow of an enemy action: an arc on the ring, with a countdown box beside it, that lands `windupMs` after it appears. */

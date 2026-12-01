@@ -41,11 +41,13 @@ export class BattleStore {
   blocking = false;
   /** Guard broken: can't act for a moment. */
   stunned = false;
-  /** The enemy's action under way, announced at the top of the stage. */
+  /** The enemy's action being announced at the top of the stage, until its hits appear on the ring. */
   enemyAction: string | null = null;
   markers: HitMarker[] = [];
   popups: Popup[] = [];
   result: BattleResult = null;
+  /** Counts blows that hurt the player, so the HP bar can replay its shake on each. */
+  hurtCount = 0;
   /** Fading out to leave. */
   leaving = false;
 
@@ -109,6 +111,10 @@ export class BattleStore {
     this.result = result;
   }
 
+  hurt(): void {
+    this.hurtCount += 1;
+  }
+
   setLeaving(leaving: boolean): void {
     this.leaving = leaving;
   }
@@ -122,5 +128,6 @@ export class BattleStore {
     this.popups = [];
     this.result = null;
     this.leaving = false;
+    this.hurtCount = 0;
   }
 }

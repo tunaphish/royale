@@ -1,28 +1,29 @@
 /* The layout is the story screen's (story.module.css: container, stage, menu); these are battle's own parts. */
 
+/* the enemy's health, along the bottom of the stage under the ring */
 .enemyBar {
   position: absolute;
-  top: 8px;
+  bottom: 8px;
   left: 8px;
   right: 8px;
 }
 
 .announce {
   position: absolute;
-  top: 36px;
-  left: 50%;
-  transform: translateX(-50%);
+  top: 8px;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.announceBox {
   padding: 4px 16px;
   border: 2px solid #e8505b;
   background: rgba(28, 28, 28, 0.8);
   font-size: 20px;
   white-space: nowrap;
-  animation: announce 0.25s ease-out;
-}
-
-@keyframes announce {
-  from { transform: translateX(-50%) scale(1.4); opacity: 0; }
-  to { transform: translateX(-50%) scale(1); opacity: 1; }
 }
 
 /* a hit's countdown box, centred just inside its arc on the ring */
@@ -106,7 +107,36 @@
 }
 .miss { color: var(--dust-gray); }
 .avoid { color: #7fd38a; }
-.hurt { color: #e8505b; }
+/* a blow that hurts jolts in */
+.hurt {
+  color: #ff4d5e;
+  font-size: 32px;
+  animation: jolt 0.9s ease-out forwards;
+}
+
+@keyframes jolt {
+  0% { transform: scale(1.8); opacity: 0; }
+  10% { transform: scale(1) translateX(-6px); opacity: 1; }
+  18% { transform: translateX(6px); }
+  26% { transform: translateX(-3px); }
+  34% { transform: translateX(0); }
+  70% { opacity: 1; }
+  100% { transform: translateY(30px); opacity: 0; }
+}
+
+/* the HP bar when a blow hurts: a shake and a red flash */
+.hurtBar {
+  animation: barShake 0.35s ease-out;
+}
+
+@keyframes barShake {
+  0% { transform: translateX(0); background: rgba(255, 42, 60, 0.45); }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(5px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(2px); }
+  100% { transform: translateX(0); background: transparent; }
+}
 .block { color: #4ea8de; }
 
 /* the message box, like School's */

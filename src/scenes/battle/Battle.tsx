@@ -8,6 +8,7 @@ import {
   ATTACK_COLOR,
   ENEMIES,
   GUARD_BREAK_MS,
+  HURT_JUICE,
   IDLE_SPEED,
   MISS_SOUND,
   PLAYER_HEALTH,
@@ -35,6 +36,9 @@ const FADE_MS = 500;
 /** Ring flash colors for a strike and a crit. */
 const HIT_FLASH = 0xffffff;
 const CRIT_FLASH = 0xffd25e;
+/** Ring flash colors for a blow that hurts and one that's blocked. */
+const HURT_FLASH = 0xff2a3c;
+const GUARD_FLASH = 0x4ea8de;
 /** How far inside the ring a strike's popup appears, in stage pixels. */
 const POPUP_INSET = 30;
 /** How long a popup stays over the stage. */
@@ -284,6 +288,22 @@ export class Battle extends Phaser.Scene {
     this.sound.play('attack');
   }
 
+  /**
+   * The juice of a blow that lands on the player (`HURT_JUICE`): its arc
+   * flashes, an FX where it lands, a freeze-frame, a sound, the damage there,
+   * and the HP bar shakes. A blocked blow gets a lighter version in blue.
+   */
+  private takeHit(hit: IncomingHit, blocked: boolean, text: string): void {
+    const juice = blocked ? HURT_JUICE.blocked : HURT_JUICE.hurt;
+    this.ring.flash(hit.angle, hit.width, blocked ? GUARD_FLASH : HURT_FLASH, this.clock);
+    const at = this.ring.placeAt(hit.angle, 0);
+    this.fx.play(juice.fx, { at: { stage: [at.x, at.y] } });
+    this.hitStopUntil = Math.max(this.hitStopUntil, performance.now() + juice.hitStopMs);
+    this.sound.play(juice.sound);
+    this.popup(text, blocked ? 'block' : 'hurt', this.ring.placeAt(hit.angle, -POPUP_INSET));
+    if (!blocked) this.store.hurt();
+  }
+
   /** Where the indicator was at a pointer event's time, working from the last frame. */
   private indicatorAt(timeStamp: number): number {
     // it isn't moving during a hit-stop
@@ -331,6 +351,8 @@ export class Battle extends Phaser.Scene {
       if (this.clock < this.announced.hitsAt) return;
       this.placeHits(this.announced.attack);
       this.announced = null;
+      // the announcement has done its job once the hits are on the ring, with their own boxes
+      this.store.setEnemyAction(null);
       return;
     }
     if (this.hits.length > 0 || this.clock < this.nextAttackAt) return;
@@ -384,12 +406,10 @@ export class Battle extends Phaser.Scene {
       let damage = hit.damage;
       const block = ACTIONS.block;
       if (this.store.blocking && block.kind === 'block') {
-        const perfect = angleBetween(this.indicator, hit.angle) <= hit.width / 2;
-        damage = Math.round(damage * (1 - (perfect ? block.perfectReduction : block.reduction)));
-        this.popup(perfect ? `perfect guard -${damage}` : `blocked -${damage}`, 'block');
+        damage = Math.max(0, damage - block.reduction);
+        this.takeHit(hit, true, damage > 0 ? `blocked -${damage}` : 'blocked');
       } else {
-        this.popup(`-${damage}`, 'hurt');
-        this.cameras.main.shake(120, 0.006);
+        this.takeHit(hit, false, `-${damage}`);
       }
       this.playerHealth = Math.max(0, this.playerHealth - damage);
       this.store.setPlayerHealth(this.playerHealth);
