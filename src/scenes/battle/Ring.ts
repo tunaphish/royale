@@ -14,6 +14,10 @@ const ZONE_COLOR = 0xfdfcfa;
 const CRIT_COLOR = 0xf2b134;
 const TRACK_COLOR = 0xfdfcfa;
 const INDICATOR_COLOR = 0xffffff;
+/** The guard drawn around the ring while blocking: block's blue, a band this wide, pulsing this often. */
+const GUARD_COLOR = 0x4ea8de;
+const GUARD_WIDTH = 26;
+const GUARD_PULSE_MS = 700;
 /** How long a struck zone flashes. */
 const FLASH_MS = 220;
 /** Most flashes at once; reused, so drawing allocates nothing. */
@@ -84,10 +88,22 @@ export class Ring {
     flash.at = now;
   }
 
-  /** `now` is battle time, so flashes hold still during a hit-stop. */
-  draw(indicator: number, hits: readonly RingHit[], now: number): void {
+  /**
+   * `now` is battle time, so flashes hold still during a hit-stop. `blocking`
+   * puts a guard around the whole ring, pulsing while it's held.
+   */
+  draw(indicator: number, hits: readonly RingHit[], now: number, blocking = false): void {
     const g = this.live;
     g.clear();
+
+    if (blocking) {
+      const pulse = 0.5 + 0.5 * Math.sin((now / GUARD_PULSE_MS) * Math.PI * 2);
+      g.lineStyle(GUARD_WIDTH, GUARD_COLOR, 0.25 + 0.2 * pulse);
+      g.strokeCircle(this.x, this.y, this.radius);
+      g.lineStyle(2, GUARD_COLOR, 0.9);
+      g.strokeCircle(this.x, this.y, this.radius + GUARD_WIDTH / 2);
+      g.strokeCircle(this.x, this.y, this.radius - GUARD_WIDTH / 2);
+    }
 
     for (const flash of this.flashes) {
       const t = (now - flash.at) / FLASH_MS;

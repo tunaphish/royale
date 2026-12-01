@@ -16,10 +16,14 @@ export const STAMINA = {
 /** Sound key played when a strike, evade or parry misses. */
 export const MISS_SOUND = 'menu-exit';
 
-/** What a landed strike looks like: an FX from `data/fx.ts` played where it hit, and a freeze-frame. */
+/**
+ * What a landed strike looks like: an FX from `data/fx.ts` played where it hit,
+ * a freeze-frame, and the enemy shaking (`shakePx` at its strongest, fading
+ * out over `shakeMs`).
+ */
 export const STRIKE_JUICE = {
-  hit: { fx: 'strike-spark', hitStopMs: 45 },
-  crit: { fx: 'crit-burst', hitStopMs: 120 },
+  hit: { fx: 'strike-spark', hitStopMs: 45, shakePx: 6, shakeMs: 220 },
+  crit: { fx: 'crit-burst', hitStopMs: 120, shakePx: 14, shakeMs: 380 },
 };
 
 /** What getting hit looks and sounds like: an FX from `data/fx.ts` where the blow lands, a freeze-frame, a sound. */

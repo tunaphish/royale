@@ -1,7 +1,7 @@
 import * as Phaser from 'phaser';
 import * as React from 'react';
 import ReactOverlay from '../../plugins/ReactOverlay';
-import type { FxSystem } from '../../fx/FxSystem';
+import type { FxSystem, SceneLight } from '../../fx/FxSystem';
 import { Stage } from '../../stage/Stage';
 import {
   ACTIONS,
@@ -82,6 +82,10 @@ export class Battle extends Phaser.Scene {
   stage: Stage;
 
   private ring: Ring;
+  /** The enemy's shake after a strike, in wall-clock time so it runs through the hit-stop. */
+  private shake = { at: 0, ms: 0, px: 0 };
+  /** TEST: the light that follows the indicator. */
+  private indicatorLight: SceneLight;
   private enemy: EnemyDef;
 
   /** Battle time in ms, advanced by frame deltas so it stops while the game is paused. */
@@ -120,7 +124,9 @@ export class Battle extends Phaser.Scene {
     this.stage = new Stage(this, this.fx);
     this.stage.setBackground(this.enemy.background);
     this.stage.setPortrait({ character: this.enemy.character });
-    this.fx.setMood('flat', { fade: 0 });
+    // TEST: dim, with a light that follows the indicator
+    this.fx.setMood('dim', { fade: 0 });
+    this.addIndicatorLight();
     this.ring = new Ring(this);
     this.cameras.main.fadeIn(FADE_MS);
 
@@ -156,16 +162,44 @@ export class Battle extends Phaser.Scene {
     this.reactOverlay.create(<BattleView key={this.fight} battle={this} />, this);
   }
 
+  /** TEST: a point light that rides the indicator around the ring. */
+  private addIndicatorLight(): void {
+    this.indicatorLight = this.fx.addLight({ x: 0, y: 0, color: '#ffe8c0', intensity: 1.6, radius: 360, height: 0.2 });
+  }
+
+  /** TEST: puts the indicator light on the indicator's tip. Run after the ring's layout. */
+  private moveIndicatorLight(): void {
+    const a = Phaser.Math.DegToRad(this.indicator - 90);
+    this.indicatorLight.x = this.ring.x + Math.cos(a) * this.ring.radius;
+    this.indicatorLight.y = this.ring.y + Math.sin(a) * this.ring.radius;
+  }
+
+  /**
+   * Jolts the enemy's portrait side to side, fading out. The stage places the
+   * portrait on its own update, which runs before this one, so this nudges it each frame.
+   */
+  private shakeEnemy(): void {
+    const t = (this.frameWall - this.shake.at) / this.shake.ms;
+    if (!(t >= 0 && t < 1)) return;
+    const image = this.stage.characterImage(this.enemy.character);
+    if (!image) return;
+    const strength = this.shake.px * (1 - t);
+    image.x += Phaser.Math.FloatBetween(-1, 1) * strength;
+    image.y += Phaser.Math.FloatBetween(-0.4, 0.4) * strength;
+  }
+
   update(_time: number, delta: number): void {
     this.frameWall = performance.now();
     this.ring.layout(this.stage.width, this.stage.height);
+    this.moveIndicatorLight();
+    this.shakeEnemy();
     if (this.store.result) {
       this.ring.draw(this.indicator, [], this.clock);
       return;
     }
     // hit-stop: everything holds for a beat when a strike lands
     if (this.frameWall < this.hitStopUntil) {
-      this.ring.draw(this.indicator, this.hits, this.clock);
+      this.ring.draw(this.indicator, this.hits, this.clock, this.store.blocking);
       return;
     }
 
@@ -178,7 +212,7 @@ export class Battle extends Phaser.Scene {
     this.updateEnemy();
     this.landHits();
 
-    this.ring.draw(this.indicator, this.hits, this.clock);
+    this.ring.draw(this.indicator, this.hits, this.clock, this.store.blocking);
   }
 
   /** Readies an action, or puts it down if it's already readied. */
@@ -283,6 +317,9 @@ export class Battle extends Phaser.Scene {
     const at = this.ring.placeAt(angle, 0);
     this.fx.play(juice.fx, { at: { stage: [at.x, at.y] } });
     this.hitStopUntil = performance.now() + juice.hitStopMs;
+    this.shake.at = performance.now();
+    this.shake.ms = juice.shakeMs;
+    this.shake.px = juice.shakePx;
     const above = this.ring.placeAt(angle, -POPUP_INSET);
     this.popup(text, crit ? 'crit' : 'hit', above);
     this.sound.play('attack');
