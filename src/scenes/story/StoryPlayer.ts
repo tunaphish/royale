@@ -14,6 +14,7 @@ import type GameSession from '../../plugins/GameSession';
 import type { Stage } from '../../stage/Stage';
 import { parseMarkup, plainText } from '../ui/markup';
 import { bindGameFunctions } from './inkBindings';
+import type { Change } from '../../model/school';
 import { Choice, Line, StoryStore } from './storyStore';
 import { TAG_ASSETS } from './tagAssets';
 
@@ -106,6 +107,12 @@ export class StoryPlayer {
    */
   onSong?: (song: string) => void;
 
+  /**
+   * Called when the story gives a reward through ink (`add_bond`,
+   * `add_gold`, `add_stat`), as the next line starts, so School can show it.
+   */
+  onRewards?: (changes: Change[]) => void;
+
   constructor(private scene: StoryHost, readonly stage: Stage, store = new StoryStore()) {
     this.store = store;
     this.warnMissingVoiceSounds();
@@ -142,7 +149,7 @@ export class StoryPlayer {
   /** Plays a story from the top. Resolves when it ends. */
   play(storyKey: string): Promise<void> {
     this.story = createStory(this.scene.cache, storyKey);
-    bindGameFunctions(this.story, this.scene.session.state);
+    bindGameFunctions(this.story, this.scene.session.state, (changes) => this.onRewards?.(changes));
     this.store.clearText();
     this.store.setPlaying(true);
     return new Promise((resolve) => {

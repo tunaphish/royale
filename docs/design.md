@@ -262,7 +262,7 @@ The pieces that make up each royale. Royale runs are built from these; the schoo
 - **Opening:** the game starts on Saturday, after an orientation royale told as a cutscene, so the first weekend has history to react to.
 - **The week**
 	- Sat–Thu, two slots a day: **Morning** and **Afternoon**. 12 actions.
-	- Each slot: the list of places shows who's where → go to a location → hang out with the student there, or do an activity → it plays (sometimes an ink scene) → results (stat up, bond, disposition change, star lit) → next slot.
+	- Each slot: the list of places shows who's where → go to a location → hang out with the student there, or do an activity → it plays (sometimes an ink scene) → rewards, one at a time (stat up, bond, gold, disposition change, star lit) → next slot.
 	- Classes are one activity among others, open in any slot.
 	- Weekends: students react to Friday's royale.
 	- Events and injuries can take slots away; lost slots are crossed out on the calendar.
@@ -279,12 +279,13 @@ The pieces that make up each royale. Royale runs are built from these; the schoo
 | Dorm | Always | The thief, running a black market | Write letters (stats), rest (heals injuries, later) |
 
 - **Students stay put,** like Persona's social links: each is always at one place, usually one they look after, unless it's closed or it's their day off. Shown in the list of places and on their profile.
-- **Hanging out** uses the slot and earns **bond**, points toward the student's next star (1, 2 if they're Warm or better). What plays:
+- **Hanging out** uses the slot and earns **bond**, points toward the student's next star: given by the hangout scene's choices, or 1 (2 if they're Warm or better) for the plain hangout. What plays:
 	1. Their next star, if its conditions and bond are met.
 	2. Otherwise a hangout scene from their pool they haven't seen: a short scene whose choices can change their mood, disposition or bond, or teach you something (watching the knight spar teaches you their deck).
 	3. Otherwise a plain line ("You go fishing with them. A good time.").
 - **Going up to them:** nothing tells you beforehand that a star is ready. You go up to the student, they greet you ("Oh, hey. Want to hang out?"), then either you don't think your bond will deepen yet (a hangout), or you feel it's about to deepen (the star plays). Lighting a star resets bond to 0.
 - Cold students won't hang out, and Hostile ones turn away, unless a star is ready. You find out when you go up to them; it doesn't use the slot.
+- **Rewards show, like Persona:** bond going up is music notes rising from the student, with a sound and their reaction ("Man, you're right. Thanks for listening."). Gold pops up in the corner as whoever pays says "Here's your pay." A social stat is notes and a banner ("Wit up!"), and a new rank gets its own banner. The message box never shows the numbers, only narration ("Your intense training made you more courageous.") or someone's line ("I won't forget this."). Placeholder sound, visuals and wording, to refine.
 - **Social stats:** Persona-style ranks 1–5 with points to the next rank. They gate activities, dialogue choices and stars. Placeholder names: **Nerve**, **Wit**, **Charm**.
 - **Disposition:** a number in named bands, plus short moods.
 

@@ -15,6 +15,8 @@ const BUILTINS = {
   ray: drawRay,
   /** A thin raindrop streak, standing upright, brightest at the bottom. Tilt it with `angle` to match its fall. */
   drop: drawDrop,
+  /** A music note (an eighth note), upright. For rewards: bond and social stats going up. */
+  note: drawNote,
   /** Smooth falloff used for the light map. Not pixel art: the light map is low-res anyway. */
   blob: drawBlob,
 } as const;
@@ -121,6 +123,30 @@ function drawLeaf(textures: Phaser.Textures.TextureManager, key: string) {
     const v = shade[ch];
     ctx.fillStyle = `rgb(${v},${v},${v})`;
     ctx.fillRect(x * PIXEL, (y + 2) * PIXEL, PIXEL, PIXEL);
+  }));
+  texture.refresh();
+}
+
+function drawNote(textures: Phaser.Textures.TextureManager, key: string) {
+  const { texture, ctx } = canvas(textures, key, 12, true);
+  // a stem with a flag on the right, the head at its foot; white, with a lighter edge on the head
+  const rows = [
+    '      ##    ',
+    '      ###   ',
+    '      # ##  ',
+    '      #  #  ',
+    '      #   # ',
+    '      #   # ',
+    '      #     ',
+    '      #     ',
+    '   ####     ',
+    '  #####     ',
+    '  ####      ',
+    '   ##       ',
+  ];
+  ctx.fillStyle = '#fff';
+  rows.forEach((row, y) => [...row].forEach((ch, x) => {
+    if (ch === '#') ctx.fillRect(x * PIXEL, y * PIXEL, PIXEL, PIXEL);
   }));
   texture.refresh();
 }

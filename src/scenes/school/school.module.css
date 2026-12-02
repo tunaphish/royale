@@ -369,3 +369,49 @@
   margin-left: -3px;
   background: currentColor;
 }
+
+/* Rewards over the stage: the gold pop-up (top left) and Persona-style stat banners */
+
+.goldPop {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 1;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 12px;
+  font-size: 18px;
+  background: color-mix(in srgb, var(--ink-black) 70%, transparent);
+  border: 1px solid #e8b84a;
+  pointer-events: none;
+}
+
+.goldPopAmount {
+  color: #ffd36e;
+}
+
+.goldPopTotal {
+  color: var(--paper-offwhite);
+  font-size: 14px;
+}
+
+.banner {
+  position: absolute;
+  top: 38%;
+  left: 0;
+  z-index: 1;
+  padding: 6px 28px 6px 16px;
+  background: #1c6fd6;
+  transform-origin: left;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 16px) 100%, 0 100%);
+  pointer-events: none;
+}
+
+.bannerText {
+  display: inline-block;
+  font-size: 24px;
+  color: #fff;
+  text-transform: uppercase;
+  transform: skewX(-10deg);
+}

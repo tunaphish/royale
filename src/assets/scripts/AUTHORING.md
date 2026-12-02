@@ -189,6 +189,8 @@ Options combine: `#fx heal-burst 800 at thief`.
 | Effect | What it is |
 | --- | --- |
 | `green-motes` | Green and gold sparkles drifting up over the whole stage, until stopped. |
+| `bond-note` | Bond going up in the school: a few pink and gold music notes rise from a character. Play it `at <character> face`; they spread around the head. |
+| `stat-note` | A social stat going up in the school: blue music notes rise from a character, or the middle of the stage. |
 | `heal-burst` | A quick upward burst of light, e.g. healing. |
 | `impact` | Screen hit: a short shake and white flash. |
 | `strike-spark` | A blade connecting: a quick spray of white-hot sparks and a brief glow. Play it `at` the spot that's hit. |
@@ -221,7 +223,9 @@ choices can matter beyond one story:
 | `disposition("rena")` | How a student feels about the player: -10 (hostile) to 10 (close), 0 if never set |
 | `~ add_disposition("rena", 1)` | Changes a disposition (kept within -10 to 10) |
 | `bond("rena")` | Points toward the student's next star, from hanging out; back to 0 when a star lights |
-| `~ add_bond("rena", 1)` | More bond, for a hangout choice the student liked |
+| `~ add_bond("rena", 1)` | More bond, shown as notes rising from Rena; write her reaction on the next line |
+| `~ add_gold(8)` | Gives gold, shown as a pop-up; write who's paying on the next line |
+| `~ add_stat("wit", 2)` | Raises a stat; a social stat (`nerve`, `wit`, `charm`) shows notes and a banner |
 | `mood("rena", "embarrassed")` | true while the student has that mood |
 | `~ set_mood("rena", "embarrassed", 4)` | Gives a mood for 4 slots (2 slots a day); `0` removes it |
 | `has_star("rena-first-meeting")` | true once that constellation star is lit |
@@ -254,22 +258,34 @@ with the student or the event happens.
   (`greeting` in `students.ts`) and whether the bond is about to deepen. Then
   it plays their next star if it's ready, else one of their hangouts the player hasn't seen yet
   (each plays once), else a plain line from `students.ts`.
-- A star needs bond (`bond` in `stars.ts`), earned by hanging out. Each hangout
-  gives some; its choices can give more with `add_bond`, or change a mood or disposition:
+- A star needs bond (`bond` in `stars.ts`), earned by hanging out. A hangout
+  story gives its bond itself, with `add_bond`: put it right before the student's
+  reaction, so the notes rise as they say it. Every hangout story has to call it
+  somewhere (a test checks). Choices can also change a mood or disposition:
 
 ```ink
 #enter rena
 rena: If you're going to stand there, grab a towel.
 * [Dry the dishes]
     ~ add_bond("rena", 1)
+    rena: Man, you're good at this. Thanks for staying.
 * [Tell a joke]
     ~ set_mood("rena", "cheerful", 4)
+    rena: That's awful. <i>Tell me another.</i>
 - -> END
 ```
+
+- Rewards work the same way anywhere: `~ add_gold(8)` then `rena: Here's your pay.`
+  shows the gold pop-up as Rena says it, and `~ add_stat("wit", 2)` shows a banner.
 
 - When the story ends, the player goes back to the school, and the star lights
   or the event's effects apply (disposition, gold, lost time…). Those live in the data,
   so a scene doesn't have to change anything itself, but it can with the functions above.
+- Those effects show one at a time after the scene, each with its animation and
+  a line, never a number. Give an effect its own `line` in the data, as narration or
+  in a character's voice like a story line:
+  `{ kind: 'disposition', student: 'thief', amount: -2, line: "thief: I won't forget this." }`.
+  Without one it gets a stock line ("The Thief won't forget this.").
 - `has_star(...)` is true from the next scene on: a star lights after its own scene ends.
 - A school scene starts in the lighting of the place it plays at (the classroom's sunbeams,
   the library's candle…), so it doesn't need its own `#light` and `#fx`. It can still change

@@ -116,6 +116,52 @@ export const FX: Record<string, FxDef> = {
     ],
   },
 
+  /** Bond going up in the school: a few pink and gold music notes rise from a character. Play it `at <character> face`; they spread around the head. */
+  'bond-note': {
+    duration: 1600,
+    layers: [
+      {
+        kind: 'particles',
+        sprite: 'builtin:note',
+        depth: 'top',
+        area: { rect: [140, 30] },
+        burst: 3,
+        lifespan: [1300, 1700],
+        velocity: { x: [-10, 10], y: [-40, -25] },
+        size: [1.4, 1.9],
+        angle: [-12, 12],
+        sway: { distance: 8, speed: 1.5 },
+        colors: ['#ff8fc8', '#ffd36e'],
+        blend: 'normal',
+        fade: 'out',
+        glow: 0.3,
+      },
+    ],
+  },
+
+  /** A social stat going up in the school: blue music notes rise from a character, or the middle of the stage. */
+  'stat-note': {
+    duration: 1600,
+    layers: [
+      {
+        kind: 'particles',
+        sprite: 'builtin:note',
+        depth: 'top',
+        area: { rect: [140, 30] },
+        burst: 3,
+        lifespan: [1300, 1700],
+        velocity: { x: [-10, 10], y: [-40, -25] },
+        size: [1.4, 1.9],
+        angle: [-12, 12],
+        sway: { distance: 8, speed: 1.5 },
+        colors: ['#7fd4ff', '#c4f1ff'],
+        blend: 'normal',
+        fade: 'out',
+        glow: 0.3,
+      },
+    ],
+  },
+
   /** A quick upward burst of light, e.g. healing. */
   'heal-burst': {
     duration: 600,

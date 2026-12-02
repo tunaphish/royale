@@ -1,10 +1,14 @@
 import * as React from 'react';
 import { observer } from 'mobx-react-lite';
+import { AnimatePresence, motion } from 'framer-motion';
 import styles from './school.module.css';
 import { SCHOOL } from '../../data/school';
 import { INTEL } from '../../data/school/intel';
 import { ordinal, ROYALE_SIZE } from '../../model/royaleStub';
 import { intelName, meetingLine, studentName } from '../../model/schoolText';
+import { parseSpeaker, PLAYER_SPEAKER } from '../../model/storyTags';
+import { characterName } from '../../data/characters';
+import { TAG_ASSETS } from '../story/tagAssets';
 import { Choice, ChoiceList } from '../ui/Choices';
 import { Face, Lines, type Props } from './viewParts';
 
@@ -59,7 +63,7 @@ export const Here = observer(({ school }: Props) => {
   return (
     <>
       <Lines lines={lines} />
-      {notice && notice.length > 0 && <Lines lines={notice.map(school.describe)} dim />}
+      {notice && notice.length > 0 && <Lines lines={notice.map(school.narrate)} dim />}
       <ChoiceList>
         {options.map((option, i) => {
           const free = option.kind === 'activity' && SCHOOL.activities[option.activity].free;
@@ -95,27 +99,76 @@ export const Meeting = observer(({ school }: Props) => {
   );
 });
 
-/** What the slot's activity or hangout did, a gift for the student hung out with, and on to the next slot. */
-export const Result = observer(({ school }: Props) => {
-  const result = school.store.result!;
+/**
+ * What the slot just played did, one beat at a time (its reward plays as it
+ * shows). The last beat offers gifts for the student it was done with, then
+ * moves on.
+ */
+export const Beats = observer(({ school }: Props) => {
+  const beats = school.store.beats!;
+  const beat = beats.list[beats.index];
+  const last = beats.index === beats.list.length - 1;
   const gifts = Object.keys(school.state.inventory);
-  const canGift = result.student && !result.giftGiven && gifts.length > 0;
-  const changes = result.changes.map(school.describe);
-  const lines = result.lines.length + changes.length > 0 ? [...result.lines, ...changes] : ['Nothing much came of it.'];
+  const canGift = last && beats.student && !beats.giftGiven && gifts.length > 0;
+  const star = beat?.reward?.kind === 'stat' || beat?.reward?.kind === 'rank';
+  // a line can be a character's, written like ink's: `thief: I won't forget this.`
+  const { speaker, text } = beat ? parseSpeaker(beat.text, TAG_ASSETS) : { speaker: null, text: '' };
   return (
     <>
-      <Lines lines={[`${result.title}.`]} dim />
-      <Lines lines={lines} />
+      {beat && (
+        <div className={`${styles.lines} ${star ? styles.starMark : ''}`}>
+          {speaker && speaker !== PLAYER_SPEAKER ? `${characterName(speaker)}: “${text}”` : speaker ? `“${text}”` : text}
+        </div>
+      )}
       <ChoiceList>
         {canGift && gifts.map((item) => (
           <Choice key={item} onHover={() => school.hover()} onPick={() => school.gift(item)} note={`×${school.state.items(item)}`}>
-            Give {studentName(result.student!)} the {SCHOOL.items[item].name.toLowerCase()}
+            Give {studentName(beats.student!)} the {SCHOOL.items[item].name.toLowerCase()}
           </Choice>
         ))}
-        <Choice onHover={() => school.hover()} onPick={() => school.continue()}>
-          {result.usedSlot && school.now.lastOfWeek ? 'On to Friday' : 'Continue'}
+        <Choice onHover={() => school.hover()} onPick={() => school.nextBeat()}>
+          {last && beats.usedSlot && school.now.lastOfWeek ? 'On to Friday' : 'Continue'}
         </Choice>
       </ChoiceList>
+    </>
+  );
+});
+
+/** Rewards over the stage: the gold pop-up in the top-left corner, and the stat banner. */
+export const RewardOverlay = observer(({ school }: Props) => {
+  const { goldPop, banners } = school.store;
+  const banner = banners[0];
+  return (
+    <>
+      <AnimatePresence>
+        {goldPop && (
+          <motion.div
+            key={goldPop.id}
+            className={styles.goldPop}
+            initial={{ opacity: 0, y: -12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -12 }}
+            transition={{ duration: 0.25 }}
+          >
+            <span className={styles.goldPopAmount}>{goldPop.amount >= 0 ? '+' : ''}{goldPop.amount}g</span>
+            <span className={styles.goldPopTotal}>{goldPop.total}g</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      <AnimatePresence>
+        {banner && (
+          <motion.div
+            key={banner.id}
+            className={styles.banner}
+            initial={{ opacity: 0, x: '-110%' }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: '40%' }}
+            transition={{ duration: 0.3, ease: 'easeOut' }}
+          >
+            <span className={styles.bannerText}>{banner.text}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </>
   );
 });

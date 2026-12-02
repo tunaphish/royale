@@ -253,6 +253,17 @@ describe('applyEffects', () => {
     expect(state.items('pie')).toBe(1);
   });
 
+  it("carries an effect's line onto what it did", () => {
+    const state = fresh();
+    expect(applyEffects(state, [
+      { kind: 'stat', stat: 'nerve', points: 2, line: 'Braver.' },
+      { kind: 'disposition', amount: -1, line: "thief: I won't forget this." },
+    ], 'thief')).toEqual([
+      { kind: 'stat', stat: 'nerve', points: 2, rankBefore: 1, rankAfter: 1, line: 'Braver.' },
+      { kind: 'disposition', student: 'thief', amount: -1, bandBefore: 'neutral', bandAfter: 'neutral', line: "thief: I won't forget this." },
+    ]);
+  });
+
   it('records history for the student involved', () => {
     const state = fresh();
     expect(applyEffects(state, [{ kind: 'history', event: 'spared' }], 'rena')).toEqual([
@@ -306,7 +317,7 @@ describe('giveGift', () => {
     state.addItem('pie', 1);
     expect(giveGift(DATA, state, 'rena', 'pie')).toEqual([
       { kind: 'item', item: 'pie', amount: -1 },
-      { kind: 'disposition', student: 'rena', amount: 2, bandBefore: 'neutral', bandAfter: 'warm' },
+      { kind: 'disposition', student: 'rena', amount: 2, bandBefore: 'neutral', bandAfter: 'warm', line: 'rena: I love it!' },
     ]);
     expect(state.items('pie')).toBe(0);
     expect(giveGift(DATA, state, 'rena', 'pie')).toEqual([]);
@@ -364,14 +375,18 @@ describe('scenes', () => {
     ]);
   });
 
-  it('marks a hangout as played, and adds bond and its effects', () => {
+  it('marks a hangout story as played and applies its effects, leaving its bond to ink', () => {
     const state = fresh();
     state.lightStar('rena-1');
     expect(finishScene(DATA, state, { kind: 'hangout', student: 'rena', hangout: 'rena-gossip' })).toEqual([
-      { kind: 'bond', student: 'rena', amount: 1 },
       { kind: 'gold', amount: 1 },
     ]);
     expect(state.flag(hangoutFlag('rena-gossip'))).toBe(true);
+    expect(state.bond('rena')).toBe(0);
+  });
+
+  it('gives the plain hangout its bond', () => {
+    const state = fresh();
     expect(finishScene(DATA, state, { kind: 'hangout', student: 'rena' })).toEqual([
       { kind: 'bond', student: 'rena', amount: 1 },
     ]);

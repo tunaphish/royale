@@ -15,7 +15,8 @@ import {
   applyEffects, finishScene, giveGift, meetingFor, openLocations, optionsAt, pickDayEvent, pickHangout, checkedPlace, readyAutoStar,
   sceneStory, scriptedEvent, studentsAt, usesSlot, type PlayedScene, type SchoolOption,
 } from '../../model/school';
-import { describeChange, studentName } from '../../model/schoolText';
+import { beatsFor, bannerText, narrateChange, rewardsOf, studentName, type Reward } from '../../model/schoolText';
+import { CHARACTER_PARTS } from '../../model/storyTags';
 import { stageFor, type SchoolStage } from '../../model/schoolStage';
 import { StoryPlayer } from '../story/StoryPlayer';
 import { SchoolStore, type MenuTab } from './schoolStore';
@@ -33,6 +34,13 @@ const FADE_MS = 500;
 const SCHOOL_MUSIC = 'night-market';
 /** How long the lights take to change between places. */
 const LIGHTING_FADE_MS = 500;
+/** The sound every reward plays, for now. */
+const REWARD_SOUND = 'hangout';
+/** How long a stat banner and the gold pop-up stay up. */
+const BANNER_MS = 1600;
+const GOLD_POP_MS = 1800;
+/** Where reward notes start on a character, down from the top of their art (between `face` and `chest`). */
+const NOTE_POINT = (CHARACTER_PARTS.face + CHARACTER_PARTS.chest) / 2;
 
 /**
  * The school week, on the same screen as stories: the stage on top shows
@@ -81,6 +89,7 @@ export class School extends Phaser.Scene {
     // a save may name a place that's gone, or closed since
     this.state.setPlace(checkedPlace(SCHOOL, this.state, this.state.calendar.place));
     this.player = new StoryPlayer(this, new Stage(this, this.fx));
+    this.player.onRewards = (changes) => this.showRewardsOf(changes);
     this.startMusic();
     // the stage follows the game and the store; a story holds it while it plays
     const stop = reaction(
@@ -139,13 +148,14 @@ export class School extends Phaser.Scene {
     return SCHOOL.activities[option.activity].name;
   }
 
-  describe = (change: Parameters<typeof describeChange>[2]): string => describeChange(SCHOOL, INTEL, change);
+  /** A change as the box says it: its line, or a stock one, never its numbers. */
+  narrate = (change: Parameters<typeof narrateChange>[2]): string => narrateChange(SCHOOL, INTEL, change);
   // #endregion
 
   // #region Called by the view
   /** Busy with something the player has to finish first: a story, a result, Friday. */
   private get busy(): boolean {
-    return this.player.playing || !!this.store.meeting || !!this.store.result || !!this.store.friday;
+    return this.player.playing || !!this.store.meeting || !!this.store.beats || !!this.store.friday;
   }
 
   /** Opens or closes the list of places to go. */
@@ -181,7 +191,10 @@ export class School extends Phaser.Scene {
     this.sound.play('choice-select');
     const activity = SCHOOL.activities[option.activity];
     if (activity.free) {
-      this.store.setNotice(applyEffects(this.state, activity.effects));
+      // buying something: the gold pop-up shows what it cost
+      const changes = applyEffects(this.state, activity.effects);
+      this.store.setNotice(changes);
+      this.showRewardsOf(changes);
       return;
     }
     this.play({ kind: 'activity', activity: option.activity });
@@ -206,22 +219,37 @@ export class School extends Phaser.Scene {
     this.play(pickHangout(SCHOOL, meeting.student, this.state, seededRoll(seed, 'hangout', meeting.student, time)));
   }
 
-  /** Gives the student from the slot's hangout or star a gift; once per slot. */
+  /** Gives the student from the slot's hangout or star a gift, on the last beat; once per slot. */
   gift(item: string): void {
-    const result = this.store.result;
-    if (!result?.student || result.giftGiven) return;
+    const beats = this.store.beats;
+    if (!beats?.student || beats.giftGiven) return;
     this.sound.play('choice-select');
-    this.store.addResultChanges(giveGift(SCHOOL, this.state, result.student, item));
+    const changes = giveGift(SCHOOL, this.state, beats.student, item);
+    this.store.addGiftBeats(beatsFor(SCHOOL, INTEL, changes, this.state.gold));
+    this.showBeat();
+  }
+
+  /** Shows the next beat, or moves on after the last. */
+  nextBeat(): void {
+    const beats = this.store.beats;
+    if (!beats) return;
+    if (beats.index < beats.list.length - 1) {
+      this.sound.play('window-advance');
+      this.store.nextBeat();
+      this.showBeat();
+      return;
+    }
+    this.continue();
   }
 
   /**
-   * Moves on from a result or Friday. After something that used the slot,
+   * Moves on from the beats or Friday. After something that used the slot,
    * moves to the next slot that isn't lost, through Friday when the week ends.
    */
   continue(): void {
     this.sound.play('window-advance');
-    const { result, friday } = this.store;
-    this.store.setResult(null);
+    const { beats, friday } = this.store;
+    this.store.setBeats(null);
     this.store.setChoosingPlace(false);
     this.store.setNotice(null);
     this.store.setScene(null, false);
@@ -235,7 +263,7 @@ export class School extends Phaser.Scene {
       this.arrive('all');
       return;
     }
-    if (result && !result.usedSlot) {
+    if (beats && !beats.usedSlot) {
       this.arrive('none');
       return;
     }
@@ -366,20 +394,32 @@ export class School extends Phaser.Scene {
     this.finish(played);
   }
 
-  /** Applies what a scene does and shows it. */
+  /** Applies what a scene does and shows it, one beat at a time. */
   private finish(played: PlayedScene): void {
     const changes = finishScene(SCHOOL, this.state, played);
     this.session.save();
-    // the plain hangout has no story, only the student's line
-    const plain = played.kind === 'hangout' && !played.hangout;
-    this.store.setResult({
-      title: this.playedTitle(played),
-      lines: plain ? [SCHOOL.students[played.student].hangout] : [],
-      changes,
-      student: this.playedStudent(played),
-      giftGiven: false,
-      usedSlot: usesSlot(SCHOOL, played),
-    });
+    // the plain hangout has no story, only the student's line, which comes with its bond
+    const lead = played.kind === 'hangout' && !played.hangout ? SCHOOL.students[played.student].hangout : undefined;
+    const list = beatsFor(SCHOOL, INTEL, changes, this.state.gold, lead);
+    const usedSlot = usesSlot(SCHOOL, played);
+    const student = this.playedStudent(played);
+    // nothing to show or give: straight on
+    if (list.length === 0 && !(student && Object.keys(this.state.inventory).length > 0)) {
+      this.store.setBeats({ list: [], index: 0, giftGiven: true, usedSlot });
+      this.continue();
+      return;
+    }
+    if (list.length === 0) list.push({ text: 'Nothing much came of it.' });
+    this.store.setBeats({ list, index: 0, student, giftGiven: false, usedSlot });
+    this.showBeat();
+  }
+
+  /** Plays the reward of the beat showing, if it has one. */
+  private showBeat(): void {
+    const beats = this.store.beats;
+    const reward = beats?.list[beats.index]?.reward;
+    // a beat's banner replaces any still showing: the player has tapped on
+    if (reward) this.showReward(reward, true);
   }
 
   /**
@@ -418,24 +458,82 @@ export class School extends Phaser.Scene {
     this.store.setFriday({ stage: 'results', result });
   }
 
-  private playedTitle(played: PlayedScene): string {
-    switch (played.kind) {
-      case 'star':
-        return SCHOOL.stars[played.star].name;
-      case 'event':
-        return SCHOOL.events[played.event].name;
-      case 'activity':
-        return SCHOOL.activities[played.activity].name;
-      case 'hangout':
-        return `Hanging out with ${studentName(played.student)}`;
-    }
-  }
-
   /** Who can be given a gift afterwards: the student hung out with, not after events or `auto` stars. */
   private playedStudent(played: PlayedScene): string | undefined {
     if (played.kind === 'hangout') return played.student;
     if (played.kind === 'star' && !SCHOOL.stars[played.star].auto) return SCHOOL.stars[played.star].student;
     return undefined;
+  }
+  // #endregion
+
+  // #region Rewards
+
+  /** Shows the rewards in changes as they happen: those a story gives through ink, as the line after them starts, and purchases. */
+  private showRewardsOf(changes: Parameters<typeof rewardsOf>[0][]): void {
+    for (const change of changes) rewardsOf(change, this.state.gold).forEach((reward) => this.showReward(reward));
+  }
+
+  /**
+   * Shows a reward, Persona-style, with the reward sound: bond as notes on
+   * the student, a stat as notes and a banner, a rank as a banner, gold as
+   * the pop-up in the corner. `now` shows its banner straight away instead
+   * of after those queued.
+   */
+  private showReward(reward: Reward, now = false): void {
+    this.sound.play(REWARD_SOUND);
+    switch (reward.kind) {
+      case 'bond':
+        this.playNotes('bond-note', reward.student);
+        break;
+      case 'stat':
+        this.playNotes('stat-note', this.store.withStudent);
+        this.showBanner(bannerText(reward)!, now);
+        break;
+      case 'rank':
+        this.showBanner(bannerText(reward)!, now);
+        break;
+      case 'gold': {
+        const pop = { amount: reward.amount, total: reward.total, id: this.rewardId++ };
+        this.store.setGoldPop(pop);
+        this.time.delayedCall(GOLD_POP_MS, () => {
+          if (this.store.goldPop?.id === pop.id) this.store.setGoldPop(null);
+        });
+        break;
+      }
+    }
+  }
+
+  /** Counts pop-ups and banners, so each is told from the last. */
+  private rewardId = 0;
+
+  /**
+   * Rising notes around a character's head, or the middle of the stage if
+   * they aren't on it. A little below `face`: portraits fill the stage, so
+   * notes starting at the face would leave it almost at once.
+   */
+  private playNotes(fx: string, character: string | null): void {
+    const follow = character ? this.player.stage.characterImage(character) : undefined;
+    this.fx.play(fx, follow ? { at: { follow, point: [0.5, NOTE_POINT] } } : {});
+  }
+
+  /** Queues a banner (or with `now`, replaces them); each shows for `BANNER_MS`, one after another. */
+  private showBanner(text: string, now = false): void {
+    const { store } = this;
+    const banner = { text, id: this.rewardId++ };
+    if (now) store.setBanners([banner]);
+    else store.addBanner(banner);
+    if (store.banners[0].id === banner.id) this.expireBanner(banner.id);
+  }
+
+  /** Takes banner `id` down after `BANNER_MS`, unless it's gone already, then times the next. */
+  private expireBanner(id: number): void {
+    this.time.delayedCall(BANNER_MS, () => {
+      const { store } = this;
+      if (store.banners[0]?.id !== id) return;
+      store.shiftBanner();
+      const next = store.banners[0];
+      if (next) this.expireBanner(next.id);
+    });
   }
   // #endregion
 }

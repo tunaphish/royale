@@ -18,7 +18,7 @@ export const HANGOUTS: Record<string, HangoutDef> = {
   'hangout-knight-sparring': {
     student: 'knight',
     scene: 'hangout-knight-sparring',
-    effects: [{ kind: 'intel', intel: 'deck', ofStudent: true }],
+    effects: [{ kind: 'intel', intel: 'deck', ofStudent: true, line: "You've watched the knight fight long enough to know their deck." }],
   },
   'hangout-knight-polish': { student: 'knight', scene: 'hangout-knight-polish' },
   'hangout-mage-chalk': { student: 'mage', scene: 'hangout-mage-chalk' },

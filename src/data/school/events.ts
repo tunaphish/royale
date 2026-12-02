@@ -15,35 +15,35 @@ export const EVENTS: Record<string, EventDef> = {
     always: true,
     when: when.all(when.week(1), when.day('sat')),
     effects: [
-      { kind: 'gold', amount: 10 },
-      { kind: 'history', student: 'thief', event: 'humiliated' },
-      { kind: 'disposition', student: 'thief', amount: -2 },
+      { kind: 'gold', amount: 10, line: 'An instructor drops a purse in your hand. "Your prize. Don\'t get used to it."' },
+      { kind: 'history', student: 'thief', event: 'humiliated', line: 'The thief glares at you across the arena floor.' },
+      { kind: 'disposition', student: 'thief', amount: -2, line: "thief: I won't forget this." },
     ],
   },
   'event-care-package': {
     name: 'Care package',
     scene: 'event-care-package',
-    effects: [{ kind: 'gold', amount: 10 }],
+    effects: [{ kind: 'gold', amount: 10, line: 'You tuck the coins from home away somewhere safe.' }],
   },
   'event-detention': {
     name: 'Detention',
     scene: 'event-detention',
     when: when.weekday(),
-    effects: [{ kind: 'loseSlots', count: 1 }],
+    effects: [{ kind: 'loseSlots', count: 1, line: 'Detention eats the rest of your morning.' }],
   },
   'event-rumor': {
     name: 'A rumor',
     scene: 'event-rumor',
     when: when.not(when.intel('match-rules')),
-    effects: [{ kind: 'intel', intel: 'match-rules' }],
+    effects: [{ kind: 'intel', intel: 'match-rules', line: "Half the school is whispering about Friday's rules. Now you know them too." }],
   },
   'event-scuffle': {
     name: 'Scuffle in the hall',
     scene: 'event-scuffle',
     when: when.all(when.weekday(), when.bandAtMost('cold', 'thief')),
     effects: [
-      { kind: 'stat', stat: 'nerve', points: 1 },
-      { kind: 'disposition', student: 'thief', amount: -1 },
+      { kind: 'stat', stat: 'nerve', points: 1, line: "You didn't back down. That took some nerve." },
+      { kind: 'disposition', student: 'thief', amount: -1, line: 'thief: Next time, I won\'t miss.' },
     ],
   },
 };

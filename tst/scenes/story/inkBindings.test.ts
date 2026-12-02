@@ -5,12 +5,13 @@ import { compileStories } from '../../../src/assets/ink';
 import { GameState } from '../../../src/state/gameState';
 import { newGameState } from '../../../src/data/new-game';
 import { bindGameFunctions } from '../../../src/scenes/story/inkBindings';
+import type { Change } from '../../../src/model/school';
 
 /** Compiles a story against the real game.ink, binds it to a fresh game and plays it to the end. */
-const play = (source: string, state = new GameState(newGameState())) => {
+const play = (source: string, state = new GameState(newGameState()), onChanges?: (changes: Change[]) => void) => {
   const { test } = compileStories({ test: `INCLUDE game.ink\n${source}` }, INK_INCLUDES);
   const story = new Story(test);
-  bindGameFunctions(story, state);
+  bindGameFunctions(story, state, onChanges);
   const text = story.ContinueMaximally().trim();
   return { state, text };
 };
@@ -33,6 +34,25 @@ describe('game.ink bindings', () => {
 `);
     expect(state.bond('rena')).toBe(2);
     expect(text).toBe('2 0');
+  });
+
+  it('gives bond, gold and stats, telling the screen about rewards', () => {
+    const heard: Change[] = [];
+    const { state } = play(`
+~ add_bond("rena", 1)
+~ add_gold(8)
+~ add_stat("wit", 4)
+~ add_stat("perception", 2)
+Done.
+`, undefined, (changes) => heard.push(...changes));
+    expect(state.bond('rena')).toBe(1);
+    expect(state.stat('wit')).toBe(4);
+    expect(state.stat('perception')).toBe(2);
+    expect(heard).toEqual([
+      { kind: 'bond', student: 'rena', amount: 1 },
+      { kind: 'gold', amount: 8 },
+      { kind: 'stat', stat: 'wit', points: 4, rankBefore: 1, rankAfter: 2 },
+    ]);
   });
 
   it('sets and reads moods', () => {

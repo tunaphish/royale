@@ -1,22 +1,28 @@
 import { makeAutoObservable } from 'mobx';
 import type { Change, Meeting } from '../../model/school';
+import type { Beat } from '../../model/schoolText';
 import type { RoyaleResult } from '../../model/royaleStub';
 
 /** Between Thursday afternoon and Saturday: the briefing, then the royale's results. */
 export type Friday = { stage: 'briefing' } | { stage: 'results'; result: RoyaleResult };
 
-/** What just happened, shown in the box until the player continues. */
-export type SlotResult = {
-  title: string;
-  /** What happened, before the changes (the plain hangout's line). */
-  lines: string[];
-  changes: Change[];
-  /** The student hung out with, who can be given a gift. */
+/** What a scene or activity did, one beat at a time; tapping past the last moves on. */
+export type Beats = {
+  list: Beat[];
+  /** The beat showing. */
+  index: number;
+  /** The student it was done with, who can be given a gift on the last beat. */
   student?: string;
   giftGiven: boolean;
-  /** Continuing moves to the next slot. False after events and `auto` stars, which happen on their own. */
+  /** Moving on goes to the next slot. False after events and `auto` stars, which happen on their own. */
   usedSlot: boolean;
 };
+
+/** A gold pop-up in the stage's corner. `id` tells one pop-up from the next. */
+export type GoldPop = { amount: number; total: number; id: number };
+
+/** A Persona-style banner over the stage (a stat or rank going up). */
+export type Banner = { text: string; id: number };
 
 /** The menu's tabs, opened from the button on the stage. */
 export const MENU_TABS = ['status', 'constellation', 'students', 'settings'] as const;
@@ -27,8 +33,12 @@ export class SchoolStore {
   choosingPlace = false;
   /** The student the player just went up to: their greeting, and what's coming. */
   meeting: Meeting | null = null;
-  /** The outcome of the slot just played; continuing moves to the next slot. */
-  result: SlotResult | null = null;
+  /** What the slot just played did, as beats; moving past the last goes on. */
+  beats: Beats | null = null;
+  /** The gold pop-up showing, if any. */
+  goldPop: GoldPop | null = null;
+  /** Banners waiting to show, the first showing. */
+  banners: Banner[] = [];
   /** What a free activity (shopping) just did; shown in the location panel. */
   notice: Change[] | null = null;
   /** Set once Thursday afternoon is over, until the next week starts. */
@@ -62,14 +72,36 @@ export class SchoolStore {
     this.meeting = meeting;
   }
 
-  setResult(result: SlotResult | null): void {
-    this.result = result;
+  setBeats(beats: Beats | null): void {
+    this.beats = beats;
   }
 
-  addResultChanges(changes: Change[]): void {
-    if (!this.result) return;
-    this.result.changes.push(...changes);
-    this.result.giftGiven = true;
+  nextBeat(): void {
+    if (this.beats) this.beats.index += 1;
+  }
+
+  /** A gift's beats, shown next; no more gifts after it. */
+  addGiftBeats(list: Beat[]): void {
+    if (!this.beats) return;
+    this.beats.list.push(...list);
+    this.beats.giftGiven = true;
+    this.beats.index += 1;
+  }
+
+  setGoldPop(pop: GoldPop | null): void {
+    this.goldPop = pop;
+  }
+
+  addBanner(banner: Banner): void {
+    this.banners.push(banner);
+  }
+
+  setBanners(banners: Banner[]): void {
+    this.banners = banners;
+  }
+
+  shiftBanner(): void {
+    this.banners.shift();
   }
 
   setNotice(notice: Change[] | null): void {

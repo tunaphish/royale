@@ -1,4 +1,6 @@
 import type { Story } from 'inkjs/engine/Story';
+import { applyEffects, type Change } from '../../model/school';
+import { SOCIAL_STATS, type SocialStat } from '../../model/socialStats';
 import type { GameState } from '../../state/gameState';
 
 /**
@@ -6,8 +8,15 @@ import type { GameState } from '../../state/gameState';
  * state. Read-only functions are marked lookahead-safe so ink can evaluate
  * them early; functions that change state are not, so ink only calls them
  * when the line that contains them actually plays.
+ *
+ * `onChanges` hears about rewards ink gives (bond, gold, social stats) as
+ * they happen, so a screen can show them with the line that follows.
  */
-export const bindGameFunctions = (story: Story, state: GameState): void => {
+export const bindGameFunctions = (story: Story, state: GameState, onChanges?: (changes: Change[]) => void): void => {
+  const reward = (changes: Change[]) => {
+    if (changes.length > 0) onChanges?.(changes);
+  };
+
   story.BindExternalFunction('stat', (name: string) => state.stat(name), true);
 
   story.BindExternalFunction('flag', (name: string) => state.flag(name), true);
@@ -59,7 +68,26 @@ export const bindGameFunctions = (story: Story, state: GameState): void => {
 
   story.BindExternalFunction(
     'add_bond',
-    (student: string, amount: number) => state.addBond(student, amount),
+    (student: string, amount: number) => reward(applyEffects(state, [{ kind: 'bond', student, amount }])),
+    false,
+  );
+
+  story.BindExternalFunction(
+    'add_gold',
+    (amount: number) => reward(applyEffects(state, [{ kind: 'gold', amount }])),
+    false,
+  );
+
+  // social stats are rewards; any other stat just changes
+  story.BindExternalFunction(
+    'add_stat',
+    (name: string, points: number) => {
+      if ((SOCIAL_STATS as readonly string[]).includes(name)) {
+        reward(applyEffects(state, [{ kind: 'stat', stat: name as SocialStat, points }]));
+      } else {
+        state.addStat(name, points);
+      }
+    },
     false,
   );
 
