@@ -6,4 +6,6 @@ INCLUDE game.ink
 #enter thief
 The thief shoulders past you in the hall, hard.
 thief: Watch where you walk.
+~ add_stat("nerve", 1)
+You don't back down. That took some nerve.
 -> END

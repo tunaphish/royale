@@ -8,5 +8,7 @@ You didn't win. But you put the thief on the ground in front of everyone.
 #enter thief
 thief: This isn't over.
 #enter none
+~ add_gold(10)
+An instructor drops a purse in your hand. "Your prize. Don't get used to it."
 Saturday morning. The first week begins.
 -> END

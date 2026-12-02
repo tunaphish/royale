@@ -22,8 +22,8 @@ const shop: Record<string, ActivityDef> = Object.fromEntries(
 /**
  * What the player can do on campus, alone: raise stats, work, learn about
  * Friday. Time with students is hanging out (data/school/hangouts.ts). An
- * activity with a `scene` can give its reward in ink (`add_gold`), so the
- * person paying says so as it shows.
+ * activity with a `scene` gives its rewards in ink (`add_gold`, so the person
+ * paying says so as it shows) and lists them in `gives`.
  * Placeholder numbers.
  */
 export const ACTIVITIES: Record<string, ActivityDef> = {
@@ -72,18 +72,18 @@ export const ACTIVITIES: Record<string, ActivityDef> = {
     name: 'Wash dishes in the kitchen',
     location: 'cafeteria',
     when: when.weekday(),
-    // Rena pays you in the scene (add_gold)
+    // Rena pays you in the scene
     scene: 'activity-wash-dishes',
-    effects: [],
+    gives: ['gold'],
   },
 
   // Town
   'part-time-job': {
     name: 'Part-time job',
     location: 'town',
-    // the shopkeeper pays you in the scene (add_gold)
+    // the shopkeeper pays you in the scene
     scene: 'activity-part-time-job',
-    effects: [],
+    gives: ['gold'],
   },
   ...shop,
 

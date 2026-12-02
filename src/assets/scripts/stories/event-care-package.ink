@@ -4,4 +4,6 @@
 INCLUDE game.ink
 
 A parcel waits on your bed: a letter from home, and a few coins folded inside.
+~ add_gold(10)
+You tuck the coins away somewhere safe.
 -> END

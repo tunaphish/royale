@@ -1,18 +1,13 @@
 import { characterName } from '../data/characters';
+import { SCHOOL_TEXT as T } from '../data/school/text';
 import { calendarAt, DAY_NAMES } from './calendar';
 import type { DispositionBand } from './disposition';
 import type { Change, Meeting, SchoolData } from './school';
 import { SOCIAL_STAT_NAMES, type SocialStat } from './socialStats';
 
-/** Words for the school's numbers and changes, for the screen. */
+/** The school's changes and rewards as words for the screen. The words themselves are in `data/school/text.ts`. */
 
-export const BAND_NAMES: Record<DispositionBand, string> = {
-  hostile: 'Hostile',
-  cold: 'Cold',
-  neutral: 'Neutral',
-  warm: 'Warm',
-  close: 'Close',
-};
+export const BAND_NAMES: Record<DispositionBand, string> = T.bands;
 
 
 /** "Monday afternoon" */
@@ -34,54 +29,44 @@ export const intelName = (data: SchoolData, names: Record<string, string>, intel
 /**
  * What the box says for a change, without its numbers (the reward's
  * animation shows those): the effect's own `line` if it has one, else a stock
- * line. Placeholder wording.
+ * line (`SCHOOL_TEXT.changes`).
  */
 export const narrateChange = (data: SchoolData, intelNames: Record<string, string>, change: Change): string => {
   if (change.line) return change.line;
   switch (change.kind) {
     case 'stat':
-      return SOCIAL_STAT_LINES[change.stat].gain;
+      return T.stats[change.stat].gain;
     case 'disposition':
-      return change.amount >= 0
-        ? `${studentName(change.student)} seems to like you a little more.`
-        : `${studentName(change.student)} won't forget this.`;
+      return change.amount >= 0 ? T.changes.likesMore(studentName(change.student)) : T.changes.wontForget(studentName(change.student));
     case 'mood':
       return change.slots > 0
-        ? `${studentName(change.student)} is ${change.mood}.`
-        : `${studentName(change.student)} is no longer ${change.mood}.`;
+        ? T.changes.mood(studentName(change.student), change.mood)
+        : T.changes.moodGone(studentName(change.student), change.mood);
     case 'gold':
-      return change.amount >= 0 ? 'You pocket a few coins.' : 'You hand over a few coins.';
+      return change.amount >= 0 ? T.changes.goldIn : T.changes.goldOut;
     case 'item': {
       const name = (data.items[change.item]?.name ?? change.item).toLowerCase();
-      return change.amount > 0 ? `You got a ${name}.` : `You hand over the ${name}.`;
+      return change.amount > 0 ? T.changes.itemIn(name) : T.changes.itemOut(name);
     }
     case 'intel':
-      return `You learned about ${intelName(data, intelNames, change.intel)}.`;
+      return T.changes.intel(intelName(data, intelNames, change.intel));
     case 'loseSlots':
-      return `You lose ${change.times.map(slotName).join(' and ')}.`;
+      return T.changes.lostSlots(change.times.map(slotName).join(' and '));
     case 'star':
       return `★ ${data.stars[change.star]?.name ?? change.star}`;
     case 'history':
-      return `${studentName(change.student)} won't forget being ${change.event}.`;
+      return T.changes.history(studentName(change.student), change.event);
     case 'bond':
-      return `You and ${studentName(change.student)} grow a little closer.`;
+      return T.changes.bond(studentName(change.student));
   }
-};
-
-/** What the box says when a social stat goes up, and when it reaches a new rank. Placeholder wording. */
-export const SOCIAL_STAT_LINES: Record<SocialStat, { gain: string; rank: string }> = {
-  nerve: { gain: 'You feel a little braver.', rank: 'Your nerve has grown. Few things scare you now.' },
-  wit: { gain: 'You feel a little sharper.', rank: 'Your wit has grown. Ideas come quicker now.' },
-  charm: { gain: 'You feel a little more charming.', rank: 'Your charm has grown. People lean in when you talk.' },
 };
 
 /** What the box says after a student's greeting: whether the bond will deepen, or why they won't hang out. */
 export const meetingLine = (meeting: Meeting): string => {
   const name = studentName(meeting.student);
-  if (meeting.star) return `★ You feel your bond with ${name} is about to deepen.`;
-  if (meeting.refused === 'hostile') return `${name} turns away from you.`;
-  if (meeting.refused === 'cold') return `${name} doesn't seem to want company right now.`;
-  return `You don't think your bond with ${name} will deepen yet.`;
+  if (meeting.star) return T.meeting.star(name);
+  if (meeting.refused) return T.meeting[meeting.refused](name);
+  return T.meeting.notYet(name);
 };
 
 /**
@@ -114,10 +99,10 @@ export const rewardsOf = (change: Change, gold: number): Reward[] => {
   }
 };
 
-/** A Persona-style banner for a stat reward: "Wit up!", "Wit rank 2!". Placeholder wording. */
+/** A Persona-style banner for a stat reward: "Wit up!", "Wit rank 2!". */
 export const bannerText = (reward: Reward): string | undefined => {
-  if (reward.kind === 'stat') return `${SOCIAL_STAT_NAMES[reward.stat]} up!`;
-  if (reward.kind === 'rank') return `${SOCIAL_STAT_NAMES[reward.stat]} rank ${reward.rank}!`;
+  if (reward.kind === 'stat') return T.banner.up(SOCIAL_STAT_NAMES[reward.stat]);
+  if (reward.kind === 'rank') return T.banner.rank(SOCIAL_STAT_NAMES[reward.stat], reward.rank);
   return undefined;
 };
 
@@ -155,7 +140,7 @@ export const beatsFor = (
       continue;
     }
     for (const reward of rewards) {
-      beats.push({ text: reward.kind === 'rank' ? SOCIAL_STAT_LINES[reward.stat].rank : narrateChange(data, intelNames, change), reward });
+      beats.push({ text: reward.kind === 'rank' ? T.stats[reward.stat].rank : narrateChange(data, intelNames, change), reward });
     }
   }
   return beats;

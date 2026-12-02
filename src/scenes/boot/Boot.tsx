@@ -12,7 +12,7 @@ import { FX } from '../../data/fx';
 import { renderBlip, voiceSoundKey } from '../../model/blip';
 import { VOICES } from '../../data/characters';
 import { SCHOOL } from '../../data/school';
-import { IMAGES, INK_INCLUDES, INK_STORIES, MUSIC, SFX, STORY_KEYS } from '../../assets/manifest';
+import { IMAGES, INK_INCLUDES, INK_STORIES, MUSIC, SFX } from '../../assets/manifest';
 import { checkStory, type TagProblem } from '../../model/storyTags';
 import { TAG_ASSETS } from '../story/tagAssets';
 
@@ -178,7 +178,7 @@ export class Boot extends Phaser.Scene {
     // Bad FX or lighting data fails here, not halfway through a story.
     checkFxData(this.textures);
     // Same for the school sim's data: students, stars, events and the stories they play.
-    const schoolProblems = checkSchoolData(SCHOOL, STORY_KEYS, Object.keys(IMAGES));
+    const schoolProblems = checkSchoolData(SCHOOL, INK_STORIES, Object.keys(IMAGES));
     if (schoolProblems.length > 0) {
       throw new Error(`[Boot] school data has ${schoolProblems.length} problem(s):\n${schoolProblems.join('\n')}`);
     }

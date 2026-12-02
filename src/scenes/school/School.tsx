@@ -8,6 +8,7 @@ import type { FxHandle } from '../../fx/FxHandle';
 import { Stage } from '../../stage/Stage';
 import { SCHOOL } from '../../data/school';
 import { INTEL } from '../../data/school/intel';
+import { SCHOOL_TEXT } from '../../data/school/text';
 import { advance, calendarAt } from '../../model/calendar';
 import { seededRoll } from '../../model/random';
 import { applyRoyale, stubRoyale } from '../../model/royaleStub';
@@ -143,7 +144,7 @@ export class School extends Phaser.Scene {
   }
 
   optionName(option: SchoolOption): string {
-    if (option.kind === 'hangout') return `Hang out with ${studentName(option.student)}`;
+    if (option.kind === 'hangout') return SCHOOL_TEXT.place.hangOut(studentName(option.student));
     return SCHOOL.activities[option.activity].name;
   }
 
@@ -183,7 +184,7 @@ export class School extends Phaser.Scene {
     const activity = SCHOOL.activities[option.activity];
     if (activity.free) {
       // buying something: the gold pop-up shows what it cost
-      const changes = applyEffects(this.state, activity.effects);
+      const changes = applyEffects(this.state, activity.effects ?? []);
       this.store.setScreen({ kind: 'here', notice: changes });
       this.rewards.showChanges(changes, this.state.gold);
       return;
@@ -352,8 +353,10 @@ export class School extends Phaser.Scene {
     const storyKey = sceneStory(SCHOOL, played);
     if (storyKey) {
       if (this.store.menu) this.store.setMenu(null);
-      // a hangout or star's student comes on stage (the story's #enter); events play on a blank one
       this.store.setScreen({ kind: 'scene', student: this.playedStudent(played), event: played.kind === 'event' });
+      // the story starts from the scene's stage: the place with the hangout or star's student on it, or a blank one
+      // for events. The reaction leaves the stage to the story from here, so set it once by hand.
+      this.showStage(this.schoolStage);
       await this.player.play(storyKey);
       // reset() stops every FX and fades to flat, the place's lights included; the next screen puts them back
       this.player.reset();
@@ -377,7 +380,7 @@ export class School extends Phaser.Scene {
       this.endScene(usedSlot);
       return;
     }
-    if (list.length === 0) list.push({ text: 'Nothing much came of it.' });
+    if (list.length === 0) list.push({ text: SCHOOL_TEXT.changes.nothing });
     this.store.setScreen({ kind: 'beats', beats: { list, index: 0, student, giftGiven: false, usedSlot, event: played.kind === 'event' } });
     this.showBeat();
   }

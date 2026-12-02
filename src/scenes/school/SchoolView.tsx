@@ -4,6 +4,7 @@ import { observer } from 'mobx-react-lite';
 import story from '../story/story.module.css';
 import styles from './school.module.css';
 import { DAY_NAMES } from '../../model/calendar';
+import { SCHOOL_TEXT } from '../../data/school/text';
 import { StageView, StoryBox } from '../story/StoryViews';
 import { ConstellationSky, Menu } from './menuViews';
 import { Beats, Briefing, Here, Meeting, PlaceList, RewardOverlay, RoyaleResults } from './placeViews';
@@ -33,7 +34,7 @@ const MenuButton = observer(({ school }: Props) => {
   const { now } = school;
   const open = school.store.menu !== null;
   return (
-    <button className={`${styles.menuButton} ${open ? styles.active : ''}`} onClick={() => school.toggleMenu()} aria-label={open ? 'Close menu' : 'Menu'}>
+    <button className={`${styles.menuButton} ${open ? styles.active : ''}`} onClick={() => school.toggleMenu()} aria-label={open ? SCHOOL_TEXT.menu.close : SCHOOL_TEXT.menu.open}>
       <span className={styles.menuWhen}>{DAY_NAMES[now.day].slice(0, 3)} {now.slot === 'morning' ? 'AM' : 'PM'}</span>
       <span className={styles.menuIcon}>{open ? '✕' : '☰'}</span>
     </button>

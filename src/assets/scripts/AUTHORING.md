@@ -277,6 +277,9 @@ rena: If you're going to stand there, grab a towel.
 
 - Rewards work the same way anywhere: `~ add_gold(8)` then `rena: Here's your pay.`
   shows the gold pop-up as Rena says it, and `~ add_stat("wit", 2)` shows a banner.
+- A school scene gives its rewards (bond, gold, stats) itself, in ink, and its entry
+  in the data lists which with `gives` (`gives: ['gold']`). The game checks at
+  startup that the two agree, so a scene that pays has to say so in both places.
 
 - When the story ends, the player goes back to the school, and the star lights
   or the event's effects apply (disposition, gold, lost time…). Those live in the data,

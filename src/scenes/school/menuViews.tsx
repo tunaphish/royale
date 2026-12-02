@@ -3,6 +3,7 @@ import { observer } from 'mobx-react-lite';
 import styles from './school.module.css';
 import { SCHOOL } from '../../data/school';
 import { INTEL } from '../../data/school/intel';
+import { SCHOOL_TEXT as T } from '../../data/school/text';
 import { calendarAt, DAYS, DAY_NAMES, SLOTS, timeOf } from '../../model/calendar';
 import { constellationLayout } from '../../model/constellation';
 import { dispositionBand, DISPOSITION_MAX, DISPOSITION_MIN } from '../../model/disposition';
@@ -64,18 +65,18 @@ export const ConstellationSky = observer(({ school }: Props) => {
 /** The picked star in the message box. */
 const StarDetails = observer(({ school }: Props) => {
   const id = school.store.selectedStar;
-  let lines = ['The constellation. Tap a star: bright ones are lit, outlined ones are still ahead.'];
+  let lines = [T.menu.constellation];
   if (id) {
     const star = SCHOOL.stars[id];
     const lit = shownStatus(school, id) === 'lit';
-    lines = [`${lit ? star.name : '???'}. ${studentName(star.student)}: ${lit ? 'lit' : 'not yet'}.`];
+    lines = [`${lit ? star.name : T.menu.unknownStar}. ${studentName(star.student)}: ${lit ? T.menu.starLit : T.menu.starNotYet}.`];
     if (!lit) lines.push(star.hint);
   }
   return <Lines lines={lines} />;
 });
 
 
-const TAB_NAMES: Record<MenuTab, string> = { status: 'Status', constellation: '★ Stars', students: 'Students', settings: 'Settings' };
+const TAB_NAMES: Record<MenuTab, string> = T.menu.tabs;
 
 /** The menu in the message box: its tabs along the top, the open one, and the way back. */
 export const Menu = observer(({ school, tab }: Props & { tab: MenuTab }) => (
@@ -92,7 +93,7 @@ export const Menu = observer(({ school, tab }: Props & { tab: MenuTab }) => (
     {tab === 'students' && <StudentProfile school={school} />}
     {tab === 'settings' && <SettingsTab school={school} />}
     <ChoiceList>
-      <Choice onHover={() => school.hover()} onPick={() => school.openMenu(null)}>Back</Choice>
+      <Choice onHover={() => school.hover()} onPick={() => school.openMenu(null)}>{T.back}</Choice>
     </ChoiceList>
   </>
 ));
@@ -123,14 +124,14 @@ const StatusPanel = observer(({ school }: Props) => {
           ))}
           <div className={styles.day}>
             <span className={styles.royale}>⚔</span>
-            <span className={`${styles.dayName} ${styles.royaleName}`}>Fri</span>
+            <span className={`${styles.dayName} ${styles.royaleName}`}>{T.menu.royaleDay}</span>
           </div>
         </div>
       </section>
 
       <section className={`${styles.section} ${styles.standing}`}>
-        <span>Gold <b className={styles.gold}>{state.gold}g</b></span>
-        <span>ELO <b>{state.elo}</b></span>
+        <span>{T.menu.gold} <b className={styles.gold}>{state.gold}g</b></span>
+        <span>{T.menu.elo} <b>{state.elo}</b></span>
       </section>
 
       <section className={styles.section}>
@@ -145,25 +146,25 @@ const StatusPanel = observer(({ school }: Props) => {
               <span className={styles.statName}>{SOCIAL_STAT_NAMES[stat]}</span>
               <span className={styles.rank}>{'◆'.repeat(rank)}<span className={styles.rankEmpty}>{'◇'.repeat(MAX_RANK - rank)}</span></span>
               <span className={styles.statBar}><span style={{ width: `${fill * 100}%` }} /></span>
-              <span className={styles.note}>{next === null ? 'max' : `${next} to go`}</span>
+              <span className={styles.note}>{next === null ? T.menu.maxRank : T.menu.toGo(next)}</span>
             </div>
           );
         })}
       </section>
 
       <section className={styles.section}>
-        <div className={styles.sectionHead}>Bag</div>
+        <div className={styles.sectionHead}>{T.menu.bag}</div>
         <div className={styles.dimLines}>
           {items.length === 0
-            ? 'Nothing.'
+            ? T.menu.emptyBag
             : items.map((item) => `${SCHOOL.items[item]?.name ?? item} ×${state.items(item)}`).join(', ')}
         </div>
       </section>
 
       <section className={styles.section}>
-        <div className={styles.sectionHead}>Known about Friday</div>
+        <div className={styles.sectionHead}>{T.menu.friday}</div>
         <div className={styles.dimLines}>
-          {state.intel.length === 0 ? 'Nothing yet.' : state.intel.map((id) => <div key={id}>{intelName(SCHOOL, INTEL, id)}</div>)}
+          {state.intel.length === 0 ? T.menu.nothingKnown : state.intel.map((id) => <div key={id}>{intelName(SCHOOL, INTEL, id)}</div>)}
         </div>
       </section>
     </div>
@@ -186,7 +187,7 @@ const StudentProfile = observer(({ school }: Props) => {
           );
         })}
       </div>
-      {id ? <Profile school={school} student={id} /> : <Lines lines={['Pick a student to see where you stand with them.']} dim />}
+      {id ? <Profile school={school} student={id} /> : <Lines lines={[T.menu.pickStudent]} dim />}
     </>
   );
 });
@@ -205,11 +206,10 @@ const Profile = observer(({ school, student }: Props & { student: string }) => {
   const bond = state.bond(student);
   const needed = nextBond(SCHOOL, student, state);
   const at = (disposition - DISPOSITION_MIN) / (DISPOSITION_MAX - DISPOSITION_MIN);
-  const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
   return (
     <div className={styles.profile}>
       <div className={styles.profileRow}>
-        <span>Found at: {SCHOOL.locations[def.location]?.name ?? def.location}{around ? '' : ' (not there now)'}</span>
+        <span>{T.menu.foundAt(SCHOOL.locations[def.location]?.name ?? def.location, around)}</span>
       </div>
       <div className={styles.profileRow}>
         <span className={styles[band]}>{BAND_NAMES[band]}</span>
@@ -220,22 +220,22 @@ const Profile = observer(({ school, student }: Props & { student: string }) => {
         <span className={styles.note}>{disposition > 0 ? `+${disposition}` : disposition}</span>
       </div>
       <div className={styles.profileRow}>
-        <span>Stars: <b className={styles.starMark}>{lit}</b> of {stars.length} lit</span>
+        <span>{T.menu.stars}: <b className={styles.starMark}>{lit}</b> {T.menu.starsLit(stars.length)}</span>
       </div>
       {needed !== undefined && (
         <div className={styles.profileRow}>
-          <span>Bond</span>
+          <span>{T.menu.bond}</span>
           <span className={styles.statBar}><span style={{ width: `${needed === 0 ? 100 : Math.min(1, bond / needed) * 100}%` }} /></span>
           <span className={styles.note}>{Math.min(bond, needed)} / {needed}</span>
         </div>
       )}
       <div className={styles.profileRow}>
-        <span>{moods.length === 0 ? 'No particular mood.' : moods.map((m) => `${m.mood} (${plural(m.until - time, 'slot')})`).join(', ')}</span>
+        <span>{moods.length === 0 ? T.menu.noMood : moods.map((m) => T.menu.moodFor(m.mood, m.until - time)).join(', ')}</span>
       </div>
       <div className={styles.dimLines}>
         {history.length === 0
-          ? <div>Nothing between you yet.</div>
-          : history.map((entry, i) => <div key={i}>Wk {calendarAt(entry.time).week}: won&apos;t forget: {entry.event}</div>)}
+          ? <div>{T.menu.noHistory}</div>
+          : history.map((entry, i) => <div key={i}>{T.menu.history(calendarAt(entry.time).week, entry.event)}</div>)}
       </div>
     </div>
   );
@@ -245,7 +245,7 @@ const Profile = observer(({ school, student }: Props & { student: string }) => {
 const SettingsTab = observer(({ school }: Props) => (
   <SettingsPanel settings={school.session.settings} onChange={(changes) => school.updateSettings(changes)}>
     <ChoiceList>
-      <Choice onHover={() => school.hover()} onPick={() => school.quitToMenu()}>Save and quit to the main menu</Choice>
+      <Choice onHover={() => school.hover()} onPick={() => school.quitToMenu()}>{T.menu.quit}</Choice>
     </ChoiceList>
   </SettingsPanel>
 ));

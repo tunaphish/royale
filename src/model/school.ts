@@ -1,4 +1,5 @@
 import { slotsToLose } from './calendar';
+import { SCHOOL_TEXT } from '../data/school/text';
 import { check, studentIntel, type Condition, type ConditionState } from './conditions';
 import { dispositionBand, type DispositionBand } from './disposition';
 import { pickWeighted } from './random';
@@ -36,6 +37,24 @@ export type Effect = EffectLine & (
 /** What the box says for an effect, instead of its numbers. */
 export type EffectLine = { line?: string };
 
+/**
+ * Rewards, the effects that show with an animation (`Rewards`): bond, gold
+ * and social stats. Anything with a scene gives these in ink, with the
+ * function here, so the line after it says why; it lists them in `gives`, and
+ * `checkSchoolData` checks the two agree. Without a scene they're effects.
+ */
+export const REWARD_FUNCTIONS = { bond: 'add_bond', gold: 'add_gold', stat: 'add_stat' } as const;
+export type RewardKind = keyof typeof REWARD_FUNCTIONS;
+export const REWARD_KINDS = Object.keys(REWARD_FUNCTIONS) as RewardKind[];
+
+/** What a scene gives in ink (see `REWARD_FUNCTIONS`), and its other effects, applied after it. */
+type SceneOutcome = {
+  /** Rewards its scene gives in ink. Only with a scene. */
+  gives?: RewardKind[];
+  /** Applied after the scene ends, or straight away without one. With a scene, never a reward kind. */
+  effects?: Effect[];
+};
+
 export type LocationDef = {
   name: string;
   /** Shown on the stage while the player is there: a file in images/backgrounds/, named as in `#bg`. */
@@ -59,13 +78,12 @@ export type LocationDef = {
 export type LocationLighting = { mood: string; fx?: string[] };
 
 /** Something the player does alone at a location (study, train, a job). Students are hung out with instead. */
-export type ActivityDef = {
+export type ActivityDef = SceneOutcome & {
   name: string;
   location: string;
   when?: Condition;
   /** An ink story to play. Effects apply after it ends. */
   scene?: string;
-  effects: Effect[];
   /** Doesn't use up the slot (buying something in a shop). */
   free?: boolean;
 };
@@ -97,17 +115,16 @@ export type StudentDef = {
  * them and no star is ready. Each plays once; its choices can change moods,
  * disposition and bond through ink, and its effects apply after it ends.
  */
-export type HangoutDef = {
+export type HangoutDef = SceneOutcome & {
   student: string;
   scene: string;
   when?: Condition;
   /** Odds against the student's other hangouts that could play. 1 if left out. */
   weight?: number;
-  effects?: Effect[];
 };
 
 /** A constellation star: an authored scene with a student, unlocked by conditions. */
-export type StarDef = {
+export type StarDef = SceneOutcome & {
   student: string;
   name: string;
   /** Shown while the star is dim, so the constellation doubles as the quest tracker. */
@@ -122,11 +139,10 @@ export type StarDef = {
   scene: string;
   /** Plays by itself at the start of a slot once its conditions hold, like an event. Otherwise it plays on the next hangout. */
   auto?: boolean;
-  effects?: Effect[];
 };
 
 /** Something that can happen at the start of a day. */
-export type EventDef = {
+export type EventDef = SceneOutcome & {
   /** Shown over what it changed, after its scene. */
   name: string;
   scene: string;
@@ -140,7 +156,6 @@ export type EventDef = {
    * random event: for scripted beats like the opening.
    */
   always?: boolean;
-  effects?: Effect[];
 };
 
 export type SchoolData = {
@@ -456,9 +471,11 @@ export const giftEffect = (student: StudentDef, item: string): number =>
 export const giveGift = (data: SchoolData, state: EffectState & { items(item: string): number }, student: string, item: string): Change[] => {
   if (state.items(item) < 1) return [];
   const amount = giftEffect(data.students[student], item);
+  // the student's reaction, in their voice
+  const reaction = amount > 1 ? SCHOOL_TEXT.gift.loved : amount < 0 ? SCHOOL_TEXT.gift.hated : SCHOOL_TEXT.gift.liked;
   return applyEffects(state, [
     { kind: 'item', item, amount: -1 },
-    { kind: 'disposition', amount, line: `${student}: ${amount > 1 ? 'I love it!' : amount < 0 ? '...Why would you give me this?' : 'Oh. Thanks.'}` },
+    { kind: 'disposition', amount, line: `${student}: ${reaction}` },
   ], student);
 };
 // #endregion
@@ -509,7 +526,7 @@ export const finishScene = (data: SchoolData, state: EffectState, played: Played
       return [{ kind: 'star', star: played.star }, ...applyEffects(state, star.effects ?? [], star.student)];
     }
     case 'activity':
-      return applyEffects(state, data.activities[played.activity].effects);
+      return applyEffects(state, data.activities[played.activity].effects ?? []);
     case 'hangout': {
       const { student, hangout } = played;
       if (!hangout) return applyEffects(state, [{ kind: 'bond', amount: hangoutBond(state.disposition(student)) }], student);

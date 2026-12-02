@@ -1,23 +1,56 @@
 import type { Condition } from './conditions';
 import { requiredStars } from './constellation';
 import { MAX_RANK, SOCIAL_STATS } from './socialStats';
-import type { Effect, SchoolData } from './school';
+import { REWARD_FUNCTIONS, REWARD_KINDS, type Effect, type RewardKind, type SchoolData } from './school';
 import { FX } from '../data/fx';
 import { LIGHTING } from '../data/lighting';
 
 /**
  * Checks what TypeScript can't in the school's data: every ID it mentions
- * (students, locations, stars, hangouts, items, stories, moods, FX) exists, and numbers make
- * sense. Returns one line per problem. Boot throws if there are any.
+ * (students, locations, stars, hangouts, items, stories, moods, FX) exists,
+ * numbers make sense, and anything with a scene gives its rewards in the
+ * scene's ink, as its `gives` says. Returns one line per problem. Boot throws
+ * if there are any. `stories` are the ink sources by story key;
  * `imageKeys` are the images that exist (`backgrounds/forest`), for backgrounds and foregrounds.
  */
-export const checkSchoolData = (data: SchoolData, storyKeys: readonly string[], imageKeys: readonly string[]): string[] => {
+export const checkSchoolData = (
+  data: SchoolData,
+  stories: Readonly<Record<string, string>>,
+  imageKeys: readonly string[],
+): string[] => {
   const problems: string[] = [];
   const exists = (where: string, what: string, id: string, table: Record<string, unknown>) => {
     if (!(id in table)) problems.push(`${where}: no ${what} "${id}"`);
   };
   const story = (where: string, key: string) => {
-    if (!storyKeys.includes(key)) problems.push(`${where}: no story "${key}" (add scripts/stories/${key}.ink)`);
+    if (!(key in stories)) problems.push(`${where}: no story "${key}" (add scripts/stories/${key}.ink)`);
+  };
+
+  /**
+   * Rewards (bond, gold, stats) go in the scene's ink when there is one, and
+   * `gives` lists them: no reward effects in the data, and every reward the
+   * ink gives listed, and the other way round.
+   */
+  const rewards = (where: string, scene: string | undefined, gives: readonly RewardKind[] | undefined, list: readonly Effect[] | undefined) => {
+    if (!scene) {
+      if (gives?.length) problems.push(`${where}: "gives" is for rewards a scene gives in ink, and this has no scene`);
+      return;
+    }
+    for (const effect of list ?? []) {
+      if ((REWARD_KINDS as readonly string[]).includes(effect.kind)) {
+        const kind = effect.kind as RewardKind;
+        problems.push(`${where}: a ${kind} reward goes in its scene: call ${REWARD_FUNCTIONS[kind]} in ${scene}.ink and list "${kind}" in gives`);
+      }
+    }
+    const source = stories[scene];
+    if (source === undefined) return;
+    const called = rewardCalls(source);
+    for (const kind of gives ?? []) {
+      if (!called.includes(kind)) problems.push(`${where}: gives ${kind}, but ${scene}.ink never calls ${REWARD_FUNCTIONS[kind]}`);
+    }
+    for (const kind of called) {
+      if (!gives?.includes(kind)) problems.push(`${where}: ${scene}.ink calls ${REWARD_FUNCTIONS[kind]}; list "${kind}" in gives`);
+    }
   };
 
   /** `student` is whether a student is involved, for conditions that leave theirs out. */
@@ -120,6 +153,7 @@ export const checkSchoolData = (data: SchoolData, storyKeys: readonly string[], 
     condition(where, activity.when, false);
     effects(where, activity.effects, false);
     if (activity.scene) story(where, activity.scene);
+    rewards(where, activity.scene, activity.gives, activity.effects);
   }
 
   for (const [id, student] of Object.entries(data.students)) {
@@ -140,6 +174,7 @@ export const checkSchoolData = (data: SchoolData, storyKeys: readonly string[], 
     condition(where, star.when, true);
     effects(where, star.effects, true);
     story(where, star.scene);
+    rewards(where, star.scene, star.gives, star.effects);
   }
 
   for (const [id, hangout] of Object.entries(data.hangouts)) {
@@ -148,6 +183,9 @@ export const checkSchoolData = (data: SchoolData, storyKeys: readonly string[], 
     condition(where, hangout.when, true);
     effects(where, hangout.effects, true);
     story(where, hangout.scene);
+    rewards(where, hangout.scene, hangout.gives, hangout.effects);
+    // hanging out is how bond is earned
+    if (!hangout.gives?.includes('bond')) problems.push(`${where}: every hangout gives bond (add_bond in its scene, "bond" in gives)`);
     if (hangout.weight !== undefined && hangout.weight <= 0) problems.push(`${where}: weight must be > 0`);
   }
 
@@ -173,8 +211,15 @@ export const checkSchoolData = (data: SchoolData, storyKeys: readonly string[], 
     condition(where, event.when, false);
     effects(where, event.effects, false);
     story(where, event.scene);
+    rewards(where, event.scene, event.gives, event.effects);
     if (event.weight !== undefined && event.weight <= 0) problems.push(`${where}: weight must be > 0`);
   }
 
   return problems;
+};
+
+/** The rewards an ink story gives: the reward functions it calls, ignoring comments. */
+export const rewardCalls = (source: string): RewardKind[] => {
+  const code = source.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
+  return REWARD_KINDS.filter((kind) => new RegExp(`\\b${REWARD_FUNCTIONS[kind]}\\s*\\(`).test(code));
 };

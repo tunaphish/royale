@@ -3,8 +3,9 @@ import { when } from '../../model/conditions';
 
 /**
  * What can happen at the start of a day (DAY_EVENT_CHANCE in model/school.ts).
- * Each plays the story of the same name in scripts/stories/, then its effects
- * apply. Events happen once unless they `repeat`; `always` events happen as
+ * Each plays the story of the same name in scripts/stories/, which gives its
+ * rewards (gold, stats, bond) in ink and lists them in `gives`; then its other
+ * effects apply. Events happen once unless they `repeat`; `always` events happen as
  * soon as they can, without a roll. Placeholder events.
  */
 export const EVENTS: Record<string, EventDef> = {
@@ -14,8 +15,9 @@ export const EVENTS: Record<string, EventDef> = {
     scene: 'event-opening',
     always: true,
     when: when.all(when.week(1), when.day('sat')),
+    // the prize is given in the scene
+    gives: ['gold'],
     effects: [
-      { kind: 'gold', amount: 10, line: 'An instructor drops a purse in your hand. "Your prize. Don\'t get used to it."' },
       { kind: 'history', student: 'thief', event: 'humiliated', line: 'The thief glares at you across the arena floor.' },
       { kind: 'disposition', student: 'thief', amount: -2, line: "thief: I won't forget this." },
     ],
@@ -23,7 +25,7 @@ export const EVENTS: Record<string, EventDef> = {
   'event-care-package': {
     name: 'Care package',
     scene: 'event-care-package',
-    effects: [{ kind: 'gold', amount: 10, line: 'You tuck the coins from home away somewhere safe.' }],
+    gives: ['gold'],
   },
   'event-detention': {
     name: 'Detention',
@@ -41,8 +43,8 @@ export const EVENTS: Record<string, EventDef> = {
     name: 'Scuffle in the hall',
     scene: 'event-scuffle',
     when: when.all(when.weekday(), when.bandAtMost('cold', 'thief')),
+    gives: ['stat'],
     effects: [
-      { kind: 'stat', stat: 'nerve', points: 1, line: "You didn't back down. That took some nerve." },
       { kind: 'disposition', student: 'thief', amount: -1, line: 'thief: Next time, I won\'t miss.' },
     ],
   },

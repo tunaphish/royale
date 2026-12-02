@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import styles from './school.module.css';
 import { SCHOOL } from '../../data/school';
 import { INTEL } from '../../data/school/intel';
+import { SCHOOL_TEXT as T } from '../../data/school/text';
 import { ordinal, ROYALE_SIZE } from '../../model/royaleStub';
 import { intelName, meetingLine, studentName } from '../../model/schoolText';
 import { parseSpeaker, PLAYER_SPEAKER } from '../../model/storyTags';
@@ -21,7 +22,7 @@ export const PlaceList = observer(({ school }: Props) => {
   const open = school.openLocations;
   return (
     <>
-      <Lines lines={['Where to?']} dim />
+      <Lines lines={[T.place.whereTo]} dim />
       <ChoiceList>
         {Object.entries(SCHOOL.locations).filter(([id]) => id !== school.place).map(([id, location]) => {
           const isOpen = open.includes(id);
@@ -32,14 +33,14 @@ export const PlaceList = observer(({ school }: Props) => {
               onPick={() => school.goTo(id)}
               onHover={() => school.hover()}
               disabled={!isOpen}
-              note={isOpen ? undefined : '(closed)'}
+              note={isOpen ? undefined : T.place.closed}
               aside={isOpen && faces.length > 0 ? faces : undefined}
             >
               {location.name}
             </Choice>
           );
         })}
-        <Choice onPick={() => school.choosePlace(false)} onHover={() => school.hover()}>Back</Choice>
+        <Choice onPick={() => school.choosePlace(false)} onHover={() => school.hover()}>{T.back}</Choice>
       </ChoiceList>
     </>
   );
@@ -58,9 +59,9 @@ export const Here = observer(({ school, notice }: Props & { notice?: Change[] })
     if (option.kind !== 'hangout') continue;
     const name = studentName(option.student);
     const role = SCHOOL.students[option.student].role;
-    lines.push(role ? `${name} is here, ${role}.` : `${name} is here.`);
+    lines.push(T.place.isHere(name, role));
   }
-  if (lines.length === 1) lines.push('Nobody else is here.');
+  if (lines.length === 1) lines.push(T.place.nobodyHere);
   return (
     <>
       <Lines lines={lines} />
@@ -69,12 +70,12 @@ export const Here = observer(({ school, notice }: Props & { notice?: Change[] })
         {options.map((option, i) => {
           const free = option.kind === 'activity' && SCHOOL.activities[option.activity].free;
           return (
-            <Choice key={i} onPick={() => school.pick(option)} onHover={() => school.hover()} note={free ? '(free)' : undefined}>
+            <Choice key={i} onPick={() => school.pick(option)} onHover={() => school.hover()} note={free ? T.place.free : undefined}>
               {school.optionName(option)}
             </Choice>
           );
         })}
-        <Choice onPick={() => school.choosePlace(true)} onHover={() => school.hover()}>Go somewhere else…</Choice>
+        <Choice onPick={() => school.choosePlace(true)} onHover={() => school.hover()}>{T.place.goElsewhere}</Choice>
       </ChoiceList>
     </>
   );
@@ -92,8 +93,8 @@ export const Meeting = observer(({ school, meeting }: Props & { meeting: Meeting
       <Lines lines={[`${studentName(meeting.student)}: “${greeting}”`]} />
       <div className={`${styles.lines} ${meeting.star ? styles.starMark : styles.dimLines}`}>{meetingLine(meeting)}</div>
       <ChoiceList>
-        {!meeting.refused && <Choice onHover={() => school.hover()} onPick={() => school.meet()}>Continue</Choice>}
-        <Choice onHover={() => school.hover()} onPick={() => school.meet(false)}>Back</Choice>
+        {!meeting.refused && <Choice onHover={() => school.hover()} onPick={() => school.meet()}>{T.continue}</Choice>}
+        <Choice onHover={() => school.hover()} onPick={() => school.meet(false)}>{T.back}</Choice>
       </ChoiceList>
     </>
   );
@@ -122,11 +123,11 @@ export const Beats = observer(({ school, beats }: Props & { beats: BeatsState })
       <ChoiceList>
         {canGift && gifts.map((item) => (
           <Choice key={item} onHover={() => school.hover()} onPick={() => school.gift(item)} note={`×${school.state.items(item)}`}>
-            Give {studentName(beats.student!)} the {SCHOOL.items[item].name.toLowerCase()}
+            {T.gift.give(studentName(beats.student!), SCHOOL.items[item].name.toLowerCase())}
           </Choice>
         ))}
         <Choice onHover={() => school.hover()} onPick={() => school.nextBeat()}>
-          {last && beats.usedSlot && school.now.lastOfWeek ? 'On to Friday' : 'Continue'}
+          {last && beats.usedSlot && school.now.lastOfWeek ? T.toFriday : T.continue}
         </Choice>
       </ChoiceList>
     </>
@@ -177,10 +178,10 @@ export const Briefing = observer(({ school }: Props) => {
   const intel = school.state.intel;
   return (
     <>
-      <Lines lines={['The night before the royale. What you know about Friday:']} dim />
-      <Lines lines={intel.length === 0 ? ['Nothing. You go in blind.'] : intel.map((id) => intelName(SCHOOL, INTEL, id))} />
+      <Lines lines={[T.friday.briefing]} dim />
+      <Lines lines={intel.length === 0 ? [T.friday.blind] : intel.map((id) => intelName(SCHOOL, INTEL, id))} />
       <ChoiceList>
-        <Choice onHover={() => school.hover()} onPick={() => school.continue()}>To the royale</Choice>
+        <Choice onHover={() => school.hover()} onPick={() => school.continue()}>{T.friday.toRoyale}</Choice>
       </ChoiceList>
     </>
   );
@@ -191,13 +192,13 @@ export const RoyaleResults = observer(({ school, friday }: Props & { friday: Fri
   const { result } = friday;
   return (
     <>
-      <Lines lines={['Friday: the royale. (Placeholder results until the royale exists.)']} dim />
+      <Lines lines={[T.friday.resultsTitle]} dim />
       <Lines lines={[
-        `You placed ${ordinal(result.placement)} of ${ROYALE_SIZE}. ELO ${result.elo >= 0 ? '+' : ''}${result.elo}, now ${school.state.elo}. Gold +${result.gold}.`,
-        ...result.history.map(({ student, event }) => `${studentName(student)} won't forget: ${event}.`),
+        T.friday.results(ordinal(result.placement), ROYALE_SIZE, `${result.elo >= 0 ? '+' : ''}${result.elo}`, school.state.elo, result.gold),
+        ...result.history.map(({ student, event }) => T.friday.history(studentName(student), event)),
       ]} />
       <ChoiceList>
-        <Choice onHover={() => school.hover()} onPick={() => school.continue()}>On to week {school.now.week}</Choice>
+        <Choice onHover={() => school.hover()} onPick={() => school.continue()}>{T.friday.nextWeek(school.now.week)}</Choice>
       </ChoiceList>
     </>
   );
