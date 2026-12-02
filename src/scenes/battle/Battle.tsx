@@ -5,6 +5,7 @@ import type { FxSystem, SceneLight } from '../../fx/FxSystem';
 import { Stage } from '../../stage/Stage';
 import {
   ACTIONS,
+  ATB,
   ATTACK_COLOR,
   ENEMIES,
   GUARD_BREAK_MS,
@@ -14,13 +15,15 @@ import {
   MISS_SOUND,
   SHORT_SOUND,
   PLAYER_HEALTH,
-  STAMINA,
   STRIKE_JUICE,
   ZONES,
   type ActionId,
   type EnemyAttackDef,
   type EnemyDef,
 } from '../../data/battle';
+import { angleBetween, critArc, damageTaken, refill, strikeAt } from '../../model/battle';
+import { LETTER_MS } from '../story/StoryPlayer';
+import { resolveVoice, Voicebox } from '../story/Voicebox';
 import { BattleStore, type PopupKind } from './battleStore';
 import { Ring, type RingHit } from './Ring';
 import { BattleView } from './BattleView';
@@ -50,6 +53,8 @@ const POPUP_INSET = 30;
 const POPUP_MS = 900;
 /** Furthest a tap is judged from the last frame, either way (a stalled frame shouldn't move the judgement far). */
 const MAX_TAP_OFFSET_MS = 100;
+/** The share of `announceMs` an announcement's name types out in, at most: long names type faster. */
+const ANNOUNCE_TYPING_SHARE = 0.6;
 /** Where a hit's countdown box sits from the ring, in stage pixels: inside it, clear of the stage's edges and the announcement. */
 const MARKER_BEYOND = -38;
 
@@ -62,9 +67,6 @@ interface IncomingHit extends RingHit {
   landed: boolean;
 }
 
-/** Shortest distance between two ring angles, in degrees (0 to 180). */
-const angleBetween = (a: number, b: number): number => Math.abs((((a - b) % 360) + 540) % 360 - 180);
-
 const cssColor = (color: number): string => `#${color.toString(16).padStart(6, '0')}`;
 
 const randomBetween = ([min, max]: [number, number]): number => min + Math.random() * (max - min);
@@ -73,10 +75,11 @@ const randomBetween = ([min, max]: [number, number]): number => min + Math.rando
 const randomCount = ([min, max]: [number, number]): number => min + Math.floor(Math.random() * (max - min + 1));
 
 /**
- * The ring battle prototype: 1v1 in real time. Stamina refills continuously;
- * the player readies an action, then fires it with the activate button while
- * the indicator spins around the enemy. Strikes land on body zones; evade and
- * parry only count inside an incoming attack's arc; block is held.
+ * The ring battle prototype: 1v1 in real time. The ATB gauge refills
+ * continuously; the player picks an action, paying its bars then (even into
+ * debt), then fires it once with the activate button while the indicator
+ * spins around the enemy. Strikes land on body zones; evade and parry only
+ * count inside an incoming attack's arc; block is held.
  */
 export class Battle extends Phaser.Scene {
   reactOverlay: ReactOverlay;
@@ -92,6 +95,8 @@ export class Battle extends Phaser.Scene {
   /** TEST: the light that follows the indicator. */
   private indicatorLight: SceneLight;
   private enemy: EnemyDef;
+  /** Types the enemy's announcements in its voice. */
+  private voicebox: Voicebox;
 
   /** `performance.now()` at the last frame, to judge taps between frames. */
   private frameWall = 0;
@@ -104,8 +109,8 @@ export class Battle extends Phaser.Scene {
   private nextAttackAt = 0;
   /** Actions left in the enemy's current round; a rest follows the last. */
   private actionsLeftInRound = 0;
-  /** An announced action whose hits haven't appeared yet, and when they will. */
-  private announced: { attack: EnemyAttackDef; hitsAt: number } | null = null;
+  /** An announced action whose hits haven't appeared yet: when it started typing, how fast, and when its hits appear. */
+  private announced: { attack: EnemyAttackDef; at: number; letterMs: number; hitsAt: number } | null = null;
   private nextId = 0;
   /** Counts fights, to remount the view on each (see `create`). */
   private fight = 0;
@@ -142,14 +147,18 @@ export class Battle extends Phaser.Scene {
     this.store.reset();
     this.store.setPlayerHealth(PLAYER_HEALTH, PLAYER_HEALTH);
     this.store.setEnemy(this.enemy.name, this.enemy.health, this.enemy.health);
-    this.store.setStamina(STAMINA.start, STAMINA.max);
+    this.store.setAtb(ATB.start, ATB.bars);
 
-    // music is the one sound made with sound.add, so it must go when the scene does
+    this.voicebox = new Voicebox(this);
+    this.voicebox.voice = resolveVoice(this.enemy.character);
+
+    // music and blips are the sounds made with sound.add, so they must go when the scene does
     const music = this.sound.add(this.enemy.music, { loop: true });
     music.play();
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       music.stop();
       music.destroy();
+      this.voicebox.destroy();
     });
 
     // a new key each fight: the overlay renders the same view for this same scene on a restart,
@@ -212,68 +221,90 @@ export class Battle extends Phaser.Scene {
     this.indicator = (this.indicator + this.speed() * seconds) % 360;
 
     if (this.store.stunned && this.clock >= this.stunnedUntil) this.store.setStunned(false);
-    this.updateStamina(seconds);
+    this.updateAtb(seconds);
     this.updateEnemy();
     this.landHits();
 
     this.ring.draw(this.indicator, this.hits, this.clock, this.store.blocking);
   }
 
-  /** Readies an action, or puts it down if it's already readied. */
-  ready(action: ActionId): void {
+  /**
+   * Picks an action, paying its bars now (block is free to pick): with too few,
+   * the gauge goes below zero. Picking another pays again; nothing is given
+   * back. Picking the readied one again puts it down, also without a refund.
+   * Nothing can be picked below zero.
+   */
+  ready(id: ActionId): void {
     if (this.store.result) return;
+    if (this.store.inDebt) {
+      this.tooTired();
+      return;
+    }
     this.stopBlocking();
-    this.store.setReadied(this.store.readied === action ? null : action);
     this.sound.play('choice-select');
+    if (this.store.readied === id) {
+      this.store.setReadied(null);
+      return;
+    }
+    const action = ACTIONS[id];
+    if (action.kind !== 'block') {
+      this.pay(action.cost);
+      if (this.store.inDebt) this.sound.play(SHORT_SOUND);
+    }
+    this.store.setReadied(id);
   }
 
   hover(): void {
     this.sound.play('choice-hover');
   }
 
-  /** Whether the activate button can be used now. */
+  /** Whether the activate button does anything now: the readied action is paid for; block needs some ATB. */
   canActivate(): boolean {
     const { readied, stunned, result } = this.store;
     if (!readied || stunned || result) return false;
-    return this.canAfford(readied);
+    return ACTIONS[readied].kind !== 'block' || this.store.atbShown > 0;
   }
 
-  /** Whether there's stamina for an action: its cost, or any at all for block. */
+  /** Whether the gauge covers an action without going below zero: its cost, or any at all for block. */
   canAfford(id: ActionId): boolean {
     const action = ACTIONS[id];
-    // whole points, so views that ask re-render only when they change
-    const points = this.store.staminaPoints;
-    return action.kind === 'block' ? points > 0 : points >= action.cost;
+    // computeds that change rarely, so views that ask don't re-render every frame
+    return action.kind === 'block' ? this.store.atbShown > 0 : this.store.atbWhole >= action.cost;
   }
 
-  /** The activate button was pressed. `timeStamp` is the pointer event's, to judge where the indicator was. */
+  /**
+   * The activate button was pressed. `timeStamp` is the pointer event's, to
+   * judge where the indicator was. A tapped action fires once and is put down.
+   */
   press(timeStamp: number): void {
     const { readied, stunned, result } = this.store;
     if (!readied || stunned || result) return;
-    if (!this.canActivate()) {
-      this.tooTired();
-      return;
-    }
     const action = ACTIONS[readied];
     if (action.kind === 'block') {
+      if (!this.canActivate()) {
+        this.tooTired();
+        return;
+      }
       this.store.setBlocking(true);
       this.sound.play('block');
       return;
     }
 
-    this.spend(action.cost);
+    // before putting it down: the indicator's speed depends on what's readied
     const angle = this.indicatorAt(timeStamp);
+    this.store.setReadied(null);
 
     if (action.kind === 'strike') {
-      const zone = ZONES.find((z) => angleBetween(angle, z.angle) <= z.width / 2);
-      if (!zone) {
+      const struck = strikeAt(angle, ZONES);
+      if (!struck) {
         this.miss();
         return;
       }
-      const crit = angleBetween(angle, zone.angle) <= zone.critWidth / 2;
+      const { zone, crit } = struck;
       const damage = crit ? action.critDamage : action.damage;
       this.damageEnemy(damage);
-      this.landStrike(zone.angle, crit ? zone.critWidth : zone.width, crit, crit ? `CRIT ${damage}!` : `${damage}`);
+      const arc = crit ? critArc(zone) : zone;
+      this.landStrike(arc.angle, arc.width, crit, crit ? `CRIT ${damage}!` : `${damage}`);
       return;
     }
 
@@ -293,6 +324,8 @@ export class Battle extends Phaser.Scene {
       const reflected = Math.round(target.damage * action.reflect);
       this.answer(target, 'parry', `PARRY ${reflected}`);
       this.damageEnemy(reflected);
+      // a parry that lands pays for itself
+      this.store.setAtb(Math.min(ATB.bars, this.store.atb + action.cost));
     } else {
       this.answer(target, 'evade', 'EVADE');
     }
@@ -319,7 +352,7 @@ export class Battle extends Phaser.Scene {
     }
   }
 
-  /** Pressed without enough stamina: a sound, and the stamina bar and button shake. */
+  /** Picked below zero ATB, or blocked with none: a sound, and the gauge and button shake. */
   private tooTired(): void {
     this.sound.play(SHORT_SOUND);
     this.store.short();
@@ -369,9 +402,9 @@ export class Battle extends Phaser.Scene {
   /**
    * The juice of a blow that lands on the player (`HURT_JUICE`): its arc
    * flashes, an FX where it lands, a freeze-frame, a sound, the damage there,
-   * and the HP bar shakes. A blocked blow gets a lighter version in blue.
+   * and the HP bar shakes (harder when `hard`: hit in ATB debt). A blocked blow gets a lighter version in blue.
    */
-  private takeHit(hit: IncomingHit, blocked: boolean, text: string): void {
+  private takeHit(hit: IncomingHit, blocked: boolean, text: string, hard = false): void {
     const juice = blocked ? HURT_JUICE.blocked : HURT_JUICE.hurt;
     this.ring.flash(hit.angle, hit.width, blocked ? GUARD_FLASH : HURT_FLASH, this.clock);
     const at = this.ring.placeAt(hit.angle, 0);
@@ -379,7 +412,7 @@ export class Battle extends Phaser.Scene {
     this.hitStopUntil = Math.max(this.hitStopUntil, performance.now() + juice.hitStopMs);
     this.sound.play(juice.sound);
     this.popup(text, blocked ? 'block' : 'hurt', this.ring.placeAt(hit.angle, -POPUP_INSET));
-    if (!blocked) this.store.hurt();
+    if (!blocked) this.store.hurt(hard);
   }
 
   /** Where the indicator was at a pointer event's time, working from the last frame. */
@@ -390,16 +423,20 @@ export class Battle extends Phaser.Scene {
     return (((this.indicator + (this.speed() * offset) / 1000) % 360) + 360) % 360;
   }
 
-  private spend(amount: number): void {
-    this.store.setStamina(Math.max(0, this.store.stamina - amount));
+  /** Pays bars for an action, into debt if there aren't enough, and marks what it took on the gauge. */
+  private pay(cost: number): void {
+    const from = this.store.atb;
+    this.store.setAtb(from - cost);
+    this.store.setPayment({ id: this.nextId++, from, to: from - cost });
     this.lastSpentAt = this.clock;
   }
 
-  private updateStamina(seconds: number): void {
+  private updateAtb(seconds: number): void {
     if (this.store.blocking) {
       const block = ACTIONS.block;
-      if (block.kind === 'block') this.spend(block.costPerSecond * seconds);
-      if (this.store.stamina <= 0) {
+      if (block.kind === 'block') this.store.setAtb(Math.max(0, this.store.atb - block.costPerSecond * seconds));
+      this.lastSpentAt = this.clock;
+      if (this.store.atb <= 0) {
         // guard break
         this.stopBlocking();
         this.stunnedUntil = this.clock + GUARD_BREAK_MS;
@@ -409,9 +446,9 @@ export class Battle extends Phaser.Scene {
       }
       return;
     }
-    const { stamina } = this.store;
-    if (this.clock - this.lastSpentAt < STAMINA.pauseMs || stamina >= STAMINA.max) return;
-    this.store.setStamina(Math.min(STAMINA.max, stamina + STAMINA.perSecond * seconds));
+    const { atb } = this.store;
+    if (this.clock - this.lastSpentAt < ATB.pauseMs || atb >= ATB.bars) return;
+    this.store.setAtb(refill(atb, seconds, ATB.secondsPerBar, ATB.bars));
   }
 
   private stopBlocking(): void {
@@ -420,10 +457,11 @@ export class Battle extends Phaser.Scene {
 
   /**
    * One action at a time: once the last one is over and its gap has passed,
-   * announces the next, then puts its hits on the ring after `announceMs`.
+   * announces the next, typing its name out, then puts its hits on the ring after `announceMs`.
    */
   private updateEnemy(): void {
     if (this.announced) {
+      this.typeAnnouncement();
       if (this.clock < this.announced.hitsAt) return;
       this.placeHits(this.announced.attack);
       this.announced = null;
@@ -437,8 +475,23 @@ export class Battle extends Phaser.Scene {
 
   private announce(attack: EnemyAttackDef): void {
     this.store.setEnemyAction(attack.name);
-    this.sound.play(this.enemy.announceSound);
-    this.announced = { attack, hitsAt: this.clock + this.enemy.announceMs };
+    const { announceMs } = this.enemy;
+    const letterMs = Math.min(LETTER_MS, (announceMs * ANNOUNCE_TYPING_SHARE) / attack.name.length);
+    this.announced = { attack, at: this.clock, letterMs, hitsAt: this.clock + announceMs };
+  }
+
+  /**
+   * Reveals the announcement's letters on the battle clock (so it holds through
+   * hit-stops like the hits do), blipping in the enemy's voice.
+   */
+  private typeAnnouncement(): void {
+    if (!this.announced) return;
+    const { attack, at, letterMs } = this.announced;
+    const { name } = attack;
+    const revealed = Math.min(name.length, Math.floor((this.clock - at) / letterMs));
+    if (revealed <= this.store.announceRevealed) return;
+    this.voicebox.blip(name[revealed - 1]);
+    this.store.setAnnounceRevealed(revealed);
   }
 
   /** Puts all of an action's hits on the ring, each with a countdown box. */
@@ -482,14 +535,17 @@ export class Battle extends Phaser.Scene {
       this.store.removeMarker(hit.id);
       if (hit.avoided) continue;
 
-      let damage = hit.damage;
       const block = ACTIONS.block;
-      if (this.store.blocking && block.kind === 'block') {
-        damage = Math.max(0, damage - block.reduction);
-        this.takeHit(hit, true, damage > 0 ? `blocked -${damage}` : 'blocked');
-      } else {
-        this.takeHit(hit, false, `-${damage}`);
-      }
+      const blocking = this.store.blocking && block.kind === 'block';
+      const { atb, inDebt } = this.store;
+      const damage = damageTaken(hit.damage, {
+        blockReduction: blocking ? block.reduction : 0,
+        atb,
+        debtDamage: ATB.debtDamage,
+      });
+      const doubled = inDebt ? ` ×${ATB.debtDamage}` : '';
+      if (blocking) this.takeHit(hit, true, damage > 0 ? `blocked -${damage}${doubled}` : 'blocked');
+      else this.takeHit(hit, false, `-${damage}${doubled}`, inDebt);
       this.store.setPlayerHealth(Math.max(0, this.store.playerHealth - damage));
       if (this.store.playerHealth === 0) this.end('lost');
     }

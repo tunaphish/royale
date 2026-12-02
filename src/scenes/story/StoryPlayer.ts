@@ -8,7 +8,6 @@ import type { FxSystem } from '../../fx/FxSystem';
 import { addCrt, removeCrt, type CrtFilter } from '../../fx/crt';
 import type { FxHandle } from '../../fx/FxHandle';
 import type { FxTarget } from '../../fx/types';
-import { voiceSoundKey } from '../../model/blip';
 import { CHARACTER_PARTS, parseSpeaker, parseTag, PLAYER_SPEAKER, type Speaker, type StageCommand } from '../../model/storyTags';
 import type GameSession from '../../plugins/GameSession';
 import { STAGE_COLOR, type Stage } from '../../stage/Stage';
@@ -17,6 +16,7 @@ import { bindGameFunctions } from './inkBindings';
 import type { Change } from '../../model/school';
 import { Choice, Line, StoryStore } from './storyStore';
 import { TAG_ASSETS } from './tagAssets';
+import { resolveVoice, Voicebox } from './Voicebox';
 
 /** A scene a story can play in: it has FX and the game session. */
 export type StoryHost = Phaser.Scene & { fx: FxSystem; session: GameSession };
@@ -50,18 +50,6 @@ export const toLine = (text: string): Line => {
   problems.forEach((problem) => console.warn(`[story] ${problem} in: ${text}`));
   return { text, nodes };
 };
-
-/**
- * Blips while typing: every letter and digit plays the line's voice, the same
- * sound each time, cutting off the blip before it. Blips are at least
- * BLIP_MIN_GAP_MS apart, so fast text doesn't turn into a buzz.
- */
-const BLIP_MIN_GAP_MS = 25;
-const BLIP_VOLUME = 0.5;
-
-/** The voice key for a line: `none` is silent, and keys without an entry use the default. */
-const resolveVoice = (key: string | undefined): string | null =>
-  key === 'none' ? null : key && key in VOICES ? key : 'default';
 
 /**
  * One thing the player does, read from ink in script order. Stage directions
@@ -102,11 +90,8 @@ export class StoryPlayer {
   /** The stage is faded to black (`#fade out`, or `fade('out')`). */
   private dark = false;
 
-  /** The voice of the line being typed, by key; null is silent. */
-  private voice: string | null = null;
-  /** One sound for the current voice, replayed per blip so each cuts off the last. */
-  private blipSound?: { voice: string; sound: Phaser.Sound.BaseSound };
-  private lastBlipAt = -Infinity;
+  /** Blips in the voice of the line being typed. */
+  private voicebox: Voicebox;
 
   /**
    * Called when a story starts a song with `#music`, so a screen with its own
@@ -122,6 +107,7 @@ export class StoryPlayer {
 
   constructor(private scene: StoryHost, readonly stage: Stage, store = new StoryStore()) {
     this.store = store;
+    this.voicebox = new Voicebox(scene);
     this.warnMissingVoiceSounds();
     const stops = [...this.syncStage(), this.syncCrt()];
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
@@ -130,7 +116,7 @@ export class StoryPlayer {
       this.waiting?.timer.remove();
       this.stopMusic();
       this.stopAmbience(undefined, true);
-      this.blipSound?.sound.destroy();
+      this.voicebox.destroy();
     });
   }
 
@@ -414,7 +400,7 @@ export class StoryPlayer {
   /** Types a line out one letter at a time; `finishTyping` shows the rest at once. */
   private startTyping(line: Line, voice: string | null): void {
     this.typingTimer?.remove();
-    this.voice = voice;
+    this.voicebox.voice = voice;
     const text = plainText(line.nodes);
     if (text.length === 0) {
       this.store.setTyping(null);
@@ -430,7 +416,7 @@ export class StoryPlayer {
         return;
       }
       this.store.setRevealed(revealed);
-      this.blip(text[revealed - 1]);
+      this.voicebox.blip(text[revealed - 1]);
       this.typingTimer = this.scene.time.delayedCall(letterDelay(text, revealed, this.textSpeed), typeNext);
     };
     this.typingTimer = this.scene.time.delayedCall(LETTER_MS / this.textSpeed, typeNext);
@@ -445,40 +431,6 @@ export class StoryPlayer {
     this.typingTimer?.remove();
     this.typingTimer = undefined;
     this.store.setTyping(null);
-  }
-
-  /** Plays the line's voice for a newly revealed letter, if it should blip. */
-  private blip(char: string): void {
-    const { voice: key } = this;
-    if (!key || !/[\p{L}\p{N}]/u.test(char)) return;
-
-    const now = this.scene.time.now;
-    if (now - this.lastBlipAt < BLIP_MIN_GAP_MS) return;
-
-    const sound = this.soundForVoice(key);
-    if (!sound) return;
-    const voice = VOICES[key];
-    // replaying the same sound restarts it, cutting off the blip before
-    sound.play({
-      detune: 'pitch' in voice ? (voice.pitch ?? 0) : 0,
-      volume: voice.volume ?? BLIP_VOLUME,
-    });
-    this.lastBlipAt = now;
-  }
-
-  /**
-   * The sound a voice blips with, made once and kept while that voice speaks.
-   * It's added rather than played one-off so a new blip can cut off the last;
-   * it's destroyed when another voice speaks or the scene shuts down.
-   */
-  private soundForVoice(key: string): Phaser.Sound.BaseSound | undefined {
-    if (this.blipSound?.voice === key) return this.blipSound.sound;
-    this.blipSound?.sound.destroy();
-    this.blipSound = undefined;
-    const soundKey = voiceSoundKey(key, VOICES[key]);
-    if (!this.scene.cache.audio.exists(soundKey)) return undefined;
-    this.blipSound = { voice: key, sound: this.scene.sound.add(soundKey) };
-    return this.blipSound.sound;
   }
 
   /** Warns once per player about voices that point at sounds that don't exist. */

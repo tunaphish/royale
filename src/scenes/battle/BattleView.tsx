@@ -8,13 +8,14 @@ import { StageView } from '../story/StoryViews';
 import type { Battle } from './Battle';
 import { ACTIONS, ACTION_ORDER } from '../../data/battle';
 import { Choice, ChoiceList } from '../ui/Choices';
-import type { HitMarker } from './battleStore';
+import type { HitMarker, Payment } from './battleStore';
+import { gaugeSegments } from '../../model/battle';
 
 /**
  * The battle screen, laid out like every story screen (Dialogue, School): the
  * stage on top (enemy and ring, drawn by Phaser) with the enemy's health, its
  * action and the hits' countdown boxes over it; the message box below with the
- * player's health and stamina, the four actions, and the activate button at
+ * player's health and ATB gauge, the four actions, and the activate button at
  * the bottom, in reach of a thumb.
  */
 export const BattleView = observer(({ battle }: { battle: Battle }): React.JSX.Element => {
@@ -38,7 +39,7 @@ export const BattleView = observer(({ battle }: { battle: Battle }): React.JSX.E
 
 /** What's drawn over the stage: the enemy's health, its action, the hits' countdowns, popups. */
 const StageOverlay = observer(({ battle }: { battle: Battle }): React.JSX.Element => {
-  const { enemyName, enemyHealth, enemyMaxHealth, enemyAction, markers, popups } = battle.store;
+  const { enemyName, enemyHealth, enemyMaxHealth, enemyAction, announceRevealed, markers, popups } = battle.store;
   return (
     <>
       <div className={styles.enemyBar}>
@@ -55,7 +56,9 @@ const StageOverlay = observer(({ battle }: { battle: Battle }): React.JSX.Elemen
               animate={{ opacity: 1, scale: 1, transition: { duration: 0.25, ease: 'easeOut' } }}
               exit={{ opacity: 0, scale: 0.92, y: -6, transition: { duration: 0.35, ease: 'easeIn' } }}
             >
-              {enemyAction}
+              {/* typed out in the enemy's voice; the rest is there unseen so the box doesn't grow */}
+              {enemyAction.slice(0, announceRevealed)}
+              <span className={styles.unrevealed}>{enemyAction.slice(announceRevealed)}</span>
             </motion.div>
           )}
         </AnimatePresence>
@@ -99,59 +102,87 @@ const MarkerView = observer(({ marker, battle }: { marker: HitMarker; battle: Ba
 });
 
 const PlayerBars = observer(({ battle }: { battle: Battle }): React.JSX.Element => {
-  const { playerHealth, playerMaxHealth, staminaPoints, staminaMax, hurtCount, shortCount, readied } = battle.store;
-  // the readied action's cost, marked on the stamina bar (block only needs some)
-  const action = readied ? ACTIONS[readied] : null;
-  const cost = action && action.kind !== 'block' ? action.cost : undefined;
-  const lacking = readied ? !battle.canAfford(readied) : false;
+  const { playerHealth, playerMaxHealth, hurtCount, hurtHard, shortCount } = battle.store;
   return (
     <div className={styles.bars}>
-      {/* a new key on each hurt replays the shake */}
-      <div key={hurtCount} className={hurtCount > 0 ? styles.hurtBar : undefined}>
+      {/* a new key on each hurt replays the shake, harder for a blow taken in debt */}
+      <div key={hurtCount} className={hurtCount > 0 ? (hurtHard ? styles.hurtBarHard : styles.hurtBar) : undefined}>
         <Bar label="HP" value={playerHealth} max={playerMaxHealth} className={styles.health} />
       </div>
-      {/* and on each press without enough stamina */}
+      {/* and on each pick below zero */}
       <div key={`short-${shortCount}`} className={shortCount > 0 ? styles.shortShake : undefined}>
-        <Bar
-          label="Stamina"
-          value={staminaPoints}
-          max={staminaMax}
-          className={`${styles.stamina} ${lacking ? styles.lacking : ''}`}
-          mark={cost}
-          markShort={lacking}
-        />
+        <AtbGauge battle={battle} />
       </div>
     </div>
   );
 });
 
-/** A labelled bar, like School's stat bars, with an optional tick at `mark`. */
-const Bar = (props: { label: string; value: number; max: number; className?: string; mark?: number; markShort?: boolean }) => {
-  const { label, value, max, className = styles.health, mark, markShort } = props;
+/**
+ * The ATB gauge: one segment per bar, filling in turn and lighting up when
+ * full. Below zero, the debt shows red from the left and drains as it refills.
+ * What the last pick paid flashes hollow over the bars it took.
+ */
+const AtbGauge = observer(({ battle }: { battle: Battle }): React.JSX.Element => {
+  const { atbShown, atbBars, inDebt, payment } = battle.store;
+  return (
+    <div className={styles.bar}>
+      <span className={styles.barLabel}>ATB</span>
+      <span className={styles.atb}>
+        {gaugeSegments(atbShown, atbBars).map(({ fill, debt }, i) => (
+          <span key={i} className={`${styles.atbSegment} ${fill >= 1 ? styles.atbFull : ''}`}>
+            <span className={styles.atbFill} style={{ width: `${fill * 100}%` }} />
+            {debt > 0 && <span className={styles.atbDebt} style={{ width: `${debt * 100}%` }} />}
+            {payment && <PaidGhost payment={payment} segment={i} />}
+          </span>
+        ))}
+      </span>
+      <span className={`${styles.barValue} ${inDebt ? styles.short : ''}`}>
+        {inDebt ? atbShown.toFixed(1) : Math.floor(atbShown)}
+      </span>
+    </div>
+  );
+});
+
+/** The part of one segment a payment took, fading out; keyed by the payment so each one replays. */
+const PaidGhost = ({ payment, segment }: { payment: Payment; segment: number }): React.JSX.Element | null => {
+  const low = Math.max(payment.to, segment);
+  const high = Math.min(payment.from, segment + 1);
+  if (high <= low) return null;
+  return (
+    <span
+      key={payment.id}
+      className={styles.atbPaid}
+      style={{ left: `${(low - segment) * 100}%`, width: `${(high - low) * 100}%` }}
+    />
+  );
+};
+
+/** A labelled bar, like School's stat bars. */
+const Bar = (props: { label: string; value: number; max: number; className?: string }) => {
+  const { label, value, max, className = styles.health } = props;
   const percent = (n: number) => `${max ? Math.min(100, (n / max) * 100) : 0}%`;
   return (
     <div className={styles.bar}>
       <span className={styles.barLabel}>{label}</span>
       <span className={styles.barTrack}>
         <span className={className} style={{ width: percent(value) }} />
-        {mark !== undefined && <span className={`${styles.costMark} ${markShort ? styles.short : ''}`} style={{ left: percent(mark) }} />}
       </span>
       <span className={styles.barValue}>{value}</span>
     </div>
   );
 };
 
-/** The four actions and the activate button. */
+/** The four actions, each with its cost in bars, and the activate button. */
 const Actions = observer(({ battle }: { battle: Battle }): React.JSX.Element => {
-  const { readied, blocking, stunned, shortCount } = battle.store;
-  // pressable without enough stamina too, so the press can say so
+  const { readied, blocking, stunned, shortCount, inDebt } = battle.store;
   const enabled = (readied !== null && !stunned) || blocking;
   const action = readied ? ACTIONS[readied] : null;
-  const tired = action !== null && !blocking && !battle.canActivate() && !stunned;
+  // only block can be readied and still not work: it needs some ATB
+  const tired = action?.kind === 'block' && !blocking && !stunned && !battle.canActivate();
 
-  let label = 'Pick an action';
+  let label = inDebt ? 'Recovering…' : 'Pick an action';
   if (stunned) label = 'Guard broken';
-  else if (tired) label = action.kind === 'block' ? 'Out of stamina' : `Need ${action.cost} stamina`;
+  else if (tired) label = 'Out of ATB';
   else if (action?.kind === 'block') label = blocking ? 'Blocking…' : 'Hold to block';
   else if (action) label = action.name;
 
@@ -163,27 +194,30 @@ const Actions = observer(({ battle }: { battle: Battle }): React.JSX.Element => 
 
   return (
     <>
-      <ChoiceList>
-        {ACTION_ORDER.map((id) => {
-          const def = ACTIONS[id];
-          const cost = def.kind === 'block' ? `${def.costPerSecond}/s` : `${def.cost}`;
-          const affordable = battle.canAfford(id);
-          return (
-            <Choice
-              key={id}
-              onPick={() => battle.ready(id)}
-              onHover={() => battle.hover()}
-              highlight={readied === id}
-              note={def.kind === 'block' ? '(hold)' : undefined}
-              aside={<span className={affordable ? undefined : styles.short}>{cost}</span>}
-            >
-              {def.name}
-            </Choice>
-          );
-        })}
-      </ChoiceList>
+      {/* dimmed below zero, when nothing can be picked (a tap still says so) */}
+      <div className={inDebt ? styles.inDebt : undefined}>
+        <ChoiceList>
+          {ACTION_ORDER.map((id) => {
+            const def = ACTIONS[id];
+            const cost = def.kind === 'block' ? `${'●'.repeat(def.costPerSecond)}/s` : '●'.repeat(def.cost);
+            const affordable = battle.canAfford(id);
+            return (
+              <Choice
+                key={id}
+                onPick={() => battle.ready(id)}
+                onHover={() => battle.hover()}
+                highlight={readied === id}
+                note={def.kind === 'block' ? '(hold)' : undefined}
+                aside={<span className={`${styles.pips} ${affordable ? '' : styles.short}`}>{cost}</span>}
+              >
+                {def.name}
+              </Choice>
+            );
+          })}
+        </ChoiceList>
+      </div>
       <button
-        // a new key on each press without enough stamina replays the shake
+        // a new key on each pick below zero replays the shake
         key={`short-${shortCount}`}
         className={`${styles.activate} ${blocking ? styles.held : ''} ${tired ? styles.tired : ''} ${shortCount > 0 ? styles.shortShake : ''}`}
         disabled={!enabled}

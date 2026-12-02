@@ -57,8 +57,8 @@ describe('checkBattleData', () => {
     expect(problems).toEqual(['ZONES "a": overlaps "b"']);
   });
 
-  it('catches an action that can never be paid', () => {
-    expect(problemsWith((c) => (c.stamina.max = 10))).not.toEqual([]);
+  it('catches an action that costs more than the gauge holds', () => {
+    expect(problemsWith((c) => (c.atb.bars = 1))).toEqual(['ACTIONS.parry.cost: 2 is more than ATB.bars, so it always ends in debt']);
   });
 
   it('catches a backwards range and a round of no actions', () => {

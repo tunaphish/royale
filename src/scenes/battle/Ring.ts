@@ -1,6 +1,7 @@
 import * as Phaser from 'phaser';
 import { DEPTH } from '../../fx/types';
 import { ZONES } from '../../data/battle';
+import { critArc } from '../../model/battle';
 
 /** An incoming hit as the ring draws it. */
 export interface RingHit {
@@ -152,9 +153,11 @@ export class Ring {
       g.beginPath();
       g.arc(this.x, this.y, this.radius, toRadians(zone.angle - zone.width / 2), toRadians(zone.angle + zone.width / 2));
       g.strokePath();
+      // the crit band, at the zone's clockwise end
+      const crit = critArc(zone);
       g.lineStyle(8, CRIT_COLOR, 1);
       g.beginPath();
-      g.arc(this.x, this.y, this.radius, toRadians(zone.angle - zone.critWidth / 2), toRadians(zone.angle + zone.critWidth / 2));
+      g.arc(this.x, this.y, this.radius, toRadians(crit.angle - crit.width / 2), toRadians(crit.angle + crit.width / 2));
       g.strokePath();
     }
   }

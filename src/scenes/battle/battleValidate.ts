@@ -22,7 +22,7 @@ interface Juice {
 /** Everything in `data/battle.ts` that can be wrong in ways TypeScript doesn't catch. */
 export interface BattleContent {
   playerHealth: number;
-  stamina: typeof battle.STAMINA;
+  atb: typeof battle.ATB;
   idleSpeed: number;
   guardBreakMs: number;
   actions: Record<ActionId, ActionDef>;
@@ -37,7 +37,7 @@ export interface BattleContent {
 /** The battle data as it is. */
 export const BATTLE_CONTENT: BattleContent = {
   playerHealth: battle.PLAYER_HEALTH,
-  stamina: battle.STAMINA,
+  atb: battle.ATB,
   idleSpeed: battle.IDLE_SPEED,
   guardBreakMs: battle.GUARD_BREAK_MS,
   actions: battle.ACTIONS,
@@ -87,11 +87,12 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
   };
 
   positive('PLAYER_HEALTH', content.playerHealth);
-  const { stamina } = content;
-  positive('STAMINA.max', stamina.max);
-  if (!(stamina.start >= 0 && stamina.start <= stamina.max)) fail('STAMINA.start', `must be 0 to max (is ${stamina.start})`);
-  positive('STAMINA.perSecond', stamina.perSecond);
-  notNegative('STAMINA.pauseMs', stamina.pauseMs);
+  const { atb } = content;
+  if (!(Number.isInteger(atb.bars) && atb.bars >= 1)) fail('ATB.bars', `must be a whole number, at least 1 (is ${atb.bars})`);
+  if (!(atb.start >= 0 && atb.start <= atb.bars)) fail('ATB.start', `must be 0 to bars (is ${atb.start})`);
+  positive('ATB.secondsPerBar', atb.secondsPerBar);
+  notNegative('ATB.pauseMs', atb.pauseMs);
+  if (!(atb.debtDamage >= 1)) fail('ATB.debtDamage', `must be at least 1 (is ${atb.debtDamage})`);
   positive('IDLE_SPEED', content.idleSpeed);
   notNegative('GUARD_BREAK_MS', content.guardBreakMs);
 
@@ -106,7 +107,7 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
       continue;
     }
     notNegative(`${where}.cost`, action.cost);
-    if (action.cost > stamina.max) fail(`${where}.cost`, `${action.cost} is more than STAMINA.max, so it can never be paid`);
+    if (action.cost > atb.bars) fail(`${where}.cost`, `${action.cost} is more than ATB.bars, so it always ends in debt`);
     if (action.kind === 'strike') {
       notNegative(`${where}.damage`, action.damage);
       notNegative(`${where}.critDamage`, action.critDamage);
@@ -150,7 +151,6 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
     if (!images.has(`characters/${enemy.character}`)) fail(`${where}.character`, `no art "characters/${enemy.character}" in src/assets/images`);
     if (!images.has(`backgrounds/${enemy.background}`)) fail(`${where}.background`, `no image "backgrounds/${enemy.background}" in src/assets/images`);
     if (!music.has(enemy.music)) fail(`${where}.music`, `no song "${enemy.music}" in src/assets/audio/music`);
-    sound(`${where}.announceSound`, enemy.announceSound);
     positive(`${where}.health`, enemy.health);
     notNegative(`${where}.announceMs`, enemy.announceMs);
     range(`${where}.openingMs`, enemy.openingMs);

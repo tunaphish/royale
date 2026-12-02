@@ -47,6 +47,10 @@
   transform-origin: left;
 }
 
+.unrevealed {
+  visibility: hidden;
+}
+
 .markerName {
   position: relative;
 }
@@ -142,6 +146,21 @@
   animation: barShake 0.35s ease-out;
 }
 
+/* hit while the ATB is in debt: double damage, a bigger shake */
+.hurtBarHard {
+  animation: barShakeHard 0.5s ease-out;
+}
+
+@keyframes barShakeHard {
+  0% { transform: translateX(0) scale(1.03); background: rgba(255, 42, 60, 0.7); }
+  15% { transform: translateX(-12px); }
+  30% { transform: translateX(10px); }
+  45% { transform: translateX(-7px); }
+  60% { transform: translateX(5px); }
+  80% { transform: translateX(-2px); }
+  100% { transform: translateX(0) scale(1); background: transparent; }
+}
+
 @keyframes barShake {
   0% { transform: translateX(0); background: rgba(255, 42, 60, 0.45); }
   20% { transform: translateX(-6px); }
@@ -212,35 +231,64 @@
 }
 
 .health { background: #e8505b; }
-.stamina { background: #7fd38a; }
 
 .short {
   color: #e8505b;
 }
 
-/* the readied action's cost, marked on the stamina bar */
-.barTrack {
+/* the ATB gauge: a segment per bar, side by side */
+.atb {
+  flex: 1;
+  display: flex;
+  gap: 4px;
+}
+
+.atbSegment {
   position: relative;
+  flex: 1;
+  height: 8px;
+  background: #333;
 }
 
-.costMark {
+.atbSegment > span {
   position: absolute;
-  top: -3px;
-  bottom: -3px;
-  width: 2px;
-  background: var(--paper-offwhite);
+  top: 0;
+  bottom: 0;
+  left: 0;
 }
 
-.costMark.short {
-  background: #e8505b;
+/* filling: dim; a full bar lights up */
+.atbFill { background: #4b7a52; }
+.atbFull .atbFill {
+  background: #7fd38a;
+  box-shadow: 0 0 6px rgba(127, 211, 138, 0.7);
 }
 
-/* the stamina bar, dimmed while the readied action costs more than there is */
-.stamina.lacking {
-  background: #4b7a52;
+/* below zero: the debt, red, draining as the gauge refills */
+.atbDebt { background: #e8505b; }
+
+/* what the last pick paid, hollow, fading out */
+.atbPaid {
+  box-sizing: border-box;
+  border: 2px solid var(--paper-offwhite);
+  animation: paid 0.7s ease-out forwards;
 }
 
-/* pressed without enough stamina: the bar and the button shake, red */
+@keyframes paid {
+  0% { opacity: 1; background: rgba(253, 252, 250, 0.5); }
+  100% { opacity: 0; background: transparent; }
+}
+
+.pips {
+  letter-spacing: 2px;
+}
+
+/* the actions while the ATB is below zero: nothing can be picked */
+.inDebt {
+  opacity: 0.45;
+}
+
+/* picked below zero ATB: the gauge and the button shake, red */
 .shortShake {
   animation: shortShake 0.4s ease-out;
 }
@@ -254,7 +302,7 @@
   100% { transform: translateX(0); background: transparent; }
 }
 
-/* the activate button while the readied action costs more than there is */
+/* the activate button while block is readied with no ATB */
 .activate.tired {
   color: #e8505b;
   background: transparent;
