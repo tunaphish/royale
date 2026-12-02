@@ -39,20 +39,12 @@
   pointer-events: none;
 }
 
-/* drains from full to empty as the hit winds up */
+/* drains from full to empty as the hit winds up (its scale is set from the battle clock) */
 .markerFill {
   position: absolute;
   inset: 0;
   opacity: 0.5;
   transform-origin: left;
-  animation-name: drain;
-  animation-timing-function: linear;
-  animation-fill-mode: forwards;
-}
-
-@keyframes drain {
-  from { transform: scaleX(1); }
-  to { transform: scaleX(0); }
 }
 
 .markerName {

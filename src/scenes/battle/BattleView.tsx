@@ -8,6 +8,7 @@ import { StageView } from '../story/StoryViews';
 import type { Battle } from './Battle';
 import { ACTIONS, ACTION_ORDER } from '../../data/battle';
 import { Choice, ChoiceList } from '../ui/Choices';
+import type { HitMarker } from './battleStore';
 
 /**
  * The battle screen, laid out like every story screen (Dialogue, School): the
@@ -60,17 +61,7 @@ const StageOverlay = observer(({ battle }: { battle: Battle }): React.JSX.Elemen
         </AnimatePresence>
       </div>
       {markers.map((marker) => (
-        <div
-          key={marker.id}
-          className={styles.marker}
-          style={{ left: `${marker.x * 100}%`, top: `${marker.y * 100}%`, borderColor: marker.color }}
-        >
-          <div
-            className={styles.markerFill}
-            style={{ backgroundColor: marker.color, animationDuration: `${marker.durationMs}ms` }}
-          />
-          <span className={styles.markerName}>{marker.name}</span>
-        </div>
+        <MarkerView key={marker.id} marker={marker} battle={battle} />
       ))}
       <div className={styles.popups}>
         {popups.filter((popup) => popup.x === undefined).map((popup) => (
@@ -89,8 +80,26 @@ const StageOverlay = observer(({ battle }: { battle: Battle }): React.JSX.Elemen
   );
 });
 
+/**
+ * A hit's countdown box, centred inside its arc. It drains with the battle
+ * clock, so it holds through hit-stops and pauses and empties as the hit lands.
+ */
+const MarkerView = observer(({ marker, battle }: { marker: HitMarker; battle: Battle }): React.JSX.Element => {
+  const { clock } = battle.store;
+  const left = Math.min(1, Math.max(0, (marker.landsAt - clock) / (marker.landsAt - marker.shownAt)));
+  return (
+    <div
+      className={styles.marker}
+      style={{ left: `${marker.x * 100}%`, top: `${marker.y * 100}%`, borderColor: marker.color }}
+    >
+      <div className={styles.markerFill} style={{ backgroundColor: marker.color, transform: `scaleX(${left})` }} />
+      <span className={styles.markerName}>{marker.name}</span>
+    </div>
+  );
+});
+
 const PlayerBars = observer(({ battle }: { battle: Battle }): React.JSX.Element => {
-  const { playerHealth, playerMaxHealth, stamina, staminaMax, hurtCount, shortCount, readied } = battle.store;
+  const { playerHealth, playerMaxHealth, staminaPoints, staminaMax, hurtCount, shortCount, readied } = battle.store;
   // the readied action's cost, marked on the stamina bar (block only needs some)
   const action = readied ? ACTIONS[readied] : null;
   const cost = action && action.kind !== 'block' ? action.cost : undefined;
@@ -105,7 +114,7 @@ const PlayerBars = observer(({ battle }: { battle: Battle }): React.JSX.Element 
       <div key={`short-${shortCount}`} className={shortCount > 0 ? styles.shortShake : undefined}>
         <Bar
           label="Stamina"
-          value={stamina}
+          value={staminaPoints}
           max={staminaMax}
           className={`${styles.stamina} ${lacking ? styles.lacking : ''}`}
           mark={cost}

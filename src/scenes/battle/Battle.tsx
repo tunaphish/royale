@@ -93,18 +93,13 @@ export class Battle extends Phaser.Scene {
   private indicatorLight: SceneLight;
   private enemy: EnemyDef;
 
-  /** Battle time in ms, advanced by frame deltas so it stops while the game is paused. */
-  private clock = 0;
   /** `performance.now()` at the last frame, to judge taps between frames. */
   private frameWall = 0;
   /** `performance.now()` a hit-stop ends at: until then the battle holds still. */
   private hitStopUntil = 0;
   private indicator = 0;
-  private stamina = 0;
   private lastSpentAt = -Infinity;
   private stunnedUntil = 0;
-  private playerHealth = 0;
-  private enemyHealth = 0;
   private hits: IncomingHit[] = [];
   private nextAttackAt = 0;
   /** Actions left in the enemy's current round; a rest follows the last. */
@@ -135,23 +130,19 @@ export class Battle extends Phaser.Scene {
     this.ring = new Ring(this);
     this.cameras.main.fadeIn(FADE_MS);
 
-    this.clock = 0;
     this.frameWall = performance.now();
     this.indicator = 0;
-    this.stamina = STAMINA.start;
     this.lastSpentAt = -Infinity;
     this.stunnedUntil = 0;
-    this.playerHealth = PLAYER_HEALTH;
-    this.enemyHealth = this.enemy.health;
     this.hits = [];
     this.announced = null;
     this.actionsLeftInRound = randomCount(this.enemy.rounds.actions);
     this.nextAttackAt = randomBetween(this.enemy.openingMs);
 
     this.store.reset();
-    this.store.setPlayerHealth(this.playerHealth, PLAYER_HEALTH);
-    this.store.setEnemy(this.enemy.name, this.enemyHealth, this.enemy.health);
-    this.store.setStamina(this.stamina, STAMINA.max);
+    this.store.setPlayerHealth(PLAYER_HEALTH, PLAYER_HEALTH);
+    this.store.setEnemy(this.enemy.name, this.enemy.health, this.enemy.health);
+    this.store.setStamina(STAMINA.start, STAMINA.max);
 
     // music is the one sound made with sound.add, so it must go when the scene does
     const music = this.sound.add(this.enemy.music, { loop: true });
@@ -193,6 +184,14 @@ export class Battle extends Phaser.Scene {
     image.y += Phaser.Math.FloatBetween(-0.4, 0.4) * strength;
   }
 
+  /**
+   * Battle time in ms, advanced by frame deltas, so it stops during hit-stops
+   * and while the game is paused. Kept in the store, since the countdown boxes draw from it.
+   */
+  private get clock(): number {
+    return this.store.clock;
+  }
+
   update(_time: number, delta: number): void {
     this.frameWall = performance.now();
     this.ring.layout(this.stage.width, this.stage.height);
@@ -209,7 +208,7 @@ export class Battle extends Phaser.Scene {
     }
 
     const seconds = delta / 1000;
-    this.clock += delta;
+    this.store.setClock(this.clock + delta);
     this.indicator = (this.indicator + this.speed() * seconds) % 360;
 
     if (this.store.stunned && this.clock >= this.stunnedUntil) this.store.setStunned(false);
@@ -242,7 +241,9 @@ export class Battle extends Phaser.Scene {
   /** Whether there's stamina for an action: its cost, or any at all for block. */
   canAfford(id: ActionId): boolean {
     const action = ACTIONS[id];
-    return action.kind === 'block' ? this.store.stamina > 0 : this.store.stamina >= action.cost;
+    // whole points, so views that ask re-render only when they change
+    const points = this.store.staminaPoints;
+    return action.kind === 'block' ? points > 0 : points >= action.cost;
   }
 
   /** The activate button was pressed. `timeStamp` is the pointer event's, to judge where the indicator was. */
@@ -356,7 +357,7 @@ export class Battle extends Phaser.Scene {
     this.ring.flash(angle, width, crit ? CRIT_FLASH : HIT_FLASH, this.clock);
     const at = this.ring.placeAt(angle, 0);
     this.fx.play(juice.fx, { at: { stage: [at.x, at.y] } });
-    this.hitStopUntil = performance.now() + juice.hitStopMs;
+    this.hitStopUntil = Math.max(this.hitStopUntil, performance.now() + juice.hitStopMs);
     this.shake.at = performance.now();
     this.shake.ms = juice.shakeMs;
     this.shake.px = juice.shakePx;
@@ -390,16 +391,15 @@ export class Battle extends Phaser.Scene {
   }
 
   private spend(amount: number): void {
-    this.stamina = Math.max(0, this.stamina - amount);
+    this.store.setStamina(Math.max(0, this.store.stamina - amount));
     this.lastSpentAt = this.clock;
-    this.store.setStamina(Math.floor(this.stamina));
   }
 
   private updateStamina(seconds: number): void {
     if (this.store.blocking) {
       const block = ACTIONS.block;
       if (block.kind === 'block') this.spend(block.costPerSecond * seconds);
-      if (this.stamina <= 0) {
+      if (this.store.stamina <= 0) {
         // guard break
         this.stopBlocking();
         this.stunnedUntil = this.clock + GUARD_BREAK_MS;
@@ -409,10 +409,9 @@ export class Battle extends Phaser.Scene {
       }
       return;
     }
-    if (this.clock - this.lastSpentAt < STAMINA.pauseMs || this.stamina >= STAMINA.max) return;
-    this.stamina = Math.min(STAMINA.max, this.stamina + STAMINA.perSecond * seconds);
-    const whole = Math.floor(this.stamina);
-    if (whole !== this.store.stamina) this.store.setStamina(whole);
+    const { stamina } = this.store;
+    if (this.clock - this.lastSpentAt < STAMINA.pauseMs || stamina >= STAMINA.max) return;
+    this.store.setStamina(Math.min(STAMINA.max, stamina + STAMINA.perSecond * seconds));
   }
 
   private stopBlocking(): void {
@@ -465,7 +464,8 @@ export class Battle extends Phaser.Scene {
         color: cssColor(ATTACK_COLOR),
         x: place.x,
         y: place.y,
-        durationMs: def.windupMs,
+        shownAt: this.clock,
+        landsAt: hit.landsAt,
       });
     }
   }
@@ -474,6 +474,8 @@ export class Battle extends Phaser.Scene {
   private landHits(): void {
     let landedAny = false;
     for (const hit of this.hits) {
+      // a blow that ended the fight ends the action too: the rest don't land
+      if (this.store.result) return;
       if (hit.landed || this.clock < hit.landsAt) continue;
       hit.landed = true;
       landedAny = true;
@@ -488,9 +490,8 @@ export class Battle extends Phaser.Scene {
       } else {
         this.takeHit(hit, false, `-${damage}`);
       }
-      this.playerHealth = Math.max(0, this.playerHealth - damage);
-      this.store.setPlayerHealth(this.playerHealth);
-      if (this.playerHealth === 0) this.end('lost');
+      this.store.setPlayerHealth(Math.max(0, this.store.playerHealth - damage));
+      if (this.store.playerHealth === 0) this.end('lost');
     }
     if (!landedAny || this.hits.some((hit) => !hit.landed)) return;
 
@@ -518,9 +519,8 @@ export class Battle extends Phaser.Scene {
   }
 
   private damageEnemy(damage: number): void {
-    this.enemyHealth = Math.max(0, this.enemyHealth - damage);
-    this.store.setEnemy(this.enemy.name, this.enemyHealth);
-    if (this.enemyHealth === 0) this.end('won');
+    this.store.setEnemy(this.enemy.name, Math.max(0, this.store.enemyHealth - damage));
+    if (this.store.enemyHealth === 0) this.end('won');
   }
 
   private end(result: 'won' | 'lost'): void {

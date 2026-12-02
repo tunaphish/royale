@@ -7,6 +7,8 @@ import ReactOverlay from '../../plugins/ReactOverlay';
 import { compileStories } from '../../assets/ink';
 import { checkFxData } from '../../fx/validate';
 import { checkSchoolData } from '../../model/schoolValidate';
+import { BATTLE_CONTENT, checkBattleData } from '../battle/battleValidate';
+import { FX } from '../../data/fx';
 import { renderBlip, voiceSoundKey } from '../../model/blip';
 import { VOICES } from '../../data/characters';
 import { SCHOOL } from '../../data/school';
@@ -179,6 +181,16 @@ export class Boot extends Phaser.Scene {
     const schoolProblems = checkSchoolData(SCHOOL, STORY_KEYS, Object.keys(IMAGES));
     if (schoolProblems.length > 0) {
       throw new Error(`[Boot] school data has ${schoolProblems.length} problem(s):\n${schoolProblems.join('\n')}`);
+    }
+    // And the battle's: FX, sounds, art and numbers it points at.
+    const battleProblems = checkBattleData(BATTLE_CONTENT, {
+      fx: Object.keys(FX),
+      sounds: Object.keys(SFX),
+      music: Object.keys(MUSIC),
+      images: Object.keys(IMAGES),
+    });
+    if (battleProblems.length > 0) {
+      throw new Error(`[Boot] battle data has ${battleProblems.length} problem(s):\n${battleProblems.join('\n')}`);
     }
     this.storyProblems = checkStoryTags();
     if (this.storyProblems.length > 0) {

@@ -10,7 +10,9 @@ export interface HitMarker {
   /** Where it sits, as fractions of the stage. */
   x: number;
   y: number;
-  durationMs: number;
+  /** When it appeared and when its hit lands, in battle time (`BattleStore.clock`). */
+  shownAt: number;
+  landsAt: number;
 }
 
 export type PopupKind = 'hit' | 'crit' | 'miss' | 'avoid' | 'parry' | 'hurt' | 'block';
@@ -27,14 +29,22 @@ export interface Popup {
 
 export type BattleResult = 'won' | 'lost' | null;
 
-/** What the battle view shows. The scene owns the rules and updates this. */
+/**
+ * The battle's state that the view shows, kept only here: the scene owns the
+ * rules and reads and changes this. State the view never shows stays in the scene.
+ */
 export class BattleStore {
+  /**
+   * Battle time in ms, set by the scene each frame. It stops during hit-stops
+   * and while the game is paused, so countdowns drawn from it match when hits land.
+   */
+  clock = 0;
   playerHealth = 0;
   playerMaxHealth = 0;
   enemyHealth = 0;
   enemyMaxHealth = 0;
   enemyName = '';
-  /** Whole points only, so the bar doesn't re-render every frame. */
+  /** Refills a little every frame; the view shows `staminaPoints`. */
   stamina = 0;
   staminaMax = 0;
   readied: ActionId | null = null;
@@ -55,6 +65,15 @@ export class BattleStore {
 
   constructor() {
     makeAutoObservable(this);
+  }
+
+  /** Whole stamina points. A computed, so what reads it re-renders only when the whole number changes. */
+  get staminaPoints(): number {
+    return Math.floor(this.stamina);
+  }
+
+  setClock(clock: number): void {
+    this.clock = clock;
   }
 
   setPlayerHealth(health: number, max = this.playerMaxHealth): void {
@@ -126,6 +145,7 @@ export class BattleStore {
   }
 
   reset(): void {
+    this.clock = 0;
     this.readied = null;
     this.blocking = false;
     this.stunned = false;
