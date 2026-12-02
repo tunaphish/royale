@@ -11,7 +11,7 @@ import type { FxTarget } from '../../fx/types';
 import { voiceSoundKey } from '../../model/blip';
 import { CHARACTER_PARTS, parseSpeaker, parseTag, PLAYER_SPEAKER, type Speaker, type StageCommand } from '../../model/storyTags';
 import type GameSession from '../../plugins/GameSession';
-import type { Stage } from '../../stage/Stage';
+import { STAGE_COLOR, type Stage } from '../../stage/Stage';
 import { parseMarkup, plainText } from '../ui/markup';
 import { bindGameFunctions } from './inkBindings';
 import type { Change } from '../../model/school';
@@ -74,11 +74,14 @@ type Command =
   | { kind: 'choices'; choices: Choice[] }
   | { kind: 'end' };
 
+/** Commands from `#wait` on, held until the wait is over. */
+type Waiting = { timer: Phaser.Time.TimerEvent; rest: Command[] };
+
 /**
  * Plays ink stories on a scene's stage and message box: lines typed out with
  * voices, choices, and tags (pictures, sounds, FX, lighting). Any scene with
  * a `Stage` can use one: Dialogue plays a single story; School plays star and
- * event scenes over the place they happen.
+ * event scenes, fading in from black.
  *
  * `play` resolves when the story ends. Music and ambience stop then; the
  * stage and FX are left as the story left them until `reset`.
@@ -94,6 +97,10 @@ export class StoryPlayer {
   private typingTimer?: Phaser.Time.TimerEvent;
   /** FX started by `#fx`, by ID, so `#fx <id> stop` can find them. */
   private runningFx = new Map<string, FxHandle[]>();
+  /** A `#wait` in progress, and what runs after it. */
+  private waiting?: Waiting;
+  /** The stage is faded to black (`#fade out`, or `fade('out')`). */
+  private dark = false;
 
   /** The voice of the line being typed, by key; null is silent. */
   private voice: string | null = null;
@@ -120,6 +127,7 @@ export class StoryPlayer {
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       stops.forEach((stop) => stop());
       this.typingTimer?.remove();
+      this.waiting?.timer.remove();
       this.stopMusic();
       this.stopAmbience(undefined, true);
       this.blipSound?.sound.destroy();
@@ -146,12 +154,17 @@ export class StoryPlayer {
     return this.store.playing;
   }
 
-  /** Plays a story from the top. Resolves when it ends. */
-  play(storyKey: string): Promise<void> {
+  /**
+   * Plays a story from the top. Resolves when it ends. `music` starts a song
+   * before the story's first line, as if it began with `#music`; the story's
+   * own `#music` replaces it.
+   */
+  play(storyKey: string, { music }: { music?: string } = {}): Promise<void> {
     this.story = createStory(this.scene.cache, storyKey);
     bindGameFunctions(this.story, this.scene.session.state, (changes) => this.onRewards?.(changes));
     this.store.clearText();
     this.store.setPlaying(true);
+    if (music) this.playSong(music);
     return new Promise((resolve) => {
       this.onEnd = resolve;
       this.continueStory();
@@ -165,6 +178,7 @@ export class StoryPlayer {
    */
   reset(): void {
     this.finishTyping();
+    this.cancelWait();
     this.stopFx();
     this.stopMusic();
     this.stopAmbience();
@@ -174,10 +188,37 @@ export class StoryPlayer {
     this.store.clearText();
   }
 
+  /** Whether the stage is faded to black. */
+  get isDark(): boolean {
+    return this.dark;
+  }
+
+  /**
+   * Fades the whole stage (the main camera) to black, or back from it, like
+   * `#fade`. Resolves when it's done; does nothing if it's already that way.
+   */
+  fade(direction: 'in' | 'out', ms: number): Promise<void> {
+    if ((direction === 'out') === this.dark) return Promise.resolve();
+    this.dark = direction === 'out';
+    const camera = this.scene.cameras.main;
+    // Phaser's fade can't take 0 ms
+    const duration = Math.max(1, ms);
+    const { r, g, b } = STAGE_COLOR;
+    if (direction === 'out') camera.fadeOut(duration, r, g, b);
+    else camera.fadeIn(duration, r, g, b);
+    return new Promise((resolve) => this.scene.time.delayedCall(ms, resolve));
+  }
+
   // #region Player input
   advance(): void {
     const { store } = this;
     if (!store.playing || store.choices) return;
+
+    // a tap during a #wait ends it
+    if (this.waiting) {
+      this.endWait();
+      return;
+    }
 
     // a tap while a line is typing finishes the line; the next tap continues
     if (store.typing) {
@@ -216,7 +257,33 @@ export class StoryPlayer {
 
   /** Reads ink up to the next blocking moment, then runs what it found. */
   private continueStory(): void {
-    this.collectCommands().forEach((command) => this.runCommand(command));
+    this.runCommands(this.collectCommands());
+  }
+
+  /** Runs commands in order; a `#wait` holds the rest until it's over. */
+  private runCommands(commands: Command[]): void {
+    for (let i = 0; i < commands.length; i++) {
+      const command = commands[i];
+      if (command.kind === 'wait') {
+        const timer = this.scene.time.delayedCall(command.ms, () => this.endWait());
+        this.waiting = { timer, rest: commands.slice(i + 1) };
+        return;
+      }
+      this.runCommand(command);
+    }
+  }
+
+  /** Ends a `#wait` early or on time, and runs what was held. */
+  private endWait(): void {
+    const rest = this.waiting?.rest ?? [];
+    this.cancelWait();
+    this.runCommands(rest);
+  }
+
+  /** Drops a `#wait` and what it held (leaving the story). */
+  private cancelWait(): void {
+    this.waiting?.timer.remove();
+    this.waiting = undefined;
   }
 
   /**
@@ -286,6 +353,12 @@ export class StoryPlayer {
         break;
       case 'sfx':
         this.scene.sound.play(command.sound);
+        break;
+      case 'fade':
+        void this.fade(command.direction, command.ms);
+        break;
+      case 'wait':
+        // handled by runCommands
         break;
       case 'line': {
         const line = toLine(command.text);

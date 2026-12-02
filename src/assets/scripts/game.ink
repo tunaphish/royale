@@ -13,8 +13,6 @@
 //   ~ set_flag("knows_timeline", true)
 //   disposition("rena")            -> number from -10 (hostile) to 10 (close), 0 if never set
 //   ~ add_disposition("rena", 1)
-//   mood("rena", "embarrassed")    -> true / false
-//   ~ set_mood("rena", "embarrassed", 4)   for 4 slots; 0 removes it
 //   bond("rena")                   -> points toward Rena's next star, 0 if none
 //   ~ add_bond("rena", 1)          more bond, shown as a note on Rena: put her reaction on the next line
 //   has_star("rena-first-meeting") -> true / false
@@ -32,8 +30,6 @@ EXTERNAL disposition(student)
 EXTERNAL add_disposition(student, amount)
 EXTERNAL relationship(student)
 EXTERNAL add_relationship(student, amount)
-EXTERNAL mood(student, name)
-EXTERNAL set_mood(student, name, slots)
 EXTERNAL bond(student)
 EXTERNAL add_bond(student, amount)
 EXTERNAL has_star(star)
@@ -64,12 +60,6 @@ EXTERNAL history(student, event)
 ~ return 0
 
 === function add_relationship(student, amount) ===
-~ return
-
-=== function mood(student, name) ===
-~ return false
-
-=== function set_mood(student, name, slots) ===
 ~ return
 
 === function bond(student) ===

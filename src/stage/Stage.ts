@@ -15,6 +15,12 @@ export interface StageRect {
 const PARALLAX = { background: 0, portrait: 20, foreground: 40 } as const;
 /** Parallax spring, matching the feel of the old framer-motion spring. */
 const SPRING = { stiffness: 120, damping: 20 };
+/**
+ * The empty stage, and what `#fade out` fades to: the page's off-black
+ * (`--ink-black` in index.html), so the stage blends into the page.
+ */
+export const STAGE_COLOR = { r: 0x1c, g: 0x1c, b: 0x1c } as const;
+
 const PORTRAIT_FADE_MS = 300;
 const STILL_FADE_MS = 300;
 
@@ -65,7 +71,7 @@ export class Stage {
 
   constructor(private scene: Phaser.Scene, private fx: FxSystem) {
     const camera = scene.cameras.main;
-    camera.setBackgroundColor(0x1c1c1c);
+    camera.setBackgroundColor(Phaser.Display.Color.GetColor(STAGE_COLOR.r, STAGE_COLOR.g, STAGE_COLOR.b));
     // Hidden until the UI reports where the stage is.
     camera.setVisible(false);
     scene.events.on(Phaser.Scenes.Events.UPDATE, this.update, this);

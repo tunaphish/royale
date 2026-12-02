@@ -4,7 +4,20 @@
 
 INCLUDE game.ink
 
-You stack crates at the market until the stalls close.
+// opening: the song plays in the black, then the place, its lights, and whoever you came for last
+#wait 600
+#bg pikrepo
+#light dim
+#fade in
+#wait 800
+#fx god-rays-behind infinite
+The market is loud and the crates are heavy.
+You stack them until the stalls close.
 ~ add_gold(12)
 The shopkeeper counts coins into your hand. "Here's your pay. Same time next weekend?"
+
+// closing: to black, and back to school
+#fade out
+#wait 800
+you: My arms are done. I should get back.
 -> END

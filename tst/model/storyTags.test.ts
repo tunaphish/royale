@@ -84,6 +84,22 @@ describe('parseTag: lighting', () => {
   });
 });
 
+describe('parseTag: timing', () => {
+  it('fades the stage in or out, over a default or given time', () => {
+    expect(command('fade out')).toEqual({ kind: 'fade', direction: 'out', ms: 1000 });
+    expect(command('fade in 600')).toEqual({ kind: 'fade', direction: 'in', ms: 600 });
+    expect(problem('fade')).toContain('needs in or out');
+    expect(problem('fade up')).toContain('needs in or out');
+    expect(problem('fade in soon')).toContain('time must be a number of ms');
+  });
+
+  it('waits for a time', () => {
+    expect(command('wait 800')).toEqual({ kind: 'wait', ms: 800 });
+    expect(problem('wait')).toContain('needs a time');
+    expect(problem('wait 0')).toContain('time must be a number of ms');
+  });
+});
+
 describe('parseTag: fx', () => {
   it('plays with a duration or forever', () => {
     expect(command('fx heal-burst')).toEqual({ kind: 'fx', id: 'heal-burst' });

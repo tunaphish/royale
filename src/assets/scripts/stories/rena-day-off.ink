@@ -3,11 +3,21 @@
 
 INCLUDE game.ink
 
-// a day out, away from where you usually find them
+// opening: the song plays in the black, then the place, its lights, and whoever you came for last
+#wait 600
 #bg pikrepo
-#foreground none
-#music day-with-coffee
+#light dim
+#fade in
+#wait 800
+#fx god-rays-behind infinite
+Town, on a day off. Stalls, smoke, someone selling buns.
+rena: Over here! Come on!
 #enter rena
-Rena drags you from stall to stall in town.
+Rena drags you from stall to stall.
 rena: No uniforms, no rankings. Just today.
+
+// closing: to black, and back to school
+#fade out
+#wait 800
+you: I should get back. That was a good day.
 -> END

@@ -4,12 +4,26 @@
 
 INCLUDE game.ink
 
+// opening: the song plays in the black, then the place, its lights, and whoever you came for last
+#wait 600
+#bg classroom
+#foreground layers/desks
+#light dim
+#fade in
+#wait 800
+#fx god-rays infinite
+The classroom smells of chalk dust. Every inch of the blackboard is covered in runes.
 #enter mage
-The mage has covered the blackboard in runes.
+The mage steps back to look at it, chalk still in hand.
 * [Admire the work]
     ~ add_bond("mage", 1)
     mage: It's nothing. It's three weeks of nothing. ...Thanks.
 * [Point out a mistake]
-    ~ set_mood("mage", "flustered", 4)
     mage: Where? ...Oh. Oh no.
-- -> END
+-
+
+// closing: to black, and back to school
+#fade out
+#wait 800
+you: I should get back.
+-> END

@@ -55,15 +55,6 @@ Done.
     ]);
   });
 
-  it('sets and reads moods', () => {
-    const { state, text } = play(`
-~ set_mood("thief", "furious", 3)
-{ mood("thief", "furious"): yes | no } { mood("thief", "grateful"): yes | no }
-`);
-    expect(state.hasMood('thief', 'furious')).toBe(true);
-    expect(text).toBe('yes no');
-  });
-
   it('reads stars and history', () => {
     const state = new GameState(newGameState());
     state.lightStar('witch-fire');

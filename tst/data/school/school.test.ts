@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SCHOOL } from '../../../src/data/school';
-import { IMAGES, INK_STORIES } from '../../../src/assets/manifest';
+import { IMAGES, INK_STORIES, MUSIC } from '../../../src/assets/manifest';
 import { checkSchoolData } from '../../../src/model/schoolValidate';
 import { STARS } from '../../../src/data/school/stars';
 import { STUDENTS } from '../../../src/data/school/students';
@@ -8,7 +8,7 @@ import { STUDENTS } from '../../../src/data/school/students';
 /** The real school data passes the same check Boot runs. */
 describe('school data', () => {
   it('has no problems', () => {
-    expect(checkSchoolData(SCHOOL, INK_STORIES, Object.keys(IMAGES))).toEqual([]);
+    expect(checkSchoolData(SCHOOL, INK_STORIES, Object.keys(IMAGES), Object.keys(MUSIC))).toEqual([]);
   });
 
 

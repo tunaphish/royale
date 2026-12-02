@@ -4,6 +4,15 @@
 
 INCLUDE game.ink
 
+// opening: the song plays in the black, then the place, its lights, and whoever you came for last
+#wait 600
+#bg forest
+#foreground layers/forest-foreground
+#light forest-day
+#fade in
+#wait 800
+#fx dappled-light infinite
+Steel rings across the yard: the knight is drilling the recruits.
 #enter knight
 knight: Watch the footwork, not the blade.
 * [Watch closely]
@@ -12,6 +21,11 @@ knight: Watch the footwork, not the blade.
     knight: You see it now. Good.
 * [Ask for a turn]
     The knight sends you sprawling, then offers a hand.
-    ~ set_mood("knight", "amused", 4)
     knight: Again, when you can stand.
-- -> END
+-
+
+// closing: to black, and back to school
+#fade out
+#wait 800
+you: I should get back while I can still walk.
+-> END

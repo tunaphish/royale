@@ -52,18 +52,6 @@ export const bindGameFunctions = (story: Story, state: GameState, onChanges?: (c
     false,
   );
 
-  story.BindExternalFunction(
-    'mood',
-    (student: string, mood: string) => state.hasMood(student, mood),
-    true,
-  );
-
-  story.BindExternalFunction(
-    'set_mood',
-    (student: string, mood: string, slots: number) => state.setMood(student, mood, slots),
-    false,
-  );
-
   story.BindExternalFunction('bond', (student: string) => state.bond(student), true);
 
   story.BindExternalFunction(

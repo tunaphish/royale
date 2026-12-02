@@ -33,6 +33,8 @@ export type FxPlace = { character: string; part: CharacterPart } | { stage: Stag
 
 /** Default fade for `#light`, in ms. */
 export const LIGHT_FADE_MS = 500;
+/** Default time for `#fade in` and `#fade out`, in ms. */
+export const STAGE_FADE_MS = 1000;
 
 /** A stage direction: runs as soon as the story reaches it. */
 export type StageCommand =
@@ -46,7 +48,11 @@ export type StageCommand =
   | { kind: 'music'; song: string | null }
   | { kind: 'ambience'; sound: string; volume: number }
   | { kind: 'ambienceStop'; sound?: string }
-  | { kind: 'sfx'; sound: string };
+  | { kind: 'sfx'; sound: string }
+  /** The whole stage fades to black (`out`) or back from it (`in`). */
+  | { kind: 'fade'; direction: 'in' | 'out'; ms: number }
+  /** Holds the story before what follows, unless the player taps. */
+  | { kind: 'wait'; ms: number };
 
 /**
  * What exists, so tags can be checked against it. The scene and the startup
@@ -81,6 +87,8 @@ const USAGE: Record<string, string> = {
   ambience: '#ambience <sound> [volume 0-1], #ambience <sound> stop, or #ambience stop',
   sfx: '#sfx <sound>',
   voice: '#voice <key|none>',
+  fade: '#fade <in|out> [ms]',
+  wait: '#wait <ms>',
 };
 
 /** Every tag name writers can use. */
@@ -174,6 +182,20 @@ export function parseTag(tag: string, assets: TagAssets): TagResult {
       const volume = option === undefined ? 1 : Number(option);
       if (!Number.isFinite(volume) || volume < 0 || volume > 1) return problem('volume must be a number from 0 to 1');
       return { command: { kind: 'ambience', sound, volume } };
+    }
+
+    case 'fade': {
+      if (!count(1, 2) || (args[0] !== 'in' && args[0] !== 'out')) return problem('needs in or out, and maybe a time');
+      const ms = args[1] === undefined ? STAGE_FADE_MS : Number(args[1]);
+      if (!Number.isFinite(ms) || ms < 0) return problem('time must be a number of ms');
+      return { command: { kind: 'fade', direction: args[0], ms } };
+    }
+
+    case 'wait': {
+      if (!count(1)) return problem('needs a time in ms');
+      const ms = Number(args[0]);
+      if (!Number.isFinite(ms) || ms <= 0) return problem('time must be a number of ms');
+      return { command: { kind: 'wait', ms } };
     }
 
     case 'fx':

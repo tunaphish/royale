@@ -5,7 +5,7 @@ import { timeOf } from '../../src/model/calendar';
 import { when } from '../../src/model/conditions';
 import { seededRoll } from '../../src/model/random';
 import {
-  applyEffects, eventFlag, checkedPlace, scriptedEvent, finishScene, giftEffect, giveGift, sceneStory, usesSlot, openLocations, optionsAt, pickDayEvent, possibleEvents,
+  applyEffects, eventFlag, checkedPlace, scriptedEvent, finishScene, giftEffect, giveGift, sceneMusic, sceneStory, usesSlot, openLocations, optionsAt, pickDayEvent, possibleEvents,
   hangoutBond, hangoutFlag, meetingFor, nextBond, pickHangout, possibleHangouts, readyAutoStar, readyStarOf, starStatus, studentsAt, type SchoolData,
 } from '../../src/model/school';
 
@@ -234,7 +234,6 @@ describe('applyEffects', () => {
     const changes = applyEffects(state, [
       { kind: 'stat', stat: 'wit', points: 2 },
       { kind: 'disposition', amount: 1 },
-      { kind: 'mood', mood: 'grateful', slots: 2 },
       { kind: 'gold', amount: 5 },
       { kind: 'item', item: 'pie', amount: 1 },
       { kind: 'flag', flag: 'helped' },
@@ -244,7 +243,6 @@ describe('applyEffects', () => {
     expect(changes).toEqual([
       { kind: 'stat', stat: 'wit', points: 2, rankBefore: 1, rankAfter: 2 },
       { kind: 'disposition', student: 'rena', amount: 1, bandBefore: 'neutral', bandAfter: 'warm' },
-      { kind: 'mood', student: 'rena', mood: 'grateful', slots: 2 },
       { kind: 'gold', amount: 5 },
       { kind: 'item', item: 'pie', amount: 1 },
       { kind: 'intel', intel: 'rules' },
@@ -336,6 +334,19 @@ describe('scenes', () => {
     expect(usesSlot(DATA, { kind: 'star', star: 'thief-1' })).toBe(false);
     expect(usesSlot(DATA, { kind: 'event', event: 'rain' })).toBe(false);
     expect(usesSlot(DATA, { kind: 'activity', activity: 'study' })).toBe(true);
+  });
+
+  it("starts a scene with its own song, else its kind's, else none", () => {
+    const data: SchoolData = {
+      ...DATA,
+      music: { star: 'stars', event: 'events' },
+      events: { ...DATA.events, fair: { ...DATA.events.fair, music: 'fanfare' } },
+    };
+    expect(sceneMusic(data, { kind: 'star', star: 'rena-1' })).toBe('stars');
+    expect(sceneMusic(data, { kind: 'event', event: 'fair' })).toBe('fanfare');
+    expect(sceneMusic(data, { kind: 'event', event: 'rain' })).toBe('events');
+    expect(sceneMusic(data, { kind: 'hangout', student: 'rena', hangout: 'rena-dishes' })).toBeUndefined();
+    expect(sceneMusic(DATA, { kind: 'star', star: 'rena-1' })).toBeUndefined();
   });
 
   it('lights a star and applies its effects for its student', () => {

@@ -108,7 +108,7 @@ Two words remove things, always the same way:
 
 | Tag | What it does |
 | --- | --- |
-| `#music <song>` | Loops a song from `audio/music/`, replacing the current one. In the school, it pauses the school's song (`night-market`) until the scene ends; scenes without `#music` play over the school's song. |
+| `#music <song>` | Loops a song from `audio/music/`, replacing the current one. In the school, a scene's song is already playing when it starts (see [School scenes](#school-scenes)); `#music` replaces it. |
 | `#music stop` | Stops the music. |
 | `#sfx <sound>` | Plays a sound from `audio/sfx/` once. |
 | `#ambience <sound> [volume]` | Loops a background sound (fire, wind, rain) alongside the music, fading in. Volume is 0 to 1, default 1. Several can play at once; the same sound again changes its volume. |
@@ -116,6 +116,18 @@ Two words remove things, always the same way:
 | `#ambience stop` | Fades out every ambience sound. |
 
 Music and ambience stop when the story ends.
+
+### Timing
+
+| Tag | What it does |
+| --- | --- |
+| `#fade out [ms]` | Fades the whole stage to black (the page's own off-black, so the stage disappears into it), over 1000ms unless you give a time. Text still shows: lines said in the black are said over nothing. |
+| `#fade in [ms]` | Fades the stage back from black. |
+| `#wait <ms>` | Holds the story there for a moment before what follows (the tags after it, then the next line). A tap ends the wait early. |
+
+Tags take effect the moment the story reaches them, so set things up in the
+black and `#fade in` to reveal them all at once, then `#wait` between steps
+that should land one after another.
 
 ### Lighting
 
@@ -226,8 +238,6 @@ choices can matter beyond one story:
 | `~ add_bond("rena", 1)` | More bond, shown as notes rising from Rena; write her reaction on the next line |
 | `~ add_gold(8)` | Gives gold, shown as a pop-up; write who's paying on the next line |
 | `~ add_stat("wit", 2)` | Raises a stat; a social stat (`nerve`, `wit`, `charm`) shows notes and a banner |
-| `mood("rena", "embarrassed")` | true while the student has that mood |
-| `~ set_mood("rena", "embarrassed", 4)` | Gives a mood for 4 slots (2 slots a day); `0` removes it |
 | `has_star("rena-first-meeting")` | true once that constellation star is lit |
 | `history("rena", "humiliated")` | true if that happened between you and the student in a royale |
 
@@ -261,7 +271,7 @@ with the student or the event happens.
 - A star needs bond (`bond` in `stars.ts`), earned by hanging out. A hangout
   story gives its bond itself, with `add_bond`: put it right before the student's
   reaction, so the notes rise as they say it. Every hangout story has to call it
-  somewhere (a test checks). Choices can also change a mood or disposition:
+  somewhere (a test checks). Choices can also change disposition:
 
 ```ink
 #enter rena
@@ -270,7 +280,7 @@ rena: If you're going to stand there, grab a towel.
     ~ add_bond("rena", 1)
     rena: Man, you're good at this. Thanks for staying.
 * [Tell a joke]
-    ~ set_mood("rena", "cheerful", 4)
+    ~ add_disposition("rena", 1)
     rena: That's awful. <i>Tell me another.</i>
 - -> END
 ```
@@ -290,10 +300,61 @@ rena: If you're going to stand there, grab a towel.
   `{ kind: 'disposition', student: 'thief', amount: -2, line: "thief: I won't forget this." }`.
   Without one it gets a stock line ("The Thief won't forget this.").
 - `has_star(...)` is true from the next scene on: a star lights after its own scene ends.
-- A school scene starts in the lighting of the place it plays at (the classroom's sunbeams,
-  the library's candle…), so it doesn't need its own `#light` and `#fx`. It can still change
-  them; `#fx stop` turns the place's lights off too. The place is lit again when the scene ends.
 - To test one: `?scene=Dialogue&storyKey=rena-first-words`, or play it from the school with `?scene=School`.
+
+### Opening and closing a school scene
+
+The school fades to black before every scene and back after it. The stage is
+**empty and black when your story starts**: no background, no one on it, flat
+light. The scene's song is already playing: each kind of scene has a default
+(`music` in `src/data/school/index.ts`), and an entry in the data can name its
+own (`music: 'day-with-coffee'`). `#music` in the story replaces it.
+
+Build the scene up in this order, so the character, who the player is waiting
+for, comes last:
+
+1. **Music:** already playing. `#wait 600` to let it play in the black.
+2. **Background:** `#bg`, `#foreground` and `#light`, the place in its mood (as `locations.ts` lights it). Then `#fade in` and `#wait 800`.
+3. **Lights:** the place's light `#fx` (`infinite`), so they come up after the room does.
+4. **Ambience:** `#ambience`, if the place has a sound.
+5. **Narration:** a line or two setting the scene.
+6. **A cue that someone's coming:** an `#sfx` (a door, footsteps), or their voice before they're on stage (`rena: Psst. Over here.`).
+7. **The character:** `#enter` with their first line.
+
+Close it in black: after the last beat, `#fade out`, `#wait 800`, and a line
+from the player, like `you: I should get back.` Then the school fades back in
+and the rewards play there.
+
+```ink
+INCLUDE game.ink
+
+#wait 600
+#bg cafeteria
+#foreground layers/foliage
+#light dim
+#fade in
+#wait 800
+#fx warm-light infinite
+The cafeteria has emptied out. Someone waves you over to the counter.
+rena: Psst. Over here.
+#enter rena
+rena: You didn't hear this from me, but the knight cried at the orientation.
+* [Lean in]
+    ~ add_bond("rena", 1)
+    rena: Finally, someone who listens.
+* [Change the subject]
+    rena: Fine. Be like that.
+-
+
+#fade out
+#wait 800
+you: I should get back.
+-> END
+```
+
+This is a convention, not a rule: break it when a scene calls for it (open
+on the character mid-sentence, stay in the dark longer, skip the cue). Only
+the fades to and from the school are automatic.
 
 ## Example
 

@@ -16,7 +16,6 @@ export type Condition =
   | { kind: 'rank'; stat: SocialStat; atLeast: number }
   /** A student's disposition band, within `atLeast`..`atMost` (either may be left out). */
   | { kind: 'band'; student?: string; atLeast?: DispositionBand; atMost?: DispositionBand }
-  | { kind: 'mood'; student?: string; mood: string }
   /** A lit constellation star. */
   | { kind: 'star'; star: string }
   /** Something that happened in a royale (`humiliated`, `spared`). */
@@ -45,7 +44,6 @@ export interface ConditionState {
   disposition(student: string): number;
   /** Points toward the student's next star. */
   bond(student: string): number;
-  hasMood(student: string, mood: string): boolean;
   hasStar(star: string): boolean;
   hasHistory(student: string, event: string): boolean;
   knowsIntel(intel: string): boolean;
@@ -81,10 +79,6 @@ export const check = (condition: Condition | undefined, context: ConditionContex
         (condition.atLeast === undefined || band >= bandIndex(condition.atLeast)) &&
         (condition.atMost === undefined || band <= bandIndex(condition.atMost))
       );
-    }
-    case 'mood': {
-      const student = studentOf(condition.student);
-      return !!student && state.hasMood(student, condition.mood);
     }
     case 'star':
       return state.hasStar(condition.star);
@@ -127,7 +121,6 @@ export const when = {
   band: (atLeast: DispositionBand, student?: string): Condition => ({ kind: 'band', student, atLeast }),
   /** At most this band with the condition's student, or `student`. */
   bandAtMost: (atMost: DispositionBand, student?: string): Condition => ({ kind: 'band', student, atMost }),
-  mood: (mood: string, student?: string): Condition => ({ kind: 'mood', student, mood }),
   star: (star: string): Condition => ({ kind: 'star', star }),
   history: (event: string, student?: string): Condition => ({ kind: 'history', student, event }),
   flag: (flag: string, is = true): Condition => ({ kind: 'flag', flag, is }),

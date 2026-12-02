@@ -11,14 +11,25 @@ import { LIGHTING } from '../data/lighting';
  * numbers make sense, and anything with a scene gives its rewards in the
  * scene's ink, as its `gives` says. Returns one line per problem. Boot throws
  * if there are any. `stories` are the ink sources by story key;
- * `imageKeys` are the images that exist (`backgrounds/forest`), for backgrounds and foregrounds.
+ * `imageKeys` are the images that exist (`backgrounds/forest`), for backgrounds and foregrounds;
+ * `songKeys` the songs in audio/music, for scene music (unchecked if left out).
  */
 export const checkSchoolData = (
   data: SchoolData,
   stories: Readonly<Record<string, string>>,
   imageKeys: readonly string[],
+  songKeys?: readonly string[],
 ): string[] => {
   const problems: string[] = [];
+  /** A scene's own song: only with a scene, and it must exist. */
+  const music = (where: string, scene: string | undefined, song: string | undefined) => {
+    if (song === undefined) return;
+    if (!scene) problems.push(`${where}: "music" is for a scene's song, and this has no scene`);
+    else if (songKeys && !songKeys.includes(song)) problems.push(`${where}: no song "${song}" in audio/music`);
+  };
+  for (const [kind, song] of Object.entries(data.music ?? {})) {
+    if (songKeys && !songKeys.includes(song)) problems.push(`music for ${kind} scenes: no song "${song}" in audio/music`);
+  }
   const exists = (where: string, what: string, id: string, table: Record<string, unknown>) => {
     if (!(id in table)) problems.push(`${where}: no ${what} "${id}"`);
   };
@@ -69,7 +80,6 @@ export const checkSchoolData = (
         studentRef(c.student);
         if (!c.atLeast && !c.atMost) problems.push(`${where}: band condition needs atLeast or atMost`);
         break;
-      case 'mood':
       case 'history':
         studentRef(c.student);
         break;
@@ -105,7 +115,6 @@ export const checkSchoolData = (
           if (!(SOCIAL_STATS as readonly string[]).includes(effect.stat)) problems.push(`${where}: no social stat "${effect.stat}"`);
           break;
         case 'disposition':
-        case 'mood':
         case 'history':
         case 'bond':
           studentRef(effect.student);
@@ -154,6 +163,7 @@ export const checkSchoolData = (
     effects(where, activity.effects, false);
     if (activity.scene) story(where, activity.scene);
     rewards(where, activity.scene, activity.gives, activity.effects);
+    music(where, activity.scene, activity.music);
   }
 
   for (const [id, student] of Object.entries(data.students)) {
@@ -175,6 +185,7 @@ export const checkSchoolData = (
     effects(where, star.effects, true);
     story(where, star.scene);
     rewards(where, star.scene, star.gives, star.effects);
+    music(where, star.scene, star.music);
   }
 
   for (const [id, hangout] of Object.entries(data.hangouts)) {
@@ -184,6 +195,7 @@ export const checkSchoolData = (
     effects(where, hangout.effects, true);
     story(where, hangout.scene);
     rewards(where, hangout.scene, hangout.gives, hangout.effects);
+    music(where, hangout.scene, hangout.music);
     // hanging out is how bond is earned
     if (!hangout.gives?.includes('bond')) problems.push(`${where}: every hangout gives bond (add_bond in its scene, "bond" in gives)`);
     if (hangout.weight !== undefined && hangout.weight <= 0) problems.push(`${where}: weight must be > 0`);
@@ -212,6 +224,7 @@ export const checkSchoolData = (
     effects(where, event.effects, false);
     story(where, event.scene);
     rewards(where, event.scene, event.gives, event.effects);
+    music(where, event.scene, event.music);
     if (event.weight !== undefined && event.weight <= 0) problems.push(`${where}: weight must be > 0`);
   }
 

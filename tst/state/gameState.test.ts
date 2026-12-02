@@ -29,24 +29,6 @@ describe('GameState', () => {
     expect(state.students.mage).toBeUndefined();
   });
 
-  it('expires moods after their slots', () => {
-    const state = fresh();
-    state.setMood('rena', 'embarrassed', 2);
-    expect(state.hasMood('rena', 'embarrassed')).toBe(true);
-    state.calendar.time = 1;
-    expect(state.hasMood('rena', 'embarrassed')).toBe(true);
-    state.calendar.time = 2;
-    expect(state.hasMood('rena', 'embarrassed')).toBe(false);
-  });
-
-  it('replaces a mood when set again, and removes it with 0', () => {
-    const state = fresh();
-    state.setMood('rena', 'grateful', 1);
-    state.setMood('rena', 'grateful', 5);
-    expect(state.students.rena.moods).toEqual([{ mood: 'grateful', until: 5 }]);
-    state.setMood('rena', 'grateful', 0);
-    expect(state.hasMood('rena', 'grateful')).toBe(false);
-  });
 
   it('lights stars, records history and intel once', () => {
     const state = fresh();

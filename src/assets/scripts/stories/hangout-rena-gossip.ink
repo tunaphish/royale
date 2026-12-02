@@ -4,6 +4,16 @@
 
 INCLUDE game.ink
 
+// opening: the song plays in the black, then the place, its lights, and whoever you came for last
+#wait 600
+#bg cafeteria
+#foreground layers/foliage
+#light dim
+#fade in
+#wait 800
+#fx warm-light infinite
+The cafeteria has emptied out. Someone waves you over to the counter.
+rena: Psst. Over here.
 #enter rena
 rena: You didn't hear this from me, but the knight cried at the orientation.
 * [Lean in]
@@ -13,4 +23,10 @@ rena: You didn't hear this from me, but the knight cried at the orientation.
 * [Change the subject]
     ~ add_disposition("rena", -1)
     rena: Fine. Be like that.
-- -> END
+-
+
+// closing: to black, and back to school
+#fade out
+#wait 800
+you: I should get back.
+-> END

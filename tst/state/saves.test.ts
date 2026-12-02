@@ -28,15 +28,15 @@ describe('save migrations', () => {
 
     const state = new SaveManager(storage).load('main');
 
-    expect(SAVE_VERSION).toBe(6);
+    expect(SAVE_VERSION).toBe(7);
     expect(state).toEqual({
       gold: 12,
       elo: 1000,
       stats: { nerve: 2 },
       flags: { met_witch: true },
       students: {
-        witch: { disposition: 3, moods: [], bond: 0 },
-        thief: { disposition: -10, moods: [], bond: 0 },
+        witch: { disposition: 3, bond: 0 },
+        thief: { disposition: -10, bond: 0 },
       },
       calendar: { time: 0, lostSlots: [], seed: expect.any(Number), place: 'room' },
       stars: [],
@@ -53,8 +53,16 @@ describe('save migrations', () => {
 
     expect(new SaveManager(storage).load('main')).toEqual({
       gold: 0,
-      students: { rena: { disposition: 2, moods: [{ mood: 'grateful', until: 4 }], bond: 0 } },
+      students: { rena: { disposition: 2, bond: 0 } },
     });
+  });
+
+  it("drops students' moods from a v6 save", () => {
+    const storage = memoryStorage();
+    const v6 = { gold: 0, students: { rena: { disposition: 2, moods: [{ mood: 'grateful', until: 4 }], bond: 1 } } };
+    storage.set('royale:save:main', JSON.stringify({ version: 6, savedAt: 0, state: v6 }));
+
+    expect(new SaveManager(storage).load('main')).toEqual({ gold: 0, students: { rena: { disposition: 2, bond: 1 } } });
   });
 
   it('takes a v1 save all the way up', () => {

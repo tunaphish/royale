@@ -134,6 +134,17 @@ describe('checkSchoolData', () => {
     ]);
   });
 
+  it('checks scene music: songs that exist, and only with a scene', () => {
+    const data = valid();
+    data.music = { star: 'theme', event: 'missing' };
+    data.stars['rena-1'].music = 'theme';
+    data.activities['hang-out'].music = 'theme';
+    expect(checkSchoolData(data, STORIES, ['backgrounds/bg'], ['theme'])).toEqual([
+      'music for event scenes: no song "missing" in audio/music',
+      'activity "hang-out": "music" is for a scene\'s song, and this has no scene',
+    ]);
+  });
+
   it('finds student conditions and effects where no student is involved', () => {
     const data = valid();
     data.events.rain.when = when.band('warm');

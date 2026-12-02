@@ -3,18 +3,28 @@
 
 INCLUDE game.ink
 
+// opening: the song plays in the black, then the place, its lights, and whoever you came for last
+#wait 600
 #bg forest
 // the fire is still far off: quiet crackling through the trees
 #ambience fire 0.15
-#light night 2000
+#light night
+#fade in
+#wait 800
 #fx moon-behind
 #fx campfire at bottom
-#enter witch
 The witch's room smells of smoke and dried herbs.
 witch: Shut the door. The walls listen.
+#enter witch
+witch: Come in, then.
 #still witch-2
 She steps close enough that you can count her lashes.
 witch: You came. I wondered if you would.
 #still none
 witch: Well. Sit, before I change my mind.
+
+// closing: to black, and back to school
+#fade out
+#wait 800
+you: I should get back. My heart's still going.
 -> END

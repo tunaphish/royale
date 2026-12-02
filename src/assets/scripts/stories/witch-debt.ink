@@ -3,7 +3,21 @@
 
 INCLUDE game.ink
 
+// opening: the song plays in the black, then the place, its lights, and whoever you came for last
+#wait 600
+#bg library
+#light dim
+#fade in
+#wait 800
+#fx candlelight infinite
+The library after the royale. Someone has left a bundle on your usual table.
+witch: That is yours.
 #enter witch
-The witch sets a small bundle in your hands.
+The witch sets it in your hands.
 witch: I pay my debts. Remember that.
+
+// closing: to black, and back to school
+#fade out
+#wait 800
+you: I should get back.
 -> END

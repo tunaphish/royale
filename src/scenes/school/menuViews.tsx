@@ -171,7 +171,7 @@ const StatusPanel = observer(({ school }: Props) => {
   );
 });
 
-/** Every student to pick from, then the picked one's place, disposition, bond, moods, stars and history. */
+/** Every student to pick from, then the picked one's place, disposition, bond, stars and history. */
 const StudentProfile = observer(({ school }: Props) => {
   const { state } = school;
   const id = school.store.selectedStudent;
@@ -194,10 +194,8 @@ const StudentProfile = observer(({ school }: Props) => {
 
 const Profile = observer(({ school, student }: Props & { student: string }) => {
   const { state } = school;
-  const time = state.calendar.time;
   const disposition = state.disposition(student);
   const band = dispositionBand(disposition);
-  const moods = (state.students[student]?.moods ?? []).filter((m) => m.until > time);
   const stars = Object.keys(SCHOOL.stars).filter((star) => SCHOOL.stars[star].student === student);
   const lit = stars.filter((star) => state.stars.includes(star)).length;
   const history = state.history.filter((entry) => entry.student === student).reverse();
@@ -229,9 +227,6 @@ const Profile = observer(({ school, student }: Props & { student: string }) => {
           <span className={styles.note}>{Math.min(bond, needed)} / {needed}</span>
         </div>
       )}
-      <div className={styles.profileRow}>
-        <span>{moods.length === 0 ? T.menu.noMood : moods.map((m) => T.menu.moodFor(m.mood, m.until - time)).join(', ')}</span>
-      </div>
       <div className={styles.dimLines}>
         {history.length === 0
           ? <div>{T.menu.noHistory}</div>

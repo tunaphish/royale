@@ -3,5 +3,19 @@
 
 INCLUDE game.ink
 
-A proctor stops you in the hall. Your uniform is out of order.
+// opening: the song plays in the black, then the place, its lights, and whoever you came for last
+#wait 600
+#bg classroom
+#foreground layers/desks
+#light dim
+#fade in
+#wait 800
+#fx god-rays infinite
+The hall is empty except for one proctor, and they're looking at you.
+Your uniform is out of order. You'll be spending the morning here.
+
+// closing: to black, and back to school
+#fade out
+#wait 800
+you: So much for my morning.
 -> END

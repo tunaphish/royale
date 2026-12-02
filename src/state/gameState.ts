@@ -1,14 +1,10 @@
 import { makeAutoObservable, toJS } from 'mobx';
 import { clampDisposition } from '../model/disposition';
 
-/** A short-lived feeling (`embarrassed`, `grateful`), active while the calendar's time is before `until`. */
-export type Mood = { mood: string; until: number };
-
 /** How one student stands with the player. Students nobody has touched yet aren't stored. */
 export type StudentState = {
   /** -10 (hostile) to 10 (close); see `model/disposition.ts`. */
   disposition: number;
-  moods: Mood[];
   /** Points toward their next star, from hanging out; back to 0 when a star that needs bond lights. */
   bond: number;
 };
@@ -137,19 +133,6 @@ export class GameState {
     if (this.students[student]) this.students[student].bond = 0;
   }
 
-  hasMood(student: string, mood: string): boolean {
-    const now = this.calendar.time;
-    return this.students[student]?.moods.some((m) => m.mood === mood && m.until > now) ?? false;
-  }
-
-  /** Gives a student a mood for this many slots, replacing the same mood. 0 or less removes it. */
-  setMood(student: string, mood: string, slots: number): void {
-    const state = this.studentState(student);
-    const now = this.calendar.time;
-    state.moods = state.moods.filter((m) => m.mood !== mood && m.until > now);
-    if (slots > 0) state.moods.push({ mood, until: now + slots });
-  }
-
   hasStar(star: string): boolean {
     return this.stars.includes(star);
   }
@@ -210,7 +193,7 @@ export class GameState {
 
   /** The student's stored state, created neutral on first change. */
   private studentState(student: string): StudentState {
-    this.students[student] ??= { disposition: 0, moods: [], bond: 0 };
+    this.students[student] ??= { disposition: 0, bond: 0 };
     return this.students[student];
   }
 }

@@ -4,7 +4,7 @@ import { when } from '../../model/conditions';
 /**
  * Places on campus. Open in every slot unless `open` says otherwise.
  * Placeholder backgrounds. Lighting is daytime (school slots are mornings and
- * afternoons); scenes played at a place start in its lighting.
+ * afternoons). Scenes there light themselves in ink, the same way (AUTHORING.md).
  */
 /** Where every day starts: the player's own room. */
 export const HOME_LOCATION = 'room';

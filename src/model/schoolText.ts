@@ -38,10 +38,6 @@ export const narrateChange = (data: SchoolData, intelNames: Record<string, strin
       return T.stats[change.stat].gain;
     case 'disposition':
       return change.amount >= 0 ? T.changes.likesMore(studentName(change.student)) : T.changes.wontForget(studentName(change.student));
-    case 'mood':
-      return change.slots > 0
-        ? T.changes.mood(studentName(change.student), change.mood)
-        : T.changes.moodGone(studentName(change.student), change.mood);
     case 'gold':
       return change.amount >= 0 ? T.changes.goldIn : T.changes.goldOut;
     case 'item': {

@@ -3,7 +3,21 @@
 
 INCLUDE game.ink
 
+// opening: the song plays in the black, then the place, its lights, and whoever you came for last
+#wait 600
+#bg forest
+#foreground layers/forest-foreground
+#light forest-day
+#fade in
+#wait 800
+#fx dappled-light infinite
+Someone is waiting by the gate, arms folded.
+knight: There you are.
 #enter knight
-The knight is waiting by the gate, arms folded.
 knight: You had me beaten and you let me stand. Why?
+
+// closing: to black, and back to school
+#fade out
+#wait 800
+you: I should get back.
 -> END

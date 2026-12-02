@@ -4,6 +4,15 @@
 
 INCLUDE game.ink
 
+// opening: the song plays in the black, then the place, its lights, and whoever you came for last
+#wait 600
+#bg cafeteria
+#foreground layers/foliage
+#light dim
+#fade in
+#wait 800
+#fx warm-light infinite
+The lunch rush is over. Water runs somewhere behind the counter.
 #enter rena
 rena: If you're going to stand there, grab a towel.
 * [Dry the dishes]
@@ -11,6 +20,11 @@ rena: If you're going to stand there, grab a towel.
     ~ add_bond("rena", 1)
     rena: Man, you're good at this. Thanks for staying.
 * [Tell a joke]
-    ~ set_mood("rena", "cheerful", 4)
     rena: That's awful. <i>Tell me another.</i>
-- -> END
+-
+
+// closing: to black, and back to school
+#fade out
+#wait 800
+you: I should get back.
+-> END

@@ -13,7 +13,7 @@ import { advance, calendarAt } from '../../model/calendar';
 import { seededRoll } from '../../model/random';
 import { applyRoyale, stubRoyale } from '../../model/royaleStub';
 import {
-  applyEffects, finishScene, giveGift, meetingFor, openLocations, optionsAt, pickDayEvent, pickHangout, checkedPlace, readyAutoStar,
+  applyEffects, finishScene, giveGift, meetingFor, sceneMusic, openLocations, optionsAt, pickDayEvent, pickHangout, checkedPlace, readyAutoStar,
   sceneStory, scriptedEvent, studentsAt, usesSlot, type PlayedScene, type SchoolOption,
 } from '../../model/school';
 import { beatsFor, narrateChange, studentName } from '../../model/schoolText';
@@ -31,7 +31,9 @@ const sceneConfig: Phaser.Types.Scenes.SettingsConfig = {
 };
 
 const FADE_MS = 500;
-/** The song that loops while the player gets around school. Stories with their own `#music` pause it. */
+/** How long it takes to go to black before a scene, and to come back from it to the place after. */
+const SCENE_FADE_MS = 800;
+/** The song that loops while the player gets around school. Scenes with a story pause it. */
 const SCHOOL_MUSIC = 'night-market';
 /** How long the lights take to change between places. */
 const LIGHTING_FADE_MS = 500;
@@ -52,7 +54,9 @@ const LIGHTING_FADE_MS = 500;
  * greeting and whether the bond will deepen; then it plays their ready star,
  * else one of their hangouts, else a line. Rules live in `model/school.ts`; this scene runs them against the
  * session's game state. Scenes (stars, events, activities with a story) play
- * right here through the `StoryPlayer`, over the place they happen.
+ * through the `StoryPlayer`: the place fades to black, the scene's song starts
+ * (`sceneMusic`), and the story opens itself out of the black and ends in it
+ * (the scene convention in AUTHORING.md); then the place fades back in.
  *
  * Events are checked when a new day starts, `auto` stars whenever the player
  * arrives at a slot. After Thursday afternoon comes Friday: a briefing on
@@ -98,10 +102,12 @@ export class School extends Phaser.Scene {
       { fireImmediately: true, equals: compareStructural },
     );
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, stop);
-    this.cameras.main.fadeIn(FADE_MS);
+    // start in black: if a scene plays straight away (the opening), it opens from there
+    void this.player.fade('out', 0);
     this.reactOverlay.create(<SchoolView school={this} />, this);
     // a reload, or a new game: only scripted beats (the opening), so random events aren't rolled twice
     this.arrive(this.now.dayStart ? 'scripted' : 'none');
+    if (!this.store.inStory) void this.player.fade('in', FADE_MS);
   }
 
   // #region Read by the view (observable through the game state)
@@ -294,7 +300,7 @@ export class School extends Phaser.Scene {
 
   // #region Music
 
-  /** Loops the school's song for as long as the scene runs. A story's `#music` pauses it until the story ends. */
+  /** Loops the school's song for as long as the scene runs. Scenes pause it (`pauseMusic`) until they end. */
   private startMusic(): void {
     if (!this.cache.audio.exists(SCHOOL_MUSIC)) {
       console.warn(`[school] no song loaded with key: ${SCHOOL_MUSIC}`);
@@ -311,6 +317,19 @@ export class School extends Phaser.Scene {
       music.destroy();
       this.music = undefined;
     });
+  }
+
+  /**
+   * Pauses the school's song for a scene, in the black, as the scene's song starts.
+   * A cut, not a fade: tweening a WebAudio sound's volume leaves it stuck partway.
+   */
+  private pauseMusic(): void {
+    if (this.music?.isPlaying) this.music.pause();
+  }
+
+  /** Picks the school's song back up after a scene. */
+  private resumeMusic(): void {
+    if (this.music?.isPaused) this.music.resume();
   }
   // #endregion
 
@@ -346,24 +365,42 @@ export class School extends Phaser.Scene {
   // #region Scenes
 
   /**
-   * Plays a scene's story over the current place, then applies what it does.
-   * Without a story, applies it straight away.
+   * Plays a scene's story, then applies what it does. The place fades to
+   * black and the stage is cleared; the scene's song starts in the black and
+   * the story builds its own stage from there. Scenes end in black (one that
+   * doesn't is taken there), and the place fades back in for what the scene
+   * did. Without a story, applies it straight away, with no fade.
    */
   private async play(played: PlayedScene): Promise<void> {
     const storyKey = sceneStory(SCHOOL, played);
-    if (storyKey) {
-      if (this.store.menu) this.store.setMenu(null);
-      this.store.setScreen({ kind: 'scene', student: this.playedStudent(played), event: played.kind === 'event' });
-      // the story starts from the scene's stage: the place with the hangout or star's student on it, or a blank one
-      // for events. The reaction leaves the stage to the story from here, so set it once by hand.
-      this.showStage(this.schoolStage);
-      await this.player.play(storyKey);
-      // reset() stops every FX and fades to flat, the place's lights included; the next screen puts them back
-      this.player.reset();
-      if (this.music?.isPaused) this.music.resume();
-      this.lit = null;
+    if (!storyKey) {
+      this.finish(played);
+      return;
     }
+    if (this.store.menu) this.store.setMenu(null);
+    // the reaction leaves the stage to the story from here; the place stays up while it fades
+    this.store.setScreen({ kind: 'scene', student: this.playedStudent(played), event: played.kind === 'event' });
+    await this.player.fade('out', SCENE_FADE_MS);
+    this.pauseMusic();
+    this.clearStage();
+    await this.player.play(storyKey, { music: sceneMusic(SCHOOL, played) });
+    await this.player.fade('out', SCENE_FADE_MS);
+    // reset() stops the story's FX and sounds and goes flat; the next screen puts the place back
+    this.player.reset();
+    this.resumeMusic();
     this.finish(played);
+    void this.player.fade('in', SCENE_FADE_MS);
+  }
+
+  /** Empties the stage, in the black before a scene: no place, nobody on it, no lights. */
+  private clearStage(): void {
+    const { store } = this.player;
+    store.setBackground(null);
+    store.setForeground(null);
+    store.setPortrait(null);
+    this.lit?.fx.forEach((handle) => handle.stop({ immediate: true }));
+    this.lit = null;
+    this.fx.setMood('flat', { fade: 0 });
   }
 
   /** Applies what a scene does and shows it, one beat at a time. */

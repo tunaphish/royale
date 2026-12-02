@@ -20,7 +20,7 @@ export const localStorageStorage: SaveStorage = {
 };
 
 /** Bump this whenever GameStateData changes shape, and add a migration below. */
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 
 /**
  * Upgrades a save from version N to N + 1. To change the save format:
@@ -57,6 +57,13 @@ const MIGRATIONS: Record<number, (state: any) => any> = {
     ...state,
     students: Object.fromEntries(
       Object.entries((state.students ?? {}) as Record<string, object>).map(([student, value]) => [student, { ...value, bond: 0 }]),
+    ),
+  }),
+  // v7 dropped students' moods, for now
+  6: (state) => ({
+    ...state,
+    students: Object.fromEntries(
+      Object.entries((state.students ?? {}) as Record<string, { moods?: unknown }>).map(([student, { moods, ...value }]) => [student, value]),
     ),
   }),
 };

@@ -3,7 +3,22 @@
 
 INCLUDE game.ink
 
+// opening: the song plays in the black, then the place, its lights, and whoever you came for last
+#wait 600
+#bg cafeteria
+#foreground layers/foliage
+#light dim
+#fade in
+#wait 800
+#fx warm-light infinite
+The counter is empty. Rena is wiping the same spot for the third time.
+rena: Hey. You got a minute?
 #enter rena
 Rena leans in close.
 rena: I need a favor, and you owe me lunch.
+
+// closing: to black, and back to school
+#fade out
+#wait 800
+you: I should get back.
 -> END

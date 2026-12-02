@@ -3,5 +3,19 @@
 
 INCLUDE game.ink
 
-Over breakfast, someone swears they've heard Friday's match rules.
+// opening: the song plays in the black, then the place, its lights, and whoever you came for last
+#wait 600
+#bg cafeteria
+#foreground layers/foliage
+#light dim
+#fade in
+#wait 800
+#fx warm-light infinite
+Breakfast, and the whole table is leaning in.
+Someone swears they've heard Friday's match rules.
+
+// closing: to black, and back to school
+#fade out
+#wait 800
+you: I should get going.
 -> END

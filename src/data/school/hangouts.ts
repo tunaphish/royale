@@ -4,7 +4,7 @@ import type { HangoutDef } from '../../model/school';
  * Hangout scenes: what hanging out with a student plays when none of their
  * stars is ready. Each is the story of the same name in scripts/stories/,
  * plays once, and gives its bond in ink (`add_bond`, so `gives: ['bond']`);
- * its choices can change moods and disposition too. Once a student's are
+ * its choices can change disposition too. Once a student's are
  * used up, hangouts with them are their `StudentDef.hangout` line. Placeholder scenes, two per student.
  */
 export const HANGOUTS: Record<string, HangoutDef> = {

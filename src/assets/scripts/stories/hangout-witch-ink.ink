@@ -4,12 +4,26 @@
 
 INCLUDE game.ink
 
+// opening: the song plays in the black, then the place, its lights, and whoever you came for last
+#wait 600
+#bg library
+#light dim
+#fade in
+#wait 800
+#fx candlelight infinite
+Deep in the stacks, something smells of iron.
 #enter witch
-The witch is mixing ink that smells of iron.
+The witch is mixing ink in a little glass bottle.
 * [Hold the bottle steady]
     ~ add_bond("witch", 1)
     witch: Good. Your hands don't shake.
 * [Ask whose blood it is]
     ~ add_disposition("witch", 1)
     witch: <i>Mine.</i> Mostly.
-- -> END
+-
+
+// closing: to black, and back to school
+#fade out
+#wait 800
+you: I should get back.
+-> END

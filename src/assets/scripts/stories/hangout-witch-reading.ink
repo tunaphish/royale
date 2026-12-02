@@ -4,6 +4,14 @@
 
 INCLUDE game.ink
 
+// opening: the song plays in the black, then the place, its lights, and whoever you came for last
+#wait 600
+#bg library
+#light dim
+#fade in
+#wait 800
+#fx candlelight infinite
+The library is silent but for pages turning, one candle burning in the restricted stacks.
 #enter witch
 witch: You're in my light.
 * [Move aside and read too]
@@ -11,6 +19,11 @@ witch: You're in my light.
     ~ add_bond("witch", 1)
     witch: ...You can come back tomorrow.
 * [Ask about the book]
-    ~ set_mood("witch", "irritated", 2)
     witch: It's about people who ask questions. It ends badly.
-- -> END
+-
+
+// closing: to black, and back to school
+#fade out
+#wait 800
+you: I should get back.
+-> END

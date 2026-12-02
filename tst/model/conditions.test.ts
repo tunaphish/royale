@@ -34,16 +34,14 @@ describe('check', () => {
     expect(check(when.band('hostile'), context())).toBe(false);
   });
 
-  it('reads moods, stars, history, flags, intel and gold', () => {
+  it('reads stars, history, flags, intel and gold', () => {
     const ctx = context((s) => {
-      s.setMood('thief', 'furious', 2);
       s.lightStar('thief-1');
       s.addHistory('thief', 'humiliated');
       s.setFlag('met', true);
       s.learnIntel('rules');
       s.addGold(10);
     }, { student: 'thief' });
-    expect(check(when.mood('furious'), ctx)).toBe(true);
     expect(check(when.star('thief-1'), ctx)).toBe(true);
     expect(check(when.history('humiliated'), ctx)).toBe(true);
     expect(check(when.history('spared'), ctx)).toBe(false);

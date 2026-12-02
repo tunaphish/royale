@@ -48,8 +48,6 @@ export const SCHOOL_TEXT = {
   changes: {
     likesMore: (name: string) => `${name} seems to like you a little more.`,
     wontForget: (name: string) => `${name} won't forget this.`,
-    mood: (name: string, mood: string) => `${name} is ${mood}.`,
-    moodGone: (name: string, mood: string) => `${name} is no longer ${mood}.`,
     goldIn: 'You pocket a few coins.',
     goldOut: 'You hand over a few coins.',
     itemIn: (item: string) => `You got a ${item}.`,
@@ -114,8 +112,6 @@ export const SCHOOL_TEXT = {
     stars: 'Stars',
     starsLit: (total: number) => `of ${total} lit`,
     bond: 'Bond',
-    noMood: 'No particular mood.',
-    moodFor: (mood: string, slots: number) => `${mood} (${slots} slot${slots === 1 ? '' : 's'})`,
     noHistory: 'Nothing between you yet.',
     history: (week: number, event: string) => `Wk ${week}: won't forget: ${event}`,
     quit: 'Save and quit to the main menu',

@@ -44,7 +44,6 @@ export const STARS: Record<string, StarDef> = {
     when: when.history('humiliated'),
     auto: true,
     scene: 'thief-grudge',
-    effects: [{ kind: 'mood', mood: 'furious', slots: 4 }],
   },
 
   // Rena
@@ -54,6 +53,7 @@ export const STARS: Record<string, StarDef> = {
     hint: 'Rena works the cafeteria counter.',
     bond: 0,
     scene: 'rena-first-words',
+    music: 'day-with-coffee',
     effects: [{ kind: 'disposition', amount: 1 }],
   },
   'rena-the-ask': {
@@ -72,6 +72,7 @@ export const STARS: Record<string, StarDef> = {
     when: when.all(when.star('rena-the-ask'), when.band('warm')),
     bond: 3,
     scene: 'rena-day-off',
+    music: 'day-with-coffee',
     effects: [{ kind: 'disposition', amount: 2 }],
   },
   'rena-spared': {
@@ -171,6 +172,7 @@ export const STARS: Record<string, StarDef> = {
     when: when.all(when.star('mage-spilled-ink'), when.rank('wit', 2)),
     bond: 2,
     scene: 'mage-study-group',
+    music: 'day-with-coffee',
     effects: [{ kind: 'disposition', amount: 1 }],
   },
   'mage-under-the-hat': {

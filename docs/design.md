@@ -258,7 +258,12 @@ The pieces that make up each royale. Royale runs are built from these; the schoo
 ## School Sim (slice)
 
 - **Scope:** 5 students (Rena, the witch, the thief, the knight, the mage), one week, 6 locations, 3 social stats, about 4 stars per student.
-- **One screen:** the school uses the same screen as stories (and, later, battle): the stage on top shows where you are, the message box below holds what you can do where you are, the list of places to go, results and Friday. Every morning and afternoon starts in your room. The week's status is a tab in the menu, opened from a button in the stage's corner. No modals. Scenes play in place, over the location; the constellation is drawn on the stage.
+- **One screen:** the school uses the same screen as stories (and, later, battle): the stage on top shows where you are, the message box below holds what you can do where you are, the list of places to go, results and Friday. Every morning and afternoon starts in your room. The week's status is a tab in the menu, opened from a button in the stage's corner. No modals. The constellation is drawn on the stage.
+- **Scenes cut to black:** anything with a story (a star, a hangout scene, an activity or event with a scene) leaves the location through black, and comes back the same way. Activities and plain hangouts without a story stay at the location, with no fade.
+	- **In:** the student asks to hang out, you say yes, the location fades to black. The scene's song starts in the black: every scene has music, work and stat activities included. Each kind of scene has a default song (activity, hangout, star, event); a scene can name its own.
+	- **The opening order** builds tension toward the character, who is what the player is waiting for: song (in black) → background in its mood → its lights → ambience → narration setting the scene → a cue that someone's coming (a sound, their voice off stage) → the character.
+	- **Out:** the last beat, then fade to black; in the black, the player says something like "I should get back." Then the location fades back in and the rewards play there.
+	- The order is a **writing convention**, not enforced by the engine, so a scene can break it on purpose. The engine only does the black before and after.
 - **Opening:** the game starts on Saturday, after an orientation royale told as a cutscene, so the first weekend has history to react to.
 - **The week**
 	- Sat–Thu, two slots a day: **Morning** and **Afternoon**. 12 actions.
@@ -281,13 +286,13 @@ The pieces that make up each royale. Royale runs are built from these; the schoo
 - **Students stay put,** like Persona's social links: each is always at one place, usually one they look after, unless it's closed or it's their day off. Shown in the list of places and on their profile.
 - **Hanging out** uses the slot and earns **bond**, points toward the student's next star: given by the hangout scene's choices, or 1 (2 if they're Warm or better) for the plain hangout. What plays:
 	1. Their next star, if its conditions and bond are met.
-	2. Otherwise a hangout scene from their pool they haven't seen: a short scene whose choices can change their mood, disposition or bond, or teach you something (watching the knight spar teaches you their deck).
+	2. Otherwise a hangout scene from their pool they haven't seen: a short scene whose choices can change their disposition or bond, or teach you something (watching the knight spar teaches you their deck).
 	3. Otherwise a plain line ("You go fishing with them. A good time.").
 - **Going up to them:** nothing tells you beforehand that a star is ready. You go up to the student, they greet you ("Oh, hey. Want to hang out?"), then either you don't think your bond will deepen yet (a hangout), or you feel it's about to deepen (the star plays). Lighting a star resets bond to 0.
 - Cold students won't hang out, and Hostile ones turn away, unless a star is ready. You find out when you go up to them; it doesn't use the slot.
 - **Rewards show, like Persona:** bond going up is music notes rising from the student, with a sound and their reaction ("Man, you're right. Thanks for listening."). Gold pops up in the corner as whoever pays says "Here's your pay." A social stat is notes and a banner ("Wit up!"), and a new rank gets its own banner. The message box never shows the numbers, only narration ("Your intense training made you more courageous.") or someone's line ("I won't forget this."). Placeholder sound, visuals and wording, to refine.
 - **Social stats:** Persona-style ranks 1–5 with points to the next rank. They gate activities, dialogue choices and stars. Placeholder names: **Nerve**, **Wit**, **Charm**.
-- **Disposition:** a number in named bands, plus short moods.
+- **Disposition:** a number in named bands.
 
 | Band | Royale | School |
 |---|---|---|
@@ -297,9 +302,8 @@ The pieces that make up each royale. Royale runs are built from these; the schoo
 | Warm | Trades | Hangouts (more bond) |
 | Close | Quests, asks for help | Hangouts (more bond) |
 
-- **Moods** are tags that expire after a few slots (*embarrassed until Tuesday*, *grateful*, *furious*). They change scenes and choices without moving the band.
 - **History:** a log of royale events (`humiliated`, `spared`, `refused-trade`, `beaten-with: fire`). School reads it for weekend reactions and star conditions.
-- **Gifts:** free during a hangout (not an action). Each student has loved and hated gifts that move disposition or clear a mood. Bought with gold in town.
+- **Gifts:** free during a hangout (not an action). Each student has loved and hated gifts that move disposition. Bought with gold in town.
 - **Gold** replaces the old `spirits` currency.
 - **Constellation:** a star has conditions, an ink scene and unlocks.
 	- Conditions combine stat ranks, disposition band, other stars, history, flags and time, plus bond from hanging out.

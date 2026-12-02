@@ -3,10 +3,20 @@
 
 INCLUDE game.ink
 
-// a day out, away from where you usually find them
+// opening: the song plays in the black, then the place, its lights, and whoever you came for last
+#wait 600
 #bg pikrepo
-#foreground none
+#light dim
+#fade in
+#wait 800
+#fx god-rays-behind infinite
+Town, on a day off. A wide hat bobs through the crowd ahead of you.
 #enter mage
-In town, the mage tugs the wide hat lower as you pass a shop window.
+The mage tugs it lower as you pass a shop window.
 mage: It's not for show. It keeps the world out. Mostly.
+
+// closing: to black, and back to school
+#fade out
+#wait 800
+you: I should get back to campus.
 -> END

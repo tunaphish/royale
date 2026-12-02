@@ -17,4 +17,11 @@ export const SCHOOL: SchoolData = {
   hangouts: HANGOUTS,
   stars: STARS,
   events: EVENTS,
+  // what each kind of scene plays in the black before it opens; a scene's own `music`, or its story's `#music`, replaces it
+  music: {
+    activity: 'upgrade',
+    hangout: 'day-with-coffee',
+    star: 'resonance',
+    event: 'palace',
+  },
 };

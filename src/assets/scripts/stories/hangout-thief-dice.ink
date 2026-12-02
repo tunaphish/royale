@@ -4,6 +4,14 @@
 
 INCLUDE game.ink
 
+// opening: the song plays in the black, then the place, its lights, and whoever you came for last
+#wait 600
+#bg dorm
+#light dim
+#fade in
+#wait 800
+#fx soft-light infinite
+Something rattles behind the broom closet door.
 #enter thief
 The thief rattles two dice in a cupped hand.
 thief: One game. Loser owes a favor.
@@ -13,6 +21,11 @@ thief: One game. Loser owes a favor.
     thief: Boring. But I like that you didn't try.
 * [Load the dice]
     The dice come up sixes. The thief's eyes narrow, then crinkle.
-    ~ set_mood("thief", "impressed", 4)
     thief: Where did you learn that?
-- -> END
+-
+
+// closing: to black, and back to school
+#fade out
+#wait 800
+you: I should get back before a prefect comes by.
+-> END

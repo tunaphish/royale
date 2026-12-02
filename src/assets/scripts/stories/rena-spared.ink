@@ -3,7 +3,21 @@
 
 INCLUDE game.ink
 
+// opening: the song plays in the black, then the place, its lights, and whoever you came for last
+#wait 600
+#bg cafeteria
+#foreground layers/foliage
+#light dim
+#fade in
+#wait 800
+#fx warm-light infinite
+The cafeteria, the morning after the royale. Quieter than usual.
 #enter rena
 Rena won't quite meet your eyes.
 rena: You could have finished me. Why didn't you?
+
+// closing: to black, and back to school
+#fade out
+#wait 800
+you: I should get going.
 -> END

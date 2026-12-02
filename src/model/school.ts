@@ -18,8 +18,6 @@ import { rankOf, type SocialStat } from './socialStats';
 export type Effect = EffectLine & (
   | { kind: 'stat'; stat: SocialStat; points: number }
   | { kind: 'disposition'; student?: string; amount: number }
-  /** A mood for this many slots; 0 removes it. */
-  | { kind: 'mood'; student?: string; mood: string; slots: number }
   | { kind: 'gold'; amount: number }
   /** Adds (or with a negative amount, takes away) items, like gifts. */
   | { kind: 'item'; item: string; amount: number }
@@ -53,6 +51,12 @@ type SceneOutcome = {
   gives?: RewardKind[];
   /** Applied after the scene ends, or straight away without one. With a scene, never a reward kind. */
   effects?: Effect[];
+  /**
+   * The song its scene starts with, in place of the default for its kind
+   * (`SchoolData.music`): a key in audio/music. Only with a scene; a `#music`
+   * in the story replaces it.
+   */
+  music?: string;
 };
 
 export type LocationDef = {
@@ -112,7 +116,7 @@ export type StudentDef = {
 
 /**
  * One of a student's hangout scenes, played when the player hangs out with
- * them and no star is ready. Each plays once; its choices can change moods,
+ * them and no star is ready. Each plays once; its choices can change
  * disposition and bond through ink, and its effects apply after it ends.
  */
 export type HangoutDef = SceneOutcome & {
@@ -168,6 +172,12 @@ export type SchoolData = {
   hangouts: Record<string, HangoutDef>;
   stars: Record<string, StarDef>;
   events: Record<string, EventDef>;
+  /**
+   * The song each kind of scene starts with, in the black before it opens,
+   * unless the scene names its own (`music`). Keys in audio/music. Scenes of
+   * a kind left out start silent.
+   */
+  music?: Partial<Record<PlayedScene['kind'], string>>;
 };
 // #endregion
 
@@ -349,7 +359,6 @@ export interface EffectState extends ConditionState {
   readonly calendar: { readonly time: number; readonly lostSlots: readonly number[] };
   addStat(name: string, amount: number): void;
   addDisposition(student: string, amount: number): void;
-  setMood(student: string, mood: string, slots: number): void;
   addGold(amount: number): void;
   addItem(item: string, amount: number): void;
   setFlag(name: string, value: boolean): void;
@@ -365,7 +374,6 @@ export interface EffectState extends ConditionState {
 export type Change = EffectLine & (
   | { kind: 'stat'; stat: SocialStat; points: number; rankBefore: number; rankAfter: number }
   | { kind: 'disposition'; student: string; amount: number; bandBefore: DispositionBand; bandAfter: DispositionBand }
-  | { kind: 'mood'; student: string; mood: string; slots: number }
   | { kind: 'gold'; amount: number }
   | { kind: 'item'; item: string; amount: number }
   | { kind: 'intel'; intel: string }
@@ -403,13 +411,6 @@ export const applyEffects = (state: EffectState, effects: readonly Effect[], stu
         const bandBefore = dispositionBand(state.disposition(who));
         state.addDisposition(who, effect.amount);
         changes.push({ kind: 'disposition', student: who, amount: effect.amount, bandBefore, bandAfter: dispositionBand(state.disposition(who)) });
-        break;
-      }
-      case 'mood': {
-        const who = studentOf(effect.student);
-        if (!who) break;
-        state.setMood(who, effect.mood, effect.slots);
-        changes.push({ kind: 'mood', student: who, mood: effect.mood, slots: effect.slots });
         break;
       }
       case 'gold':
@@ -502,6 +503,23 @@ export const sceneStory = (data: SchoolData, played: PlayedScene): string | unde
     case 'event':
       return data.events[played.event].scene;
   }
+};
+
+/** The song a played scene's story starts with: its own `music`, else its kind's default. */
+export const sceneMusic = (data: SchoolData, played: PlayedScene): string | undefined => {
+  const own = (() => {
+    switch (played.kind) {
+      case 'star':
+        return data.stars[played.star].music;
+      case 'activity':
+        return data.activities[played.activity].music;
+      case 'hangout':
+        return played.hangout ? data.hangouts[played.hangout].music : undefined;
+      case 'event':
+        return data.events[played.event].music;
+    }
+  })();
+  return own ?? data.music?.[played.kind];
 };
 
 /**

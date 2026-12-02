@@ -3,8 +3,20 @@
 
 INCLUDE game.ink
 
-#music day-with-coffee
+// opening: the song plays in the black, then the place, its lights, and whoever you came for last
+#wait 600
+#bg library
+#light dim
+#fade in
+#wait 800
+#fx candlelight infinite
+A long table in the library, covered in someone else's notes.
 #enter mage
-The mage slides a stack of notes across the library table.
+The mage slides a stack of them across to you.
 mage: You actually read the last ones. Fine. These too.
+
+// closing: to black, and back to school
+#fade out
+#wait 800
+you: I should get back before my eyes cross.
 -> END

@@ -31,7 +31,6 @@ describe('schoolText', () => {
     expect(n({ kind: 'stat', stat: 'wit', points: 2, rankBefore: 1, rankAfter: 1 })).toBe('You feel a little sharper.');
     expect(n({ kind: 'disposition', student: 'rena', amount: 1, bandBefore: 'neutral', bandAfter: 'warm' })).toBe('Rena seems to like you a little more.');
     expect(n({ kind: 'disposition', student: 'rena', amount: -1, bandBefore: 'warm', bandAfter: 'warm' })).toBe("Rena won't forget this.");
-    expect(n({ kind: 'mood', student: 'rena', mood: 'grateful', slots: 2 })).toBe('Rena is grateful.');
     expect(n({ kind: 'gold', amount: 8 })).toBe('You pocket a few coins.');
     expect(n({ kind: 'gold', amount: -4 })).toBe('You hand over a few coins.');
     expect(n({ kind: 'item', item: 'pie', amount: 1 })).toBe('You got a pie.');

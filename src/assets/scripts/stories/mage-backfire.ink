@@ -3,7 +3,22 @@
 
 INCLUDE game.ink
 
+// opening: the song plays in the black, then the place, its lights, and whoever you came for last
+#wait 600
+#bg classroom
+#foreground layers/desks
+#light dim
+#fade in
+#wait 800
+#fx god-rays infinite
+The classroom still smells of smoke from Friday.
+mage: Hey. Wait.
 #enter mage
-The mage finds you after the royale, singed at the edges.
+The mage is singed at the edges.
 mage: That spell would've hit me too. You pulled me out. I owe you.
+
+// closing: to black, and back to school
+#fade out
+#wait 800
+you: I should get back.
 -> END
