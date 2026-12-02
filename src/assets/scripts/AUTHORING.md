@@ -220,6 +220,8 @@ choices can matter beyond one story:
 | `~ set_flag("knows_timeline", true)` | Sets a flag |
 | `disposition("rena")` | How a student feels about the player: -10 (hostile) to 10 (close), 0 if never set |
 | `~ add_disposition("rena", 1)` | Changes a disposition (kept within -10 to 10) |
+| `bond("rena")` | Points toward the student's next star, from hanging out; back to 0 when a star lights |
+| `~ add_bond("rena", 1)` | More bond, for a hangout choice the student liked |
 | `mood("rena", "embarrassed")` | true while the student has that mood |
 | `~ set_mood("rena", "embarrassed", 4)` | Gives a mood for 4 slots (2 slots a day); `0` removes it |
 | `has_star("rena-first-meeting")` | true once that constellation star is lit |
@@ -243,9 +245,27 @@ choices can matter beyond one story:
 
 ## School scenes
 
-Constellation stars and school events are stories too. Each one in
-`src/data/school/stars.ts` or `events.ts` names its story (`scene: 'rena-first-words'`),
-and the game plays it when the player picks the star or the event happens.
+Constellation stars, hangouts and school events are stories too. Each one in
+`src/data/school/stars.ts`, `hangouts.ts` or `events.ts` names its story
+(`scene: 'rena-first-words'`), and the game plays it when the player hangs out
+with the student or the event happens.
+
+- Each student is always at one place. Going up to them shows their greeting
+  (`greeting` in `students.ts`) and whether the bond is about to deepen. Then
+  it plays their next star if it's ready, else one of their hangouts the player hasn't seen yet
+  (each plays once), else a plain line from `students.ts`.
+- A star needs bond (`bond` in `stars.ts`), earned by hanging out. Each hangout
+  gives some; its choices can give more with `add_bond`, or change a mood or disposition:
+
+```ink
+#enter rena
+rena: If you're going to stand there, grab a towel.
+* [Dry the dishes]
+    ~ add_bond("rena", 1)
+* [Tell a joke]
+    ~ set_mood("rena", "cheerful", 4)
+- -> END
+```
 
 - When the story ends, the player goes back to the school, and the star lights
   or the event's effects apply (disposition, gold, lost time…). Those live in the data,

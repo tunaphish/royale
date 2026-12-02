@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeChange, intelName, slotName } from '../../src/model/schoolText';
+import { describeChange, intelName, meetingLine, slotName } from '../../src/model/schoolText';
 import type { SchoolData } from '../../src/model/school';
 
 const DATA: SchoolData = {
@@ -7,7 +7,8 @@ const DATA: SchoolData = {
   locations: {},
   home: 'room',
   activities: {},
-  students: { rena: { schedule: {}, gifts: { loved: [], hated: [] } } },
+  students: { rena: { location: 'cafeteria', hangout: '', greeting: '', gifts: { loved: [], hated: [] } } },
+  hangouts: {},
   stars: { 'rena-1': { student: 'rena', name: 'First words', hint: '', scene: 'rena-1' } },
   events: {},
 };
@@ -38,5 +39,13 @@ describe('schoolText', () => {
     expect(d({ kind: 'intel', intel: 'deck:rena' })).toBe("Learned: Rena's deck");
     expect(d({ kind: 'loseSlots', times: [5, 6] })).toBe('Lost: Monday afternoon, Tuesday morning');
     expect(d({ kind: 'star', star: 'rena-1' })).toBe('★ First words');
+    expect(d({ kind: 'bond', student: 'rena', amount: 2 })).toBe('Bond with Rena +2');
+  });
+
+  it('says what a meeting comes to', () => {
+    expect(meetingLine({ student: 'rena', star: 'rena-1' })).toBe('★ You feel your bond with Rena is about to deepen.');
+    expect(meetingLine({ student: 'rena' })).toBe("You don't think your bond with Rena will deepen yet.");
+    expect(meetingLine({ student: 'rena', refused: 'cold' })).toBe("Rena doesn't seem to want company right now.");
+    expect(meetingLine({ student: 'rena', refused: 'hostile' })).toBe('Rena turns away from you.');
   });
 });

@@ -4,13 +4,13 @@ import styles from './school.module.css';
 import { SCHOOL } from '../../data/school';
 import { INTEL } from '../../data/school/intel';
 import { ordinal, ROYALE_SIZE } from '../../model/royaleStub';
-import { intelName, studentName } from '../../model/schoolText';
+import { intelName, meetingLine, studentName } from '../../model/schoolText';
 import { Choice, ChoiceList } from '../ui/Choices';
 import { Face, Lines, type Props } from './viewParts';
 
 /** The box outside the menu: where the player is, where they can go, what just happened, Friday. */
 
-/** "Go somewhere else…": every other place, with a ★ where a star is ready and the faces of who's there. */
+/** "Go somewhere else…": every other place, with the faces of who's there. */
 export const PlaceList = observer(({ school }: Props) => {
   const open = school.openLocations;
   return (
@@ -19,7 +19,6 @@ export const PlaceList = observer(({ school }: Props) => {
       <ChoiceList>
         {Object.entries(SCHOOL.locations).filter(([id]) => id !== school.place).map(([id, location]) => {
           const isOpen = open.includes(id);
-          const hasStar = isOpen && school.options(id).some((option) => option.kind === 'star');
           const faces = school.studentsAt(id).map((student) => <Face key={student} school={school} student={student} />);
           return (
             <Choice
@@ -31,7 +30,6 @@ export const PlaceList = observer(({ school }: Props) => {
               aside={isOpen && faces.length > 0 ? faces : undefined}
             >
               {location.name}
-              {hasStar && <span className={styles.starMark}> ★</span>}
             </Choice>
           );
         })}
@@ -41,21 +39,32 @@ export const PlaceList = observer(({ school }: Props) => {
   );
 });
 
-/** Where the player is: who's here, what can be done here, and the way to somewhere else. */
+/**
+ * Where the player is: who's here and what they're doing, what can be done
+ * here, and the way to somewhere else. Whether a student's star is ready only
+ * shows once the player goes up to them (`Meeting`).
+ */
 export const Here = observer(({ school }: Props) => {
   const location = school.place;
-  const here = school.studentsAt(location).map((student) => studentName(student));
-  const who = here.length === 0 ? 'Nobody else is here.' : `${here.join(' and ')} ${here.length === 1 ? 'is' : 'are'} here.`;
+  const options = school.options(location);
+  const lines = [SCHOOL.locations[location].name + '.'];
+  for (const option of options) {
+    if (option.kind !== 'hangout') continue;
+    const name = studentName(option.student);
+    const role = SCHOOL.students[option.student].role;
+    lines.push(role ? `${name} is here, ${role}.` : `${name} is here.`);
+  }
+  if (lines.length === 1) lines.push('Nobody else is here.');
   const notice = school.store.notice;
   return (
     <>
-      <Lines lines={[`${SCHOOL.locations[location].name}. ${who}`]} />
+      <Lines lines={lines} />
       {notice && notice.length > 0 && <Lines lines={notice.map(school.describe)} dim />}
       <ChoiceList>
-        {school.options(location).map((option, i) => {
+        {options.map((option, i) => {
           const free = option.kind === 'activity' && SCHOOL.activities[option.activity].free;
           return (
-            <Choice key={i} onPick={() => school.pick(option)} onHover={() => school.hover()} highlight={option.kind === 'star'} note={free ? '(free)' : undefined}>
+            <Choice key={i} onPick={() => school.pick(option)} onHover={() => school.hover()} note={free ? '(free)' : undefined}>
               {school.optionName(option)}
             </Choice>
           );
@@ -66,12 +75,33 @@ export const Here = observer(({ school }: Props) => {
   );
 });
 
-/** What the slot's activity did, a gift for the student involved, and on to the next slot. */
+/**
+ * Going up to a student: their greeting, then whether the bond will deepen
+ * (a star) or not yet (a hangout), or that they won't hang out. Back returns
+ * to the place without using the slot.
+ */
+export const Meeting = observer(({ school }: Props) => {
+  const meeting = school.store.meeting!;
+  const { greeting } = SCHOOL.students[meeting.student];
+  return (
+    <>
+      <Lines lines={[`${studentName(meeting.student)}: “${greeting}”`]} />
+      <div className={`${styles.lines} ${meeting.star ? styles.starMark : styles.dimLines}`}>{meetingLine(meeting)}</div>
+      <ChoiceList>
+        {!meeting.refused && <Choice onHover={() => school.hover()} onPick={() => school.meet()}>Continue</Choice>}
+        <Choice onHover={() => school.hover()} onPick={() => school.meet(false)}>Back</Choice>
+      </ChoiceList>
+    </>
+  );
+});
+
+/** What the slot's activity or hangout did, a gift for the student hung out with, and on to the next slot. */
 export const Result = observer(({ school }: Props) => {
   const result = school.store.result!;
   const gifts = Object.keys(school.state.inventory);
   const canGift = result.student && !result.giftGiven && gifts.length > 0;
-  const lines = result.changes.length > 0 ? result.changes.map(school.describe) : ['Nothing much came of it.'];
+  const changes = result.changes.map(school.describe);
+  const lines = result.lines.length + changes.length > 0 ? [...result.lines, ...changes] : ['Nothing much came of it.'];
   return (
     <>
       <Lines lines={[`${result.title}.`]} dim />

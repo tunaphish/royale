@@ -28,21 +28,32 @@ describe('save migrations', () => {
 
     const state = new SaveManager(storage).load('main');
 
-    expect(SAVE_VERSION).toBe(5);
+    expect(SAVE_VERSION).toBe(6);
     expect(state).toEqual({
       gold: 12,
       elo: 1000,
       stats: { nerve: 2 },
       flags: { met_witch: true },
       students: {
-        witch: { disposition: 3, moods: [] },
-        thief: { disposition: -10, moods: [] },
+        witch: { disposition: 3, moods: [], bond: 0 },
+        thief: { disposition: -10, moods: [], bond: 0 },
       },
       calendar: { time: 0, lostSlots: [], seed: expect.any(Number), place: 'room' },
       stars: [],
       history: [],
       intel: [],
       inventory: {},
+    });
+  });
+
+  it('gives every student in a v5 save no bond yet', () => {
+    const storage = memoryStorage();
+    const v5 = { gold: 0, students: { rena: { disposition: 2, moods: [{ mood: 'grateful', until: 4 }] } } };
+    storage.set('royale:save:main', JSON.stringify({ version: 5, savedAt: 0, state: v5 }));
+
+    expect(new SaveManager(storage).load('main')).toEqual({
+      gold: 0,
+      students: { rena: { disposition: 2, moods: [{ mood: 'grateful', until: 4 }], bond: 0 } },
     });
   });
 

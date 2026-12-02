@@ -1,7 +1,7 @@
-import { calendarAt, slotsToLose, type Day, type Slot } from './calendar';
+import { slotsToLose } from './calendar';
 import { check, studentIntel, type Condition, type ConditionState } from './conditions';
 import { dispositionBand, type DispositionBand } from './disposition';
-import { pickWeighted, seededRoll } from './random';
+import { pickWeighted } from './random';
 import { rankOf, type SocialStat } from './socialStats';
 
 // #region Definitions
@@ -22,7 +22,9 @@ export type Effect =
   /** Takes away the next `count` slots this week (an injury, a detention). */
   | { kind: 'loseSlots'; count: number }
   /** Records something that happened between the player and a student (`humiliated`), as a royale would. */
-  | { kind: 'history'; student?: string; event: string };
+  | { kind: 'history'; student?: string; event: string }
+  /** Points toward the student's next star (see `StarDef.bond`). */
+  | { kind: 'bond'; student?: string; amount: number };
 
 export type LocationDef = {
   name: string;
@@ -46,15 +48,10 @@ export type LocationDef = {
 
 export type LocationLighting = { mood: string; fx?: string[] };
 
+/** Something the player does alone at a location (study, train, a job). Students are hung out with instead. */
 export type ActivityDef = {
   name: string;
   location: string;
-  /**
-   * `'student'`: done with a student who's here. It's offered once per
-   * student present who passes `when`, and its effects and conditions are
-   * about that student.
-   */
-  with?: 'student';
   when?: Condition;
   /** An ink story to play. Effects apply after it ends. */
   scene?: string;
@@ -70,14 +67,33 @@ export type ItemDef = {
   price: number;
 };
 
-/** Where a student is in one slot: a location, `null` for off campus, or a weighted choice. */
-export type ScheduleEntry = string | null | { location: string | null; weight: number }[];
-
 /** A student's place in the school sim. Their name and voice are in `data/characters.ts`, under the same key. */
 export type StudentDef = {
-  /** Slots left out are off campus. */
-  schedule: Partial<Record<Day, Partial<Record<Slot, ScheduleEntry>>>>;
+  /** Where they always are, usually a place they look after: hang out with them there. */
+  location: string;
+  /** What they're doing there, after their name: "Rena is here, {role}." */
+  role?: string;
+  /** What they say when the player goes up to them, before anything plays ("Oh, hey. Want to hang out?"). */
+  greeting: string;
+  /** When they're there (a day off). Always, if left out; never while their location is closed. */
+  available?: Condition;
+  /** What a hangout comes to once they have no hangout story left to play: a line for the results. */
+  hangout: string;
   gifts: { loved: string[]; hated: string[] };
+};
+
+/**
+ * One of a student's hangout scenes, played when the player hangs out with
+ * them and no star is ready. Each plays once; its choices can change moods,
+ * disposition and bond through ink, and its effects apply after it ends.
+ */
+export type HangoutDef = {
+  student: string;
+  scene: string;
+  when?: Condition;
+  /** Odds against the student's other hangouts that could play. 1 if left out. */
+  weight?: number;
+  effects?: Effect[];
 };
 
 /** A constellation star: an authored scene with a student, unlocked by conditions. */
@@ -87,13 +103,14 @@ export type StarDef = {
   /** Shown while the star is dim, so the constellation doubles as the quest tracker. */
   hint: string;
   when?: Condition;
-  scene: string;
   /**
-   * Where the scene is offered. Left out, it's offered wherever the student
-   * is. Ignored for `auto` stars.
+   * Bond points it needs on top of `when`, earned by hanging out. Lighting a
+   * star that has one (0 included) resets the student's bond to 0, like a
+   * Persona rank-up. Left out, bond doesn't matter (royale stars).
    */
-  location?: string;
-  /** Plays by itself at the start of a slot once its conditions hold, like an event. */
+  bond?: number;
+  scene: string;
+  /** Plays by itself at the start of a slot once its conditions hold, like an event. Otherwise it plays on the next hangout. */
   auto?: boolean;
   effects?: Effect[];
 };
@@ -123,6 +140,7 @@ export type SchoolData = {
   home: string;
   activities: Record<string, ActivityDef>;
   students: Record<string, StudentDef>;
+  hangouts: Record<string, HangoutDef>;
   stars: Record<string, StarDef>;
   events: Record<string, EventDef>;
 };
@@ -130,97 +148,135 @@ export type SchoolData = {
 
 // #region Where everyone is
 
-/** Where a student is at `time`, or null when they're off campus. Repeatable for a game's seed. */
-export const studentLocation = (
-  student: StudentDef,
-  studentId: string,
-  time: number,
-  seed: number,
-): string | null => {
-  const { day, slot } = calendarAt(time);
-  const entry = student.schedule[day]?.[slot];
-  if (entry === undefined || entry === null || typeof entry === 'string') return entry ?? null;
-  const roll = seededRoll(seed, 'schedule', studentId, time);
-  return pickWeighted(entry, (choice) => choice.weight, roll)?.location ?? null;
-};
-
-/** Each student's location at `time`, by student ID; off-campus students are left out. */
-export const studentLocations = (
-  students: SchoolData['students'],
-  time: number,
-  seed: number,
-): Record<string, string> => {
-  const where: Record<string, string> = {};
-  for (const [id, student] of Object.entries(students)) {
-    const location = studentLocation(student, id, time, seed);
-    if (location !== null) where[id] = location;
-  }
-  return where;
-};
-
-export const studentsAt = (where: Record<string, string>, location: string): string[] =>
-  Object.keys(where).filter((id) => where[id] === location);
-
 export const openLocations = (data: SchoolData, state: ConditionState): string[] =>
   Object.keys(data.locations).filter((id) => check(data.locations[id].open, { state, location: id }));
 
 /** Where the player is, kept if it's still a place that's open; home otherwise (a reload after the place closed). */
 export const checkedPlace = (data: SchoolData, state: ConditionState, place: string): string =>
   place in data.locations && openLocations(data, state).includes(place) ? place : data.home;
+
+/** Whether a student is at their location now: it's open, and it isn't their day off. */
+export const studentAround = (data: SchoolData, student: string, state: ConditionState): boolean => {
+  const { location, available } = data.students[student];
+  return check(data.locations[location]?.open, { state, location }) && check(available, { state, location, student });
+};
+
+/** The students at a location now. */
+export const studentsAt = (data: SchoolData, location: string, state: ConditionState): string[] =>
+  Object.keys(data.students).filter((id) => data.students[id].location === location && studentAround(data, id, state));
 // #endregion
 
 // #region What the player can do
 
+/**
+ * What can be picked at a location: an activity, or going up to a student
+ * who's there. Nothing here says whether a star is ready: the player finds
+ * out from the meeting (`meetingFor`), like in Persona.
+ */
 export type SchoolOption =
-  | { kind: 'activity'; activity: string; student?: string }
-  | { kind: 'star'; star: string; student: string };
+  | { kind: 'activity'; activity: string }
+  | { kind: 'hangout'; student: string };
+
+/**
+ * Going up to a student, before anything plays: they greet the player, then
+ * the box says what's coming. `star`: the star that will play (the bond is
+ * about to deepen). `refused`: why they won't hang out (no star is ready, and
+ * they don't like the player enough); the slot isn't used. Neither: a hangout
+ * ("your bond won't deepen yet").
+ */
+export type Meeting = { student: string; star?: string; refused?: 'cold' | 'hostile' };
 
 export type StarStatus = 'lit' | 'ready' | 'dim';
 
 export const starStatus = (data: SchoolData, starId: string, state: ConditionState): StarStatus => {
   if (state.hasStar(starId)) return 'lit';
   const star = data.stars[starId];
-  return check(star.when, { state, student: star.student }) ? 'ready' : 'dim';
+  const bonded = star.bond === undefined || state.bond(star.student) >= star.bond;
+  return bonded && check(star.when, { state, student: star.student }) ? 'ready' : 'dim';
 };
 
+/** The star the next hangout with a student plays, if one is ready. Never an `auto` star. */
+export const readyStarOf = (data: SchoolData, student: string, state: ConditionState): string | undefined =>
+  Object.keys(data.stars).find((id) => data.stars[id].student === student && !data.stars[id].auto && starStatus(data, id, state) === 'ready');
+
 /**
- * What the player can do at a location this slot: ready stars first (those
- * that happen here, or wherever their student is), then activities, with
- * student activities offered once per student present.
+ * The bond the student's next star needs: the smallest among their unlit
+ * stars with a `bond`, preferring those whose `when` already holds.
+ * Undefined when none is left.
  */
-export const optionsAt = (
-  data: SchoolData,
-  location: string,
-  state: ConditionState,
-  where: Record<string, string>,
-): SchoolOption[] => {
-  const present = studentsAt(where, location);
-  const options: SchoolOption[] = [];
+export const nextBond = (data: SchoolData, student: string, state: ConditionState): number | undefined => {
+  const unlit = Object.keys(data.stars).filter((id) => {
+    const star = data.stars[id];
+    return star.student === student && star.bond !== undefined && !state.hasStar(id);
+  });
+  const open = unlit.filter((id) => check(data.stars[id].when, { state, student }));
+  const bonds = (open.length > 0 ? open : unlit).map((id) => data.stars[id].bond!);
+  return bonds.length > 0 ? Math.min(...bonds) : undefined;
+};
 
-  for (const [id, star] of Object.entries(data.stars)) {
-    if (star.auto || starStatus(data, id, state) !== 'ready') continue;
-    const here = star.location ? star.location === location : where[star.student] === location;
-    if (here) options.push({ kind: 'star', star: id, student: star.student });
-  }
+/** Why a student won't hang out: Hostile students avoid the player, Cold ones aren't in the mood. */
+export const hangoutRefusal = (state: ConditionState, student: string): 'cold' | 'hostile' | undefined => {
+  const band = dispositionBand(state.disposition(student));
+  return band === 'hostile' || band === 'cold' ? band : undefined;
+};
 
+/** What the player can do at a location this slot: go up to each student here, then the activities. */
+export const optionsAt = (data: SchoolData, location: string, state: ConditionState): SchoolOption[] => {
+  const options: SchoolOption[] = studentsAt(data, location, state).map((student) => ({ kind: 'hangout', student }));
   for (const [id, activity] of Object.entries(data.activities)) {
-    if (activity.location !== location) continue;
-    if (activity.with === 'student') {
-      for (const student of present) {
-        if (check(activity.when, { state, location, student })) {
-          options.push({ kind: 'activity', activity: id, student });
-        }
-      }
-    } else if (check(activity.when, { state, location })) {
+    if (activity.location === location && check(activity.when, { state, location })) {
       options.push({ kind: 'activity', activity: id });
     }
   }
   return options;
 };
 
+/**
+ * What going up to a student comes to: their ready star, else a refusal if
+ * they're Cold or Hostile, else a hangout. A ready star plays even with a
+ * student who'd refuse a plain hangout; its own `when` decides.
+ */
+export const meetingFor = (data: SchoolData, student: string, state: ConditionState): Meeting => {
+  const star = readyStarOf(data, student, state);
+  if (star) return { student, star };
+  const refused = hangoutRefusal(state, student);
+  return refused ? { student, refused } : { student };
+};
+
 /** The first `auto` star ready to play, if any. */
 export const readyAutoStar = (data: SchoolData, state: ConditionState): string | undefined =>
   Object.keys(data.stars).find((id) => data.stars[id].auto && starStatus(data, id, state) === 'ready');
+
+/** Bond every hangout gives, before what its choices add. */
+export const BOND_PER_HANGOUT = 1;
+
+/** A hangout's bond: one more when the student is Warm or better. */
+export const hangoutBond = (disposition: number): number => {
+  const band = dispositionBand(disposition);
+  return BOND_PER_HANGOUT + (band === 'warm' || band === 'close' ? 1 : 0);
+};
+
+/** The flag that marks a hangout as played. */
+export const hangoutFlag = (hangoutId: string): string => `hangout:${hangoutId}`;
+
+/** The student's hangouts that could play now: unplayed, with their conditions met. */
+export const possibleHangouts = (data: SchoolData, student: string, state: ConditionState): string[] =>
+  Object.keys(data.hangouts).filter((id) => {
+    const hangout = data.hangouts[id];
+    return hangout.student === student && !state.flag(hangoutFlag(id)) && check(hangout.when, { state, student });
+  });
+
+/**
+ * What hanging out with a student plays: their ready star, else an unplayed
+ * hangout picked by `roll` (in [0, 1), from the save's seed so a reload picks
+ * the same), else the plain hangout with no story.
+ */
+export const pickHangout = (data: SchoolData, student: string, state: ConditionState, roll: number): PlayedScene => {
+  const star = readyStarOf(data, student, state);
+  if (star) return { kind: 'star', star };
+  const hangout = pickWeighted(possibleHangouts(data, student, state), (id) => data.hangouts[id].weight ?? 1, roll);
+  return hangout ? { kind: 'hangout', student, hangout } : { kind: 'hangout', student };
+};
 // #endregion
 
 // #region Events
@@ -276,6 +332,8 @@ export interface EffectState extends ConditionState {
   loseSlots(times: number[]): void;
   lightStar(star: string): void;
   addHistory(student: string, event: string): void;
+  addBond(student: string, amount: number): void;
+  resetBond(student: string): void;
 }
 
 /** What an effect did, for the results screen. */
@@ -288,7 +346,8 @@ export type Change =
   | { kind: 'intel'; intel: string }
   | { kind: 'loseSlots'; times: number[] }
   | { kind: 'star'; star: string }
-  | { kind: 'history'; student: string; event: string };
+  | { kind: 'history'; student: string; event: string }
+  | { kind: 'bond'; student: string; amount: number };
 
 /**
  * Applies effects to the game state and says what changed. Flags change
@@ -356,6 +415,13 @@ export const applyEffects = (state: EffectState, effects: readonly Effect[], stu
         changes.push({ kind: 'history', student: who, event: effect.event });
         break;
       }
+      case 'bond': {
+        const who = studentOf(effect.student);
+        if (!who) break;
+        state.addBond(who, effect.amount);
+        changes.push({ kind: 'bond', student: who, amount: effect.amount });
+        break;
+      }
       case 'loseSlots': {
         const times = slotsToLose(state.calendar.time, effect.count, state.calendar.lostSlots);
         if (times.length === 0) break;
@@ -387,7 +453,9 @@ export const giveGift = (data: SchoolData, state: EffectState & { items(item: st
 /** A scene the School scene sent the player to, so it can finish it when the story ends. */
 export type PlayedScene =
   | { kind: 'star'; star: string }
-  | { kind: 'activity'; activity: string; student?: string }
+  | { kind: 'activity'; activity: string }
+  /** Hanging out with a student: one of their hangout scenes, or none (the plain hangout). */
+  | { kind: 'hangout'; student: string; hangout?: string }
   | { kind: 'event'; event: string };
 
 /** The story a played scene runs, if any. */
@@ -397,31 +465,43 @@ export const sceneStory = (data: SchoolData, played: PlayedScene): string | unde
       return data.stars[played.star].scene;
     case 'activity':
       return data.activities[played.activity].scene;
+    case 'hangout':
+      return played.hangout ? data.hangouts[played.hangout].scene : undefined;
     case 'event':
       return data.events[played.event].scene;
   }
 };
 
 /**
- * Whether playing it uses up the slot. Stars and activities picked from a
- * location do; events and `auto` stars happen on their own and don't.
+ * Whether playing it uses up the slot. Activities, hangouts and the stars
+ * they play do; events and `auto` stars happen on their own and don't.
  */
 export const usesSlot = (data: SchoolData, played: PlayedScene): boolean =>
-  played.kind === 'activity' || (played.kind === 'star' && !data.stars[played.star].auto);
+  played.kind === 'activity' || played.kind === 'hangout' || (played.kind === 'star' && !data.stars[played.star].auto);
 
 /**
- * What finishing a scene does: lights its star or marks its event as having
- * happened, then applies its effects. Returns what changed, star first.
+ * What finishing a scene does: lights its star (resetting bond if it needed
+ * some), marks its event or hangout as played, then applies its effects.
+ * A hangout adds its bond. Returns what changed, star first.
  */
 export const finishScene = (data: SchoolData, state: EffectState, played: PlayedScene): Change[] => {
   switch (played.kind) {
     case 'star': {
       const star = data.stars[played.star];
       state.lightStar(played.star);
+      if (star.bond !== undefined) state.resetBond(star.student);
       return [{ kind: 'star', star: played.star }, ...applyEffects(state, star.effects ?? [], star.student)];
     }
     case 'activity':
-      return applyEffects(state, data.activities[played.activity].effects, played.student);
+      return applyEffects(state, data.activities[played.activity].effects);
+    case 'hangout': {
+      const { student, hangout } = played;
+      if (hangout) state.setFlag(hangoutFlag(hangout), true);
+      return applyEffects(state, [
+        { kind: 'bond', amount: hangoutBond(state.disposition(student)) },
+        ...(hangout ? data.hangouts[hangout].effects ?? [] : []),
+      ], student);
+    }
     case 'event':
       state.setFlag(eventFlag(played.event), true);
       return applyEffects(state, data.events[played.event].effects ?? []);

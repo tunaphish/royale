@@ -4,6 +4,6 @@
 INCLUDE game.ink
 
 #enter thief
-The thief is already deep in the morning drills.
-thief: You again. Pick up a sword or get out of the way.
+The thief looks up from a crate of things that don't belong to anyone here.
+thief: You again. Buying, or just getting in the way?
 -> END

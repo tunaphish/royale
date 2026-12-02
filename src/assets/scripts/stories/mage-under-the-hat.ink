@@ -3,6 +3,9 @@
 
 INCLUDE game.ink
 
+// a day out, away from where you usually find them
+#bg pikrepo
+#foreground none
 #enter mage
 In town, the mage tugs the wide hat lower as you pass a shop window.
 mage: It's not for show. It keeps the world out. Mostly.

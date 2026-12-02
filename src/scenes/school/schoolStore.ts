@@ -1,5 +1,5 @@
 import { makeAutoObservable } from 'mobx';
-import type { Change } from '../../model/school';
+import type { Change, Meeting } from '../../model/school';
 import type { RoyaleResult } from '../../model/royaleStub';
 
 /** Between Thursday afternoon and Saturday: the briefing, then the royale's results. */
@@ -8,8 +8,10 @@ export type Friday = { stage: 'briefing' } | { stage: 'results'; result: RoyaleR
 /** What just happened, shown in the box until the player continues. */
 export type SlotResult = {
   title: string;
+  /** What happened, before the changes (the plain hangout's line). */
+  lines: string[];
   changes: Change[];
-  /** The student it was done with, who can be given a gift. */
+  /** The student hung out with, who can be given a gift. */
   student?: string;
   giftGiven: boolean;
   /** Continuing moves to the next slot. False after events and `auto` stars, which happen on their own. */
@@ -23,6 +25,8 @@ export type MenuTab = (typeof MENU_TABS)[number];
 export class SchoolStore {
   /** The list of places is open ("Go somewhere else…"), instead of what to do here. */
   choosingPlace = false;
+  /** The student the player just went up to: their greeting, and what's coming. */
+  meeting: Meeting | null = null;
   /** The outcome of the slot just played; continuing moves to the next slot. */
   result: SlotResult | null = null;
   /** What a free activity (shopping) just did; shown in the location panel. */
@@ -39,7 +43,7 @@ export class SchoolStore {
   selectedStudent: string | null = null;
   /** Fading out to the main menu. */
   leaving = false;
-  /** The student the player is doing something with (a picked activity or star): on the stage until they continue. */
+  /** The student the player went up to or is hanging out with: on the stage until they continue. */
   withStudent: string | null = null;
   /** A day event is playing, or its result shows: the stage is blank. */
   inEvent = false;
@@ -52,6 +56,10 @@ export class SchoolStore {
 
   setChoosingPlace(choosing: boolean): void {
     this.choosingPlace = choosing;
+  }
+
+  setMeeting(meeting: Meeting | null): void {
+    this.meeting = meeting;
   }
 
   setResult(result: SlotResult | null): void {

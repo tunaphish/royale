@@ -8,7 +8,7 @@ export type StageInputs = {
   menu: string | null;
   /** The student whose profile the students tab shows. */
   selectedStudent: string | null;
-  /** The student the player is doing something with (a picked activity or star). */
+  /** The student the player is hanging out with (a hangout or the star it plays). */
   withStudent: string | null;
   /** A day event is playing, or its result shows. */
   inEvent: boolean;
@@ -29,7 +29,7 @@ const EMPTY: SchoolStage = { background: null, foreground: null, portrait: null,
  * - a day event: blank (events happen anywhere; for now they bring their own stage)
  * - the menu: empty and flat, with the picked student on the students tab
  * - otherwise where the player is, lit and framed, with nobody on it until
- *   the player picks something to do with a student
+ *   the player hangs out with a student
  */
 export const stageFor = (data: SchoolData, inputs: StageInputs): SchoolStage => {
   if (inputs.inEvent) return EMPTY;

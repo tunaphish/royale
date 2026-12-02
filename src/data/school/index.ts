@@ -1,6 +1,7 @@
 import type { SchoolData } from '../../model/school';
 import { ACTIVITIES } from './activities';
 import { EVENTS } from './events';
+import { HANGOUTS } from './hangouts';
 import { ITEMS } from './items';
 import { HOME_LOCATION, LOCATIONS } from './locations';
 import { STARS } from './stars';
@@ -13,6 +14,7 @@ export const SCHOOL: SchoolData = {
   home: HOME_LOCATION,
   activities: ACTIVITIES,
   students: STUDENTS,
+  hangouts: HANGOUTS,
   stars: STARS,
   events: EVENTS,
 };

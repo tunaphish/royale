@@ -55,6 +55,14 @@ export const bindGameFunctions = (story: Story, state: GameState): void => {
     false,
   );
 
+  story.BindExternalFunction('bond', (student: string) => state.bond(student), true);
+
+  story.BindExternalFunction(
+    'add_bond',
+    (student: string, amount: number) => state.addBond(student, amount),
+    false,
+  );
+
   story.BindExternalFunction('has_star', (star: string) => state.hasStar(star), true);
 
   story.BindExternalFunction(

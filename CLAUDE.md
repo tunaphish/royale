@@ -10,7 +10,7 @@ Dialogue is written in ink. Built with Vite and TypeScript.
 - `npm run typecheck` — `tsc --noEmit`
 - `npm run build` — checks the writers' guide tables (warns only), then typecheck, lint (without fixing), tests, and `vite build`. GitHub Actions (`.github/workflows/main.yml`) runs this on every push to `main` and deploys `dist` to GitHub Pages, so a type error, a lint error or a failing test blocks deploys.
 - `npm run docs` — rewrites the mood and FX tables in `src/assets/scripts/AUTHORING.md` from the doc comments in `data/lighting.ts` and `data/fx.ts` (`scripts/authoring-tables.mjs`).
-- `npm test` — Vitest, once (`npm run test:watch` to keep it running). Tests live in `test/`, which mirrors `src/`: `src/model/storyTags.ts` is tested by `test/model/storyTags.test.ts`.
+- `npm test` — Vitest, once (`npm run test:watch` to keep it running). Tests live in `tst/`, which mirrors `src/`: `src/model/storyTags.ts` is tested by `tst/model/storyTags.test.ts`.
 - `npm run lint` — ESLint 9 (`eslint.config.mjs`: typescript-eslint and React hooks, no formatting rules), fixing what it can.
 
 The game starts at `MainMenu` (continue, new game, the story list, the FX lab). The story list, the FX lab and School's settings tab lead back to it.
@@ -37,7 +37,7 @@ Dev-only URL params (ignored in production builds):
 - `src/model/` — cross cutting concerns, core business
 - `src/assets/` — every asset, found by `src/assets/manifest.ts` with `import.meta.glob`: `audio/sfx`, `audio/music`, `images/<category>`, `fonts`, `scripts/stories/*.ink` (one per story) and `scripts/game.ink` (shared includes)
 - `public/` — only files that need a fixed URL (`favicon.ico`)
-- `test/` — Vitest tests, in folders that mirror `src/`
+- `tst/` — Vitest tests, in folders that mirror `src/`
 
 ## Conventions
 
@@ -80,7 +80,7 @@ Dev-only URL params (ignored in production builds):
   - When choices show, the line before them stays above them, dimmed (`StoryBox`).
 - **Every choice looks the same:** dialogue choices, School's places and actions, continue and back all use `ChoiceList` and `Choice` in `scenes/ui/Choices.tsx` (a "›" marker, a grey `note`, things on the right in `aside`, `highlight` for stars, `disabled` for closed places). New choice lists should use them too.
   - Lines type out one letter at a time (`LETTER_MS` in `story/StoryPlayer.ts`). A tap finishes the line; the next tap continues.
-  - **Voices:** typing plays blips. A character's lines use their voice; the player's lines and narration use `player`. `#voice <key>` picks another for that line, `#voice none` makes it silent. Every voice is set in `data/characters.ts`: characters (name and voice, by the key stories and art use), `PLAYER_VOICE` and `DEFAULT_VOICE` (characters without a voice). `VOICES` there is every voice by `#voice` key. The `Voice` type and the synth are in `model/blip.ts`; synthesized voices are rendered into the audio cache by Boot (`registerBlips`), keyed by `voiceSoundKey`; one blip per letter, each cutting off the last, so the player keeps one added sound per voice and destroys it on shutdown. School students are characters: `data/school/students.ts` holds only schedules and gifts.
+  - **Voices:** typing plays blips. A character's lines use their voice; the player's lines and narration use `player`. `#voice <key>` picks another for that line, `#voice none` makes it silent. Every voice is set in `data/characters.ts`: characters (name and voice, by the key stories and art use), `PLAYER_VOICE` and `DEFAULT_VOICE` (characters without a voice). `VOICES` there is every voice by `#voice` key. The `Voice` type and the synth are in `model/blip.ts`; synthesized voices are rendered into the audio cache by Boot (`registerBlips`), keyed by `voiceSoundKey`; one blip per letter, each cutting off the last, so the player keeps one added sound per voice and destroys it on shutdown. School students are characters: `data/school/students.ts` holds only where they are, their plain hangout line and gifts.
   - `#voice` changes the line it's on (or the next line, from a tag-only line): `parseTag` returns it as a modifier, which `collectCommands` folds into the `line` command. `#display` is gone; `parseTag` points writers at speakers instead.
 - **Text markup:** lines and choices can use HTML-like tags: `<frenzy>Huh?</frenzy>`, `<span class="red big">me</span>`, `<b>`, `<i>`.
   - Parsed by `model/markup.ts`, rendered by `scenes/ui/RichText.tsx`. Unknown tags or classes warn; the text still shows.
@@ -95,7 +95,7 @@ Dev-only URL params (ignored in production builds):
   - `#fx <id>` plays an FX from `data/fx.ts` with its own duration. Add `<ms>` or `infinite` to override it, and `at <character> [face|chest|feet]` to follow the character on stage (chest by default; `CHARACTER_PARTS`), `at <spot>` for a named spot (`STAGE_SPOTS`: `bottom`, `top-left`…), or `at <x> <y>` for a point as fractions of the stage. `#fx <id> stop` stops it (live particles finish, lights fade); `#fx stop` stops every FX, lights included. Looping FX keep going across lines, like `#music`.
   - `#light <mood> [fade ms]` changes the mood, the scene's darkness (`data/lighting.ts`), fading over 500ms by default. Stories start `flat`. Lights (the moon, a fire, a lamp) are FX: `#light night` then `#fx moon-behind`.
   - Tags are parsed in `model/storyTags.ts` (pure, shared by the scene and the startup check), against what exists (`TAG_ASSETS` in `story/tagAssets.ts`). To add a tag: add a `StageCommand` kind and its usage, parse it in `parseTag` (returning a `problem` for wrong arguments or missing assets), and run it in `StoryPlayer.runCommand`.
-- **External functions are for game state:** `stat`, `flag`, `set_flag`, `disposition`, `add_disposition`, `mood`, `set_mood`, `has_star`, `history`. `relationship` and `add_relationship` are kept as old names for `disposition` and `add_disposition`.
+- **External functions are for game state:** `stat`, `flag`, `set_flag`, `disposition`, `add_disposition`, `bond`, `add_bond`, `mood`, `set_mood`, `has_star`, `history`. `relationship` and `add_relationship` are kept as old names for `disposition` and `add_disposition`.
   - Declare them in `game.ink`, with a fallback so stories still run in Inky, and bind them in `story/inkBindings.ts`.
   - Functions that only read are lookahead-safe; functions that change state are not.
 - Values only one story needs stay in ink variables. Values the rest of the game needs live in `GameState`.
@@ -122,19 +122,23 @@ Dev-only URL params (ignored in production builds):
 
 ### School sim
 
-- The design is in `docs/design.md` (School Sim). Content is data in `src/data/school/` (items, locations, activities, students, stars, events, intel names); its shapes are in `model/school.ts`.
+- The design is in `docs/design.md` (School Sim). Content is data in `src/data/school/` (items, locations, activities, students, hangouts, stars, events, intel names); its shapes are in `model/school.ts`.
 - **Time is a slot count** (`calendar.time`): 2 slots a day, Saturday to Thursday, 12 a week, 0 is the first Saturday morning. Friday is the royale. `model/calendar.ts` turns it into week, day and slot.
-- **One condition language** (`model/conditions.ts`) locks activities, stars, events and locations; write them with `when.*`. A condition or effect that leaves out `student` means the student involved (the one you're with, the star's student).
-- **One screen:** School is a story screen like Dialogue: the stage on top shows where the player is (`LocationDef.background`, `foreground` and `lighting`) with no student on it until the player picks something to do with one; the message box shows what can be done there, the list of places ("Go somewhere else…"), results and Friday. No modals.
+- **One condition language** (`model/conditions.ts`) locks activities, stars, events, hangouts, locations and students' days off; write them with `when.*`. A condition or effect that leaves out `student` means the student involved (the one you're with, the star's student).
+- **One screen:** School is a story screen like Dialogue: the stage on top shows where the player is (`LocationDef.background`, `foreground` and `lighting`) with no student on it until the player hangs out with one; the message box shows what can be done there, the list of places ("Go somewhere else…"), results and Friday. No modals.
 - **Where the player is** (`calendar.place`, saved): every slot, morning and afternoon, starts at `SchoolData.home` (`room`, "Your room"). Going somewhere doesn't use the slot; a reload keeps the place unless it has closed (`checkedPlace` in `model/school.ts`).
-- **The menu:** a button in the stage's top-right corner (showing the day and slot) opens tabs in the message box (`MenuTab` in `schoolStore.ts`): status (the week, gold, ELO, social stats, the bag, intel), the constellation (drawn over an empty stage), students (a profile of the picked one, their portrait on an empty stage) and settings. Hidden during a story.
+- **Students stay put, like Persona's social links:** each is always at one location (`StudentDef.location`, usually one they look after: the knight trains recruits on the training grounds), unless it's closed or `available` says it's their day off (`studentsAt`). Activities are things the player does alone (stats, jobs, intel); time with a student is "Hang out with …", one per student there (`optionsAt`).
+- **Going up to a student** (`meetingFor`, shown by `Meeting` in `placeViews`): like Persona, nothing says beforehand whether a star is ready (the constellation shows ready stars dim, like unmet ones). Tapping a student puts them on stage with their `greeting`, then one line (`meetingLine`): the bond is about to deepen (a star), won't deepen yet (a hangout), or they won't hang out (Cold or Hostile, unless a star is ready). Continue plays it; Back returns to the place without using the slot.
+- **Bond and stars:** `StudentState.bond` (saved) is points toward a student's next star. A hangout gives `hangoutBond` (1, 2 if Warm or better), and its ink choices can add more (`add_bond`). A star's `bond` is what it needs on top of its `when`; lighting one that has a `bond` resets the student's to 0. Royale stars leave `bond` out.
+- **What a hangout plays** (`pickHangout`): the student's ready star, else an unplayed hangout from their pool (`data/school/hangouts.ts`, each plays once, marked by a `hangout:<id>` flag), picked with `seededRoll(seed, 'hangout', student, time)` so a reload picks the same, else the plain hangout: `StudentDef.hangout`'s line, no story.
+- **The menu:** a button in the stage's top-right corner (showing the day and slot) opens tabs in the message box (`MenuTab` in `schoolStore.ts`): status (the week, gold, ELO, social stats, the bag, intel), the constellation (drawn over an empty stage), students (a profile of the picked one: where they are, disposition, bond toward the next star; their portrait on an empty stage) and settings. Hidden during a story.
 - **The stage is derived:** `stageFor` (`model/schoolStage.ts`) works out background, foreground, portrait and lighting from where the player is, the menu, `withStudent` and `inEvent` (in the store). One reaction in `School.create` applies it whenever it changes, so nothing calls a "show the place" method. While a story plays, `stageHeld` keeps the reaction off the stage; releasing it after `player.reset()` puts the place back.
-- **Scenes play in place:** School plays star and activity stories through its own `StoryPlayer`, over the current place (day events play on a blank stage for now); when one ends it calls `player.reset()`, puts the place back, and `finishScene` lights the star or marks the event, then applies its effects.
-- **Places are lit and framed:** a location's `lighting` (a mood and light FX) and `foreground` (an image key, as `#foreground` takes it), both on `LocationDef` in `model/school.ts`, are shown while the player is there, and scenes there start with them. `reset()` stops every FX and clears the foreground, so School puts the place back after each scene. The menu's tabs show an empty, `flat` stage. Picked stars and activities use up the slot; events and `auto` stars don't.
+- **Scenes play in place:** School plays star, hangout and event stories through its own `StoryPlayer`, over the current place (day events play on a blank stage for now); when one ends it calls `player.reset()`, puts the place back, and `finishScene` lights the star or marks the event or hangout, then applies its effects (and a hangout's bond).
+- **Places are lit and framed:** a location's `lighting` (a mood and light FX) and `foreground` (an image key, as `#foreground` takes it), both on `LocationDef` in `model/school.ts`, are shown while the player is there, and scenes there start with them. `reset()` stops every FX and clears the foreground, so School puts the place back after each scene. The menu's tabs show an empty, `flat` stage. Activities, hangouts and the stars they play use up the slot; events and `auto` stars don't.
 - Events are checked when a day starts, `auto` stars whenever the player arrives at a slot. Event rolls come from the save's `calendar.seed`, so they're repeatable. `always` events (the opening) skip the roll and happen as soon as their conditions hold; after a reload only those are checked.
 - **The week ends** after Thursday afternoon: a briefing lists the intel, then Friday's royale, then the next Saturday. Intel is cleared after each royale.
 - The constellation view's layout (`model/constellation.ts`) comes from the data: a star sits after the stars its `when` needs.
-- Boot runs `checkSchoolData` (`model/schoolValidate.ts`) and fails loudly on missing IDs or stories; `test/data/school/school.test.ts` runs the same check.
+- Boot runs `checkSchoolData` (`model/schoolValidate.ts`) and fails loudly on missing IDs or stories; `tst/data/school/school.test.ts` runs the same check.
 
 ### TypeScript
 
@@ -149,7 +153,7 @@ scenes assign their fields in `init`/`create`, not in the constructor.
 - **Don't commit unless asked.** The owner commits between steps.
 - **Before saying something works:** run `npm run typecheck`, and play the change in the browser when it's visible on screen.
   - The browser pane has to be visible. When it's hidden, animations stall and Boot's fade never finishes.
-  - Run `npm test` and `npm run lint`. Add tests for plain modules (no Phaser at import time); `test/stories.test.ts` compiles every story and checks its tags, like Boot does.
+  - Run `npm test` and `npm run lint`. Add tests for plain modules (no Phaser at import time); `tst/stories.test.ts` compiles every story and checks its tags, like Boot does.
 
 ## Known gaps
 - `ReactOverlay` shows one scene's UI at a time, so UI can't stack (e.g. dialogue over another scene's UI).

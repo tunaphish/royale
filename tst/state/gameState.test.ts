@@ -15,6 +15,20 @@ describe('GameState', () => {
     expect(state.disposition('thief')).toBe(-10);
   });
 
+  it('adds bond (never below 0) and resets it', () => {
+    const state = fresh();
+    expect(state.bond('rena')).toBe(0);
+    state.addBond('rena', 3);
+    state.addBond('rena', -5);
+    expect(state.bond('rena')).toBe(0);
+    state.addBond('rena', 2);
+    expect(state.bond('rena')).toBe(2);
+    state.resetBond('rena');
+    expect(state.bond('rena')).toBe(0);
+    state.resetBond('mage');
+    expect(state.students.mage).toBeUndefined();
+  });
+
   it('expires moods after their slots', () => {
     const state = fresh();
     state.setMood('rena', 'embarrassed', 2);

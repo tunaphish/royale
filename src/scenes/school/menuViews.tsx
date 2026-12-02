@@ -6,7 +6,7 @@ import { INTEL } from '../../data/school/intel';
 import { calendarAt, DAYS, DAY_NAMES, SLOTS, timeOf } from '../../model/calendar';
 import { constellationLayout } from '../../model/constellation';
 import { dispositionBand, DISPOSITION_MAX, DISPOSITION_MIN } from '../../model/disposition';
-import { starStatus } from '../../model/school';
+import { nextBond, starStatus, studentAround } from '../../model/school';
 import { BAND_NAMES, intelName, studentName } from '../../model/schoolText';
 import { MAX_RANK, pointsToNextRank, RANK_POINTS, rankOf, SOCIAL_STATS, SOCIAL_STAT_NAMES } from '../../model/socialStats';
 import { Choice, ChoiceList } from '../ui/Choices';
@@ -16,12 +16,19 @@ import { Lines, type Props } from './viewParts';
 
 /** The menu's tabs (status, stars, students, settings), and the constellation drawn over the stage. */
 
-/** The constellation, drawn over the (empty) stage: lit, ready and dim stars around each student. */
+/**
+ * How a star looks in the constellation: lit, or dim. A ready star looks dim
+ * too, so the player only finds out by going up to the student, like in Persona.
+ */
+const shownStatus = (school: Props['school'], star: string): 'lit' | 'dim' =>
+  starStatus(SCHOOL, star, school.state) === 'lit' ? 'lit' : 'dim';
+
+/** The constellation, drawn over the (empty) stage: lit and dim stars around each student. */
 export const ConstellationSky = observer(({ school }: Props) => {
   const layout = React.useMemo(() => constellationLayout(SCHOOL), []);
   const at = new Map(layout.nodes.map((node) => [node.id, node]));
   const selected = school.store.selectedStar;
-  const statusOf = (star: string) => starStatus(SCHOOL, star, school.state);
+  const statusOf = (star: string) => shownStatus(school, star);
   return (
     <svg className={styles.sky} viewBox="-1.05 -1.05 2.1 2.1">
       {layout.edges.map(({ from, to }) => {
@@ -57,13 +64,12 @@ export const ConstellationSky = observer(({ school }: Props) => {
 /** The picked star in the message box. */
 const StarDetails = observer(({ school }: Props) => {
   const id = school.store.selectedStar;
-  let lines = ['The constellation. Tap a star: bright ones are lit, outlined ones are ready to play.'];
+  let lines = ['The constellation. Tap a star: bright ones are lit, outlined ones are still ahead.'];
   if (id) {
     const star = SCHOOL.stars[id];
-    const status = starStatus(SCHOOL, id, school.state);
-    const where = status === 'lit' ? 'lit' : status === 'ready' ? 'ready to play' : 'not yet';
-    lines = [`${status === 'dim' ? '???' : star.name}. ${studentName(star.student)}: ${where}.`];
-    if (status !== 'lit') lines.push(star.hint);
+    const lit = shownStatus(school, id) === 'lit';
+    lines = [`${lit ? star.name : '???'}. ${studentName(star.student)}: ${lit ? 'lit' : 'not yet'}.`];
+    if (!lit) lines.push(star.hint);
   }
   return <Lines lines={lines} />;
 });
@@ -164,7 +170,7 @@ const StatusPanel = observer(({ school }: Props) => {
   );
 });
 
-/** Every student to pick from, then the picked one's disposition, moods, stars and history. */
+/** Every student to pick from, then the picked one's place, disposition, bond, moods, stars and history. */
 const StudentProfile = observer(({ school }: Props) => {
   const { state } = school;
   const id = school.store.selectedStudent;
@@ -194,10 +200,17 @@ const Profile = observer(({ school, student }: Props & { student: string }) => {
   const stars = Object.keys(SCHOOL.stars).filter((star) => SCHOOL.stars[star].student === student);
   const lit = stars.filter((star) => state.stars.includes(star)).length;
   const history = state.history.filter((entry) => entry.student === student).reverse();
+  const def = SCHOOL.students[student];
+  const around = studentAround(SCHOOL, student, state);
+  const bond = state.bond(student);
+  const needed = nextBond(SCHOOL, student, state);
   const at = (disposition - DISPOSITION_MIN) / (DISPOSITION_MAX - DISPOSITION_MIN);
   const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
   return (
     <div className={styles.profile}>
+      <div className={styles.profileRow}>
+        <span>Found at: {SCHOOL.locations[def.location]?.name ?? def.location}{around ? '' : ' (not there now)'}</span>
+      </div>
       <div className={styles.profileRow}>
         <span className={styles[band]}>{BAND_NAMES[band]}</span>
         <span className={styles.bar}>
@@ -209,6 +222,13 @@ const Profile = observer(({ school, student }: Props & { student: string }) => {
       <div className={styles.profileRow}>
         <span>Stars: <b className={styles.starMark}>{lit}</b> of {stars.length} lit</span>
       </div>
+      {needed !== undefined && (
+        <div className={styles.profileRow}>
+          <span>Bond</span>
+          <span className={styles.statBar}><span style={{ width: `${needed === 0 ? 100 : Math.min(1, bond / needed) * 100}%` }} /></span>
+          <span className={styles.note}>{Math.min(bond, needed)} / {needed}</span>
+        </div>
+      )}
       <div className={styles.profileRow}>
         <span>{moods.length === 0 ? 'No particular mood.' : moods.map((m) => `${m.mood} (${plural(m.until - time, 'slot')})`).join(', ')}</span>
       </div>

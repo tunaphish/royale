@@ -1,64 +1,46 @@
 import type { StudentDef } from '../../model/school';
 
 /**
- * The slice's students: where they are each slot and what gifts they like.
- * Keys match their art in images/characters/ and their names and voices in data/characters.ts.
- * Slots left out are off campus. Placeholder schedules and gifts.
+ * The slice's students: where they always are (a place they look after),
+ * what they say when the player goes up to them, what the plain hangout with
+ * them comes to, and the gifts they like.
+ * Keys match their art in images/characters/ and their names and voices in
+ * data/characters.ts. Placeholder posts, lines and gifts.
  */
 export const STUDENTS: Record<string, StudentDef> = {
   thief: {
-    schedule: {
-      sat: { morning: 'training', afternoon: 'town' },
-      sun: { morning: 'training', afternoon: [{ location: 'cafeteria', weight: 1 }, { location: 'dorm', weight: 1 }] },
-      mon: { morning: 'classroom', afternoon: 'training' },
-      tue: { morning: 'classroom', afternoon: 'cafeteria' },
-      wed: { morning: 'training', afternoon: 'training' },
-      thu: { morning: 'classroom', afternoon: [{ location: 'training', weight: 2 }, { location: null, weight: 1 }] },
-    },
+    location: 'dorm',
+    role: 'running a black market out of a broom closet',
+    greeting: 'You buying something, or just loitering?',
+    hangout: 'You help the thief count stock in the closet. Nothing is missing, for once.',
     gifts: { loved: ['whetstone'], hated: ['pressed-flower'] },
   },
   rena: {
-    schedule: {
-      sat: { morning: 'cafeteria', afternoon: 'town' },
-      sun: { afternoon: 'dorm' },
-      mon: { morning: 'classroom', afternoon: 'cafeteria' },
-      tue: { morning: 'classroom', afternoon: [{ location: 'library', weight: 1 }, { location: 'cafeteria', weight: 1 }] },
-      wed: { morning: 'classroom', afternoon: 'cafeteria' },
-      thu: { morning: 'classroom', afternoon: 'dorm' },
-    },
+    location: 'cafeteria',
+    role: 'working the counter',
+    greeting: "Oh, hey. The rush is over, if you want to keep me company.",
+    hangout: 'You keep Rena company through the lunch rush. It goes by fast.',
     gifts: { loved: ['sweet-bun', 'pressed-flower'], hated: ['cheap-cologne'] },
   },
   witch: {
-    schedule: {
-      sat: { morning: 'library', afternoon: 'library' },
-      sun: { morning: 'dorm' },
-      mon: { afternoon: 'library' },
-      tue: { morning: 'classroom', afternoon: 'library' },
-      wed: { morning: [{ location: 'library', weight: 1 }, { location: null, weight: 1 }], afternoon: 'training' },
-      thu: { morning: 'library', afternoon: 'library' },
-    },
+    location: 'library',
+    role: 'keeping the restricted stacks',
+    greeting: 'You again. Sit, if you must.',
+    hangout: 'You read beside the witch until the candles gutter. Neither of you says much.',
     gifts: { loved: ['old-grimoire'], hated: ['sweet-bun'] },
   },
   knight: {
-    schedule: {
-      sat: { morning: 'training', afternoon: 'library' },
-      sun: { morning: 'dorm', afternoon: 'training' },
-      mon: { morning: 'classroom', afternoon: 'training' },
-      tue: { morning: 'classroom', afternoon: [{ location: 'library', weight: 1 }, { location: 'training', weight: 1 }] },
-      wed: { morning: 'classroom', afternoon: 'cafeteria' },
-      thu: { morning: 'training', afternoon: 'classroom' },
-    },
+    location: 'training',
+    role: 'drilling the recruits',
+    greeting: 'Here to train, or to talk?',
+    hangout: 'You run drills with the knight until your arms give out. A good afternoon.',
     gifts: { loved: ['whetstone'], hated: ['cheap-cologne'] },
   },
   mage: {
-    schedule: {
-      sat: { morning: [{ location: 'dorm', weight: 1 }, { location: null, weight: 1 }], afternoon: 'town' },
-      sun: { morning: 'cafeteria', afternoon: 'library' },
-      mon: { morning: 'classroom', afternoon: 'library' },
-      tue: { morning: 'library', afternoon: 'cafeteria' },
-      wed: { morning: 'classroom', afternoon: [{ location: 'library', weight: 2 }, { location: 'dorm', weight: 1 }] },
-      thu: { morning: 'classroom', afternoon: 'cafeteria' },
-    },
+    location: 'classroom',
+    role: 'grading papers for the professor',
+    greeting: "Oh! Hi. Did you want to hang out? I'm almost done here.",
+    hangout: 'You help the mage grade papers. The red ink gets everywhere.',
     gifts: { loved: ['old-grimoire', 'sweet-bun'], hated: ['whetstone'] },
   },
 };

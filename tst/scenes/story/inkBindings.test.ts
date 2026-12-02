@@ -26,6 +26,15 @@ describe('game.ink bindings', () => {
     expect(text).toBe('4 4');
   });
 
+  it('reads and adds bond', () => {
+    const { state, text } = play(`
+~ add_bond("rena", 2)
+{bond("rena")} {bond("witch")}
+`);
+    expect(state.bond('rena')).toBe(2);
+    expect(text).toBe('2 0');
+  });
+
   it('sets and reads moods', () => {
     const { state, text } = play(`
 ~ set_mood("thief", "furious", 3)

@@ -20,8 +20,9 @@ const shop: Record<string, ActivityDef> = Object.fromEntries(
 );
 
 /**
- * What the player can do on campus. `with: 'student'` activities are offered
- * once for each student at the location. Placeholder numbers.
+ * What the player can do on campus, alone: raise stats, work, learn about
+ * Friday. Time with students is hanging out (data/school/hangouts.ts).
+ * Placeholder numbers.
  */
 export const ACTIVITIES: Record<string, ActivityDef> = {
   // Classroom
@@ -30,40 +31,12 @@ export const ACTIVITIES: Record<string, ActivityDef> = {
     location: 'classroom',
     effects: [{ kind: 'stat', stat: 'wit', points: 2 }],
   },
-  'sit-with': {
-    name: 'Sit together in class',
-    location: 'classroom',
-    with: 'student',
-    when: when.not(when.bandAtMost('cold')),
-    effects: [
-      { kind: 'stat', stat: 'wit', points: 1 },
-      { kind: 'disposition', amount: 1 },
-    ],
-  },
 
   // Training grounds
   train: {
     name: 'Train alone',
     location: 'training',
     effects: [{ kind: 'stat', stat: 'nerve', points: 2 }],
-  },
-  spar: {
-    name: 'Spar',
-    location: 'training',
-    with: 'student',
-    when: when.not(when.bandAtMost('cold')),
-    effects: [
-      { kind: 'stat', stat: 'nerve', points: 1 },
-      { kind: 'disposition', amount: 1 },
-      { kind: 'intel', intel: 'deck', ofStudent: true },
-    ],
-  },
-  watch: {
-    name: 'Watch them train',
-    location: 'training',
-    with: 'student',
-    when: when.not(when.studentIntel('deck')),
-    effects: [{ kind: 'intel', intel: 'deck', ofStudent: true }],
   },
 
   // Library
@@ -86,20 +59,18 @@ export const ACTIVITIES: Record<string, ActivityDef> = {
   },
 
   // Cafeteria
-  'hang-out': {
-    name: 'Hang out',
-    location: 'cafeteria',
-    with: 'student',
-    when: when.not(when.bandAtMost('cold')),
-    effects: [
-      { kind: 'stat', stat: 'charm', points: 1 },
-      { kind: 'disposition', amount: 1 },
-    ],
-  },
   'work-the-room': {
     name: 'Work the room',
     location: 'cafeteria',
     effects: [{ kind: 'stat', stat: 'charm', points: 2 }],
+  },
+
+  // A weekday job, while town is closed
+  'wash-dishes': {
+    name: 'Wash dishes in the kitchen',
+    location: 'cafeteria',
+    when: when.weekday(),
+    effects: [{ kind: 'gold', amount: 8 }],
   },
 
   // Town
@@ -111,13 +82,6 @@ export const ACTIVITIES: Record<string, ActivityDef> = {
   ...shop,
 
   // Dorm
-  'visit-room': {
-    name: 'Visit their room',
-    location: 'dorm',
-    with: 'student',
-    when: when.band('warm'),
-    effects: [{ kind: 'disposition', amount: 2 }],
-  },
   'write-letters': {
     name: 'Write letters home',
     location: 'dorm',

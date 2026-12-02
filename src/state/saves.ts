@@ -20,7 +20,7 @@ export const localStorageStorage: SaveStorage = {
 };
 
 /** Bump this whenever GameStateData changes shape, and add a migration below. */
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 
 /**
  * Upgrades a save from version N to N + 1. To change the save format:
@@ -52,6 +52,13 @@ const MIGRATIONS: Record<number, (state: any) => any> = {
   3: (state) => ({ ...state, calendar: { ...state.calendar, place: HOME_LOCATION } }),
   // v5 dropped the old card battle: the player's deck, health and techniques, and seen enemies
   4: ({ player, seenEnemies, ...state }) => state,
+  // v6 added bond, each student's points toward their next star
+  5: (state) => ({
+    ...state,
+    students: Object.fromEntries(
+      Object.entries((state.students ?? {}) as Record<string, object>).map(([student, value]) => [student, { ...value, bond: 0 }]),
+    ),
+  }),
 };
 
 export type SaveFile = { version: number; savedAt: number; state: GameStateData };

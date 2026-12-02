@@ -12,8 +12,8 @@ import { advance, calendarAt } from '../../model/calendar';
 import { seededRoll } from '../../model/random';
 import { applyRoyale, stubRoyale } from '../../model/royaleStub';
 import {
-  applyEffects, finishScene, giveGift, openLocations, optionsAt, pickDayEvent, checkedPlace, readyAutoStar,
-  sceneStory, scriptedEvent, studentLocations, usesSlot, type PlayedScene, type SchoolOption,
+  applyEffects, finishScene, giveGift, meetingFor, openLocations, optionsAt, pickDayEvent, pickHangout, checkedPlace, readyAutoStar,
+  sceneStory, scriptedEvent, studentsAt, usesSlot, type PlayedScene, type SchoolOption,
 } from '../../model/school';
 import { describeChange, studentName } from '../../model/schoolText';
 import { stageFor, type SchoolStage } from '../../model/schoolStage';
@@ -42,7 +42,9 @@ const LIGHTING_FADE_MS = 500;
  *
  * Every slot starts in the player's room. Pick what to do there, or go
  * somewhere else first, see what changed, move on to the next
- * slot. Rules live in `model/school.ts`; this scene runs them against the
+ * slot. Each student is always at one place. Going up to one shows their
+ * greeting and whether the bond will deepen; then it plays their ready star,
+ * else one of their hangouts, else a line. Rules live in `model/school.ts`; this scene runs them against the
  * session's game state. Scenes (stars, events, activities with a story) play
  * right here through the `StoryPlayer`, over the place they happen.
  *
@@ -102,11 +104,6 @@ export class School extends Phaser.Scene {
     return calendarAt(this.state.calendar.time);
   }
 
-  /** Where each student is this slot. */
-  get where(): Record<string, string> {
-    return studentLocations(SCHOOL.students, this.state.calendar.time, this.state.calendar.seed);
-  }
-
   /** What the stage shows outside a story (`model/schoolStage.ts`). */
   get schoolStage(): SchoolStage {
     const { store } = this;
@@ -128,19 +125,18 @@ export class School extends Phaser.Scene {
     return openLocations(SCHOOL, this.state);
   }
 
+  /** The students at a location this slot. */
   studentsAt(location: string): string[] {
-    const where = this.where;
-    return Object.keys(where).filter((student) => where[student] === location);
+    return studentsAt(SCHOOL, location, this.state);
   }
 
   options(location: string): SchoolOption[] {
-    return optionsAt(SCHOOL, location, this.state, this.where);
+    return optionsAt(SCHOOL, location, this.state);
   }
 
-  optionName(option: SchoolOption | { kind: 'activity'; activity: string; student?: string }): string {
-    if (option.kind === 'star') return `★ ${SCHOOL.stars[option.star].name}`;
-    const activity = SCHOOL.activities[option.activity];
-    return option.student ? `${activity.name} with ${studentName(option.student)}` : activity.name;
+  optionName(option: SchoolOption): string {
+    if (option.kind === 'hangout') return `Hang out with ${studentName(option.student)}`;
+    return SCHOOL.activities[option.activity].name;
   }
 
   describe = (change: Parameters<typeof describeChange>[2]): string => describeChange(SCHOOL, INTEL, change);
@@ -149,7 +145,7 @@ export class School extends Phaser.Scene {
   // #region Called by the view
   /** Busy with something the player has to finish first: a story, a result, Friday. */
   private get busy(): boolean {
-    return this.player.playing || !!this.store.result || !!this.store.friday;
+    return this.player.playing || !!this.store.meeting || !!this.store.result || !!this.store.friday;
   }
 
   /** Opens or closes the list of places to go. */
@@ -174,20 +170,43 @@ export class School extends Phaser.Scene {
 
   pick(option: SchoolOption): void {
     if (this.busy) return;
-    this.sound.play('choice-select');
-    if (option.kind === 'star') {
-      this.play({ kind: 'star', star: option.star });
+    if (option.kind === 'hangout') {
+      // the student comes on stage and greets the player; `meet` goes on from there
+      this.sound.play('choice-select');
+      this.store.setNotice(null);
+      this.store.setScene(option.student, false);
+      this.store.setMeeting(meetingFor(SCHOOL, option.student, this.state));
       return;
     }
+    this.sound.play('choice-select');
     const activity = SCHOOL.activities[option.activity];
     if (activity.free) {
-      this.store.setNotice(applyEffects(this.state, activity.effects, option.student));
+      this.store.setNotice(applyEffects(this.state, activity.effects));
       return;
     }
-    this.play({ kind: 'activity', activity: option.activity, student: option.student });
+    this.play({ kind: 'activity', activity: option.activity });
   }
 
-  /** Gives the student from the slot's activity a gift; once per slot. */
+  /**
+   * Goes on from a meeting: plays the star or a hangout. With `go` false, or
+   * if the student refused, goes back to the place without using the slot.
+   */
+  meet(go = true): void {
+    const meeting = this.store.meeting;
+    if (!meeting || this.player.playing) return;
+    this.store.setMeeting(null);
+    if (!go || meeting.refused) {
+      this.sound.play('menu-exit');
+      this.store.setScene(null, false);
+      return;
+    }
+    this.sound.play('window-advance');
+    // the save's seed, so a reload picks the same hangout
+    const { seed, time } = this.state.calendar;
+    this.play(pickHangout(SCHOOL, meeting.student, this.state, seededRoll(seed, 'hangout', meeting.student, time)));
+  }
+
+  /** Gives the student from the slot's hangout or star a gift; once per slot. */
   gift(item: string): void {
     const result = this.store.result;
     if (!result?.student || result.giftGiven) return;
@@ -330,7 +349,7 @@ export class School extends Phaser.Scene {
    * Without a story, applies it straight away.
    */
   private async play(played: PlayedScene): Promise<void> {
-    // a picked activity or star with a student puts them on the stage; events play on a blank one
+    // a hangout or star puts the student on the stage; events play on a blank one
     this.store.setScene(this.playedStudent(played) ?? null, played.kind === 'event');
     const storyKey = sceneStory(SCHOOL, played);
     if (storyKey) {
@@ -351,8 +370,11 @@ export class School extends Phaser.Scene {
   private finish(played: PlayedScene): void {
     const changes = finishScene(SCHOOL, this.state, played);
     this.session.save();
+    // the plain hangout has no story, only the student's line
+    const plain = played.kind === 'hangout' && !played.hangout;
     this.store.setResult({
       title: this.playedTitle(played),
+      lines: plain ? [SCHOOL.students[played.student].hangout] : [],
       changes,
       student: this.playedStudent(played),
       giftGiven: false,
@@ -403,13 +425,15 @@ export class School extends Phaser.Scene {
       case 'event':
         return SCHOOL.events[played.event].name;
       case 'activity':
-        return this.optionName(played);
+        return SCHOOL.activities[played.activity].name;
+      case 'hangout':
+        return `Hanging out with ${studentName(played.student)}`;
     }
   }
 
-  /** Who can be given a gift afterwards: the student it was done with, not after events or `auto` stars. */
+  /** Who can be given a gift afterwards: the student hung out with, not after events or `auto` stars. */
   private playedStudent(played: PlayedScene): string | undefined {
-    if (played.kind === 'activity') return played.student;
+    if (played.kind === 'hangout') return played.student;
     if (played.kind === 'star' && !SCHOOL.stars[played.star].auto) return SCHOOL.stars[played.star].student;
     return undefined;
   }

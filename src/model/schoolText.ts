@@ -1,7 +1,7 @@
 import { characterName } from '../data/characters';
 import { calendarAt, DAY_NAMES } from './calendar';
 import type { DispositionBand } from './disposition';
-import type { Change, SchoolData } from './school';
+import type { Change, Meeting, SchoolData } from './school';
 import { SOCIAL_STAT_NAMES } from './socialStats';
 
 /** Words for the school's numbers and changes, for the screen. */
@@ -61,5 +61,16 @@ export const describeChange = (data: SchoolData, intelNames: Record<string, stri
       return `★ ${data.stars[change.star]?.name ?? change.star}`;
     case 'history':
       return `${studentName(change.student)} won't forget: ${change.event}`;
+    case 'bond':
+      return `Bond with ${studentName(change.student)} ${signed(change.amount)}`;
   }
+};
+
+/** What the box says after a student's greeting: whether the bond will deepen, or why they won't hang out. */
+export const meetingLine = (meeting: Meeting): string => {
+  const name = studentName(meeting.student);
+  if (meeting.star) return `★ You feel your bond with ${name} is about to deepen.`;
+  if (meeting.refused === 'hostile') return `${name} turns away from you.`;
+  if (meeting.refused === 'cold') return `${name} doesn't seem to want company right now.`;
+  return `You don't think your bond with ${name} will deepen yet.`;
 };

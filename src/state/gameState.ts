@@ -9,6 +9,8 @@ export type StudentState = {
   /** -10 (hostile) to 10 (close); see `model/disposition.ts`. */
   disposition: number;
   moods: Mood[];
+  /** Points toward their next star, from hanging out; back to 0 when a star that needs bond lights. */
+  bond: number;
 };
 
 /** Something that happened between the player and a student in a royale (`humiliated`, `spared`). */
@@ -19,7 +21,7 @@ export type CalendarState = {
   time: number;
   /** Slots taken away by events or injuries, as times. */
   lostSlots: number[];
-  /** Fixed for the whole game, so random schedules come out the same after a reload. */
+  /** Fixed for the whole game, so random rolls (events, hangouts) come out the same after a reload. */
   seed: number;
   /** The location the player is at. Each day starts at home (`SchoolData.home`). */
   place: string;
@@ -121,6 +123,20 @@ export class GameState {
     state.disposition = clampDisposition(state.disposition + amount);
   }
 
+  /** Students nobody has touched yet have no bond (0). */
+  bond(student: string): number {
+    return this.students[student]?.bond ?? 0;
+  }
+
+  addBond(student: string, amount: number): void {
+    const state = this.studentState(student);
+    state.bond = Math.max(0, state.bond + amount);
+  }
+
+  resetBond(student: string): void {
+    if (this.students[student]) this.students[student].bond = 0;
+  }
+
   hasMood(student: string, mood: string): boolean {
     const now = this.calendar.time;
     return this.students[student]?.moods.some((m) => m.mood === mood && m.until > now) ?? false;
@@ -194,7 +210,7 @@ export class GameState {
 
   /** The student's stored state, created neutral on first change. */
   private studentState(student: string): StudentState {
-    this.students[student] ??= { disposition: 0, moods: [] };
+    this.students[student] ??= { disposition: 0, moods: [], bond: 0 };
     return this.students[student];
   }
 }

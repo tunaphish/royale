@@ -13,5 +13,5 @@
     "strictPropertyInitialization": false,
     "plugins": [{ "name": "typescript-plugin-css-modules" }]
   },
-  "include": ["src", "test", "vite.config.ts"]
+  "include": ["src", "tst", "vite.config.ts"]
 }

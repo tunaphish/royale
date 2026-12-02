@@ -4,7 +4,7 @@ import { rankOf, type SocialStat } from './socialStats';
 
 /**
  * One condition language for everything in the school that can be locked:
- * activities, constellation stars, events. Conditions are plain data, so they
+ * activities, constellation stars, events, hangouts, students' days off. Conditions are plain data, so they
  * can sit in `src/data/` next to what they lock.
  *
  * `student` is optional where a student is involved: left out, it means the
@@ -43,6 +43,8 @@ export interface ConditionState {
   stat(name: string): number;
   flag(name: string): boolean;
   disposition(student: string): number;
+  /** Points toward the student's next star. */
+  bond(student: string): number;
   hasMood(student: string, mood: string): boolean;
   hasStar(star: string): boolean;
   hasHistory(student: string, event: string): boolean;

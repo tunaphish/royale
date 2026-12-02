@@ -6,7 +6,7 @@ import styles from './school.module.css';
 import { DAY_NAMES } from '../../model/calendar';
 import { StageView, StoryBox } from '../story/StoryViews';
 import { ConstellationSky, Menu } from './menuViews';
-import { Briefing, Here, PlaceList, Result, RoyaleResults } from './placeViews';
+import { Briefing, Here, Meeting, PlaceList, Result, RoyaleResults } from './placeViews';
 import type { Props } from './viewParts';
 
 /**
@@ -47,6 +47,7 @@ const BoxContent = observer(({ school }: Props) => {
   if (store.friday?.stage === 'briefing') return <Briefing school={school} />;
   if (store.friday?.stage === 'results') return <RoyaleResults school={school} />;
   if (store.result) return <Result school={school} />;
+  if (store.meeting) return <Meeting school={school} />;
   if (store.choosingPlace) return <PlaceList school={school} />;
   return <Here school={school} />;
 });

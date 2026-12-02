@@ -1,13 +1,13 @@
 import type { Condition } from './conditions';
 import { requiredStars } from './constellation';
 import { MAX_RANK, SOCIAL_STATS } from './socialStats';
-import type { Effect, SchoolData, ScheduleEntry } from './school';
+import type { Effect, SchoolData } from './school';
 import { FX } from '../data/fx';
 import { LIGHTING } from '../data/lighting';
 
 /**
  * Checks what TypeScript can't in the school's data: every ID it mentions
- * (students, locations, stars, items, stories, moods, FX) exists, and numbers make
+ * (students, locations, stars, hangouts, items, stories, moods, FX) exists, and numbers make
  * sense. Returns one line per problem. Boot throws if there are any.
  * `imageKeys` are the images that exist (`backgrounds/forest`), for backgrounds and foregrounds.
  */
@@ -74,6 +74,7 @@ export const checkSchoolData = (data: SchoolData, storyKeys: readonly string[], 
         case 'disposition':
         case 'mood':
         case 'history':
+        case 'bond':
           studentRef(effect.student);
           break;
         case 'intel':
@@ -86,16 +87,6 @@ export const checkSchoolData = (data: SchoolData, storyKeys: readonly string[], 
           if (effect.count < 1) problems.push(`${where}: loseSlots count must be at least 1`);
           break;
       }
-    }
-  };
-
-  const schedule = (where: string, entry: ScheduleEntry | undefined) => {
-    if (entry === undefined || entry === null) return;
-    if (typeof entry === 'string') return exists(where, 'location', entry, data.locations);
-    if (entry.length === 0) problems.push(`${where}: empty choice`);
-    for (const choice of entry) {
-      if (choice.location !== null) exists(where, 'location', choice.location, data.locations);
-      if (choice.weight <= 0) problems.push(`${where}: weights must be > 0`);
     }
   };
 
@@ -125,19 +116,17 @@ export const checkSchoolData = (data: SchoolData, storyKeys: readonly string[], 
 
   for (const [id, activity] of Object.entries(data.activities)) {
     const where = `activity "${id}"`;
-    const withStudent = activity.with === 'student';
     exists(where, 'location', activity.location, data.locations);
-    condition(where, activity.when, withStudent);
-    effects(where, activity.effects, withStudent);
+    condition(where, activity.when, false);
+    effects(where, activity.effects, false);
     if (activity.scene) story(where, activity.scene);
   }
 
   for (const [id, student] of Object.entries(data.students)) {
-    for (const [day, slots] of Object.entries(student.schedule)) {
-      for (const [slot, entry] of Object.entries(slots ?? {})) {
-        schedule(`student "${id}" ${day} ${slot}`, entry);
-      }
-    }
+    exists(`student "${id}"`, 'location', student.location, data.locations);
+    condition(`student "${id}" available`, student.available, true);
+    if (!student.hangout.trim()) problems.push(`student "${id}": needs a hangout line`);
+    if (!student.greeting.trim()) problems.push(`student "${id}": needs a greeting`);
     for (const item of [...student.gifts.loved, ...student.gifts.hated]) {
       exists(`student "${id}" gifts`, 'item', item, data.items);
     }
@@ -146,10 +135,20 @@ export const checkSchoolData = (data: SchoolData, storyKeys: readonly string[], 
   for (const [id, star] of Object.entries(data.stars)) {
     const where = `star "${id}"`;
     exists(where, 'student', star.student, data.students);
-    if (star.location) exists(where, 'location', star.location, data.locations);
+    if (star.bond !== undefined && star.bond < 0) problems.push(`${where}: bond can't be negative`);
+    if (star.auto && star.bond !== undefined) problems.push(`${where}: auto stars don't play on hangouts, so they can't need bond`);
     condition(where, star.when, true);
     effects(where, star.effects, true);
     story(where, star.scene);
+  }
+
+  for (const [id, hangout] of Object.entries(data.hangouts)) {
+    const where = `hangout "${id}"`;
+    exists(where, 'student', hangout.student, data.students);
+    condition(where, hangout.when, true);
+    effects(where, hangout.effects, true);
+    story(where, hangout.scene);
+    if (hangout.weight !== undefined && hangout.weight <= 0) problems.push(`${where}: weight must be > 0`);
   }
 
   // a star can't need itself, directly or through other stars, or it could never light

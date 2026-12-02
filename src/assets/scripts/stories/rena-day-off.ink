@@ -3,6 +3,9 @@
 
 INCLUDE game.ink
 
+// a day out, away from where you usually find them
+#bg pikrepo
+#foreground none
 #music day-with-coffee
 #enter rena
 Rena drags you from stall to stall in town.
