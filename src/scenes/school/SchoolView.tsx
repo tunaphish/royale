@@ -16,8 +16,8 @@ import type { Props } from './viewParts';
 export const SchoolView = observer(({ school }: Props): React.JSX.Element => (
   <motion.div className={story.container} initial={{ opacity: 0 }} animate={{ opacity: school.store.leaving ? 0 : 1 }} transition={{ duration: 0.5 }}>
     <StageView player={school.player}>
-      {school.store.menu === 'constellation' && !school.player.playing && <ConstellationSky school={school} />}
-      {!school.player.playing && <MenuButton school={school} />}
+      {school.store.menu === 'constellation' && !school.store.inStory && <ConstellationSky school={school} />}
+      {!school.store.inStory && <MenuButton school={school} />}
       <RewardOverlay school={school} />
     </StageView>
     <div className={`${story.menu} ${styles.box}`}>
@@ -40,16 +40,25 @@ const MenuButton = observer(({ school }: Props) => {
   );
 });
 
-/** What the message box shows, most pressing first. */
+/** What the message box shows: the story while one plays, else the menu if it's open, else the screen. */
 const BoxContent = observer(({ school }: Props) => {
   const { store } = school;
-  if (school.player.playing) return <StoryBox player={school.player} />;
+  const { screen } = store;
+  if (screen.kind === 'scene') return <StoryBox player={school.player} />;
   if (store.menu) return <Menu school={school} tab={store.menu} />;
-  if (store.friday?.stage === 'briefing') return <Briefing school={school} />;
-  if (store.friday?.stage === 'results') return <RoyaleResults school={school} />;
-  if (store.beats) return <Beats school={school} />;
-  if (store.meeting) return <Meeting school={school} />;
-  if (store.choosingPlace) return <PlaceList school={school} />;
-  return <Here school={school} />;
+  switch (screen.kind) {
+    case 'here':
+      return <Here school={school} notice={screen.notice} />;
+    case 'places':
+      return <PlaceList school={school} />;
+    case 'meeting':
+      return <Meeting school={school} meeting={screen.meeting} />;
+    case 'beats':
+      return <Beats school={school} beats={screen.beats} />;
+    case 'friday':
+      return screen.friday.stage === 'briefing'
+        ? <Briefing school={school} />
+        : <RoyaleResults school={school} friday={screen.friday} />;
+  }
 });
 

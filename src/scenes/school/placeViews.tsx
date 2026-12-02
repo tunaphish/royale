@@ -11,6 +11,8 @@ import { characterName } from '../../data/characters';
 import { TAG_ASSETS } from '../story/tagAssets';
 import { Choice, ChoiceList } from '../ui/Choices';
 import { Face, Lines, type Props } from './viewParts';
+import type { Beats as BeatsState, Friday } from './schoolStore';
+import type { Change, Meeting as MeetingState } from '../../model/school';
 
 /** The box outside the menu: where the player is, where they can go, what just happened, Friday. */
 
@@ -48,7 +50,7 @@ export const PlaceList = observer(({ school }: Props) => {
  * here, and the way to somewhere else. Whether a student's star is ready only
  * shows once the player goes up to them (`Meeting`).
  */
-export const Here = observer(({ school }: Props) => {
+export const Here = observer(({ school, notice }: Props & { notice?: Change[] }) => {
   const location = school.place;
   const options = school.options(location);
   const lines = [SCHOOL.locations[location].name + '.'];
@@ -59,7 +61,6 @@ export const Here = observer(({ school }: Props) => {
     lines.push(role ? `${name} is here, ${role}.` : `${name} is here.`);
   }
   if (lines.length === 1) lines.push('Nobody else is here.');
-  const notice = school.store.notice;
   return (
     <>
       <Lines lines={lines} />
@@ -84,8 +85,7 @@ export const Here = observer(({ school }: Props) => {
  * (a star) or not yet (a hangout), or that they won't hang out. Back returns
  * to the place without using the slot.
  */
-export const Meeting = observer(({ school }: Props) => {
-  const meeting = school.store.meeting!;
+export const Meeting = observer(({ school, meeting }: Props & { meeting: MeetingState }) => {
   const { greeting } = SCHOOL.students[meeting.student];
   return (
     <>
@@ -104,8 +104,7 @@ export const Meeting = observer(({ school }: Props) => {
  * shows). The last beat offers gifts for the student it was done with, then
  * moves on.
  */
-export const Beats = observer(({ school }: Props) => {
-  const beats = school.store.beats!;
+export const Beats = observer(({ school, beats }: Props & { beats: BeatsState }) => {
   const beat = beats.list[beats.index];
   const last = beats.index === beats.list.length - 1;
   const gifts = Object.keys(school.state.inventory);
@@ -136,7 +135,7 @@ export const Beats = observer(({ school }: Props) => {
 
 /** Rewards over the stage: the gold pop-up in the top-left corner, and the stat banner. */
 export const RewardOverlay = observer(({ school }: Props) => {
-  const { goldPop, banners } = school.store;
+  const { goldPop, banners } = school.rewards.store;
   const banner = banners[0];
   return (
     <>
@@ -188,9 +187,7 @@ export const Briefing = observer(({ school }: Props) => {
 });
 
 /** Friday's results. Made up by `stubRoyale` until the royale exists. */
-export const RoyaleResults = observer(({ school }: Props) => {
-  const friday = school.store.friday;
-  if (friday?.stage !== 'results') return null;
+export const RoyaleResults = observer(({ school, friday }: Props & { friday: Friday & { stage: 'results' } }) => {
   const { result } = friday;
   return (
     <>

@@ -15,10 +15,10 @@ import {
   applyEffects, finishScene, giveGift, meetingFor, openLocations, optionsAt, pickDayEvent, pickHangout, checkedPlace, readyAutoStar,
   sceneStory, scriptedEvent, studentsAt, usesSlot, type PlayedScene, type SchoolOption,
 } from '../../model/school';
-import { beatsFor, bannerText, narrateChange, rewardsOf, studentName, type Reward } from '../../model/schoolText';
-import { CHARACTER_PARTS } from '../../model/storyTags';
+import { beatsFor, narrateChange, studentName } from '../../model/schoolText';
 import { stageFor, type SchoolStage } from '../../model/schoolStage';
 import { StoryPlayer } from '../story/StoryPlayer';
+import { Rewards } from './Rewards';
 import { SchoolStore, type MenuTab } from './schoolStore';
 import type { Settings } from '../../state/saves';
 import { SchoolView } from './SchoolView';
@@ -34,19 +34,16 @@ const FADE_MS = 500;
 const SCHOOL_MUSIC = 'night-market';
 /** How long the lights take to change between places. */
 const LIGHTING_FADE_MS = 500;
-/** The sound every reward plays, for now. */
-const REWARD_SOUND = 'hangout';
-/** How long a stat banner and the gold pop-up stay up. */
-const BANNER_MS = 1600;
-const GOLD_POP_MS = 1800;
-/** Where reward notes start on a character, down from the top of their art (between `face` and `chest`). */
-const NOTE_POINT = (CHARACTER_PARTS.face + CHARACTER_PARTS.chest) / 2;
 
 /**
  * The school week, on the same screen as stories: the stage on top shows
  * where the player is, the message box below shows what can be done
  * and what happened; the menu (status, stars, students, settings) opens from
  * a button in the stage's corner.
+ *
+ * Where the flow is lives in one value, `store.screen` (here, places,
+ * meeting, scene, beats, Friday); each step below moves it to the next.
+ * Rewards show through `Rewards`.
  *
  * Every slot starts in the player's room. Pick what to do there, or go
  * somewhere else first, see what changed, move on to the next
@@ -67,7 +64,7 @@ export class School extends Phaser.Scene {
   fx: FxSystem;
   store: SchoolStore;
   player: StoryPlayer;
-
+  rewards: Rewards;
 
   /** The school's song: paused while a story plays its own, resumed after. */
   private music?: Phaser.Sound.BaseSound;
@@ -89,11 +86,13 @@ export class School extends Phaser.Scene {
     // a save may name a place that's gone, or closed since
     this.state.setPlace(checkedPlace(SCHOOL, this.state, this.state.calendar.place));
     this.player = new StoryPlayer(this, new Stage(this, this.fx));
-    this.player.onRewards = (changes) => this.showRewardsOf(changes);
+    this.rewards = new Rewards(this, this.player.stage);
+    // rewards a story gives in ink show as the line after them starts
+    this.player.onRewards = (changes) => this.rewards.showChanges(changes, this.state.gold, { onStage: this.store.withStudent });
     this.startMusic();
-    // the stage follows the game and the store; a story holds it while it plays
+    // the stage follows the game and the store; a story owns it while it plays
     const stop = reaction(
-      () => (this.store.stageHeld ? null : this.schoolStage),
+      () => (this.store.inStory ? null : this.schoolStage),
       (stage) => stage && this.showStage(stage),
       { fireImmediately: true, equals: compareStructural },
     );
@@ -153,25 +152,20 @@ export class School extends Phaser.Scene {
   // #endregion
 
   // #region Called by the view
-  /** Busy with something the player has to finish first: a story, a result, Friday. */
-  private get busy(): boolean {
-    return this.player.playing || !!this.store.meeting || !!this.store.beats || !!this.store.friday;
-  }
 
   /** Opens or closes the list of places to go. */
   choosePlace(open: boolean): void {
-    if (this.busy) return;
+    if (this.store.busy) return;
     this.sound.play(open ? 'choice-select' : 'menu-exit');
-    this.store.setChoosingPlace(open);
+    this.store.setScreen(open ? { kind: 'places' } : { kind: 'here' });
   }
 
   /** Goes to a place: the stage shows it, and the box what can be done there. Doesn't use the slot. */
   goTo(location: string): void {
-    if (this.busy || !this.openLocations.includes(location)) return;
+    if (this.store.busy || !this.openLocations.includes(location)) return;
     this.sound.play('choice-select');
     this.state.setPlace(location);
-    this.store.setChoosingPlace(false);
-    this.store.setNotice(null);
+    this.store.setScreen({ kind: 'here' });
   }
 
   hover(): void {
@@ -179,22 +173,19 @@ export class School extends Phaser.Scene {
   }
 
   pick(option: SchoolOption): void {
-    if (this.busy) return;
+    if (this.store.busy) return;
+    this.sound.play('choice-select');
     if (option.kind === 'hangout') {
       // the student comes on stage and greets the player; `meet` goes on from there
-      this.sound.play('choice-select');
-      this.store.setNotice(null);
-      this.store.setScene(option.student, false);
-      this.store.setMeeting(meetingFor(SCHOOL, option.student, this.state));
+      this.store.setScreen({ kind: 'meeting', meeting: meetingFor(SCHOOL, option.student, this.state) });
       return;
     }
-    this.sound.play('choice-select');
     const activity = SCHOOL.activities[option.activity];
     if (activity.free) {
       // buying something: the gold pop-up shows what it cost
       const changes = applyEffects(this.state, activity.effects);
-      this.store.setNotice(changes);
-      this.showRewardsOf(changes);
+      this.store.setScreen({ kind: 'here', notice: changes });
+      this.rewards.showChanges(changes, this.state.gold);
       return;
     }
     this.play({ kind: 'activity', activity: option.activity });
@@ -205,12 +196,12 @@ export class School extends Phaser.Scene {
    * if the student refused, goes back to the place without using the slot.
    */
   meet(go = true): void {
-    const meeting = this.store.meeting;
-    if (!meeting || this.player.playing) return;
-    this.store.setMeeting(null);
+    const { screen } = this.store;
+    if (screen.kind !== 'meeting') return;
+    const { meeting } = screen;
     if (!go || meeting.refused) {
       this.sound.play('menu-exit');
-      this.store.setScene(null, false);
+      this.store.setScreen({ kind: 'here' });
       return;
     }
     this.sound.play('window-advance');
@@ -221,8 +212,10 @@ export class School extends Phaser.Scene {
 
   /** Gives the student from the slot's hangout or star a gift, on the last beat; once per slot. */
   gift(item: string): void {
-    const beats = this.store.beats;
-    if (!beats?.student || beats.giftGiven) return;
+    const { screen } = this.store;
+    if (screen.kind !== 'beats') return;
+    const { beats } = screen;
+    if (!beats.student || beats.giftGiven) return;
     this.sound.play('choice-select');
     const changes = giveGift(SCHOOL, this.state, beats.student, item);
     this.store.addGiftBeats(beatsFor(SCHOOL, INTEL, changes, this.state.gold));
@@ -231,50 +224,29 @@ export class School extends Phaser.Scene {
 
   /** Shows the next beat, or moves on after the last. */
   nextBeat(): void {
-    const beats = this.store.beats;
-    if (!beats) return;
+    const { screen } = this.store;
+    if (screen.kind !== 'beats') return;
+    const { beats } = screen;
+    this.sound.play('window-advance');
     if (beats.index < beats.list.length - 1) {
-      this.sound.play('window-advance');
       this.store.nextBeat();
       this.showBeat();
       return;
     }
-    this.continue();
+    this.endScene(beats.usedSlot);
   }
 
-  /**
-   * Moves on from the beats or Friday. After something that used the slot,
-   * moves to the next slot that isn't lost, through Friday when the week ends.
-   */
+  /** Moves on from Friday: the briefing goes to the royale, its results to the next week. */
   continue(): void {
+    const { screen } = this.store;
+    if (screen.kind !== 'friday') return;
     this.sound.play('window-advance');
-    const { beats, friday } = this.store;
-    this.store.setBeats(null);
-    this.store.setChoosingPlace(false);
-    this.store.setNotice(null);
-    this.store.setScene(null, false);
-
-    if (friday?.stage === 'briefing') {
+    if (screen.friday.stage === 'briefing') {
       this.runRoyale();
       return;
     }
-    if (friday?.stage === 'results') {
-      this.store.setFriday(null);
-      this.arrive('all');
-      return;
-    }
-    if (beats && !beats.usedSlot) {
-      this.arrive('none');
-      return;
-    }
-
-    const next = advance(this.state.calendar.time, this.state.calendar.lostSlots);
-    if (next.royale) {
-      this.store.setFriday({ stage: 'briefing' });
-      return;
-    }
-    this.moveTo(next.time);
-    this.arrive(calendarAt(next.time).dayStart ? 'all' : 'none');
+    this.store.setScreen({ kind: 'here' });
+    this.arrive('all');
   }
 
   /** Opens the menu on the tab it was last left on, or closes it. */
@@ -284,7 +256,7 @@ export class School extends Phaser.Scene {
 
   /** Opens the menu on a tab, or closes it with null. Not during a story. */
   openMenu(tab: MenuTab | null): void {
-    if (this.player.playing || tab === this.store.menu) return;
+    if (this.store.inStory || tab === this.store.menu) return;
     this.sound.play(tab ? 'choice-select' : 'menu-exit');
     this.store.setMenu(tab);
     // the students tab always opens with nobody picked, on an empty stage
@@ -298,7 +270,7 @@ export class School extends Phaser.Scene {
 
   /** Saves (on shutdown) and fades out to the main menu. */
   quitToMenu(): void {
-    if (this.player.playing || this.store.leaving) return;
+    if (this.store.inStory || this.store.leaving) return;
     this.sound.play('menu-exit');
     this.cameras.main.fadeOut(FADE_MS);
     this.store.setLeaving(true);
@@ -377,19 +349,16 @@ export class School extends Phaser.Scene {
    * Without a story, applies it straight away.
    */
   private async play(played: PlayedScene): Promise<void> {
-    // a hangout or star puts the student on the stage; events play on a blank one
-    this.store.setScene(this.playedStudent(played) ?? null, played.kind === 'event');
     const storyKey = sceneStory(SCHOOL, played);
     if (storyKey) {
       if (this.store.menu) this.store.setMenu(null);
-      this.store.setNotice(null);
-      this.store.setStageHeld(true);
+      // a hangout or star's student comes on stage (the story's #enter); events play on a blank one
+      this.store.setScreen({ kind: 'scene', student: this.playedStudent(played), event: played.kind === 'event' });
       await this.player.play(storyKey);
-      // reset() stops every FX and fades to flat, the place's lights included; releasing the stage puts them back
+      // reset() stops every FX and fades to flat, the place's lights included; the next screen puts them back
       this.player.reset();
       if (this.music?.isPaused) this.music.resume();
       this.lit = null;
-      this.store.setStageHeld(false);
     }
     this.finish(played);
   }
@@ -405,21 +374,40 @@ export class School extends Phaser.Scene {
     const student = this.playedStudent(played);
     // nothing to show or give: straight on
     if (list.length === 0 && !(student && Object.keys(this.state.inventory).length > 0)) {
-      this.store.setBeats({ list: [], index: 0, giftGiven: true, usedSlot });
-      this.continue();
+      this.endScene(usedSlot);
       return;
     }
     if (list.length === 0) list.push({ text: 'Nothing much came of it.' });
-    this.store.setBeats({ list, index: 0, student, giftGiven: false, usedSlot });
+    this.store.setScreen({ kind: 'beats', beats: { list, index: 0, student, giftGiven: false, usedSlot, event: played.kind === 'event' } });
     this.showBeat();
   }
 
   /** Plays the reward of the beat showing, if it has one. */
   private showBeat(): void {
-    const beats = this.store.beats;
-    const reward = beats?.list[beats.index]?.reward;
+    const { screen } = this.store;
+    if (screen.kind !== 'beats') return;
+    const reward = screen.beats.list[screen.beats.index]?.reward;
     // a beat's banner replaces any still showing: the player has tapped on
-    if (reward) this.showReward(reward, true);
+    if (reward) this.rewards.show(reward, { now: true, onStage: this.store.withStudent });
+  }
+
+  /**
+   * After a scene and its beats: back to the place. If it used the slot, on
+   * to the next slot that isn't lost, through Friday when the week ends.
+   */
+  private endScene(usedSlot: boolean): void {
+    this.store.setScreen({ kind: 'here' });
+    if (!usedSlot) {
+      this.arrive('none');
+      return;
+    }
+    const next = advance(this.state.calendar.time, this.state.calendar.lostSlots);
+    if (next.royale) {
+      this.store.setScreen({ kind: 'friday', friday: { stage: 'briefing' } });
+      return;
+    }
+    this.moveTo(next.time);
+    this.arrive(calendarAt(next.time).dayStart ? 'all' : 'none');
   }
 
   /**
@@ -455,7 +443,7 @@ export class School extends Phaser.Scene {
     const result = stubRoyale(Object.keys(SCHOOL.students), calendar.seed, this.now.week);
     applyRoyale(this.state, result);
     this.moveTo(advance(calendar.time, calendar.lostSlots).time);
-    this.store.setFriday({ stage: 'results', result });
+    this.store.setScreen({ kind: 'friday', friday: { stage: 'results', result } });
   }
 
   /** Who can be given a gift afterwards: the student hung out with, not after events or `auto` stars. */
@@ -463,77 +451,6 @@ export class School extends Phaser.Scene {
     if (played.kind === 'hangout') return played.student;
     if (played.kind === 'star' && !SCHOOL.stars[played.star].auto) return SCHOOL.stars[played.star].student;
     return undefined;
-  }
-  // #endregion
-
-  // #region Rewards
-
-  /** Shows the rewards in changes as they happen: those a story gives through ink, as the line after them starts, and purchases. */
-  private showRewardsOf(changes: Parameters<typeof rewardsOf>[0][]): void {
-    for (const change of changes) rewardsOf(change, this.state.gold).forEach((reward) => this.showReward(reward));
-  }
-
-  /**
-   * Shows a reward, Persona-style, with the reward sound: bond as notes on
-   * the student, a stat as notes and a banner, a rank as a banner, gold as
-   * the pop-up in the corner. `now` shows its banner straight away instead
-   * of after those queued.
-   */
-  private showReward(reward: Reward, now = false): void {
-    this.sound.play(REWARD_SOUND);
-    switch (reward.kind) {
-      case 'bond':
-        this.playNotes('bond-note', reward.student);
-        break;
-      case 'stat':
-        this.playNotes('stat-note', this.store.withStudent);
-        this.showBanner(bannerText(reward)!, now);
-        break;
-      case 'rank':
-        this.showBanner(bannerText(reward)!, now);
-        break;
-      case 'gold': {
-        const pop = { amount: reward.amount, total: reward.total, id: this.rewardId++ };
-        this.store.setGoldPop(pop);
-        this.time.delayedCall(GOLD_POP_MS, () => {
-          if (this.store.goldPop?.id === pop.id) this.store.setGoldPop(null);
-        });
-        break;
-      }
-    }
-  }
-
-  /** Counts pop-ups and banners, so each is told from the last. */
-  private rewardId = 0;
-
-  /**
-   * Rising notes around a character's head, or the middle of the stage if
-   * they aren't on it. A little below `face`: portraits fill the stage, so
-   * notes starting at the face would leave it almost at once.
-   */
-  private playNotes(fx: string, character: string | null): void {
-    const follow = character ? this.player.stage.characterImage(character) : undefined;
-    this.fx.play(fx, follow ? { at: { follow, point: [0.5, NOTE_POINT] } } : {});
-  }
-
-  /** Queues a banner (or with `now`, replaces them); each shows for `BANNER_MS`, one after another. */
-  private showBanner(text: string, now = false): void {
-    const { store } = this;
-    const banner = { text, id: this.rewardId++ };
-    if (now) store.setBanners([banner]);
-    else store.addBanner(banner);
-    if (store.banners[0].id === banner.id) this.expireBanner(banner.id);
-  }
-
-  /** Takes banner `id` down after `BANNER_MS`, unless it's gone already, then times the next. */
-  private expireBanner(id: number): void {
-    this.time.delayedCall(BANNER_MS, () => {
-      const { store } = this;
-      if (store.banners[0]?.id !== id) return;
-      store.shiftBanner();
-      const next = store.banners[0];
-      if (next) this.expireBanner(next.id);
-    });
   }
   // #endregion
 }

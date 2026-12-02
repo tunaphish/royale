@@ -11,39 +11,44 @@ export type Beats = {
   list: Beat[];
   /** The beat showing. */
   index: number;
-  /** The student it was done with, who can be given a gift on the last beat. */
+  /** The student it was done with: on the stage, and given a gift on the last beat. */
   student?: string;
   giftGiven: boolean;
   /** Moving on goes to the next slot. False after events and `auto` stars, which happen on their own. */
   usedSlot: boolean;
+  /** After a day event: the stage stays blank. */
+  event: boolean;
 };
 
-/** A gold pop-up in the stage's corner. `id` tells one pop-up from the next. */
-export type GoldPop = { amount: number; total: number; id: number };
-
-/** A Persona-style banner over the stage (a stat or rank going up). */
-export type Banner = { text: string; id: number };
+/**
+ * Where School's flow is: exactly one of these at a time, so the message box
+ * and the stage follow from it, and nothing else can be half-open.
+ * - `here`: at a place, picking what to do (`notice`: what a free activity, a purchase, just did)
+ * - `places`: the list of places to go ("Go somewhere else…")
+ * - `meeting`: went up to a student: their greeting and what's coming
+ * - `scene`: a story is playing (a star, hangout, activity or event); it owns the stage
+ * - `beats`: what that did, one beat at a time
+ * - `friday`: the briefing, then the royale's results
+ */
+export type Screen =
+  | { kind: 'here'; notice?: Change[] }
+  | { kind: 'places' }
+  | { kind: 'meeting'; meeting: Meeting }
+  | { kind: 'scene'; student?: string; event: boolean }
+  | { kind: 'beats'; beats: Beats }
+  | { kind: 'friday'; friday: Friday };
 
 /** The menu's tabs, opened from the button on the stage. */
 export const MENU_TABS = ['status', 'constellation', 'students', 'settings'] as const;
 export type MenuTab = (typeof MENU_TABS)[number];
 
+/**
+ * School's UI state: where the flow is (`screen`), and the menu, which opens
+ * over any screen but a story.
+ */
 export class SchoolStore {
-  /** The list of places is open ("Go somewhere else…"), instead of what to do here. */
-  choosingPlace = false;
-  /** The student the player just went up to: their greeting, and what's coming. */
-  meeting: Meeting | null = null;
-  /** What the slot just played did, as beats; moving past the last goes on. */
-  beats: Beats | null = null;
-  /** The gold pop-up showing, if any. */
-  goldPop: GoldPop | null = null;
-  /** Banners waiting to show, the first showing. */
-  banners: Banner[] = [];
-  /** What a free activity (shopping) just did; shown in the location panel. */
-  notice: Change[] | null = null;
-  /** Set once Thursday afternoon is over, until the next week starts. */
-  friday: Friday | null = null;
-  /** The open menu tab, over everything but a story; null when the menu is closed. */
+  screen: Screen = { kind: 'here' };
+  /** The open menu tab; null when the menu is closed. */
   menu: MenuTab | null = null;
   /** The menu opens on the tab it was last left on. */
   lastTab: MenuTab = 'status';
@@ -53,79 +58,57 @@ export class SchoolStore {
   selectedStudent: string | null = null;
   /** Fading out to the main menu. */
   leaving = false;
-  /** The student the player went up to or is hanging out with: on the stage until they continue. */
-  withStudent: string | null = null;
-  /** A day event is playing, or its result shows: the stage is blank. */
-  inEvent = false;
-  /** A story owns the stage (its tags set it); School leaves it alone until the story is over and reset. */
-  stageHeld = false;
 
   constructor() {
     makeAutoObservable(this);
   }
 
-  setChoosingPlace(choosing: boolean): void {
-    this.choosingPlace = choosing;
+  /** Busy with something the player has to finish first (a meeting, a story, beats, Friday), so they can't go anywhere or pick anything. */
+  get busy(): boolean {
+    return this.screen.kind !== 'here' && this.screen.kind !== 'places';
   }
 
-  setMeeting(meeting: Meeting | null): void {
-    this.meeting = meeting;
+  /** A story is playing: it owns the stage and the box, and the menu is shut. */
+  get inStory(): boolean {
+    return this.screen.kind === 'scene';
   }
 
-  setBeats(beats: Beats | null): void {
-    this.beats = beats;
+  /** The student on the stage: the one the player went up to, is hanging out with, or just did something with. */
+  get withStudent(): string | null {
+    const { screen } = this;
+    if (screen.kind === 'meeting') return screen.meeting.student;
+    if (screen.kind === 'scene') return screen.student ?? null;
+    if (screen.kind === 'beats') return screen.beats.student ?? null;
+    return null;
+  }
+
+  /** A day event is playing, or its beats show: the stage is blank. */
+  get inEvent(): boolean {
+    const { screen } = this;
+    return (screen.kind === 'scene' && screen.event) || (screen.kind === 'beats' && screen.beats.event);
+  }
+
+  setScreen(screen: Screen): void {
+    this.screen = screen;
   }
 
   nextBeat(): void {
-    if (this.beats) this.beats.index += 1;
+    if (this.screen.kind === 'beats') this.screen.beats.index += 1;
   }
 
   /** A gift's beats, shown next; no more gifts after it. */
   addGiftBeats(list: Beat[]): void {
-    if (!this.beats) return;
-    this.beats.list.push(...list);
-    this.beats.giftGiven = true;
-    this.beats.index += 1;
-  }
-
-  setGoldPop(pop: GoldPop | null): void {
-    this.goldPop = pop;
-  }
-
-  addBanner(banner: Banner): void {
-    this.banners.push(banner);
-  }
-
-  setBanners(banners: Banner[]): void {
-    this.banners = banners;
-  }
-
-  shiftBanner(): void {
-    this.banners.shift();
-  }
-
-  setNotice(notice: Change[] | null): void {
-    this.notice = notice;
-  }
-
-  setFriday(friday: Friday | null): void {
-    this.friday = friday;
+    if (this.screen.kind !== 'beats') return;
+    const { beats } = this.screen;
+    beats.list.push(...list);
+    beats.giftGiven = true;
+    beats.index += 1;
   }
 
   setMenu(tab: MenuTab | null): void {
     this.menu = tab;
     if (tab) this.lastTab = tab;
     this.selectedStar = null;
-  }
-
-  /** What's on the stage during and after a scene: who the player is with, and whether it's a day event. */
-  setScene(withStudent: string | null, inEvent: boolean): void {
-    this.withStudent = withStudent;
-    this.inEvent = inEvent;
-  }
-
-  setStageHeld(held: boolean): void {
-    this.stageHeld = held;
   }
 
   setLeaving(leaving: boolean): void {
