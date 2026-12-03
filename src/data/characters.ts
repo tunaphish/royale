@@ -36,6 +36,8 @@ export const CHARACTERS: Record<string, CharacterDef> = {
   thief: { name: 'The Thief', voice: { wave: 'square', freq: 440, duty: 0.125, length: 35 } },
   knight: { name: 'The Knight', voice: { wave: 'square', freq: 140, duty: 0.5, length: 60 } },
   mage: { name: 'The Mage', voice: { wave: 'sine', freq: 660, slide: 150 } },
+  // royale fauna: placeholder art
+  beast: { name: 'Beast', voice: { wave: 'saw', freq: 90, length: 70 } },
 };
 
 /** A character's name; a key nobody has defined yet shows capitalized (`shopkeeper` is "Shopkeeper"). */

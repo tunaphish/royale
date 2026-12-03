@@ -12,6 +12,10 @@ import { FX } from '../../data/fx';
 import { renderBlip, voiceSoundKey } from '../../model/blip';
 import { VOICES } from '../../data/characters';
 import { SCHOOL } from '../../data/school';
+import { ROYALE } from '../../data/royale';
+import { ENEMIES } from '../../data/battle';
+import { CHARACTERS } from '../../data/characters';
+import { checkRoyaleData } from '../../model/royale/royaleValidate';
 import { IMAGES, INK_INCLUDES, INK_STORIES, MUSIC, SFX } from '../../assets/manifest';
 import { checkStory, type TagProblem } from '../../model/storyTags';
 import { TAG_ASSETS } from '../story/tagAssets';
@@ -191,6 +195,11 @@ export class Boot extends Phaser.Scene {
     });
     if (battleProblems.length > 0) {
       throw new Error(`[Boot] battle data has ${battleProblems.length} problem(s):\n${battleProblems.join('\n')}`);
+    }
+    // And the royale's: stories, fights and students it points at.
+    const royaleProblems = checkRoyaleData(ROYALE, { stories: Object.keys(INK_STORIES), enemies: Object.keys(ENEMIES), characters: Object.keys(CHARACTERS) });
+    if (royaleProblems.length > 0) {
+      throw new Error(`[Boot] royale data has ${royaleProblems.length} problem(s):\n${royaleProblems.join('\n')}`);
     }
     this.storyProblems = checkStoryTags();
     if (this.storyProblems.length > 0) {

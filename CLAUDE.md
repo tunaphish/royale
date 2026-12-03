@@ -23,11 +23,13 @@ Dev-only URL params (ignored in production builds):
 - `?scene=` runs load and save the `dev-test` slot (`DEV_TEST_SLOT` in `GameSession`), never the real save. `?scene=…&newgame` resets that slot.
 - `?scene=FxLab` — the FX lab, for tuning FX and lighting: `?scene=FxLab&fx=campfire&mood=night`.
 - `?scene=School` — the school week. Add `&newgame` to start the week over.
+- `?scene=Royale` — a royale run (one is started if the slot has none). `&newgame` starts over. `royale.scene('Royale').do({ kind: 'stay' })` drives it from the console.
 - `window.royale` (dev builds, `src/devHook.ts`): the game from the console or scripts. `royale.scene('School')`, `royale.session()`, `await royale.skipStory()` plays the current story through, taking first choices.
 
 ## Layout
 
 - `src/scenes/<name>/` — one folder per scene: the scene class, its MobX store, its views, a CSS module. School's views are split: `SchoolView` (layout), `placeViews`, `menuViews`, `viewParts`; its reward display is `Rewards.ts`.
+- `src/scenes/royale/` — Friday's royale: the scene, its store, the map (`mapView`) and box views (`RoyaleView`).
 - `src/scenes/story/` — the story screen shared by scenes: `StoryPlayer` (plays ink on a `Stage` and message box: typing, voices, tags, FX, sounds), `StoryStore`, the stage and message box views, ink bindings and tag assets. Dialogue and School both use it.
 - `src/plugins/` — global Phaser plugins: `ReactOverlay` (`this.reactOverlay`), `GameSession` (`this.session`)
 - `src/fx/` — the FX and lighting package, types and pure helpers included: the `FxSystem` scene plugin (`this.fx`), lit materials and their shaders, the light map
@@ -153,7 +155,19 @@ scenes assign their fields in `init`/`create`, not in the constructor.
   - The browser pane has to be visible. When it's hidden, animations stall and Boot's fade never finishes.
   - Run `npm test` and `npm run lint`. Add tests for plain modules (no Phaser at import time); `tst/stories.test.ts` compiles every story and checks its tags, like Boot does.
 
+### Royale
+
+Friday's royale: one turn-based run on a generated map (feature: `docs/royale.md`, architecture: `docs/royale-architecture.md`). Content: `src/data/royale/` (shapes in `model/royale/types.ts`). Rules: plain modules in `model/royale/` (`map`, `zones`, `run`, `start`, `results`, `narrate`, `royaleValidate`). Scene: `scenes/royale/`.
+
+- **The run is plain data in the save** (`GameStateData.royale`, null outside Friday), saved after every action. The scene only shows and drives it, and rebuilds from it on every start, so going to Battle and back is two `scene.start`s, and a reload goes straight back into a pending fight or story. School hands off to Royale while a run is in progress.
+- **Rules mutate the run and return `RunEvent[]`** (`act`, `chooseMeeting`, `choosePassing`, `finishScene`, `resolveFight`); the scene calls them in `runInAction`, saves, and narrates the events (`narrate`). Every roll is `seededRoll` on the run's seed and tick.
+- **Time** is ticks: an action costs ticks (`actionTicks`), then the world takes them (`worldTick`: students move and fight off screen, zones advance, zone damage lands). A meeting, fight or story waits in `run.pending` until the player resolves it.
+- **Gold, history and disposition are written to `GameState` as they happen**; ELO, bets, fleeing and injury at the end (`applyRoyaleResult`), along with clearing intel.
+- **Battle takes optional inputs** (`BattleData`: HP, a student to dress the enemy as, ambush, `fleeable`, `returnTo`) and, with `returnTo`, comes back with a `FightOutcome`. Without them it's the prototype fight.
+- **All on-screen wording** lives in `data/royale/text.ts` (`ROYALE_TEXT`). Boot runs `checkRoyaleData` and fails loudly.
+- Relics and the reward that will replace cards are placeholders: picked up, listed, no effect. Fauna art (`characters/beast`) is a generated placeholder.
+
 ## Known gaps
 - `ReactOverlay` shows one scene's UI at a time, so UI can't stack (e.g. dialogue over another scene's UI).
 - Battle is a prototype of the ring battle (`scenes/battle/`, tuned in `data/battle.ts`), only reachable at `?scene=Battle`. It doesn't touch game state or saves yet.
-- Friday's royale is a stub (`model/royaleStub.ts`): it makes up a placement, ELO, gold and history so the school loop can be played. The main menu's Continue and New game start the School scene.
+- The royale is a vertical slice (`docs/royale.md`, "Not in the slice"): encounter options are drawn at random, relics and rewards do nothing, students fight as the prototype enemy. History it writes is `beaten`, `beat-you`, `fled`, `talked`, `tent`, `bet`; stars that wait on `spared`, `aided` or `humiliated` from a royale can't light until those exist. The main menu's Continue and New game start the School scene, which hands off to a royale in progress.

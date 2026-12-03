@@ -1,5 +1,6 @@
 import { makeAutoObservable, toJS } from 'mobx';
 import { clampDisposition } from '../model/disposition';
+import type { RunState } from '../model/royale/types';
 
 /** How one student stands with the player. Students nobody has touched yet aren't stored. */
 export type StudentState = {
@@ -43,6 +44,8 @@ export type GameStateData = {
   intel: string[];
   /** Items the player carries (gifts), by ID, with how many. */
   inventory: Record<string, number>;
+  /** Friday's royale while it's being played, saved after every action; null the rest of the week. */
+  royale: RunState | null;
 };
 
 /** The live, observable game state for the current save slot. */
@@ -57,6 +60,7 @@ export class GameState {
   history: HistoryEntry[];
   intel: string[];
   inventory: Record<string, number>;
+  royale: RunState | null;
 
   constructor(data: GameStateData) {
     this.gold = data.gold;
@@ -69,6 +73,7 @@ export class GameState {
     this.history = data.history;
     this.intel = data.intel;
     this.inventory = data.inventory;
+    this.royale = data.royale;
     makeAutoObservable(this);
   }
 
@@ -85,6 +90,7 @@ export class GameState {
       history: this.history,
       intel: this.intel,
       inventory: this.inventory,
+      royale: this.royale,
     });
   }
 
@@ -175,6 +181,11 @@ export class GameState {
     const count = Math.max(0, this.items(item) + amount);
     if (count === 0) delete this.inventory[item];
     else this.inventory[item] = count;
+  }
+
+  /** Starts Friday's royale, or ends it with null. */
+  setRoyale(run: RunState | null): void {
+    this.royale = run;
   }
 
   setTime(time: number): void {

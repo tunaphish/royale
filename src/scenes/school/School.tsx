@@ -11,7 +11,6 @@ import { INTEL } from '../../data/school/intel';
 import { SCHOOL_TEXT } from '../../data/school/text';
 import { advance, calendarAt } from '../../model/calendar';
 import { seededRoll } from '../../model/random';
-import { applyRoyale, stubRoyale } from '../../model/royaleStub';
 import {
   applyEffects, finishScene, giveGift, meetingFor, sceneMusic, openLocations, optionsAt, pickDayEvent, pickHangout, checkedPlace, readyAutoStar,
   sceneStory, scriptedEvent, studentsAt, usesSlot, type PlayedScene, type SchoolOption,
@@ -23,12 +22,16 @@ import { Rewards } from './Rewards';
 import { SchoolStore, type MenuTab } from './schoolStore';
 import type { Settings } from '../../state/saves';
 import { SchoolView } from './SchoolView';
+import { startRun } from '../../model/royale/start';
 
 const sceneConfig: Phaser.Types.Scenes.SettingsConfig = {
   active: false,
   visible: false,
   key: 'School',
 };
+
+/** `arrive: 'all'` when coming back from the royale: a new day starts, and its events can happen. */
+export type SchoolData = { arrive?: 'all' };
 
 const FADE_MS = 500;
 /** How long it takes to go to black before a scene, and to come back from it to the place after. */
@@ -60,8 +63,9 @@ const LIGHTING_FADE_MS = 500;
  *
  * Events are checked when a new day starts, `auto` stars whenever the player
  * arrives at a slot. After Thursday afternoon comes Friday: a briefing on
- * what the player knows, then the royale. Until the royale exists,
- * `stubRoyale` makes up its results.
+ * what the player knows, then the royale, its own scene (`Royale`), which
+ * comes back here on Saturday. While a royale is in progress, starting this
+ * scene goes straight back to it.
  */
 export class School extends Phaser.Scene {
   reactOverlay: ReactOverlay;
@@ -87,7 +91,12 @@ export class School extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.session.save());
   }
 
-  create(): void {
+  create(data?: SchoolData): void {
+    // a royale in progress (a reload, Continue): back to it
+    if (this.state.royale) {
+      this.scene.start('Royale');
+      return;
+    }
     // a save may name a place that's gone, or closed since
     this.state.setPlace(checkedPlace(SCHOOL, this.state, this.state.calendar.place));
     this.player = new StoryPlayer(this, new Stage(this, this.fx));
@@ -106,7 +115,7 @@ export class School extends Phaser.Scene {
     void this.player.fade('out', 0);
     this.reactOverlay.create(<SchoolView school={this} />, this);
     // a reload, or a new game: only scripted beats (the opening), so random events aren't rolled twice
-    this.arrive(this.now.dayStart ? 'scripted' : 'none');
+    this.arrive(data?.arrive ?? (this.now.dayStart ? 'scripted' : 'none'));
     if (!this.store.inStory) void this.player.fade('in', FADE_MS);
   }
 
@@ -243,17 +252,16 @@ export class School extends Phaser.Scene {
     this.endScene(beats.usedSlot);
   }
 
-  /** Moves on from Friday: the briefing goes to the royale, its results to the next week. */
+  /** Moves on from Friday's briefing: the royale starts, saved, and its scene takes over. */
   continue(): void {
     const { screen } = this.store;
-    if (screen.kind !== 'friday') return;
+    if (screen.kind !== 'friday' || this.store.leaving) return;
     this.sound.play('window-advance');
-    if (screen.friday.stage === 'briefing') {
-      this.runRoyale();
-      return;
-    }
-    this.store.setScreen({ kind: 'here' });
-    this.arrive('all');
+    this.state.setRoyale(startRun(this.state));
+    this.session.save();
+    this.cameras.main.fadeOut(FADE_MS);
+    this.store.setLeaving(true);
+    this.time.delayedCall(FADE_MS, () => this.scene.start('Royale'));
   }
 
   /** Opens the menu on the tab it was last left on, or closes it. */
@@ -475,15 +483,6 @@ export class School extends Phaser.Scene {
     this.state.setTime(time);
     this.state.setPlace(SCHOOL.home);
     this.session.save();
-  }
-
-  /** Friday: the stub royale's results go into the game, and the next week starts. */
-  private runRoyale(): void {
-    const { calendar } = this.state;
-    const result = stubRoyale(Object.keys(SCHOOL.students), calendar.seed, this.now.week);
-    applyRoyale(this.state, result);
-    this.moveTo(advance(calendar.time, calendar.lostSlots).time);
-    this.store.setScreen({ kind: 'friday', friday: { stage: 'results', result } });
   }
 
   /** Who can be given a gift afterwards: the student hung out with, not after events or `auto` stars. */

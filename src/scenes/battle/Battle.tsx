@@ -23,6 +23,7 @@ import {
 } from '../../data/battle';
 import { angleBetween, critArc, damageTaken, refill, strikeAt } from '../../model/battle';
 import { LETTER_MS } from '../story/StoryPlayer';
+import { characterName } from '../../data/characters';
 import { resolveVoice, Voicebox } from '../story/Voicebox';
 import { BattleStore, type PopupKind } from './battleStore';
 import { Ring, type RingHit } from './Ring';
@@ -34,7 +35,28 @@ const sceneConfig: Phaser.Types.Scenes.SettingsConfig = {
   key: 'Battle',
 };
 
-export type BattleData = { enemy?: string };
+/**
+ * What a fight starts with. Everything is optional: with nothing set it's the
+ * prototype fight, played from the main menu or `?scene=Battle`. URL params
+ * come as strings, so numbers and flags are read loosely.
+ */
+export type BattleData = {
+  /** A key in `ENEMIES`. */
+  enemy?: string;
+  /** A character the enemy is dressed as: their name and art on its moves (royale students, for now). */
+  dressAs?: string;
+  /** The player's HP going in; full if left out. */
+  hp?: number | string;
+  /** `you`: the player ambushed them and starts with 2 bars. `them`: they attack from the first moment. */
+  ambush?: 'you' | 'them';
+  /** Shows a Flee button. */
+  fleeable?: boolean | string;
+  /** The scene to go back to when the fight ends, handed a `{ fight: FightOutcome }`. */
+  returnTo?: string;
+};
+
+/** Bars the player starts with after ambushing the enemy. */
+const AMBUSH_BARS = 2;
 
 /** How long the screen fades in and out, like School's. */
 const FADE_MS = 500;
@@ -114,6 +136,9 @@ export class Battle extends Phaser.Scene {
   private nextId = 0;
   /** Counts fights, to remount the view on each (see `create`). */
   private fight = 0;
+  private setup: BattleData = {};
+  /** The last blow that hurt the player, for injuries in the royale. */
+  private lastBlow = 0;
 
   constructor() {
     super(sceneConfig);
@@ -122,7 +147,19 @@ export class Battle extends Phaser.Scene {
   init(data: BattleData): void {
     const enemy = ENEMIES[data.enemy ?? 'thief'];
     if (!enemy) throw new Error(`[Battle] no enemy "${data.enemy}" in data/battle.ts`);
-    this.enemy = enemy;
+    this.enemy = data.dressAs ? { ...enemy, name: characterName(data.dressAs), character: data.dressAs } : enemy;
+    this.setup = data;
+  }
+
+  /** The scene the fight goes back to, if it was started from one (the royale). */
+  get returnTo(): string | undefined {
+    return this.setup.returnTo;
+  }
+
+  /** Whether the player can run from this fight. */
+  get fleeable(): boolean {
+    const { fleeable } = this.setup;
+    return fleeable === true || fleeable === 'true';
   }
 
   create(): void {
@@ -142,12 +179,16 @@ export class Battle extends Phaser.Scene {
     this.hits = [];
     this.announced = null;
     this.actionsLeftInRound = randomCount(this.enemy.rounds.actions);
-    this.nextAttackAt = randomBetween(this.enemy.openingMs);
+    const { ambush } = this.setup;
+    // ambushed: they come out attacking instead of sizing the player up
+    this.nextAttackAt = ambush === 'them' ? 0 : randomBetween(this.enemy.openingMs);
+    this.lastBlow = 0;
 
     this.store.reset();
-    this.store.setPlayerHealth(PLAYER_HEALTH, PLAYER_HEALTH);
+    const hp = Number(this.setup.hp);
+    this.store.setPlayerHealth(Number.isFinite(hp) && hp > 0 ? Math.min(hp, PLAYER_HEALTH) : PLAYER_HEALTH, PLAYER_HEALTH);
     this.store.setEnemy(this.enemy.name, this.enemy.health, this.enemy.health);
-    this.store.setAtb(ATB.start, ATB.bars);
+    this.store.setAtb(ambush === 'you' ? Math.min(AMBUSH_BARS, ATB.bars) : ATB.start, ATB.bars);
 
     this.voicebox = new Voicebox(this);
     this.voicebox.voice = resolveVoice(this.enemy.character);
@@ -363,6 +404,25 @@ export class Battle extends Phaser.Scene {
     this.stopBlocking();
   }
 
+  /** Runs from the fight, if this one allows it. */
+  flee(): void {
+    if (!this.fleeable || this.store.result) return;
+    this.sound.play('menu-exit');
+    this.end('fled');
+  }
+
+  /** Fades out and goes back to the scene that started the fight, with how it went. */
+  goBack(): void {
+    const { returnTo } = this.setup;
+    const { result } = this.store;
+    if (!returnTo || !result || this.store.leaving) return;
+    this.sound.play('choice-select');
+    this.store.setLeaving(true);
+    this.cameras.main.fadeOut(FADE_MS);
+    const fight = { outcome: result, hp: this.store.playerHealth, lastBlow: this.lastBlow };
+    this.time.delayedCall(FADE_MS, () => this.scene.start(returnTo, { fight }));
+  }
+
   restart(): void {
     this.sound.play('choice-select');
     this.scene.restart();
@@ -546,6 +606,7 @@ export class Battle extends Phaser.Scene {
       const doubled = inDebt ? ` ×${ATB.debtDamage}` : '';
       if (blocking) this.takeHit(hit, true, damage > 0 ? `blocked -${damage}${doubled}` : 'blocked');
       else this.takeHit(hit, false, `-${damage}${doubled}`, inDebt);
+      if (damage > 0) this.lastBlow = damage;
       this.store.setPlayerHealth(Math.max(0, this.store.playerHealth - damage));
       if (this.store.playerHealth === 0) this.end('lost');
     }
@@ -579,7 +640,7 @@ export class Battle extends Phaser.Scene {
     if (this.store.enemyHealth === 0) this.end('won');
   }
 
-  private end(result: 'won' | 'lost'): void {
+  private end(result: 'won' | 'lost' | 'fled'): void {
     if (this.store.result) return;
     this.stopBlocking();
     this.hits = [];

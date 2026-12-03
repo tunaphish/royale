@@ -5,14 +5,13 @@ import styles from './school.module.css';
 import { SCHOOL } from '../../data/school';
 import { INTEL } from '../../data/school/intel';
 import { SCHOOL_TEXT as T } from '../../data/school/text';
-import { ordinal, ROYALE_SIZE } from '../../model/royaleStub';
 import { intelName, meetingLine, studentName } from '../../model/schoolText';
 import { parseSpeaker, PLAYER_SPEAKER } from '../../model/storyTags';
 import { characterName } from '../../data/characters';
 import { TAG_ASSETS } from '../story/tagAssets';
 import { Choice, ChoiceList } from '../ui/Choices';
 import { Face, Lines, type Props } from './viewParts';
-import type { Beats as BeatsState, Friday } from './schoolStore';
+import type { Beats as BeatsState } from './schoolStore';
 import type { Change, Meeting as MeetingState } from '../../model/school';
 
 /** The box outside the menu: where the player is, where they can go, what just happened, Friday. */
@@ -186,21 +185,3 @@ export const Briefing = observer(({ school }: Props) => {
     </>
   );
 });
-
-/** Friday's results. Made up by `stubRoyale` until the royale exists. */
-export const RoyaleResults = observer(({ school, friday }: Props & { friday: Friday & { stage: 'results' } }) => {
-  const { result } = friday;
-  return (
-    <>
-      <Lines lines={[T.friday.resultsTitle]} dim />
-      <Lines lines={[
-        T.friday.results(ordinal(result.placement), ROYALE_SIZE, `${result.elo >= 0 ? '+' : ''}${result.elo}`, school.state.elo, result.gold),
-        ...result.history.map(({ student, event }) => T.friday.history(studentName(student), event)),
-      ]} />
-      <ChoiceList>
-        <Choice onHover={() => school.hover()} onPick={() => school.continue()}>{T.friday.nextWeek(school.now.week)}</Choice>
-      </ChoiceList>
-    </>
-  );
-});
-

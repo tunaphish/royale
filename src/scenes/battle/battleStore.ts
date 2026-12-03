@@ -27,7 +27,7 @@ export interface Popup {
   y?: number;
 }
 
-export type BattleResult = 'won' | 'lost' | null;
+export type BattleResult = 'won' | 'lost' | 'fled' | null;
 
 /** Bars just paid for an action, shown fading on the gauge. */
 export interface Payment {

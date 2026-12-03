@@ -178,6 +178,21 @@ export interface EnemyDef {
 }
 
 export const ENEMIES: Record<string, EnemyDef> = {
+  // royale fauna: weaker and slower than a student, placeholder art
+  beast: {
+    name: 'Beast',
+    character: 'beast',
+    background: 'forest',
+    health: 70,
+    rounds: { actions: [1, 2], gapMs: [800, 1400], restMs: [5000, 7000] },
+    openingMs: [3000, 4000],
+    announceMs: 900,
+    music: 'knight',
+    attacks: [
+      { name: 'Maul', hits: [{ offset: 0, width: 44, windupMs: 3200, damage: 14 }] },
+      { name: 'Snap', hits: [{ offset: 0, width: 28, windupMs: 2200, damage: 7 }] },
+    ],
+  },
   thief: {
     name: 'Thief',
     character: 'thief',

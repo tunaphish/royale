@@ -16,6 +16,7 @@ export const newGameState = (): GameStateData => ({
   history: [],
   intel: [],
   inventory: {},
+  royale: null,
 });
 
 /** A game's random seed, fixed for the whole game. */

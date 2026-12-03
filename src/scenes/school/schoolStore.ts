@@ -1,10 +1,9 @@
 import { makeAutoObservable } from 'mobx';
 import type { Change, Meeting } from '../../model/school';
 import type { Beat } from '../../model/schoolText';
-import type { RoyaleResult } from '../../model/royaleStub';
 
-/** Between Thursday afternoon and Saturday: the briefing, then the royale's results. */
-export type Friday = { stage: 'briefing' } | { stage: 'results'; result: RoyaleResult };
+/** After Thursday afternoon: the briefing on what the player knows, then the royale (its own scene). */
+export type Friday = { stage: 'briefing' };
 
 /** What a scene or activity did, one beat at a time; tapping past the last moves on. */
 export type Beats = {
@@ -28,7 +27,7 @@ export type Beats = {
  * - `meeting`: went up to a student: their greeting and what's coming
  * - `scene`: a story is playing (a star, hangout, activity or event); it owns the stage
  * - `beats`: what that did, one beat at a time
- * - `friday`: the briefing, then the royale's results
+ * - `friday`: the briefing before the royale
  */
 export type Screen =
   | { kind: 'here'; notice?: Change[] }

@@ -356,6 +356,23 @@ This is a convention, not a rule: break it when a scene calls for it (open
 on the character mid-sentence, stay in the dark longer, skip the cue). Only
 the fades to and from the school are automatic.
 
+## Royale scenes
+
+Friday's royale plays short, casual scenes, like hangouts:
+
+- **Talk** and **tent** scenes, when the player meets a student on the map
+  (`royale-talk-<student>`, `royale-tent-<student>`). List them per student
+  in `ENCOUNTERS` (`src/data/royale/content.ts`). A student without a talk
+  scene gets a stock line; one without a tent scene has no tent to visit.
+  They can shift disposition with `~ add_disposition("thief", 1)`.
+- **Events** on the map's event nodes (`royale-event-<id>`), listed in
+  `EVENTS` there. What an event does to HP, gold and potions is in that data,
+  not in ink; the story only tells it.
+
+Like school scenes, the map fades to black before the scene and back after,
+and the stage starts empty: open it yourself (`#bg`, `#light`, `#fade in`)
+and end in black (`#fade out`).
+
 ## Example
 
 ```ink

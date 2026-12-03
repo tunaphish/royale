@@ -28,7 +28,7 @@ describe('save migrations', () => {
 
     const state = new SaveManager(storage).load('main');
 
-    expect(SAVE_VERSION).toBe(7);
+    expect(SAVE_VERSION).toBe(8);
     expect(state).toEqual({
       gold: 12,
       elo: 1000,
@@ -43,6 +43,7 @@ describe('save migrations', () => {
       history: [],
       intel: [],
       inventory: {},
+      royale: null,
     });
   });
 
@@ -54,6 +55,7 @@ describe('save migrations', () => {
     expect(new SaveManager(storage).load('main')).toEqual({
       gold: 0,
       students: { rena: { disposition: 2, bond: 0 } },
+      royale: null,
     });
   });
 
@@ -62,7 +64,13 @@ describe('save migrations', () => {
     const v6 = { gold: 0, students: { rena: { disposition: 2, moods: [{ mood: 'grateful', until: 4 }], bond: 1 } } };
     storage.set('royale:save:main', JSON.stringify({ version: 6, savedAt: 0, state: v6 }));
 
-    expect(new SaveManager(storage).load('main')).toEqual({ gold: 0, students: { rena: { disposition: 2, bond: 1 } } });
+    expect(new SaveManager(storage).load('main')).toEqual({ gold: 0, students: { rena: { disposition: 2, bond: 1 } }, royale: null });
+  });
+
+  it('gives a v7 save no royale in progress', () => {
+    const storage = memoryStorage();
+    storage.set('royale:save:main', JSON.stringify({ version: 7, savedAt: 0, state: { gold: 3 } }));
+    expect(new SaveManager(storage).load('main')).toEqual({ gold: 3, royale: null });
   });
 
   it('takes a v1 save all the way up', () => {

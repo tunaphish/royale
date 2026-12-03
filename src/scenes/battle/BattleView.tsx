@@ -216,6 +216,11 @@ const Actions = observer(({ battle }: { battle: Battle }): React.JSX.Element => 
           })}
         </ChoiceList>
       </div>
+      {battle.fleeable && (
+        <ChoiceList>
+          <Choice onPick={() => battle.flee()} onHover={() => battle.hover()} note="(costs gold, HP and ELO)">Flee</Choice>
+        </ChoiceList>
+      )}
       <button
         // a new key on each pick below zero replays the shake
         key={`short-${shortCount}`}
@@ -233,12 +238,20 @@ const Actions = observer(({ battle }: { battle: Battle }): React.JSX.Element => 
 });
 
 /** The fight's outcome, as lines in the message box like School's results. */
+const RESULT_LINES = { won: 'You won.', lost: 'You lost.', fled: 'You got away.' };
+
 const ResultView = observer(({ battle }: { battle: Battle }): React.JSX.Element => (
   <>
-    <div className={styles.lines}>{battle.store.result === 'won' ? 'You won.' : 'You lost.'}</div>
+    <div className={styles.lines}>{battle.store.result ? RESULT_LINES[battle.store.result] : ''}</div>
     <ChoiceList>
-      <Choice onHover={() => battle.hover()} onPick={() => battle.restart()}>Fight again</Choice>
-      <Choice onHover={() => battle.hover()} onPick={() => battle.leave()}>Main menu</Choice>
+      {battle.returnTo ? (
+        <Choice onHover={() => battle.hover()} onPick={() => battle.goBack()}>Continue</Choice>
+      ) : (
+        <>
+          <Choice onHover={() => battle.hover()} onPick={() => battle.restart()}>Fight again</Choice>
+          <Choice onHover={() => battle.hover()} onPick={() => battle.leave()}>Main menu</Choice>
+        </>
+      )}
     </ChoiceList>
   </>
 ));

@@ -7,7 +7,7 @@ import { DAY_NAMES } from '../../model/calendar';
 import { SCHOOL_TEXT } from '../../data/school/text';
 import { StageView, StoryBox } from '../story/StoryViews';
 import { ConstellationSky, Menu } from './menuViews';
-import { Beats, Briefing, Here, Meeting, PlaceList, RewardOverlay, RoyaleResults } from './placeViews';
+import { Beats, Briefing, Here, Meeting, PlaceList, RewardOverlay } from './placeViews';
 import type { Props } from './viewParts';
 
 /**
@@ -57,9 +57,7 @@ const BoxContent = observer(({ school }: Props) => {
     case 'beats':
       return <Beats school={school} beats={screen.beats} />;
     case 'friday':
-      return screen.friday.stage === 'briefing'
-        ? <Briefing school={school} />
-        : <RoyaleResults school={school} friday={screen.friday} />;
+      return <Briefing school={school} />;
   }
 });
 

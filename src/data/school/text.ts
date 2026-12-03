@@ -81,11 +81,6 @@ export const SCHOOL_TEXT = {
     briefing: 'The night before the royale. What you know about Friday:',
     blind: 'Nothing. You go in blind.',
     toRoyale: 'To the royale',
-    resultsTitle: 'Friday: the royale. (Placeholder results until the royale exists.)',
-    results: (placement: string, of: number, elo: string, total: number, gold: number) =>
-      `You placed ${placement} of ${of}. ELO ${elo}, now ${total}. Gold +${gold}.`,
-    history: (name: string, event: string) => `${name} won't forget: ${event}.`,
-    nextWeek: (week: number) => `On to week ${week}`,
   },
 
   /** The menu's tabs. */
