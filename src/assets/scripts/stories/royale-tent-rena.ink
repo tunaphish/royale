@@ -8,6 +8,7 @@ INCLUDE game.ink
 #light firelit
 #fade in
 #wait 600
+#ambience crickets 0.35
 Rena has strung a blanket between two branches and somehow made it cosy.
 #enter rena
 rena: Welcome to the finest establishment in the arena. Tea?

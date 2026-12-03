@@ -11,6 +11,7 @@ INCLUDE game.ink
 #fade in
 #wait 800
 #fx god-rays infinite
+#ambience crowd 0.45
 The hall between classes, shoulder to shoulder.
 Someone shoves through the crowd behind you.
 #enter thief

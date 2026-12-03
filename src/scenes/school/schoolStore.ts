@@ -5,21 +5,34 @@ import type { Change, Meeting } from '../../model/school';
 export type Friday = { stage: 'briefing' };
 
 /**
+ * A transition card over the whole screen: the day ("Saturday · Six days
+ * until the royale"), or a break between the things that happen in a day.
+ * It plays by itself; the player can't tap past it.
+ */
+export type Card = { title?: string; text: string };
+
+/** How long a transition card plays: fading in, held to read, fading out. */
+export const CARD_MS = 3600;
+
+/** Going up to a student, a tap per step: their `greeting`, then what's coming and "Hang out?" (`ask`). */
+export type MeetingStep = 'greeting' | 'ask';
+
+/**
  * Where School's flow is: exactly one of these at a time, so the message box
  * and the stage follow from it, and nothing else can be half-open.
- * - `day`: the card between days ("Six days until the royale"); moving on
- *   checks the day's events (`events`, as `School.arrive` takes them)
+ * - `card`: a transition card plays (between days, or between what happens in a day); no input
+ * - `map`: the campus map, where every day starts; `picked` is the place the
+ *   map has moved to, asking "Go here?"
  * - `here`: at a place, picking what to do (`notice`: what a free activity, a purchase, just did)
- * - `places`: the list of places to go ("Go somewhere else…")
- * - `meeting`: went up to a student: their greeting and what's coming
+ * - `meeting`: went up to a student, one step at a time (`step`)
  * - `scene`: a story is playing (a star, hangout, activity or event); it owns the stage
  * - `friday`: the briefing before the royale
  */
 export type Screen =
-  | { kind: 'day'; events: 'all' | 'scripted' }
+  | { kind: 'card'; card: Card }
+  | { kind: 'map'; picked?: string }
   | { kind: 'here'; notice?: Change[] }
-  | { kind: 'places' }
-  | { kind: 'meeting'; meeting: Meeting }
+  | { kind: 'meeting'; meeting: Meeting; step: MeetingStep }
   | { kind: 'scene'; student?: string; event: boolean }
   | { kind: 'friday'; friday: Friday };
 
@@ -32,7 +45,7 @@ export type MenuTab = (typeof MENU_TABS)[number];
  * over any screen but a story.
  */
 export class SchoolStore {
-  screen: Screen = { kind: 'here' };
+  screen: Screen = { kind: 'map' };
   /** The open menu tab; null when the menu is closed. */
   menu: MenuTab | null = null;
   /** The menu opens on the tab it was last left on. */
@@ -48,9 +61,9 @@ export class SchoolStore {
     makeAutoObservable(this);
   }
 
-  /** Busy with something the player has to finish first (the day card, a meeting, a story, Friday), so they can't go anywhere or pick anything. */
+  /** Busy with something the player has to finish first (a card, a meeting, a story, Friday), so they can't go anywhere or pick anything. */
   get busy(): boolean {
-    return this.screen.kind !== 'here' && this.screen.kind !== 'places';
+    return this.screen.kind !== 'here' && this.screen.kind !== 'map';
   }
 
   /** A story is playing: it owns the stage and the box, and the menu is shut. */
@@ -58,9 +71,9 @@ export class SchoolStore {
     return this.screen.kind === 'scene';
   }
 
-  /** The menu can't open: during a story, and on the card between days. */
+  /** The menu can't open: during a story or a card, which play by themselves. */
   get menuLocked(): boolean {
-    return this.screen.kind === 'scene' || this.screen.kind === 'day';
+    return this.screen.kind === 'scene' || this.screen.kind === 'card';
   }
 
   /** The student on the stage: the one the player went up to, or is hanging out with. */
@@ -78,6 +91,11 @@ export class SchoolStore {
 
   setScreen(screen: Screen): void {
     this.screen = screen;
+  }
+
+  /** Moves a meeting on to its next step. */
+  setMeetingStep(step: MeetingStep): void {
+    if (this.screen.kind === 'meeting') this.screen.step = step;
   }
 
   setMenu(tab: MenuTab | null): void {

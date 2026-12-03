@@ -10,6 +10,8 @@ import type { Stage } from '../../stage/Stage';
 const REWARD_SOUND = 'hangout';
 /** How long a stat banner and the gold pop-up stay up. */
 const BANNER_MS = 1600;
+/** How long a star's rank-up banner stays up: a bigger moment. */
+const RANK_UP_MS = 2400;
 const GOLD_POP_MS = 1800;
 /** Where reward notes start on a character, down from the top of their art (between `face` and `chest`). */
 const NOTE_POINT = (CHARACTER_PARTS.face + CHARACTER_PARTS.chest) / 2;
@@ -17,8 +19,8 @@ const NOTE_POINT = (CHARACTER_PARTS.face + CHARACTER_PARTS.chest) / 2;
 /** A gold pop-up in the stage's corner. `id` tells one pop-up from the next. */
 export type GoldPop = { amount: number; total: number; id: number };
 
-/** A Persona-style banner over the stage (a stat or rank going up). */
-export type Banner = { text: string; id: number };
+/** A Persona-style banner over the stage (a stat or rank going up, a star lighting), up for `ms`. */
+export type Banner = { text: string; id: number; ms: number };
 
 /** What `RewardOverlay` draws over the stage. */
 export class RewardStore {
@@ -83,6 +85,10 @@ export class Rewards {
       case 'rank':
         this.showBanner(bannerText(reward)!, now);
         break;
+      case 'star':
+        this.playNotes('rank-up', reward.student);
+        this.showBanner(bannerText(reward)!, now, RANK_UP_MS);
+        break;
       case 'gold':
         this.showGold(reward.amount, reward.total);
         break;
@@ -108,23 +114,23 @@ export class Rewards {
     });
   }
 
-  /** Queues a banner (or with `now`, replaces them); each shows for `BANNER_MS`, one after another. */
-  private showBanner(text: string, now: boolean): void {
+  /** Queues a banner (or with `now`, replaces them); each shows for its `ms` (`BANNER_MS`), one after another. */
+  private showBanner(text: string, now: boolean, ms = BANNER_MS): void {
     const { store } = this;
-    const banner = { text, id: this.nextId++ };
+    const banner = { text, id: this.nextId++, ms };
     if (now) store.setBanners([banner]);
     else store.addBanner(banner);
-    if (store.banners[0].id === banner.id) this.expireBanner(banner.id);
+    if (store.banners[0].id === banner.id) this.expireBanner(banner);
   }
 
-  /** Takes banner `id` down after `BANNER_MS`, unless it's gone already, then times the next. */
-  private expireBanner(id: number): void {
-    this.scene.time.delayedCall(BANNER_MS, () => {
+  /** Takes a banner down after its `ms`, unless it's gone already, then times the next. */
+  private expireBanner({ id, ms }: Banner): void {
+    this.scene.time.delayedCall(ms, () => {
       const { store } = this;
       if (store.banners[0]?.id !== id) return;
       store.shiftBanner();
       const next = store.banners[0];
-      if (next) this.expireBanner(next.id);
+      if (next) this.expireBanner(next);
     });
   }
 }

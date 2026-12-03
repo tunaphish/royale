@@ -73,7 +73,9 @@ export type Reward =
   | { kind: 'bond'; student: string; amount: number }
   | { kind: 'gold'; amount: number; total: number }
   | { kind: 'stat'; stat: SocialStat; points: number }
-  | { kind: 'rank'; stat: SocialStat; rank: number };
+  | { kind: 'rank'; stat: SocialStat; rank: number }
+  /** A star lit: the bond with the student deepened. */
+  | { kind: 'star'; student: string };
 
 /**
  * The rewards in a change, in the order they show: a stat that reached a new
@@ -99,5 +101,6 @@ export const rewardsOf = (change: Change, gold: number): Reward[] => {
 export const bannerText = (reward: Reward): string | undefined => {
   if (reward.kind === 'stat') return T.banner.up(SOCIAL_STAT_NAMES[reward.stat]);
   if (reward.kind === 'rank') return T.banner.rank(SOCIAL_STAT_NAMES[reward.stat], reward.rank);
+  if (reward.kind === 'star') return T.rankUp(studentName(reward.student));
   return undefined;
 };

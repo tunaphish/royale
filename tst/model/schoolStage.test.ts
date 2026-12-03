@@ -30,6 +30,12 @@ describe('stageFor', () => {
     expect(stageFor(DATA, at({ menu: 'students', selectedStudent: 'rena' }))).toEqual({ ...empty, portrait: 'rena' });
   });
 
+  it('is empty on the campus map (drawn over it), unless the menu is open', () => {
+    const empty = { background: null, foreground: null, portrait: null, lighting: null };
+    expect(stageFor(DATA, at({ place: 'training', onMap: true }))).toEqual(empty);
+    expect(stageFor(DATA, at({ onMap: true, menu: 'students', selectedStudent: 'rena' }))).toEqual({ ...empty, portrait: 'rena' });
+  });
+
   it('is blank during a day event, whatever else is going on', () => {
     expect(stageFor(DATA, at({ inEvent: true, menu: 'students', selectedStudent: 'rena', withStudent: 'thief' }))).toEqual({
       background: null, foreground: null, portrait: null, lighting: null,

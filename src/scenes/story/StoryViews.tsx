@@ -1,11 +1,12 @@
 import * as React from 'react';
 import { observer } from 'mobx-react-lite';
+import { motion } from 'framer-motion';
 
 import styles from './story.module.css';
 import { RichText } from '../ui/RichText';
 import { Choice, ChoiceList } from '../ui/Choices';
 import type { StoryPlayer } from './StoryPlayer';
-import type { Message, Typing } from './storyStore';
+import { StoryStore, type Iris, type Message, type Typing } from './storyStore';
 import { PLAYER_SPEAKER } from '../../model/storyTags';
 
 /**
@@ -17,6 +18,8 @@ import { PLAYER_SPEAKER } from '../../model/storyTags';
  */
 export const StageView = observer((props: { player: Pick<StoryPlayer, 'stage'>; children?: React.ReactNode }): React.JSX.Element => {
   const { player, children } = props;
+  // a story player's iris transition, if it has one (Battle passes itself, with no iris)
+  const iris = 'store' in player && player.store instanceof StoryStore ? player.store.iris : null;
   const stageRef = React.useRef<HTMLDivElement>(null);
 
   React.useLayoutEffect(() => {
@@ -45,9 +48,39 @@ export const StageView = observer((props: { player: Pick<StoryPlayer, 'stage'>; 
   return (
     <div ref={stageRef} className={styles.stage}>
       {children}
+      {iris && <IrisView key={iris.id} iris={iris} />}
     </div>
   );
 });
+
+/**
+ * An iris transition (`#transition iris`): a circle in the middle of the
+ * stage, everything outside it the stage's black, closing to nothing (`out`)
+ * or opening from it (`in`). Fully open, it's just wider than the stage's
+ * diagonal, so the whole transition shows.
+ */
+const IrisView = ({ iris }: { iris: Iris }) => {
+  const ref = React.useRef<HTMLDivElement>(null);
+  const [open, setOpen] = React.useState<number | null>(null);
+  // measured before the first paint, so the circle starts at the right size
+  React.useLayoutEffect(() => {
+    const box = ref.current;
+    if (box) setOpen(Math.hypot(box.clientWidth, box.clientHeight) + 4);
+  }, []);
+  const [from, to] = iris.direction === 'out' ? [open, 0] : [0, open];
+  return (
+    <div ref={ref} className={styles.irisBox}>
+      {open !== null && (
+        <motion.div
+          className={styles.iris}
+          initial={{ width: from! }}
+          animate={{ width: to! }}
+          transition={{ duration: iris.ms / 1000, ease: 'easeInOut' }}
+        />
+      )}
+    </div>
+  );
+};
 
 /**
  * The message box's story content: the line being said, or the choices with

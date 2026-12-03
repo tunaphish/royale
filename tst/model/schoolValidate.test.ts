@@ -5,12 +5,13 @@ import type { SchoolData } from '../../src/model/school';
 
 /** A hangout scene that gives bond, as every hangout must. */
 const BOND = 'rena: Thanks.\n~ add_bond("rena", 1)';
-const STORIES = { 'rena-1': '', rain: '', 'rena-dishes': BOND, 'rena-plain': BOND };
+/** A star scene lit with a student, which shows its rank-up. */
+const RANK_UP = 'rena: Oh.\n~ rank_up("rena")';
+const STORIES = { 'rena-1': RANK_UP, rain: '', 'rena-dishes': BOND, 'rena-plain': BOND };
 
 const valid = (): SchoolData => ({
   items: { pie: { name: 'Pie', price: 5 } },
   locations: { cafeteria: { name: 'Cafeteria', background: 'bg' } },
-  home: 'cafeteria',
   activities: {
     'hang-out': {
       name: 'Hang out',
@@ -30,6 +31,17 @@ const valid = (): SchoolData => ({
 describe('checkSchoolData', () => {
   it('passes valid data', () => {
     expect(checkSchoolData(valid(), STORIES, ['backgrounds/bg'])).toEqual([]);
+  });
+
+  it('wants a description for every place on the map', () => {
+    const data = valid();
+    data.locations.library = { name: 'Library', background: 'bg', map: [0.2, 1.5] };
+    data.locations.cafeteria.map = [0.5, 0.5];
+    data.locations.cafeteria.description = 'Busy.';
+    expect(checkSchoolData(data, STORIES, ['backgrounds/bg'])).toEqual([
+      'location "library": is on the map, so it needs a description',
+      'location "library": map spot must be fractions from 0 to 1',
+    ]);
   });
 
   it('wants a scene for every activity that uses the day', () => {
@@ -52,7 +64,7 @@ describe('checkSchoolData', () => {
     data.stars['rena-1'].when = when.all(when.star('rena-0'), when.rank('charm', 6));
     data.events.rain.effects = [{ kind: 'item', item: 'umbrella', amount: 1 }];
 
-    expect(checkSchoolData(data, { 'rena-1': '', 'rena-dishes': BOND }, ['backgrounds/bg'])).toEqual([
+    expect(checkSchoolData(data, { 'rena-1': RANK_UP, 'rena-dishes': BOND }, ['backgrounds/bg'])).toEqual([
       'activity "hang-out": no location "moon"',
       'student "rena": no location "attic"',
       'student "rena": needs a hangout story',
@@ -77,17 +89,6 @@ describe('checkSchoolData', () => {
     expect(checkSchoolData(data, STORIES, ['backgrounds/bg'])).toEqual([
       'location "cafeteria": no mood "murky"',
       'location "cafeteria": no FX "candlelite"',
-    ]);
-  });
-
-  it('needs a home that exists and is always open', () => {
-    const data = valid();
-    data.home = 'attic';
-    expect(checkSchoolData(data, STORIES, ['backgrounds/bg'])).toEqual(['home: no location "attic"']);
-    data.home = 'cafeteria';
-    data.locations.cafeteria.open = when.weekend();
-    expect(checkSchoolData(data, STORIES, ['backgrounds/bg'])).toEqual([
-      'home "cafeteria" must always be open (no "open" condition)',
     ]);
   });
 
@@ -119,12 +120,27 @@ describe('checkSchoolData', () => {
     data.events.rain.effects = [{ kind: 'gold', amount: 5 }];
     data.activities['hang-out'].gives = ['stat'];
     data.stars['rena-1'].gives = ['gold'];
-    const stories = { ...STORIES, 'rena-1': '~ add_stat("wit", 1)\n// ~ add_gold(3) in a comment', rain: '' };
+    const stories = { ...STORIES, 'rena-1': `${RANK_UP}\n~ add_stat("wit", 1)\n// ~ add_gold(3) in a comment`, rain: '' };
     expect(checkSchoolData(data, stories, ['backgrounds/bg'])).toEqual([
       'activity "hang-out": "gives" is for rewards a scene gives in ink, and this has no scene',
       'star "rena-1": gives gold, but rena-1.ink never calls add_gold',
       'star "rena-1": rena-1.ink calls add_stat; list "stat" in gives',
       'event "rain": a gold reward goes in its scene: call add_gold in rain.ink and list "gold" in gives',
+    ]);
+  });
+
+  it('wants a rank-up in the scene of a star lit with a student, and nowhere else', () => {
+    const data = valid();
+    const stories = { ...STORIES, 'rena-1': 'rena: Oh.\n// ~ rank_up("rena") in a comment', rain: '~ rank_up("rena")' };
+    expect(checkSchoolData(data, stories, ['backgrounds/bg'])).toEqual([
+      'star "rena-1": rena-1.ink must show its rank-up: call rank_up("rena")',
+      'event "rain": rain.ink calls rank_up("rena"), but only a star lit with rena shows a rank-up',
+    ]);
+    // an auto star lights on its own, like an event: no rank-up
+    data.stars['rena-1'].auto = true;
+    delete data.stars['rena-1'].bond;
+    expect(checkSchoolData(data, STORIES, ['backgrounds/bg'])).toEqual([
+      'star "rena-1": rena-1.ink calls rank_up("rena"), but only a star lit with rena shows a rank-up',
     ]);
   });
 
@@ -150,7 +166,7 @@ describe('checkSchoolData', () => {
   it('finds auto stars that need bond', () => {
     const data = valid();
     data.stars['rena-1'].auto = true;
-    expect(checkSchoolData(data, STORIES, ['backgrounds/bg'])).toEqual([
+    expect(checkSchoolData(data, { ...STORIES, 'rena-1': '' }, ['backgrounds/bg'])).toEqual([
       'star "rena-1": auto stars don\'t play on hangouts, so they can\'t need bond',
     ]);
   });

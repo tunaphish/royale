@@ -23,6 +23,27 @@
   touch-action: none;
 }
 
+/* an iris transition: a see-through circle, the rest of the stage black (a shadow that fills it) */
+.irisBox {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.iris {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 0 200vmax rgb(28 28 28);
+  pointer-events: none;
+  z-index: 3;
+}
+
 .menu {
   flex: 1;
   /* border-top: 2px solid currentColor; */

@@ -17,14 +17,22 @@ export const SCHOOL_TEXT = {
     close: 'Close',
   } satisfies Record<DispositionBand, string>,
 
+  /** The campus map, where every day starts. */
+  map: {
+    whereTo: 'Where to?',
+    goHere: 'Go here?',
+    yes: 'Yes',
+    no: 'No',
+  },
+
   /** At a place, and the list of places. */
   place: {
     isHere: (name: string, role?: string) => (role ? `${name} is here, ${role}.` : `${name} is here.`),
     nobodyHere: 'Nobody else is here.',
     hangOut: (name: string) => `Hang out with ${name}`,
+    askHangOut: 'Hang out?',
     free: '(free)',
     goElsewhere: 'Go somewhere else…',
-    whereTo: 'Where to?',
     closed: '(closed)',
   },
 
@@ -67,6 +75,14 @@ export const SCHOOL_TEXT = {
     up: (stat: string) => `${stat} up!`,
     rank: (stat: string, rank: number) => `${stat} rank ${rank}!`,
   },
+
+  /** Transition cards: between days, and between what happens in a day (placeholder wording). */
+  card: {
+    later: 'Afternoon',
+  },
+
+  /** A star lighting: the banner over the stage. */
+  rankUp: (name: string) => `★ Your bond with ${name} deepened!`,
 
   /** The card between days. */
   day: {

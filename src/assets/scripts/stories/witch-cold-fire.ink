@@ -13,6 +13,8 @@ INCLUDE game.ink
 Past the restricted stacks, one candle burns. Blue.
 #enter witch
 The witch doesn't look up from it.
+// the star lights: sparkles on them and a banner, with their next line
+~ rank_up("witch")
 witch: Sit if you like. Don't touch the flame.
 ~ add_disposition("witch", 1)
 

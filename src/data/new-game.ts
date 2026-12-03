@@ -1,5 +1,5 @@
 import type { GameStateData } from '../state/gameState';
-import { HOME_LOCATION } from './school/locations';
+import { ON_MAP } from '../model/school';
 
 /** Every student's ELO when they enroll. */
 export const STARTING_ELO = 1000;
@@ -11,7 +11,7 @@ export const newGameState = (): GameStateData => ({
   stats: {},
   flags: {},
   students: {},
-  calendar: { time: 0, lostSlots: [], seed: newSeed(), place: HOME_LOCATION },
+  calendar: { time: 0, lostSlots: [], seed: newSeed(), place: ON_MAP },
   stars: [],
   history: [],
   intel: [],

@@ -9,6 +9,7 @@ INCLUDE game.ink
 #light dim
 #fade in
 #wait 600
+#ambience crickets 0.3
 #enter thief
 thief: Oh, it's you. Keep your voice down.
 thief: Half the arena's three trees over, and they're not friendly.

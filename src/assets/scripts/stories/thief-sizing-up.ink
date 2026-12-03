@@ -14,6 +14,8 @@ The dorm hall. A broom closet door that never seems to close.
 thief: Buying, or just looking?
 #enter thief
 The thief looks up from a crate of things that don't belong to anyone here.
+// the star lights: sparkles on them and a banner, with their next line
+~ rank_up("thief")
 thief: You again. Buying, or just getting in the way?
 ~ add_disposition("thief", 1)
 

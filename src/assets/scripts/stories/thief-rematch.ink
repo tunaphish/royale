@@ -14,6 +14,8 @@ INCLUDE game.ink
 The training grounds, after the recruits leave. Someone has been waiting.
 #enter thief
 The thief tosses you a practice blade.
+// the star lights: sparkles on them and a banner, with their next line
+~ rank_up("thief")
 thief: Again. And don't hold back this time.
 ~ add_disposition("thief", 2)
 

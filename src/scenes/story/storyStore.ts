@@ -20,6 +20,9 @@ export type Portrait = { character: string; emotion?: string };
  * line, choices and typing. `StoryPlayer` fills it from ink; screens like
  * School can also set the stage themselves when no story is playing.
  */
+/** An iris closing on the middle of the stage (`out`) or opening from it (`in`), over `ms`. */
+export type Iris = { direction: 'in' | 'out'; ms: number; id: number };
+
 export class StoryStore {
   // the script sets the whole stage with #bg / #enter / #foreground / #still
   background: string | null = null;
@@ -37,6 +40,9 @@ export class StoryStore {
 
   /** A story is playing: the message box belongs to it. */
   playing = false;
+
+  /** An iris transition drawing over the stage (`StageView`); `id` tells one from the next. */
+  iris: Iris | null = null;
 
   constructor() {
     makeAutoObservable(this);
@@ -74,6 +80,10 @@ export class StoryStore {
 
   setChoices(choices: Choice[] | null): void {
     this.choices = choices;
+  }
+
+  setIris(iris: Iris | null): void {
+    this.iris = iris;
   }
 
   setPlaying(playing: boolean): void {

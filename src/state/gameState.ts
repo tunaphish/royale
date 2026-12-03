@@ -20,7 +20,7 @@ export type CalendarState = {
   lostSlots: number[];
   /** Fixed for the whole game, so random rolls (events, hangouts) come out the same after a reload. */
   seed: number;
-  /** The location the player is at. Each day starts at home (`SchoolData.home`). */
+  /** The location the player is at, or `ON_MAP` (every slot starts on the campus map). */
   place: string;
 };
 

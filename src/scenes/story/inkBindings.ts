@@ -11,8 +11,15 @@ import type { GameState } from '../../state/gameState';
  *
  * `onChanges` hears about rewards ink gives (bond, gold, social stats) as
  * they happen, so a screen can show them with the line that follows.
+ * `onRankUp` hears `rank_up(student)`: a star with them is lighting, shown
+ * with the line that follows too.
  */
-export const bindGameFunctions = (story: Story, state: GameState, onChanges?: (changes: Change[]) => void): void => {
+export const bindGameFunctions = (
+  story: Story,
+  state: GameState,
+  onChanges?: (changes: Change[]) => void,
+  onRankUp?: (student: string) => void,
+): void => {
   const reward = (changes: Change[]) => {
     if (changes.length > 0) onChanges?.(changes);
   };
@@ -80,6 +87,9 @@ export const bindGameFunctions = (story: Story, state: GameState, onChanges?: (c
   );
 
   story.BindExternalFunction('has_star', (star: string) => state.hasStar(star), true);
+
+  // only shows it: the star itself lights when its scene ends
+  story.BindExternalFunction('rank_up', (student: string) => onRankUp?.(student), false);
 
   story.BindExternalFunction(
     'history',

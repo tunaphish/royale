@@ -8,6 +8,7 @@ INCLUDE game.ink
 #light dim
 #fade in
 #wait 600
+#ambience crickets 0.3
 #enter rena
 rena: Hey! You're still in. Good.
 rena: I'm not looking for a fight. Are you?

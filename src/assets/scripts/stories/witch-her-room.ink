@@ -11,6 +11,7 @@ INCLUDE game.ink
 #light night
 #fade in
 #wait 800
+#ambience crickets 0.35
 #fx moon-behind
 #fx campfire at bottom
 The witch's room smells of smoke and dried herbs.
@@ -21,6 +22,8 @@ witch: Come in, then.
 She steps close enough that you can count her lashes.
 witch: You came. I wondered if you would.
 #still none
+// the star lights: sparkles on them and a banner, with their next line
+~ rank_up("witch")
 witch: Well. Sit, before I change my mind.
 ~ add_disposition("witch", 2)
 

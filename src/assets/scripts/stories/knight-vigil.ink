@@ -14,6 +14,8 @@ INCLUDE game.ink
 The training grounds are empty. Somewhere, a blade cuts the air, again and again.
 #enter knight
 The knight is alone, running the same cut over and over.
+// the star lights: sparkles on them and a banner, with their next line
+~ rank_up("knight")
 knight: If you're here to watch, stand where I can see you.
 ~ add_disposition("knight", 1)
 

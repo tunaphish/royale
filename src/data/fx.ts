@@ -162,6 +162,39 @@ export const FX: Record<string, FxDef> = {
     ],
   },
 
+  /** A star lighting with a student (a bond deepening): gold sparkles burst out around them, with a warm glow. */
+  'rank-up': {
+    duration: 1800,
+    layers: [
+      {
+        kind: 'particles',
+        sprite: 'builtin:cross',
+        depth: 'top',
+        area: { circle: 20 },
+        burst: 36,
+        lifespan: [900, 1600],
+        velocity: { x: [-170, 170], y: [-190, 90] },
+        gravity: 40,
+        size: [1, 2],
+        colors: ['#ffd36e', '#fff4c4', '#ffffff'],
+        fade: 'out',
+        glow: 0.8,
+        light: { mode: 'map', radius: 120, strength: 1 },
+      },
+      {
+        kind: 'particles',
+        sprite: 'builtin:orb',
+        depth: 'top',
+        burst: 1,
+        lifespan: 1400,
+        size: 1.4,
+        colors: ['#ffe6a0'],
+        fade: 'out',
+        light: { mode: 'point', radius: 240, strength: 0.9, height: 0.25, priority: 2 },
+      },
+    ],
+  },
+
   /** A quick upward burst of light, e.g. healing. */
   'heal-burst': {
     duration: 600,

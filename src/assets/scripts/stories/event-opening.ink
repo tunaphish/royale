@@ -8,6 +8,7 @@ INCLUDE game.ink
 // no arena background yet: it opens on the empty stage
 #fade in
 #wait 800
+#ambience crowd 0.7
 Orientation day. Eight new students, one arena, and the whole school watching.
 You didn't win. But you put the thief on the ground in front of everyone.
 thief: Hey.

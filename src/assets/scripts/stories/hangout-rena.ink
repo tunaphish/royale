@@ -12,6 +12,7 @@ INCLUDE game.ink
 #fade in
 #wait 800
 #fx warm-light infinite
+#ambience crowd 0.3
 #enter rena
 You keep Rena company through the lunch rush. It goes by fast.
 { disposition("rena") >= 2:

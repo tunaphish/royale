@@ -12,6 +12,7 @@ INCLUDE game.ink
 #fade in
 #wait 800
 #fx warm-light infinite
+#ambience crowd 0.5
 Lunch. You pick a table you don't usually sit at.
 A joke lands. Then another. Someone pulls up a chair to hear the rest.
 ~ add_stat("charm", 2)

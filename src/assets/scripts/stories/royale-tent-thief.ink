@@ -8,6 +8,7 @@ INCLUDE game.ink
 #light firelit
 #fade in
 #wait 600
+#ambience crickets 0.35
 A lean-to of stolen tarps, lit by one stub of candle. Loot is piled everywhere.
 #enter thief
 thief: Wipe your feet. Then don't touch anything.

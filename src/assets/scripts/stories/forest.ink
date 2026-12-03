@@ -12,6 +12,7 @@ INCLUDE game.ink
 #light pitch-dark 0
 // the fire is still far off: quiet crackling through the trees
 #ambience fire 0.15
+#ambience crickets 0.3
 { flag("met_witch"):
     That smoke again. She's still out here.
 - else:

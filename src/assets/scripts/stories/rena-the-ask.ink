@@ -15,6 +15,8 @@ The counter is empty. Rena is wiping the same spot for the third time.
 rena: Hey. You got a minute?
 #enter rena
 Rena leans in close.
+// the star lights: sparkles on them and a banner, with their next line
+~ rank_up("rena")
 rena: I need a favor, and you owe me lunch.
 ~ add_disposition("rena", 1)
 

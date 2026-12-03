@@ -8,7 +8,7 @@ import type { FxSystem } from '../../fx/FxSystem';
 import { addCrt, removeCrt, type CrtFilter } from '../../fx/crt';
 import type { FxHandle } from '../../fx/FxHandle';
 import type { FxTarget } from '../../fx/types';
-import { CHARACTER_PARTS, parseSpeaker, parseTag, PLAYER_SPEAKER, type Speaker, type StageCommand } from '../../model/storyTags';
+import { CHARACTER_PARTS, parseSpeaker, parseTag, PLAYER_SPEAKER, type Speaker, type StageCommand, type Transition } from '../../model/storyTags';
 import type GameSession from '../../plugins/GameSession';
 import { STAGE_COLOR, type Stage } from '../../stage/Stage';
 import { parseMarkup, plainText } from '../ui/markup';
@@ -20,6 +20,9 @@ import { resolveVoice, Voicebox } from './Voicebox';
 
 /** A scene a story can play in: it has FX and the game session. */
 export type StoryHost = Phaser.Scene & { fx: FxSystem; session: GameSession };
+
+/** How long a closed iris is drawn before the camera comes back behind it, so the stage never shows through. */
+const IRIS_SETTLE_MS = 50;
 
 /** How long `#ambience` loops take to fade in and out. */
 const AMBIENCE_FADE_MS = 1000;
@@ -105,6 +108,9 @@ export class StoryPlayer {
    */
   onRewards?: (changes: Change[]) => void;
 
+  /** Called on `rank_up(student)` in ink, as the next line starts, so School can show the rank-up. */
+  onRankUp?: (student: string) => void;
+
   constructor(private scene: StoryHost, readonly stage: Stage, store = new StoryStore()) {
     this.store = store;
     this.voicebox = new Voicebox(scene);
@@ -147,7 +153,12 @@ export class StoryPlayer {
    */
   play(storyKey: string, { music }: { music?: string } = {}): Promise<void> {
     this.story = createStory(this.scene.cache, storyKey);
-    bindGameFunctions(this.story, this.scene.session.state, (changes) => this.onRewards?.(changes));
+    bindGameFunctions(
+      this.story,
+      this.scene.session.state,
+      (changes) => this.onRewards?.(changes),
+      (student) => this.onRankUp?.(student),
+    );
     this.store.clearText();
     this.store.setPlaying(true);
     if (music) this.playSong(music);
@@ -171,12 +182,43 @@ export class StoryPlayer {
     this.scene.fx.setMood('flat', { fade: RESET_FADE_MS });
     this.store.setForeground(null);
     this.store.setStill(null);
+    this.store.setIris(null);
     this.store.clearText();
   }
 
   /** Whether the stage is faded to black. */
   get isDark(): boolean {
     return this.dark;
+  }
+
+  /**
+   * Takes the stage to black or back from it with a transition, like
+   * `#transition`. `fade` fades the camera; `iris` draws a closing or opening
+   * circle over the stage (`StageView`) and snaps the camera at its black
+   * end, so the camera's fade stays the one record of whether the stage is
+   * dark. Resolves when it's done; does nothing if it's already that way.
+   */
+  async transition(transition: Transition, direction: 'in' | 'out', ms: number): Promise<void> {
+    if (transition === 'fade') return this.fade(direction, ms);
+    if ((direction === 'out') === this.dark) return;
+    const iris = { direction, ms, id: this.nextIris++ };
+    this.store.setIris(iris);
+    if (direction === 'out') {
+      await this.delay(ms);
+      await this.fade('out', 0);
+    } else {
+      // the closed iris is drawn first, so the camera can come back behind it
+      await this.delay(IRIS_SETTLE_MS);
+      await this.fade('in', 0);
+      await this.delay(ms);
+    }
+    if (this.store.iris?.id === iris.id) this.store.setIris(null);
+  }
+
+  private nextIris = 0;
+
+  private delay(ms: number): Promise<void> {
+    return new Promise((resolve) => this.scene.time.delayedCall(ms, resolve));
   }
 
   /**
@@ -341,7 +383,7 @@ export class StoryPlayer {
         this.scene.sound.play(command.sound);
         break;
       case 'fade':
-        void this.fade(command.direction, command.ms);
+        void this.transition(command.transition, command.direction, command.ms);
         break;
       case 'wait':
         // handled by runCommands

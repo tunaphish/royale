@@ -14,6 +14,8 @@ INCLUDE game.ink
 The cafeteria, the morning after the royale. Quieter than usual.
 #enter rena
 Rena won't quite meet your eyes.
+// the star lights: sparkles on them and a banner, with their next line
+~ rank_up("rena")
 rena: You could have finished me. Why didn't you?
 ~ add_disposition("rena", 2)
 

@@ -78,7 +78,7 @@ const StarDetails = observer(({ school }: Props) => {
 
 const TAB_NAMES: Record<MenuTab, string> = T.menu.tabs;
 
-/** The menu in the message box: its tabs along the top, the open one, and the way back. */
+/** The menu in the message box: its tabs along the top and the open one. The menu button closes it. */
 export const Menu = observer(({ school, tab }: Props & { tab: MenuTab }) => (
   <>
     <div className={styles.tabs} role="tablist">
@@ -94,9 +94,6 @@ export const Menu = observer(({ school, tab }: Props & { tab: MenuTab }) => (
     {tab === 'constellation' && <StarDetails school={school} />}
     {tab === 'students' && <StudentProfile school={school} />}
     {tab === 'settings' && <SettingsTab school={school} />}
-    <ChoiceList>
-      <Choice onHover={() => school.hover()} onPick={() => school.openMenu(null)}>{T.back}</Choice>
-    </ChoiceList>
   </>
 ));
 

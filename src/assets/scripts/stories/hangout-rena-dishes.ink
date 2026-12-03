@@ -12,6 +12,7 @@ INCLUDE game.ink
 #fade in
 #wait 800
 #fx warm-light infinite
+#ambience crowd 0.25
 The lunch rush is over. Water runs somewhere behind the counter.
 #enter rena
 rena: If you're going to stand there, grab a towel.

@@ -86,9 +86,13 @@ describe('parseTag: lighting', () => {
 
 describe('parseTag: timing', () => {
   it('fades the stage in or out, over a default or given time', () => {
-    expect(command('fade out')).toEqual({ kind: 'fade', direction: 'out', ms: 1000 });
-    expect(command('fade in 600')).toEqual({ kind: 'fade', direction: 'in', ms: 600 });
+    expect(command('fade out')).toEqual({ kind: 'fade', direction: 'out', ms: 1000, transition: 'fade' });
+    expect(command('fade in 600')).toEqual({ kind: 'fade', direction: 'in', ms: 600, transition: 'fade' });
     expect(problem('fade')).toContain('needs in or out');
+    expect(command('transition iris out')).toEqual({ kind: 'fade', direction: 'out', ms: 1000, transition: 'iris' });
+    expect(command('transition fade in 400')).toEqual({ kind: 'fade', direction: 'in', ms: 400, transition: 'fade' });
+    expect(problem('transition wipe out')).toContain('needs a kind (fade, iris)');
+    expect(problem('transition iris')).toContain('needs a kind');
     expect(problem('fade up')).toContain('needs in or out');
     expect(problem('fade in soon')).toContain('time must be a number of ms');
   });

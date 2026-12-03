@@ -14,6 +14,8 @@ The library after the royale. Someone has left a bundle on your usual table.
 witch: That is yours.
 #enter witch
 The witch sets it in your hands.
+// the star lights: sparkles on them and a banner, with their next line
+~ rank_up("witch")
 witch: I pay my debts. Remember that.
 ~ add_disposition("witch", 2)
 

@@ -12,6 +12,7 @@ INCLUDE game.ink
 #fade in
 #wait 800
 #fx warm-light infinite
+#ambience crowd 0.3
 The cafeteria has emptied out. Someone waves you over to the counter.
 rena: Psst. Over here.
 #enter rena

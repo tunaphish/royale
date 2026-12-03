@@ -8,6 +8,7 @@ INCLUDE game.ink
 #light dim
 #fade in
 #wait 600
+#ambience crickets 0.3
 #sfx attack
 A wire snaps tight around your ankle. Someone's snare.
 You cut yourself free. Whoever set it dropped a purse nearby.

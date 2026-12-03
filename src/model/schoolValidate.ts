@@ -36,6 +36,19 @@ export const checkSchoolData = (
   const story = (where: string, key: string) => {
     if (!(key in stories)) problems.push(`${where}: no story "${key}" (add scripts/stories/${key}.ink)`);
   };
+  /**
+   * A star lit with a student shows its rank-up in its scene (`rank_up`);
+   * nothing else does, auto stars included, since no star lights with them.
+   */
+  const rankUp = (where: string, scene: string | undefined, student: string | null) => {
+    const source = scene === undefined ? undefined : stories[scene];
+    if (source === undefined) return;
+    const called = rankUpCalls(source);
+    if (student && !called.includes(student)) problems.push(`${where}: ${scene}.ink must show its rank-up: call rank_up("${student}")`);
+    for (const who of called) {
+      if (who !== student) problems.push(`${where}: ${scene}.ink calls rank_up("${who}"), but only a star lit with ${who} shows a rank-up`);
+    }
+  };
 
   /**
    * Rewards (bond, gold, stats) go in the scene's ink when there is one, and
@@ -132,8 +145,6 @@ export const checkSchoolData = (
     }
   };
 
-  exists('home', 'location', data.home, data.locations);
-  if (data.locations[data.home]?.open) problems.push(`home "${data.home}" must always be open (no "open" condition)`);
 
   for (const [id, location] of Object.entries(data.locations)) {
     condition(`location "${id}"`, location.open, false);
@@ -152,6 +163,12 @@ export const checkSchoolData = (
     }
   }
 
+  for (const [id, location] of Object.entries(data.locations)) {
+    // every place on the map is picked from it, and asks "Go here?" with its description
+    if (location.map && !location.description?.trim()) problems.push(`location "${id}": is on the map, so it needs a description`);
+    if (location.map?.some((n) => n < 0 || n > 1)) problems.push(`location "${id}": map spot must be fractions from 0 to 1`);
+  }
+
   for (const [id, item] of Object.entries(data.items)) {
     if (item.price < 0) problems.push(`item "${id}": price can't be negative`);
   }
@@ -164,6 +181,7 @@ export const checkSchoolData = (
     if (activity.scene) story(where, activity.scene);
     else if (!activity.free) problems.push(`${where}: uses the day, so it needs a scene (only free activities, like the shop, have none)`);
     rewards(where, activity.scene, activity.gives, activity.effects);
+    rankUp(where, activity.scene, null);
     music(where, activity.scene, activity.music);
   }
 
@@ -178,6 +196,7 @@ export const checkSchoolData = (
       if (source !== undefined && !rewardCalls(source).includes('bond')) {
         problems.push(`student "${id}" hangout: ${student.hangout}.ink must give bond (add_bond)`);
       }
+      rankUp(`student "${id}" hangout`, student.hangout, null);
     }
     if (!student.greeting.trim()) problems.push(`student "${id}": needs a greeting`);
     for (const item of [...student.gifts.loved, ...student.gifts.hated]) {
@@ -194,6 +213,7 @@ export const checkSchoolData = (
     effects(where, star.effects, true);
     story(where, star.scene);
     rewards(where, star.scene, star.gives, star.effects);
+    rankUp(where, star.scene, star.auto ? null : star.student);
     music(where, star.scene, star.music);
   }
 
@@ -204,6 +224,7 @@ export const checkSchoolData = (
     effects(where, hangout.effects, true);
     story(where, hangout.scene);
     rewards(where, hangout.scene, hangout.gives, hangout.effects);
+    rankUp(where, hangout.scene, null);
     music(where, hangout.scene, hangout.music);
     // hanging out is how bond is earned
     if (!hangout.gives?.includes('bond')) problems.push(`${where}: every hangout gives bond (add_bond in its scene, "bond" in gives)`);
@@ -233,6 +254,7 @@ export const checkSchoolData = (
     effects(where, event.effects, false);
     story(where, event.scene);
     rewards(where, event.scene, event.gives, event.effects);
+    rankUp(where, event.scene, null);
     music(where, event.scene, event.music);
     if (event.weight !== undefined && event.weight <= 0) problems.push(`${where}: weight must be > 0`);
   }
@@ -240,8 +262,15 @@ export const checkSchoolData = (
   return problems;
 };
 
+/** An ink story without its comments. */
+const inkCode = (source: string): string => source.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
+
 /** The rewards an ink story gives: the reward functions it calls, ignoring comments. */
 export const rewardCalls = (source: string): RewardKind[] => {
-  const code = source.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
+  const code = inkCode(source);
   return REWARD_KINDS.filter((kind) => new RegExp(`\\b${REWARD_FUNCTIONS[kind]}\\s*\\(`).test(code));
 };
+
+/** The students an ink story shows a rank-up for: `rank_up("knight")`, ignoring comments. */
+export const rankUpCalls = (source: string): string[] =>
+  [...new Set([...inkCode(source).matchAll(/\brank_up\s*\(\s*"([^"]*)"/g)].map((m) => m[1]))];

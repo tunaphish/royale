@@ -16,6 +16,7 @@
 //   bond("rena")                   -> points toward Rena's next star, 0 if none
 //   ~ add_bond("rena", 1)          more bond, shown as a note on Rena: put her reaction on the next line
 //   has_star("rena-first-meeting") -> true / false
+//   ~ rank_up("rena")              a star with Rena lights: sparkles on her and a banner, with the next line
 //   history("rena", "humiliated")  -> true / false
 //
 // relationship() and add_relationship() are the old names for disposition()
@@ -33,6 +34,7 @@ EXTERNAL add_relationship(student, amount)
 EXTERNAL bond(student)
 EXTERNAL add_bond(student, amount)
 EXTERNAL has_star(star)
+EXTERNAL rank_up(student)
 EXTERNAL history(student, event)
 
 === function stat(name) ===
@@ -70,6 +72,9 @@ EXTERNAL history(student, event)
 
 === function has_star(star) ===
 ~ return false
+
+=== function rank_up(student) ===
+~ return
 
 === function history(student, event) ===
 ~ return false

@@ -16,6 +16,8 @@
   overflow-y: auto;
   display: flex;
   flex-direction: column;
+  /* room for the menu button in the corner */
+  padding-bottom: 60px;
 }
 
 /* Lines, alongside the story's message styles; choices are ui/Choices */
@@ -73,9 +75,9 @@
 
 .menuButton {
   position: absolute;
-  top: 8px;
-  right: 8px;
-  z-index: 1;
+  bottom: 12px;
+  right: 12px;
+  z-index: 5;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -352,31 +354,135 @@
   transform: skewX(-10deg);
 }
 
-/* The card between days, over the whole stage */
+/* A transition card, over the whole screen; it plays by itself */
 
-.dayCard {
+.screen {
+  position: relative;
+}
+
+.card {
   position: absolute;
   inset: 0;
-  z-index: 2;
+  z-index: 10;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 12px;
-  background: var(--ink-black);
-  cursor: pointer;
+  background: rgb(28 28 28);
+  pointer-events: all;
 }
 
-.dayCardDay {
+.cardTitle {
   font-size: 18px;
   color: var(--dust-gray);
   text-transform: uppercase;
   letter-spacing: 0.2em;
 }
 
-.dayCardCount {
+.cardText {
   font-size: 30px;
   color: var(--paper-offwhite);
   text-align: center;
   padding: 0 16px;
+}
+
+/* The campus map, over the empty stage: it moves to a picked place */
+
+.map {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #2b2a22;
+}
+
+.mapWorld {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 50%;
+}
+
+.mapArt {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.mapGround {
+  fill: #4a5a3a;
+  stroke: #6b7a52;
+  stroke-width: 0.6;
+}
+
+.mapPath {
+  fill: none;
+  stroke: #b9a77a;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-dasharray: 2 1.5;
+}
+
+.mapRiver {
+  fill: none;
+  stroke: #4f7fa3;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+
+.mapSpot {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 0;
+  background: none;
+  border: none;
+  color: var(--paper-offwhite);
+}
+
+.mapMarker {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--paper-offwhite);
+  border: 2px solid var(--ink-black);
+}
+
+.mapLabel {
+  font-size: 13px;
+  padding: 1px 5px;
+  background: color-mix(in srgb, var(--ink-black) 70%, transparent);
+  white-space: nowrap;
+}
+
+.mapFaces {
+  display: flex;
+  gap: 2px;
+}
+
+.mapFaces .face {
+  width: 20px;
+  height: 20px;
+}
+
+.mapPicked .mapMarker {
+  background: yellow;
+  box-shadow: 0 0 0 4px color-mix(in srgb, yellow 40%, transparent);
+  animation: map-pulse 1.2s ease-in-out infinite;
+}
+
+.mapPicked .mapLabel {
+  color: yellow;
+}
+
+.mapClosed {
+  opacity: 0.4;
+  cursor: default !important;
+}
+
+@keyframes map-pulse {
+  50% { box-shadow: 0 0 0 9px color-mix(in srgb, yellow 0%, transparent); }
 }

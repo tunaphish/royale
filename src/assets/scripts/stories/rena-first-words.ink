@@ -11,9 +11,12 @@ INCLUDE game.ink
 #fade in
 #wait 800
 #fx warm-light infinite
+#ambience crowd 0.5
 The cafeteria is packed. Every table is taken, except one.
 #enter rena
 Rena slides a tray across the table toward you.
+// the star lights: sparkles on them and a banner, with their next line
+~ rank_up("rena")
 rena: You're the new one. Sit, before someone worse does.
 ~ add_disposition("rena", 1)
 

@@ -15,6 +15,8 @@ The classroom still smells of smoke from Friday.
 mage: Hey. Wait.
 #enter mage
 The mage is singed at the edges.
+// the star lights: sparkles on them and a banner, with their next line
+~ rank_up("mage")
 mage: That spell would've hit me too. You pulled me out. I owe you.
 ~ add_disposition("mage", 2)
 

@@ -13,6 +13,8 @@ INCLUDE game.ink
 The library is closing. One reader is left at the back.
 #enter witch
 The witch closes her book.
+// the star lights: sparkles on them and a banner, with their next line
+~ rank_up("witch")
 witch: Everything has a price here. Even answers.
 ~ add_disposition("witch", 1)
 

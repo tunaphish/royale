@@ -5,7 +5,6 @@ import type { SchoolData } from '../../src/model/school';
 const DATA: SchoolData = {
   items: { pie: { name: 'Pie', price: 5 } },
   locations: {},
-  home: 'room',
   activities: {},
   students: { rena: { location: 'cafeteria', hangout: '', greeting: '', gifts: { loved: [], hated: [] } } },
   hangouts: {},
@@ -70,5 +69,6 @@ describe('rewards', () => {
     expect(bannerText({ kind: 'stat', stat: 'wit', points: 2 })).toBe('Wit up!');
     expect(bannerText({ kind: 'rank', stat: 'wit', rank: 2 })).toBe('Wit rank 2!');
     expect(bannerText({ kind: 'gold', amount: 1, total: 1 })).toBeUndefined();
+    expect(bannerText({ kind: 'star', student: 'rena' })).toBe('★ Your bond with Rena deepened!');
   });
 });

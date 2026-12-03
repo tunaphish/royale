@@ -14,6 +14,8 @@ INCLUDE game.ink
 Someone is waiting by the gate, arms folded.
 knight: There you are.
 #enter knight
+// the star lights: sparkles on them and a banner, with their next line
+~ rank_up("knight")
 knight: You had me beaten and you let me stand. Why?
 ~ add_disposition("knight", 2)
 

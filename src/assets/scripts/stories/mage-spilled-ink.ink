@@ -14,6 +14,8 @@ INCLUDE game.ink
 An inkpot tips over a stack of notes. Nobody moves to catch it.
 #enter mage
 The mage just stares at it.
+// the star lights: sparkles on them and a banner, with their next line
+~ rank_up("mage")
 mage: ...That was three weeks of work. Don't laugh.
 ~ add_disposition("mage", 1)
 

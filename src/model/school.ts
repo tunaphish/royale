@@ -61,6 +61,10 @@ type SceneOutcome = {
 
 export type LocationDef = {
   name: string;
+  /** What the box says when the map moves to it, before "Go here?": "A place to study." Every place on the map needs one. */
+  description?: string;
+  /** Where it is on the campus map, as fractions of the map ([0.5, 0.5] is the middle). Left out, it isn't on the map. */
+  map?: [number, number];
   /** Shown on the stage while the player is there: a file in images/backgrounds/, named as in `#bg`. */
   background: string;
   /**
@@ -168,8 +172,6 @@ export type EventDef = SceneOutcome & {
 export type SchoolData = {
   items: Record<string, ItemDef>;
   locations: Record<string, LocationDef>;
-  /** The location every day starts at (the player's room). */
-  home: string;
   activities: Record<string, ActivityDef>;
   students: Record<string, StudentDef>;
   hangouts: Record<string, HangoutDef>;
@@ -189,9 +191,12 @@ export type SchoolData = {
 export const openLocations = (data: SchoolData, state: ConditionState): string[] =>
   Object.keys(data.locations).filter((id) => check(data.locations[id].open, { state, location: id }));
 
-/** Where the player is, kept if it's still a place that's open; home otherwise (a reload after the place closed). */
+/** Where the player is when they aren't at a place: on the campus map, where every slot starts. */
+export const ON_MAP = '';
+
+/** Where the player is, kept if it's still a place that's open; the map otherwise (a reload after the place closed). */
 export const checkedPlace = (data: SchoolData, state: ConditionState, place: string): string =>
-  place in data.locations && openLocations(data, state).includes(place) ? place : data.home;
+  place in data.locations && openLocations(data, state).includes(place) ? place : ON_MAP;
 
 /** Whether a student is at their location now: it's open, and it isn't their day off. */
 export const studentAround = (data: SchoolData, student: string, state: ConditionState): boolean => {

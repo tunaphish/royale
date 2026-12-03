@@ -123,6 +123,7 @@ Music and ambience stop when the story ends.
 | --- | --- |
 | `#fade out [ms]` | Fades the whole stage to black (the page's own off-black, so the stage disappears into it), over 1000ms unless you give a time. Text still shows: lines said in the black are said over nothing. |
 | `#fade in [ms]` | Fades the stage back from black. |
+| `#transition <kind> <out\|in> [ms]` | Goes to black, or back from it, with a transition. Kinds: `fade` (the same as `#fade`) and `iris` (a circle closes on the middle of the stage, or opens from it). 1000ms unless you give a time: `#transition iris out 800`. |
 | `#wait <ms>` | Holds the story there for a moment before what follows (the tags after it, then the next line). A tap ends the wait early. |
 
 Tags take effect the moment the story reaches them, so set things up in the
@@ -203,6 +204,7 @@ Options combine: `#fx heal-burst 800 at thief`.
 | `green-motes` | Green and gold sparkles drifting up over the whole stage, until stopped. |
 | `bond-note` | Bond going up in the school: a few pink and gold music notes rise from a character. Play it `at <character> face`; they spread around the head. |
 | `stat-note` | A social stat going up in the school: blue music notes rise from a character, or the middle of the stage. |
+| `rank-up` | A star lighting with a student (a bond deepening): gold sparkles burst out around them, with a warm glow. |
 | `heal-burst` | A quick upward burst of light, e.g. healing. |
 | `impact` | Screen hit: a short shake and white flash. |
 | `strike-spark` | A blade connecting: a quick spray of white-hot sparks and a brief glow. Play it `at` the spot that's hit. |
@@ -239,6 +241,7 @@ choices can matter beyond one story:
 | `~ add_gold(8)` | Gives gold, shown as a pop-up; write who's paying on the next line |
 | `~ add_stat("wit", 2)` | Raises a stat; a social stat (`nerve`, `wit`, `charm`) shows notes and a banner |
 | `has_star("rena-first-meeting")` | true once that constellation star is lit |
+| `~ rank_up("rena")` | Shows a star lighting with Rena: sparkles on her and a "bond deepened" banner, with the next line. Only in the scene of a star lit with her |
 | `history("rena", "humiliated")` | true if that happened between you and the student in a royale |
 
 ```ink
@@ -306,6 +309,11 @@ rena: If you're going to stand there, grab a towel.
   and give its rewards itself. Anything you can do in ink, do in ink: rewards,
   `add_disposition`, `set_flag`. The data's effects are only for what ink
   can't do (learning intel, history, losing days), and the story narrates them.
+- **A star's scene shows its own rank-up:** call `~ rank_up("rena")` while
+  she's on stage, right before the line it should play with (sparkles on her,
+  and "Your bond with Rena deepened!"). Every star lit with a student calls it
+  once (a test checks); nothing else does, including `auto` stars, which happen
+  on their own like events.
 - `has_star(...)` is true from the next scene on: a star lights after its own scene ends.
 - To test one: `?scene=Dialogue&storyKey=rena-first-words`, or play it from the school with `?scene=School`.
 

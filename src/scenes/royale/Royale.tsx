@@ -7,7 +7,7 @@ import type { FxSystem } from '../../fx/FxSystem';
 import { Stage } from '../../stage/Stage';
 import { ROYALE } from '../../data/royale';
 import { characterName } from '../../data/characters';
-import { SCHOOL } from '../../data/school';
+import { ON_MAP } from '../../model/school';
 import { advance } from '../../model/calendar';
 import { startRun } from '../../model/royale/start';
 import { narrate } from '../../model/royale/narrate';
@@ -214,7 +214,7 @@ export class Royale extends Phaser.Scene {
       this.state.setRoyale(null);
       const { calendar } = this.state;
       this.state.setTime(advance(calendar.time, calendar.lostSlots).time);
-      this.state.setPlace(SCHOOL.home);
+      this.state.setPlace(ON_MAP);
     });
     this.session.save();
     this.leave('School', { arrive: 'all' });

@@ -36,6 +36,10 @@ export const LIGHT_FADE_MS = 500;
 /** Default time for `#fade in` and `#fade out`, in ms. */
 export const STAGE_FADE_MS = 1000;
 
+/** How the stage goes to black and back: `#transition <kind> <in|out> [ms]`. */
+export const TRANSITIONS = ['fade', 'iris'] as const;
+export type Transition = (typeof TRANSITIONS)[number];
+
 /** A stage direction: runs as soon as the story reaches it. */
 export type StageCommand =
   | { kind: 'bg'; background: string | null }
@@ -49,8 +53,12 @@ export type StageCommand =
   | { kind: 'ambience'; sound: string; volume: number }
   | { kind: 'ambienceStop'; sound?: string }
   | { kind: 'sfx'; sound: string }
-  /** The whole stage fades to black (`out`) or back from it (`in`). */
-  | { kind: 'fade'; direction: 'in' | 'out'; ms: number }
+  /**
+   * The whole stage goes to black (`out`) or comes back from it (`in`), as a
+   * transition: `fade`, or `iris` (a circle closing on the middle, or opening
+   * from it). `#fade` is `#transition fade`.
+   */
+  | { kind: 'fade'; direction: 'in' | 'out'; ms: number; transition: Transition }
   /** Holds the story before what follows, unless the player taps. */
   | { kind: 'wait'; ms: number };
 
@@ -88,6 +96,7 @@ const USAGE: Record<string, string> = {
   sfx: '#sfx <sound>',
   voice: '#voice <key|none>',
   fade: '#fade <in|out> [ms]',
+  transition: `#transition <${TRANSITIONS.join('|')}> <in|out> [ms]`,
   wait: '#wait <ms>',
 };
 
@@ -188,7 +197,17 @@ export function parseTag(tag: string, assets: TagAssets): TagResult {
       if (!count(1, 2) || (args[0] !== 'in' && args[0] !== 'out')) return problem('needs in or out, and maybe a time');
       const ms = args[1] === undefined ? STAGE_FADE_MS : Number(args[1]);
       if (!Number.isFinite(ms) || ms < 0) return problem('time must be a number of ms');
-      return { command: { kind: 'fade', direction: args[0], ms } };
+      return { command: { kind: 'fade', direction: args[0], ms, transition: 'fade' } };
+    }
+
+    case 'transition': {
+      const transition = TRANSITIONS.find((kind) => kind === args[0]);
+      if (!count(2, 3) || !transition || (args[1] !== 'in' && args[1] !== 'out')) {
+        return problem(`needs a kind (${TRANSITIONS.join(', ')}), then in or out, and maybe a time`);
+      }
+      const ms = args[2] === undefined ? STAGE_FADE_MS : Number(args[2]);
+      if (!Number.isFinite(ms) || ms < 0) return problem('time must be a number of ms');
+      return { command: { kind: 'fade', direction: args[1], ms, transition } };
     }
 
     case 'wait': {

@@ -11,6 +11,7 @@ INCLUDE game.ink
 #fade in
 #wait 800
 #fx warm-light infinite
+#ambience crowd 0.4
 Breakfast, and the whole table is leaning in.
 Someone swears they've heard Friday's match rules.
 By the time the bell rings, half the school knows them. Now you do too.

@@ -13,6 +13,8 @@ INCLUDE game.ink
 A long table in the library, covered in someone else's notes.
 #enter mage
 The mage slides a stack of them across to you.
+// the star lights: sparkles on them and a banner, with their next line
+~ rank_up("mage")
 mage: You actually read the last ones. Fine. These too.
 ~ add_disposition("mage", 1)
 

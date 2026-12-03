@@ -8,6 +8,7 @@ INCLUDE game.ink
 #light dim
 #fade in
 #fx soft-light infinite
+#ambience crickets 0.3
 #wait 600
 A moss-covered shrine, older than the school. Someone left a bowl of clean water.
 You drink. The ache in your bones eases.

@@ -11,6 +11,7 @@ INCLUDE game.ink
 #fade in
 #wait 800
 #fx god-rays-behind infinite
+#ambience crowd 0.4
 The market is loud and the crates are heavy.
 You stack them until the stalls close.
 ~ add_gold(12)

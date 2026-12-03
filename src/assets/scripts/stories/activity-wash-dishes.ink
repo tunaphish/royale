@@ -12,6 +12,7 @@ INCLUDE game.ink
 #fade in
 #wait 800
 #fx warm-light infinite
+#ambience crowd 0.25
 The lunch rush leaves a mountain of pans behind.
 You scrub until your fingers prune.
 rena: Not bad, new kid.
