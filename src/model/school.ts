@@ -10,12 +10,12 @@ import { rankOf, type SocialStat } from './socialStats';
 
 /**
  * What an activity, star or event does when it's done. `student` left out
- * means the one involved. `line` is what the box says as it shows, in place
- * of a number (the reward's animation shows that): narration, or a speaker
- * line like ink's (`thief: I won't forget this.`). Left out, a stock line
- * (`narrateChange` in `model/schoolText.ts`).
+ * means the one involved. Effects carry no words and show nothing: a scene
+ * says what happened in its ink. Anything ink can do itself (rewards,
+ * disposition, flags) belongs in the ink; effects are for the rest (intel,
+ * history, lost slots, items).
  */
-export type Effect = EffectLine & (
+export type Effect = (
   | { kind: 'stat'; stat: SocialStat; points: number }
   | { kind: 'disposition'; student?: string; amount: number }
   | { kind: 'gold'; amount: number }
@@ -32,8 +32,8 @@ export type Effect = EffectLine & (
   | { kind: 'bond'; student?: string; amount: number }
 );
 
-/** What the box says for an effect, instead of its numbers. */
-export type EffectLine = { line?: string };
+/** A line for a change in a speaker's voice (`thief: Thanks.`): a gift's reaction (gifts are paused). */
+export type ChangeLine = { line?: string };
 
 /**
  * Rewards, the effects that show with an animation (`Rewards`): bond, gold
@@ -109,7 +109,10 @@ export type StudentDef = {
   greeting: string;
   /** When they're there (a day off). Always, if left out; never while their location is closed. */
   available?: Condition;
-  /** What a hangout comes to once they have no hangout story left to play: a line for the results. */
+  /**
+   * The story hanging out with them plays once they have no hangout scene
+   * left: repeatable, and it gives its bond in ink (`add_bond`).
+   */
   hangout: string;
   gifts: { loved: string[]; hated: string[] };
 };
@@ -282,15 +285,6 @@ export const meetingFor = (data: SchoolData, student: string, state: ConditionSt
 export const readyAutoStar = (data: SchoolData, state: ConditionState): string | undefined =>
   Object.keys(data.stars).find((id) => data.stars[id].auto && starStatus(data, id, state) === 'ready');
 
-/** Bond the plain hangout (no story) gives. Hangout stories give theirs in ink, with `add_bond`. */
-export const BOND_PER_HANGOUT = 1;
-
-/** The plain hangout's bond: one more when the student is Warm or better. */
-export const hangoutBond = (disposition: number): number => {
-  const band = dispositionBand(disposition);
-  return BOND_PER_HANGOUT + (band === 'warm' || band === 'close' ? 1 : 0);
-};
-
 /** The flag that marks a hangout as played. */
 export const hangoutFlag = (hangoutId: string): string => `hangout:${hangoutId}`;
 
@@ -304,7 +298,7 @@ export const possibleHangouts = (data: SchoolData, student: string, state: Condi
 /**
  * What hanging out with a student plays: their ready star, else an unplayed
  * hangout picked by `roll` (in [0, 1), from the save's seed so a reload picks
- * the same), else the plain hangout with no story.
+ * the same), else the plain hangout (`StudentDef.hangout`'s story).
  */
 export const pickHangout = (data: SchoolData, student: string, state: ConditionState, roll: number): PlayedScene => {
   const star = readyStarOf(data, student, state);
@@ -370,8 +364,8 @@ export interface EffectState extends ConditionState {
   resetBond(student: string): void;
 }
 
-/** What an effect did, for the beats after a scene; `line` is the effect's own. */
-export type Change = EffectLine & (
+/** What an effect did. */
+export type Change = ChangeLine & (
   | { kind: 'stat'; stat: SocialStat; points: number; rankBefore: number; rankAfter: number }
   | { kind: 'disposition'; student: string; amount: number; bandBefore: DispositionBand; bandAfter: DispositionBand }
   | { kind: 'gold'; amount: number }
@@ -397,7 +391,6 @@ export const applyEffects = (state: EffectState, effects: readonly Effect[], stu
   };
 
   for (const effect of effects) {
-    const before = changes.length;
     switch (effect.kind) {
       case 'stat': {
         const rankBefore = rankOf(state.stat(effect.stat));
@@ -458,8 +451,6 @@ export const applyEffects = (state: EffectState, effects: readonly Effect[], stu
         break;
       }
     }
-    // the effect's own line goes with what it did
-    if (effect.line && changes.length > before) changes[changes.length - 1] = { ...changes[changes.length - 1], line: effect.line };
   }
   return changes;
 };
@@ -468,16 +459,17 @@ export const applyEffects = (state: EffectState, effects: readonly Effect[], stu
 export const giftEffect = (student: StudentDef, item: string): number =>
   student.gifts.loved.includes(item) ? 2 : student.gifts.hated.includes(item) ? -2 : 1;
 
-/** Gives a student one of an item the player has: it's used up and moves their disposition. */
+/** Gives a student one of an item the player has: it's used up and moves their disposition. Paused: nothing offers gifts for now. */
 export const giveGift = (data: SchoolData, state: EffectState & { items(item: string): number }, student: string, item: string): Change[] => {
   if (state.items(item) < 1) return [];
   const amount = giftEffect(data.students[student], item);
   // the student's reaction, in their voice
   const reaction = amount > 1 ? SCHOOL_TEXT.gift.loved : amount < 0 ? SCHOOL_TEXT.gift.hated : SCHOOL_TEXT.gift.liked;
-  return applyEffects(state, [
+  const changes = applyEffects(state, [
     { kind: 'item', item, amount: -1 },
-    { kind: 'disposition', amount, line: `${student}: ${reaction}` },
+    { kind: 'disposition', amount },
   ], student);
+  return changes.map((change) => (change.kind === 'disposition' ? { ...change, line: `${student}: ${reaction}` } : change));
 };
 // #endregion
 
@@ -487,7 +479,7 @@ export const giveGift = (data: SchoolData, state: EffectState & { items(item: st
 export type PlayedScene =
   | { kind: 'star'; star: string }
   | { kind: 'activity'; activity: string }
-  /** Hanging out with a student: one of their hangout scenes, or none (the plain hangout). */
+  /** Hanging out with a student: one of their hangout scenes, or none (the plain hangout, `StudentDef.hangout`). */
   | { kind: 'hangout'; student: string; hangout?: string }
   | { kind: 'event'; event: string };
 
@@ -499,7 +491,7 @@ export const sceneStory = (data: SchoolData, played: PlayedScene): string | unde
     case 'activity':
       return data.activities[played.activity].scene;
     case 'hangout':
-      return played.hangout ? data.hangouts[played.hangout].scene : undefined;
+      return played.hangout ? data.hangouts[played.hangout].scene : data.students[played.student].hangout;
     case 'event':
       return data.events[played.event].scene;
   }
@@ -531,9 +523,8 @@ export const usesSlot = (data: SchoolData, played: PlayedScene): boolean =>
 
 /**
  * What finishing a scene does: lights its star (resetting bond if it needed
- * some), marks its event or hangout as played, then applies its effects.
- * The plain hangout adds its bond; a hangout story gives its own in ink.
- * Returns what changed, star first.
+ * some), marks its event or hangout as played, then applies its effects
+ * (silently: the story said what happened). Returns what changed, star first.
  */
 export const finishScene = (data: SchoolData, state: EffectState, played: PlayedScene): Change[] => {
   switch (played.kind) {
@@ -547,7 +538,7 @@ export const finishScene = (data: SchoolData, state: EffectState, played: Played
       return applyEffects(state, data.activities[played.activity].effects ?? []);
     case 'hangout': {
       const { student, hangout } = played;
-      if (!hangout) return applyEffects(state, [{ kind: 'bond', amount: hangoutBond(state.disposition(student)) }], student);
+      if (!hangout) return [];
       state.setFlag(hangoutFlag(hangout), true);
       return applyEffects(state, data.hangouts[hangout].effects ?? [], student);
     }

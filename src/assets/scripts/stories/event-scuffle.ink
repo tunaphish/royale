@@ -16,6 +16,8 @@ Someone shoves through the crowd behind you.
 #enter thief
 The thief shoulders past you, hard.
 thief: Watch where you walk.
+~ add_disposition("thief", -1)
+thief: Next time, I won't miss.
 ~ add_stat("nerve", 1)
 You don't back down. That took some nerve.
 

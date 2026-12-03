@@ -16,6 +16,7 @@ rena: Hey. You got a minute?
 #enter rena
 Rena leans in close.
 rena: I need a favor, and you owe me lunch.
+~ add_disposition("rena", 1)
 
 // closing: to black, and back to school
 #fade out

@@ -15,6 +15,7 @@ The drills stop when you walk up. The recruits part.
 #enter knight
 The knight bows, stiffly, before speaking to you.
 knight: You were polite to me. Few here bother.
+~ add_disposition("knight", 1)
 
 // closing: to black, and back to school
 #fade out

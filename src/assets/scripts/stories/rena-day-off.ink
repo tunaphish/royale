@@ -15,6 +15,7 @@ rena: Over here! Come on!
 #enter rena
 Rena drags you from stall to stall.
 rena: No uniforms, no rankings. Just today.
+~ add_disposition("rena", 2)
 
 // closing: to black, and back to school
 #fade out

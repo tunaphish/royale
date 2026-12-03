@@ -83,22 +83,7 @@
 }
 
 
-/* Who says a line: a character's name plate, the player's quotes, narration in italics */
-
-.namePlate {
-  display: block;
-  width: fit-content;
-  margin: 10px 0 0 10px;
-  padding: 2px 10px;
-  font-size: 16px;
-  letter-spacing: 1px;
-  color: var(--ink-black);
-  background: var(--paper-offwhite);
-}
-
-.characterLine {
-  padding-top: 6px;
-}
+/* Who says a line: the player's quotes, narration in italics; a character's line is plain */
 
 .playerLine .lineText::before {
   content: "\201C";

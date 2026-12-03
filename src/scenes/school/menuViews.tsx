@@ -4,7 +4,7 @@ import styles from './school.module.css';
 import { SCHOOL } from '../../data/school';
 import { INTEL } from '../../data/school/intel';
 import { SCHOOL_TEXT as T } from '../../data/school/text';
-import { calendarAt, DAYS, DAY_NAMES, SLOTS, timeOf } from '../../model/calendar';
+import { calendarAt } from '../../model/calendar';
 import { constellationLayout } from '../../model/constellation';
 import { dispositionBand, DISPOSITION_MAX, DISPOSITION_MIN } from '../../model/disposition';
 import { nextBond, starStatus, studentAround } from '../../model/school';
@@ -15,7 +15,7 @@ import { SettingsPanel } from '../ui/SettingsPanel';
 import { MENU_TABS, type MenuTab } from './schoolStore';
 import { Lines, type Props } from './viewParts';
 
-/** The menu's tabs (status, stars, students, settings), and the constellation drawn over the stage. */
+/** The menu's tabs (status, bag, intel, stars, students, settings), and the constellation drawn over the stage. */
 
 /**
  * How a star looks in the constellation: lit, or dim. A ready star looks dim
@@ -89,6 +89,8 @@ export const Menu = observer(({ school, tab }: Props & { tab: MenuTab }) => (
       ))}
     </div>
     {tab === 'status' && <StatusPanel school={school} />}
+    {tab === 'bag' && <BagPanel school={school} />}
+    {tab === 'intel' && <IntelPanel school={school} />}
     {tab === 'constellation' && <StarDetails school={school} />}
     {tab === 'students' && <StudentProfile school={school} />}
     {tab === 'settings' && <SettingsTab school={school} />}
@@ -98,39 +100,12 @@ export const Menu = observer(({ school, tab }: Props & { tab: MenuTab }) => (
   </>
 ));
 
-/** The week so far, money and standing, social stats, the bag and what's known about Friday. */
+/** Standing and social stats. */
 const StatusPanel = observer(({ school }: Props) => {
-  const { now, state } = school;
-  const { time, lostSlots } = state.calendar;
-  const items = Object.keys(state.inventory);
+  const { state } = school;
   return (
     <div className={styles.statusPanel}>
-      <section className={styles.section}>
-        <div className={styles.sectionHead}>
-          <span>Week {now.week}, {DAY_NAMES[now.day]} {now.slot}</span>
-        </div>
-        <div className={styles.week}>
-          {DAYS.map((day) => (
-            <div key={day} className={styles.day}>
-              <div className={styles.daySlots}>
-                {SLOTS.map((slot) => {
-                  const t = timeOf(now.week, day, slot);
-                  const status = lostSlots.includes(t) ? styles.lost : t < time ? styles.past : t === time ? styles.current : '';
-                  return <span key={slot} className={`${styles.slot} ${status}`} />;
-                })}
-              </div>
-              <span className={styles.dayName}>{DAY_NAMES[day].slice(0, 3)}</span>
-            </div>
-          ))}
-          <div className={styles.day}>
-            <span className={styles.royale}>⚔</span>
-            <span className={`${styles.dayName} ${styles.royaleName}`}>{T.menu.royaleDay}</span>
-          </div>
-        </div>
-      </section>
-
       <section className={`${styles.section} ${styles.standing}`}>
-        <span>{T.menu.gold} <b className={styles.gold}>{state.gold}g</b></span>
         <span>{T.menu.elo} <b>{state.elo}</b></span>
       </section>
 
@@ -151,23 +126,30 @@ const StatusPanel = observer(({ school }: Props) => {
           );
         })}
       </section>
-
-      <section className={styles.section}>
-        <div className={styles.sectionHead}>{T.menu.bag}</div>
-        <div className={styles.dimLines}>
-          {items.length === 0
-            ? T.menu.emptyBag
-            : items.map((item) => `${SCHOOL.items[item]?.name ?? item} ×${state.items(item)}`).join(', ')}
-        </div>
-      </section>
-
-      <section className={styles.section}>
-        <div className={styles.sectionHead}>{T.menu.friday}</div>
-        <div className={styles.dimLines}>
-          {state.intel.length === 0 ? T.menu.nothingKnown : state.intel.map((id) => <div key={id}>{intelName(SCHOOL, INTEL, id)}</div>)}
-        </div>
-      </section>
     </div>
+  );
+});
+
+/** What the player carries: gifts, and how many of each. */
+const BagPanel = observer(({ school }: Props) => {
+  const { state } = school;
+  const items = Object.keys(state.inventory);
+  return (
+    <Lines
+      lines={items.length === 0 ? [T.menu.emptyBag] : items.map((item) => `${SCHOOL.items[item]?.name ?? item} ×${state.items(item)}`)}
+      dim={items.length === 0}
+    />
+  );
+});
+
+/** What the player knows about Friday's match. */
+const IntelPanel = observer(({ school }: Props) => {
+  const { intel } = school.state;
+  return (
+    <>
+      <Lines lines={[T.menu.friday]} dim />
+      <Lines lines={intel.length === 0 ? [T.menu.nothingKnown] : intel.map((id) => intelName(SCHOOL, INTEL, id))} />
+    </>
   );
 });
 

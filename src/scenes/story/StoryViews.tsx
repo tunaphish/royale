@@ -7,7 +7,6 @@ import { Choice, ChoiceList } from '../ui/Choices';
 import type { StoryPlayer } from './StoryPlayer';
 import type { Message, Typing } from './storyStore';
 import { PLAYER_SPEAKER } from '../../model/storyTags';
-import { characterName } from '../../data/characters';
 
 /**
  * The stage's box. Phaser draws the background, character and foreground
@@ -76,17 +75,16 @@ export const MessageView = observer(({ player }: { player: StoryPlayer }): React
 });
 
 /**
- * One line, styled by who says it: a character gets a name plate, the player's
- * own words are in quotes, narration is plain italic. `answered` is the line
+ * One line, styled by who says it: a character's line is plain, the player's
+ * own words are in quotes, narration is italic. No name plate: the stage shows who's talking. `answered` is the line
  * above choices: dimmed, finished. An observer, since typing changes `typing.revealed` in place.
  */
 const MessageLine = observer(({ message, typing, answered }: { message: Message; typing?: Typing | null; answered?: boolean }) => {
   const { speaker } = message;
-  const kind = speaker === null ? styles.narration : speaker === PLAYER_SPEAKER ? styles.playerLine : styles.characterLine;
+  const kind = speaker === null ? styles.narration : speaker === PLAYER_SPEAKER ? styles.playerLine : '';
   const classes = [styles.actorDialogue, kind, typing ? styles.typing : '', answered ? styles.answered : ''].join(' ');
   return (
     <div className={answered ? styles.answeredLine : undefined}>
-      {speaker && speaker !== PLAYER_SPEAKER && <div className={styles.namePlate}>{characterName(speaker)}</div>}
       <div className={classes}>
         <span className={styles.lineText}>
           <RichText nodes={message.nodes} revealed={typing ? typing.revealed : undefined} />

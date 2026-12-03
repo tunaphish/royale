@@ -15,6 +15,7 @@ witch: That is yours.
 #enter witch
 The witch sets it in your hands.
 witch: I pay my debts. Remember that.
+~ add_disposition("witch", 2)
 
 // closing: to black, and back to school
 #fade out

@@ -21,7 +21,7 @@ export const TUNING: Tuning = {
   // six places: the player and five students
   placementElo: [30, 18, 8, -5, -15, -25],
   bet: 10,
-  injury: { lastBlow: 20, chance: 0.25, slots: 4 },
+  injury: { lastBlow: 20, chance: 0.25, slots: 2 },
   sim: { wander: 0.25, hide: 0.15, winnerLoss: [10, 40], gold: [10, 25] },
   beatDisposition: -1,
 };

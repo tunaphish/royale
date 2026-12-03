@@ -15,6 +15,7 @@ thief: Buying, or just looking?
 #enter thief
 The thief looks up from a crate of things that don't belong to anyone here.
 thief: You again. Buying, or just getting in the way?
+~ add_disposition("thief", 1)
 
 // closing: to black, and back to school
 #fade out

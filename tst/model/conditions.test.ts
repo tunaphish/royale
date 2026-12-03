@@ -57,10 +57,10 @@ describe('check', () => {
   });
 
   it('reads the calendar and location', () => {
-    const ctx = context((s) => s.setTime(timeOf(2, 'mon', 'afternoon')), { location: 'library' });
+    const ctx = context((s) => s.setTime(timeOf(2, 'mon', 'day')), { location: 'library' });
     expect(check(when.day('mon', 'tue'), ctx)).toBe(true);
     expect(check(when.day('sat'), ctx)).toBe(false);
-    expect(check(when.slot('afternoon'), ctx)).toBe(true);
+    expect(check(when.slot('day'), ctx)).toBe(true);
     expect(check(when.weekend(), ctx)).toBe(false);
     expect(check(when.weekday(), ctx)).toBe(true);
     expect(check(when.week(2), ctx)).toBe(true);

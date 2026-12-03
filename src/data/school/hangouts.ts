@@ -5,7 +5,7 @@ import type { HangoutDef } from '../../model/school';
  * stars is ready. Each is the story of the same name in scripts/stories/,
  * plays once, and gives its bond in ink (`add_bond`, so `gives: ['bond']`);
  * its choices can change disposition too. Once a student's are
- * used up, hangouts with them are their `StudentDef.hangout` line. Placeholder scenes, two per student.
+ * used up, hangouts with them play their `StudentDef.hangout` story. Placeholder scenes, two per student.
  */
 export const HANGOUTS: Record<string, HangoutDef> = {
   'hangout-thief-dice': { student: 'thief', scene: 'hangout-thief-dice', gives: ['bond'] },
@@ -19,7 +19,7 @@ export const HANGOUTS: Record<string, HangoutDef> = {
     student: 'knight',
     scene: 'hangout-knight-sparring',
     gives: ['bond'],
-    effects: [{ kind: 'intel', intel: 'deck', ofStudent: true, line: "You've watched the knight fight long enough to know their deck." }],
+    effects: [{ kind: 'intel', intel: 'deck', ofStudent: true }],
   },
   'hangout-knight-polish': { student: 'knight', scene: 'hangout-knight-polish', gives: ['bond'] },
   'hangout-mage-chalk': { student: 'mage', scene: 'hangout-mage-chalk', gives: ['bond'] },

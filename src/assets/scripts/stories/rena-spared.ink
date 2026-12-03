@@ -15,6 +15,7 @@ The cafeteria, the morning after the royale. Quieter than usual.
 #enter rena
 Rena won't quite meet your eyes.
 rena: You could have finished me. Why didn't you?
+~ add_disposition("rena", 2)
 
 // closing: to black, and back to school
 #fade out

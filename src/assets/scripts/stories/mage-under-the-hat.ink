@@ -14,6 +14,7 @@ Town, on a day off. A wide hat bobs through the crowd ahead of you.
 #enter mage
 The mage tugs it lower as you pass a shop window.
 mage: It's not for show. It keeps the world out. Mostly.
+~ add_disposition("mage", 2)
 
 // closing: to black, and back to school
 #fade out

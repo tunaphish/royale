@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bannerText, beatsFor, intelName, meetingLine, narrateChange, rewardsOf, slotName } from '../../src/model/schoolText';
+import { bannerText, intelName, meetingLine, narrateChange, rewardsOf, slotName } from '../../src/model/schoolText';
 import type { SchoolData } from '../../src/model/school';
 
 const DATA: SchoolData = {
@@ -16,8 +16,9 @@ const INTEL = { deck: "{student}'s deck", rules: 'The rules' };
 
 describe('schoolText', () => {
   it('names slots', () => {
-    expect(slotName(0)).toBe('Saturday morning');
-    expect(slotName(5)).toBe('Monday afternoon');
+    expect(slotName(0)).toBe('Saturday');
+    expect(slotName(3)).toBe('Tuesday');
+    expect(slotName(6)).toBe('Saturday');
   });
 
   it('names intel, filling in the student', () => {
@@ -36,13 +37,13 @@ describe('schoolText', () => {
     expect(n({ kind: 'item', item: 'pie', amount: 1 })).toBe('You got a pie.');
     expect(n({ kind: 'item', item: 'pie', amount: -1 })).toBe('You hand over the pie.');
     expect(n({ kind: 'intel', intel: 'deck:rena' })).toBe("You learned about Rena's deck.");
-    expect(n({ kind: 'loseSlots', times: [5, 6] })).toBe('You lose Monday afternoon and Tuesday morning.');
+    expect(n({ kind: 'loseSlots', times: [2, 3] })).toBe('You lose Monday and Tuesday.');
     expect(n({ kind: 'star', star: 'rena-1' })).toBe('★ First words');
     expect(n({ kind: 'history', student: 'rena', event: 'spared' })).toBe("Rena won't forget being spared.");
     expect(n({ kind: 'bond', student: 'rena', amount: 2 })).toBe('You and Rena grow a little closer.');
   });
 
-  it("uses an effect's own line instead", () => {
+  it("uses a change's own line instead (a gift's reaction)", () => {
     expect(narrateChange(DATA, INTEL, { kind: 'gold', amount: 8, line: "rena: Here's your pay." })).toBe("rena: Here's your pay.");
   });
 
@@ -69,22 +70,5 @@ describe('rewards', () => {
     expect(bannerText({ kind: 'stat', stat: 'wit', points: 2 })).toBe('Wit up!');
     expect(bannerText({ kind: 'rank', stat: 'wit', rank: 2 })).toBe('Wit rank 2!');
     expect(bannerText({ kind: 'gold', amount: 1, total: 1 })).toBeUndefined();
-  });
-
-  it('makes a beat per change, a rank its own, the lead carrying the bond', () => {
-    const beats = beatsFor(DATA, INTEL, [
-      { kind: 'bond', student: 'rena', amount: 1 },
-      { kind: 'stat', stat: 'wit', points: 2, rankBefore: 1, rankAfter: 2 },
-      { kind: 'intel', intel: 'rules' },
-    ], 5, 'You hang out.');
-    expect(beats).toEqual([
-      { text: 'You hang out.', reward: { kind: 'bond', student: 'rena', amount: 1 } },
-      { text: 'You feel a little sharper.', reward: { kind: 'stat', stat: 'wit', points: 2 } },
-      { text: 'Your wit has grown. Ideas come quicker now.', reward: { kind: 'rank', stat: 'wit', rank: 2 } },
-      { text: 'You learned about The rules.' },
-    ]);
-    expect(beatsFor(DATA, INTEL, [{ kind: 'gold', amount: 8, line: "Here's your pay." }], 18)).toEqual([
-      { text: "Here's your pay.", reward: { kind: 'gold', amount: 8, total: 18 } },
-    ]);
   });
 });

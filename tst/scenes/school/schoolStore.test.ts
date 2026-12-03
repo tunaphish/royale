@@ -1,15 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SchoolStore, type Beats } from '../../../src/scenes/school/schoolStore';
-
-const beats = (over: Partial<Beats> = {}): Beats => ({
-  list: [{ text: 'One' }, { text: 'Two' }],
-  index: 0,
-  student: 'rena',
-  giftGiven: false,
-  usedSlot: true,
-  event: false,
-  ...over,
-});
+import { SchoolStore } from '../../../src/scenes/school/schoolStore';
 
 describe('SchoolStore', () => {
   it('starts at the place, free to pick, with nobody on stage', () => {
@@ -38,34 +28,26 @@ describe('SchoolStore', () => {
     store.setScreen({ kind: 'scene', student: 'knight', event: false });
     expect(store.withStudent).toBe('knight');
     expect(store.inStory).toBe(true);
-    store.setScreen({ kind: 'beats', beats: beats({ student: 'mage' }) });
-    expect(store.withStudent).toBe('mage');
+    store.setScreen({ kind: 'here' });
+    expect(store.withStudent).toBeNull();
   });
 
-  it('keeps the stage blank for a day event and its beats', () => {
+  it('keeps the stage blank for a day event', () => {
     const store = new SchoolStore();
     store.setScreen({ kind: 'scene', event: true });
     expect(store.inEvent).toBe(true);
     expect(store.withStudent).toBeNull();
-    store.setScreen({ kind: 'beats', beats: beats({ student: undefined, event: true }) });
-    expect(store.inEvent).toBe(true);
   });
 
-  it('steps through beats, and shows a gift next with no more gifts after', () => {
+  it('locks the menu on the card between days and during a story, not elsewhere', () => {
     const store = new SchoolStore();
-    store.setScreen({ kind: 'beats', beats: beats() });
-    store.nextBeat();
-    store.addGiftBeats([{ text: 'Rena loves it.' }]);
-    expect(store.screen).toEqual({
-      kind: 'beats',
-      beats: beats({ list: [{ text: 'One' }, { text: 'Two' }, { text: 'Rena loves it.' }], index: 2, giftGiven: true }),
-    });
-  });
-
-  it('ignores beat steps on other screens', () => {
-    const store = new SchoolStore();
-    store.nextBeat();
-    store.addGiftBeats([{ text: 'x' }]);
-    expect(store.screen).toEqual({ kind: 'here' });
+    expect(store.menuLocked).toBe(false);
+    store.setScreen({ kind: 'day', events: 'all' });
+    expect(store.menuLocked).toBe(true);
+    expect(store.busy).toBe(true);
+    store.setScreen({ kind: 'scene', event: false });
+    expect(store.menuLocked).toBe(true);
+    store.setScreen({ kind: 'meeting', meeting: { student: 'rena' } });
+    expect(store.menuLocked).toBe(false);
   });
 });

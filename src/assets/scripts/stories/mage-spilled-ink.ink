@@ -15,6 +15,7 @@ An inkpot tips over a stack of notes. Nobody moves to catch it.
 #enter mage
 The mage just stares at it.
 mage: ...That was three weeks of work. Don't laugh.
+~ add_disposition("mage", 1)
 
 // closing: to black, and back to school
 #fade out

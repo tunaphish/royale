@@ -15,6 +15,7 @@ The cafeteria is packed. Every table is taken, except one.
 #enter rena
 Rena slides a tray across the table toward you.
 rena: You're the new one. Sit, before someone worse does.
+~ add_disposition("rena", 1)
 
 // closing: to black, and back to school
 #fade out

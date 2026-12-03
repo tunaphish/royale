@@ -1,44 +1,30 @@
 import { makeAutoObservable } from 'mobx';
 import type { Change, Meeting } from '../../model/school';
-import type { Beat } from '../../model/schoolText';
 
-/** After Thursday afternoon: the briefing on what the player knows, then the royale (its own scene). */
+/** After Thursday: the briefing on what the player knows, then the royale (its own scene). */
 export type Friday = { stage: 'briefing' };
-
-/** What a scene or activity did, one beat at a time; tapping past the last moves on. */
-export type Beats = {
-  list: Beat[];
-  /** The beat showing. */
-  index: number;
-  /** The student it was done with: on the stage, and given a gift on the last beat. */
-  student?: string;
-  giftGiven: boolean;
-  /** Moving on goes to the next slot. False after events and `auto` stars, which happen on their own. */
-  usedSlot: boolean;
-  /** After a day event: the stage stays blank. */
-  event: boolean;
-};
 
 /**
  * Where School's flow is: exactly one of these at a time, so the message box
  * and the stage follow from it, and nothing else can be half-open.
+ * - `day`: the card between days ("Six days until the royale"); moving on
+ *   checks the day's events (`events`, as `School.arrive` takes them)
  * - `here`: at a place, picking what to do (`notice`: what a free activity, a purchase, just did)
  * - `places`: the list of places to go ("Go somewhere else…")
  * - `meeting`: went up to a student: their greeting and what's coming
  * - `scene`: a story is playing (a star, hangout, activity or event); it owns the stage
- * - `beats`: what that did, one beat at a time
  * - `friday`: the briefing before the royale
  */
 export type Screen =
+  | { kind: 'day'; events: 'all' | 'scripted' }
   | { kind: 'here'; notice?: Change[] }
   | { kind: 'places' }
   | { kind: 'meeting'; meeting: Meeting }
   | { kind: 'scene'; student?: string; event: boolean }
-  | { kind: 'beats'; beats: Beats }
   | { kind: 'friday'; friday: Friday };
 
 /** The menu's tabs, opened from the button on the stage. */
-export const MENU_TABS = ['status', 'constellation', 'students', 'settings'] as const;
+export const MENU_TABS = ['status', 'bag', 'intel', 'constellation', 'students', 'settings'] as const;
 export type MenuTab = (typeof MENU_TABS)[number];
 
 /**
@@ -62,7 +48,7 @@ export class SchoolStore {
     makeAutoObservable(this);
   }
 
-  /** Busy with something the player has to finish first (a meeting, a story, beats, Friday), so they can't go anywhere or pick anything. */
+  /** Busy with something the player has to finish first (the day card, a meeting, a story, Friday), so they can't go anywhere or pick anything. */
   get busy(): boolean {
     return this.screen.kind !== 'here' && this.screen.kind !== 'places';
   }
@@ -72,36 +58,26 @@ export class SchoolStore {
     return this.screen.kind === 'scene';
   }
 
-  /** The student on the stage: the one the player went up to, is hanging out with, or just did something with. */
+  /** The menu can't open: during a story, and on the card between days. */
+  get menuLocked(): boolean {
+    return this.screen.kind === 'scene' || this.screen.kind === 'day';
+  }
+
+  /** The student on the stage: the one the player went up to, or is hanging out with. */
   get withStudent(): string | null {
     const { screen } = this;
     if (screen.kind === 'meeting') return screen.meeting.student;
     if (screen.kind === 'scene') return screen.student ?? null;
-    if (screen.kind === 'beats') return screen.beats.student ?? null;
     return null;
   }
 
-  /** A day event is playing, or its beats show: the stage is blank. */
+  /** A day event is playing: the stage is blank. */
   get inEvent(): boolean {
-    const { screen } = this;
-    return (screen.kind === 'scene' && screen.event) || (screen.kind === 'beats' && screen.beats.event);
+    return this.screen.kind === 'scene' && this.screen.event;
   }
 
   setScreen(screen: Screen): void {
     this.screen = screen;
-  }
-
-  nextBeat(): void {
-    if (this.screen.kind === 'beats') this.screen.beats.index += 1;
-  }
-
-  /** A gift's beats, shown next; no more gifts after it. */
-  addGiftBeats(list: Beat[]): void {
-    if (this.screen.kind !== 'beats') return;
-    const { beats } = this.screen;
-    beats.list.push(...list);
-    beats.giftGiven = true;
-    beats.index += 1;
   }
 
   setMenu(tab: MenuTab | null): void {

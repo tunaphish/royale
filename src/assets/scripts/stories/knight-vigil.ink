@@ -15,6 +15,7 @@ The training grounds are empty. Somewhere, a blade cuts the air, again and again
 #enter knight
 The knight is alone, running the same cut over and over.
 knight: If you're here to watch, stand where I can see you.
+~ add_disposition("knight", 1)
 
 // closing: to black, and back to school
 #fade out

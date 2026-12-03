@@ -6,15 +6,11 @@ import { SCHOOL } from '../../data/school';
 import { INTEL } from '../../data/school/intel';
 import { SCHOOL_TEXT as T } from '../../data/school/text';
 import { intelName, meetingLine, studentName } from '../../model/schoolText';
-import { parseSpeaker, PLAYER_SPEAKER } from '../../model/storyTags';
-import { characterName } from '../../data/characters';
-import { TAG_ASSETS } from '../story/tagAssets';
 import { Choice, ChoiceList } from '../ui/Choices';
 import { Face, Lines, type Props } from './viewParts';
-import type { Beats as BeatsState } from './schoolStore';
 import type { Change, Meeting as MeetingState } from '../../model/school';
 
-/** The box outside the menu: where the player is, where they can go, what just happened, Friday. */
+/** The box outside the menu: where the player is, where they can go, Friday. */
 
 /** "Go somewhere else…": every other place, with the faces of who's there. */
 export const PlaceList = observer(({ school }: Props) => {
@@ -100,45 +96,30 @@ export const Meeting = observer(({ school, meeting }: Props & { meeting: Meeting
 });
 
 /**
- * What the slot just played did, one beat at a time (its reward plays as it
- * shows). The last beat offers gifts for the student it was done with, then
- * moves on.
+ * Rewards over the stage: the gold pop-up in the top-left corner, and the
+ * stat banner. While the menu is open, the corner shows the player's gold in
+ * the same box (the pop-up takes its place when gold changes).
  */
-export const Beats = observer(({ school, beats }: Props & { beats: BeatsState }) => {
-  const beat = beats.list[beats.index];
-  const last = beats.index === beats.list.length - 1;
-  const gifts = Object.keys(school.state.inventory);
-  const canGift = last && beats.student && !beats.giftGiven && gifts.length > 0;
-  const star = beat?.reward?.kind === 'stat' || beat?.reward?.kind === 'rank';
-  // a line can be a character's, written like ink's: `thief: I won't forget this.`
-  const { speaker, text } = beat ? parseSpeaker(beat.text, TAG_ASSETS) : { speaker: null, text: '' };
-  return (
-    <>
-      {beat && (
-        <div className={`${styles.lines} ${star ? styles.starMark : ''}`}>
-          {speaker && speaker !== PLAYER_SPEAKER ? `${characterName(speaker)}: “${text}”` : speaker ? `“${text}”` : text}
-        </div>
-      )}
-      <ChoiceList>
-        {canGift && gifts.map((item) => (
-          <Choice key={item} onHover={() => school.hover()} onPick={() => school.gift(item)} note={`×${school.state.items(item)}`}>
-            {T.gift.give(studentName(beats.student!), SCHOOL.items[item].name.toLowerCase())}
-          </Choice>
-        ))}
-        <Choice onHover={() => school.hover()} onPick={() => school.nextBeat()}>
-          {last && beats.usedSlot && school.now.lastOfWeek ? T.toFriday : T.continue}
-        </Choice>
-      </ChoiceList>
-    </>
-  );
-});
-
-/** Rewards over the stage: the gold pop-up in the top-left corner, and the stat banner. */
 export const RewardOverlay = observer(({ school }: Props) => {
   const { goldPop, banners } = school.rewards.store;
   const banner = banners[0];
+  const showGold = !goldPop && school.store.menu !== null && !school.store.menuLocked;
   return (
     <>
+      <AnimatePresence>
+        {showGold && (
+          <motion.div
+            key="gold"
+            className={styles.goldPop}
+            initial={{ opacity: 0, y: -12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -12 }}
+            transition={{ duration: 0.25 }}
+          >
+            <span className={styles.goldPopAmount}>{school.state.gold}g</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
       <AnimatePresence>
         {goldPop && (
           <motion.div

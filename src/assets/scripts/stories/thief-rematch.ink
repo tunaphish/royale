@@ -15,6 +15,7 @@ The training grounds, after the recruits leave. Someone has been waiting.
 #enter thief
 The thief tosses you a practice blade.
 thief: Again. And don't hold back this time.
+~ add_disposition("thief", 2)
 
 // closing: to black, and back to school
 #fade out

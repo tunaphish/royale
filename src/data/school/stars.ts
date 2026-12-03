@@ -17,7 +17,6 @@ export const STARS: Record<string, StarDef> = {
     hint: 'The thief runs a black market out of the dorm.',
     bond: 0,
     scene: 'thief-sizing-up',
-    effects: [{ kind: 'disposition', amount: 1 }],
   },
   'thief-rematch': {
     student: 'thief',
@@ -26,7 +25,6 @@ export const STARS: Record<string, StarDef> = {
     when: when.all(when.star('thief-sizing-up'), when.rank('nerve', 2)),
     bond: 2,
     scene: 'thief-rematch',
-    effects: [{ kind: 'disposition', amount: 2 }],
   },
   'thief-scars': {
     student: 'thief',
@@ -35,7 +33,6 @@ export const STARS: Record<string, StarDef> = {
     when: when.all(when.star('thief-rematch'), when.band('warm')),
     bond: 3,
     scene: 'thief-scars',
-    effects: [{ kind: 'disposition', amount: 1 }],
   },
   'thief-grudge': {
     student: 'thief',
@@ -54,7 +51,6 @@ export const STARS: Record<string, StarDef> = {
     bond: 0,
     scene: 'rena-first-words',
     music: 'day-with-coffee',
-    effects: [{ kind: 'disposition', amount: 1 }],
   },
   'rena-the-ask': {
     student: 'rena',
@@ -63,7 +59,6 @@ export const STARS: Record<string, StarDef> = {
     when: when.all(when.star('rena-first-words'), when.rank('charm', 2)),
     bond: 2,
     scene: 'rena-the-ask',
-    effects: [{ kind: 'disposition', amount: 1 }],
   },
   'rena-day-off': {
     student: 'rena',
@@ -73,7 +68,6 @@ export const STARS: Record<string, StarDef> = {
     bond: 3,
     scene: 'rena-day-off',
     music: 'day-with-coffee',
-    effects: [{ kind: 'disposition', amount: 2 }],
   },
   'rena-spared': {
     student: 'rena',
@@ -81,7 +75,6 @@ export const STARS: Record<string, StarDef> = {
     hint: 'Something has to happen between you in the royale.',
     when: when.all(when.star('rena-first-words'), when.history('spared')),
     scene: 'rena-spared',
-    effects: [{ kind: 'disposition', amount: 2 }],
   },
 
   // The witch
@@ -91,7 +84,6 @@ export const STARS: Record<string, StarDef> = {
     hint: 'The witch keeps the library.',
     bond: 0,
     scene: 'witch-cold-fire',
-    effects: [{ kind: 'disposition', amount: 1 }],
   },
   'witch-the-price': {
     student: 'witch',
@@ -100,7 +92,6 @@ export const STARS: Record<string, StarDef> = {
     when: when.all(when.star('witch-cold-fire'), when.rank('wit', 2)),
     bond: 2,
     scene: 'witch-the-price',
-    effects: [{ kind: 'disposition', amount: 1 }],
   },
   'witch-her-room': {
     student: 'witch',
@@ -109,7 +100,6 @@ export const STARS: Record<string, StarDef> = {
     when: when.all(when.star('witch-the-price'), when.band('warm')),
     bond: 3,
     scene: 'witch-her-room',
-    effects: [{ kind: 'disposition', amount: 2 }],
   },
   'witch-debt': {
     student: 'witch',
@@ -117,7 +107,6 @@ export const STARS: Record<string, StarDef> = {
     hint: 'Do the witch a favor in the royale.',
     when: when.all(when.star('witch-cold-fire'), when.history('aided')),
     scene: 'witch-debt',
-    effects: [{ kind: 'disposition', amount: 2 }],
   },
 
   // The knight
@@ -127,7 +116,6 @@ export const STARS: Record<string, StarDef> = {
     hint: 'The knight drills the recruits on the training grounds.',
     bond: 0,
     scene: 'knight-vigil',
-    effects: [{ kind: 'disposition', amount: 1 }],
   },
   'knight-the-oath': {
     student: 'knight',
@@ -136,7 +124,6 @@ export const STARS: Record<string, StarDef> = {
     when: when.all(when.star('knight-vigil'), when.rank('charm', 2)),
     bond: 2,
     scene: 'knight-the-oath',
-    effects: [{ kind: 'disposition', amount: 1 }],
   },
   'knight-confession': {
     student: 'knight',
@@ -145,7 +132,6 @@ export const STARS: Record<string, StarDef> = {
     when: when.all(when.star('knight-the-oath'), when.band('warm')),
     bond: 3,
     scene: 'knight-confession',
-    effects: [{ kind: 'disposition', amount: 2 }],
   },
   'knight-honor': {
     student: 'knight',
@@ -153,7 +139,6 @@ export const STARS: Record<string, StarDef> = {
     hint: 'Show the knight mercy in the royale.',
     when: when.all(when.star('knight-vigil'), when.history('spared')),
     scene: 'knight-honor',
-    effects: [{ kind: 'disposition', amount: 2 }],
   },
 
   // The mage
@@ -163,7 +148,6 @@ export const STARS: Record<string, StarDef> = {
     hint: 'The mage grades papers in the classroom.',
     bond: 0,
     scene: 'mage-spilled-ink',
-    effects: [{ kind: 'disposition', amount: 1 }],
   },
   'mage-study-group': {
     student: 'mage',
@@ -173,7 +157,6 @@ export const STARS: Record<string, StarDef> = {
     bond: 2,
     scene: 'mage-study-group',
     music: 'day-with-coffee',
-    effects: [{ kind: 'disposition', amount: 1 }],
   },
   'mage-under-the-hat': {
     student: 'mage',
@@ -182,7 +165,6 @@ export const STARS: Record<string, StarDef> = {
     when: when.all(when.star('mage-study-group'), when.band('warm')),
     bond: 3,
     scene: 'mage-under-the-hat',
-    effects: [{ kind: 'disposition', amount: 2 }],
   },
   'mage-backfire': {
     student: 'mage',
@@ -190,6 +172,5 @@ export const STARS: Record<string, StarDef> = {
     hint: 'Help the mage out in the royale.',
     when: when.all(when.star('mage-spilled-ink'), when.history('aided')),
     scene: 'mage-backfire',
-    effects: [{ kind: 'disposition', amount: 2 }],
   },
 };

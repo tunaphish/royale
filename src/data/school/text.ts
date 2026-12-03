@@ -36,12 +36,11 @@ export const SCHOOL_TEXT = {
     hostile: (name: string) => `${name} turns away from you.`,
   },
 
-  /** What a student says to a gift, by how much they like it. */
+  /** What a student says to a gift, by how much they like it. Gifts are paused: nothing offers them for now. */
   gift: {
     loved: 'I love it!',
     liked: 'Oh. Thanks.',
     hated: '...Why would you give me this?',
-    give: (name: string, item: string) => `Give ${name} the ${item}`,
   },
 
   /** Stock lines for what changed, when an effect has no `line` of its own. Never numbers: the animations show those. */
@@ -56,25 +55,28 @@ export const SCHOOL_TEXT = {
     lostSlots: (slots: string) => `You lose ${slots}.`,
     history: (name: string, event: string) => `${name} won't forget being ${event}.`,
     bond: (name: string) => `You and ${name} grow a little closer.`,
-    /** After a scene that changed nothing, when there's still a gift to give. */
-    nothing: 'Nothing much came of it.',
   },
 
-  /** Social stats going up: the box's line, and the banner over the stage. */
+  /** Social stats going up: the box's stock line, and the banner over the stage. */
   stats: {
-    nerve: { gain: 'You feel a little braver.', rank: 'Your nerve has grown. Few things scare you now.' },
-    wit: { gain: 'You feel a little sharper.', rank: 'Your wit has grown. Ideas come quicker now.' },
-    charm: { gain: 'You feel a little more charming.', rank: 'Your charm has grown. People lean in when you talk.' },
-  } satisfies Record<SocialStat, { gain: string; rank: string }>,
+    nerve: { gain: 'You feel a little braver.' },
+    wit: { gain: 'You feel a little sharper.' },
+    charm: { gain: 'You feel a little more charming.' },
+  } satisfies Record<SocialStat, { gain: string }>,
   banner: {
     up: (stat: string) => `${stat} up!`,
     rank: (stat: string, rank: number) => `${stat} rank ${rank}!`,
   },
 
+  /** The card between days. */
+  day: {
+    untilRoyale: (days: number) =>
+      days === 1 ? 'The royale is tomorrow.' : `${['Two', 'Three', 'Four', 'Five', 'Six', 'Seven'][days - 2] ?? days} days until the royale.`,
+  },
+
   /** Choices that move on. */
   continue: 'Continue',
   back: 'Back',
-  toFriday: 'On to Friday',
 
   /** Thursday night and Friday. */
   friday: {
@@ -87,16 +89,12 @@ export const SCHOOL_TEXT = {
   menu: {
     open: 'Menu',
     close: 'Close menu',
-    tabs: { status: 'Status', constellation: '★ Stars', students: 'Students', settings: 'Settings' },
-    /** Friday on the week strip. */
-    royaleDay: 'Fri',
-    gold: 'Gold',
+    tabs: { status: 'Status', bag: 'Bag', intel: 'Intel', constellation: '★ Stars', students: 'Students', settings: 'Settings' },
     elo: 'ELO',
     maxRank: 'max',
     toGo: (points: number) => `${points} to go`,
-    bag: 'Bag',
-    emptyBag: 'Nothing.',
-    friday: 'Known about Friday',
+    emptyBag: 'Your bag is empty.',
+    friday: 'What you know about Friday:',
     nothingKnown: 'Nothing yet.',
     constellation: 'The constellation. Tap a star: bright ones are lit, outlined ones are still ahead.',
     unknownStar: '???',

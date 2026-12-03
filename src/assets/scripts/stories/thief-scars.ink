@@ -14,6 +14,7 @@ The broom closet door is half open. Inside, someone hisses through their teeth.
 #enter thief
 The thief tugs the bandages tighter over an old burn.
 thief: Don't ask. Not yet.
+~ add_disposition("thief", 1)
 
 // closing: to black, and back to school
 #fade out

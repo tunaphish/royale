@@ -12,10 +12,11 @@ INCLUDE game.ink
 #wait 800
 #fx god-rays infinite
 The hall is empty except for one proctor, and they're looking at you.
-Your uniform is out of order. You'll be spending the morning here.
+Your uniform is out of order. You'll be spending the day here.
+Detention eats the whole day.
 
 // closing: to black, and back to school
 #fade out
 #wait 800
-you: So much for my morning.
+you: So much for today.
 -> END

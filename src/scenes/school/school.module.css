@@ -120,73 +120,9 @@
   gap: 6px;
 }
 
-.sectionHead {
-  font-size: 16px;
-  color: var(--dust-gray);
-}
-
-.week {
-  display: flex;
-  gap: 4px;
-}
-
-.day {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-}
-
-.daySlots {
-  display: flex;
-  gap: 2px;
-  width: 100%;
-}
-
-.slot {
-  flex: 1;
-  height: 12px;
-  border: 1px solid var(--dust-gray);
-}
-
-.dayName {
-  font-size: 13px;
-  color: var(--dust-gray);
-}
-
-.past {
-  background: var(--dust-gray);
-}
-
-.current {
-  background: yellow;
-  border-color: yellow;
-}
-
-.lost {
-  border-color: #c33;
-  background: repeating-linear-gradient(45deg, #c33 0 2px, transparent 2px 4px);
-}
-
-.royale {
-  height: 12px;
-  line-height: 12px;
-  font-size: 14px;
-  color: #c33;
-}
-
-.royaleName {
-  color: #c33;
-}
-
 .standing {
   flex-direction: row;
   gap: 24px;
-}
-
-.gold {
-  color: gold;
 }
 
 .statRow {
@@ -296,8 +232,8 @@
 
 .tab {
   flex: 1;
-  padding: 8px 4px;
-  font-size: 17px;
+  padding: 8px 2px;
+  font-size: 15px;
   background: transparent;
   border: none;
   border-bottom: 2px solid transparent;
@@ -414,4 +350,33 @@
   color: #fff;
   text-transform: uppercase;
   transform: skewX(-10deg);
+}
+
+/* The card between days, over the whole stage */
+
+.dayCard {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: var(--ink-black);
+  cursor: pointer;
+}
+
+.dayCardDay {
+  font-size: 18px;
+  color: var(--dust-gray);
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+}
+
+.dayCardCount {
+  font-size: 30px;
+  color: var(--paper-offwhite);
+  text-align: center;
+  padding: 0 16px;
 }

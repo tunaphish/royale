@@ -14,6 +14,7 @@ Past the restricted stacks, one candle burns. Blue.
 #enter witch
 The witch doesn't look up from it.
 witch: Sit if you like. Don't touch the flame.
+~ add_disposition("witch", 1)
 
 // closing: to black, and back to school
 #fade out

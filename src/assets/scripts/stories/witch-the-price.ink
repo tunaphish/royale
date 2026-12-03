@@ -14,6 +14,7 @@ The library is closing. One reader is left at the back.
 #enter witch
 The witch closes her book.
 witch: Everything has a price here. Even answers.
+~ add_disposition("witch", 1)
 
 // closing: to black, and back to school
 #fade out

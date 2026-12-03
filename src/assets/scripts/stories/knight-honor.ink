@@ -15,6 +15,7 @@ Someone is waiting by the gate, arms folded.
 knight: There you are.
 #enter knight
 knight: You had me beaten and you let me stand. Why?
+~ add_disposition("knight", 2)
 
 // closing: to black, and back to school
 #fade out

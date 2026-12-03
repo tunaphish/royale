@@ -14,7 +14,7 @@ export type StudentState = {
 export type HistoryEntry = { time: number; student: string; event: string };
 
 export type CalendarState = {
-  /** Slots since the game began: 0 is the first Saturday morning. */
+  /** Slots since the game began: 0 is the first Saturday. */
   time: number;
   /** Slots taken away by events or injuries, as times. */
   lostSlots: number[];

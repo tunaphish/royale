@@ -41,7 +41,7 @@ describe('resultOf', () => {
 describe('applyRoyaleResult', () => {
   it('adds ELO, forgets intel, and an injury loses the start of next week', () => {
     const state = new GameState(newGameState());
-    state.setTime(timeOf(1, 'thu', 'afternoon'));
+    state.setTime(timeOf(1, 'thu', 'day'));
     state.learnIntel('match-rules');
     const { run } = finished();
     run.injured = true;
@@ -49,8 +49,8 @@ describe('applyRoyaleResult', () => {
     applyRoyaleResult(state, result, TUNING);
     expect(state.elo).toBe(1000 + result.elo);
     expect(state.intel).toEqual([]);
-    expect(state.calendar.lostSlots).toEqual([12, 13, 14, 15]);
-    // the weekend is skipped: the next playable slot is Monday morning
+    expect(state.calendar.lostSlots).toEqual([6, 7]);
+    // the weekend is skipped: the next playable day is Monday
     expect(advance(state.calendar.time, state.calendar.lostSlots).time).toBe(SLOTS_PER_WEEK + TUNING.injury.slots);
   });
 });

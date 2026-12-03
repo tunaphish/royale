@@ -12,10 +12,10 @@ import { SCHOOL_TEXT } from '../../data/school/text';
 import { advance, calendarAt } from '../../model/calendar';
 import { seededRoll } from '../../model/random';
 import {
-  applyEffects, finishScene, giveGift, meetingFor, sceneMusic, openLocations, optionsAt, pickDayEvent, pickHangout, checkedPlace, readyAutoStar,
+  applyEffects, finishScene, meetingFor, sceneMusic, openLocations, optionsAt, pickDayEvent, pickHangout, checkedPlace, readyAutoStar,
   sceneStory, scriptedEvent, studentsAt, usesSlot, type PlayedScene, type SchoolOption,
 } from '../../model/school';
-import { beatsFor, narrateChange, studentName } from '../../model/schoolText';
+import { narrateChange, studentName } from '../../model/schoolText';
 import { stageFor, type SchoolStage } from '../../model/schoolStage';
 import { StoryPlayer } from '../story/StoryPlayer';
 import { Rewards } from './Rewards';
@@ -43,26 +43,29 @@ const LIGHTING_FADE_MS = 500;
 
 /**
  * The school week, on the same screen as stories: the stage on top shows
- * where the player is, the message box below shows what can be done
- * and what happened; the menu (status, stars, students, settings) opens from
+ * where the player is, the message box below shows what can be done there;
+ * the menu (status, bag, intel, stars, students, settings) opens from
  * a button in the stage's corner.
  *
- * Where the flow is lives in one value, `store.screen` (here, places,
- * meeting, scene, beats, Friday); each step below moves it to the next.
+ * Where the flow is lives in one value, `store.screen` (day, here, places,
+ * meeting, scene, Friday); each step below moves it to the next.
  * Rewards show through `Rewards`.
  *
  * Every slot starts in the player's room. Pick what to do there, or go
  * somewhere else first, see what changed, move on to the next
  * slot. Each student is always at one place. Going up to one shows their
  * greeting and whether the bond will deepen; then it plays their ready star,
- * else one of their hangouts, else a line. Rules live in `model/school.ts`; this scene runs them against the
- * session's game state. Scenes (stars, events, activities with a story) play
+ * else one of their hangouts, else their plain hangout story. Rules live in `model/school.ts`; this scene runs them against the
+ * session's game state. Scenes (stars, hangouts, activities, events) play
  * through the `StoryPlayer`: the place fades to black, the scene's song starts
  * (`sceneMusic`), and the story opens itself out of the black and ends in it
- * (the scene convention in AUTHORING.md); then the place fades back in.
+ * (the scene convention in AUTHORING.md), giving its rewards as it goes;
+ * then the next day's card, or the place, fades back in. Nothing is shown
+ * after a scene: what it did, it said.
  *
- * Events are checked when a new day starts, `auto` stars whenever the player
- * arrives at a slot. After Thursday afternoon comes Friday: a briefing on
+ * A new day opens on a card ("Six days until the royale"); its events are
+ * checked as the player moves on from it, `auto` stars whenever the player
+ * arrives at a slot. After Thursday comes Friday: a briefing on
  * what the player knows, then the royale, its own scene (`Royale`), which
  * comes back here on Saturday. While a royale is in progress, starting this
  * scene goes straight back to it.
@@ -115,7 +118,9 @@ export class School extends Phaser.Scene {
     void this.player.fade('out', 0);
     this.reactOverlay.create(<SchoolView school={this} />, this);
     // a reload, or a new game: only scripted beats (the opening), so random events aren't rolled twice
-    this.arrive(data?.arrive ?? (this.now.dayStart ? 'scripted' : 'none'));
+    const events = data?.arrive ?? (this.now.dayStart ? 'scripted' : 'none');
+    if (events === 'none') this.arrive('none');
+    else this.store.setScreen({ kind: 'day', events });
     if (!this.store.inStory) void this.player.fade('in', FADE_MS);
   }
 
@@ -226,30 +231,13 @@ export class School extends Phaser.Scene {
     this.play(pickHangout(SCHOOL, meeting.student, this.state, seededRoll(seed, 'hangout', meeting.student, time)));
   }
 
-  /** Gives the student from the slot's hangout or star a gift, on the last beat; once per slot. */
-  gift(item: string): void {
+  /** Moves on from the card between days: the day's event or `auto` star, if any, then the place. */
+  startDay(): void {
     const { screen } = this.store;
-    if (screen.kind !== 'beats') return;
-    const { beats } = screen;
-    if (!beats.student || beats.giftGiven) return;
-    this.sound.play('choice-select');
-    const changes = giveGift(SCHOOL, this.state, beats.student, item);
-    this.store.addGiftBeats(beatsFor(SCHOOL, INTEL, changes, this.state.gold));
-    this.showBeat();
-  }
-
-  /** Shows the next beat, or moves on after the last. */
-  nextBeat(): void {
-    const { screen } = this.store;
-    if (screen.kind !== 'beats') return;
-    const { beats } = screen;
+    if (screen.kind !== 'day') return;
     this.sound.play('window-advance');
-    if (beats.index < beats.list.length - 1) {
-      this.store.nextBeat();
-      this.showBeat();
-      return;
-    }
-    this.endScene(beats.usedSlot);
+    this.store.setScreen({ kind: 'here' });
+    this.arrive(screen.events);
   }
 
   /** Moves on from Friday's briefing: the royale starts, saved, and its scene takes over. */
@@ -271,7 +259,7 @@ export class School extends Phaser.Scene {
 
   /** Opens the menu on a tab, or closes it with null. Not during a story. */
   openMenu(tab: MenuTab | null): void {
-    if (this.store.inStory || tab === this.store.menu) return;
+    if (this.store.menuLocked || tab === this.store.menu) return;
     this.sound.play(tab ? 'choice-select' : 'menu-exit');
     this.store.setMenu(tab);
     // the students tab always opens with nobody picked, on an empty stage
@@ -411,36 +399,18 @@ export class School extends Phaser.Scene {
     this.fx.setMood('flat', { fade: 0 });
   }
 
-  /** Applies what a scene does and shows it, one beat at a time. */
+  /**
+   * Applies what a scene does, silently: the story has said what happened and
+   * shown its rewards. Then on, to the next slot if it used this one.
+   */
   private finish(played: PlayedScene): void {
-    const changes = finishScene(SCHOOL, this.state, played);
+    finishScene(SCHOOL, this.state, played);
     this.session.save();
-    // the plain hangout has no story, only the student's line, which comes with its bond
-    const lead = played.kind === 'hangout' && !played.hangout ? SCHOOL.students[played.student].hangout : undefined;
-    const list = beatsFor(SCHOOL, INTEL, changes, this.state.gold, lead);
-    const usedSlot = usesSlot(SCHOOL, played);
-    const student = this.playedStudent(played);
-    // nothing to show or give: straight on
-    if (list.length === 0 && !(student && Object.keys(this.state.inventory).length > 0)) {
-      this.endScene(usedSlot);
-      return;
-    }
-    if (list.length === 0) list.push({ text: SCHOOL_TEXT.changes.nothing });
-    this.store.setScreen({ kind: 'beats', beats: { list, index: 0, student, giftGiven: false, usedSlot, event: played.kind === 'event' } });
-    this.showBeat();
-  }
-
-  /** Plays the reward of the beat showing, if it has one. */
-  private showBeat(): void {
-    const { screen } = this.store;
-    if (screen.kind !== 'beats') return;
-    const reward = screen.beats.list[screen.beats.index]?.reward;
-    // a beat's banner replaces any still showing: the player has tapped on
-    if (reward) this.rewards.show(reward, { now: true, onStage: this.store.withStudent });
+    this.endScene(usesSlot(SCHOOL, played));
   }
 
   /**
-   * After a scene and its beats: back to the place. If it used the slot, on
+   * After a scene: back to the place. If it used the slot, on
    * to the next slot that isn't lost, through Friday when the week ends.
    */
   private endScene(usedSlot: boolean): void {
@@ -455,7 +425,9 @@ export class School extends Phaser.Scene {
       return;
     }
     this.moveTo(next.time);
-    this.arrive(calendarAt(next.time).dayStart ? 'all' : 'none');
+    // a new day starts with its card, and its events after it
+    if (calendarAt(next.time).dayStart) this.store.setScreen({ kind: 'day', events: 'all' });
+    else this.arrive('none');
   }
 
   /**
@@ -485,7 +457,7 @@ export class School extends Phaser.Scene {
     this.session.save();
   }
 
-  /** Who can be given a gift afterwards: the student hung out with, not after events or `auto` stars. */
+  /** The student a scene is with, on the stage while it fades out (and rewards' notes rise from): not after events or `auto` stars. */
   private playedStudent(played: PlayedScene): string | undefined {
     if (played.kind === 'hangout') return played.student;
     if (played.kind === 'star' && !SCHOOL.stars[played.star].auto) return SCHOOL.stars[played.star].student;

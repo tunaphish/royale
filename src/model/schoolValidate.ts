@@ -162,6 +162,7 @@ export const checkSchoolData = (
     condition(where, activity.when, false);
     effects(where, activity.effects, false);
     if (activity.scene) story(where, activity.scene);
+    else if (!activity.free) problems.push(`${where}: uses the day, so it needs a scene (only free activities, like the shop, have none)`);
     rewards(where, activity.scene, activity.gives, activity.effects);
     music(where, activity.scene, activity.music);
   }
@@ -169,7 +170,15 @@ export const checkSchoolData = (
   for (const [id, student] of Object.entries(data.students)) {
     exists(`student "${id}"`, 'location', student.location, data.locations);
     condition(`student "${id}" available`, student.available, true);
-    if (!student.hangout.trim()) problems.push(`student "${id}": needs a hangout line`);
+    // the plain hangout: a repeatable story that, like every hangout, gives bond
+    if (!student.hangout.trim()) problems.push(`student "${id}": needs a hangout story`);
+    else {
+      story(`student "${id}" hangout`, student.hangout);
+      const source = stories[student.hangout];
+      if (source !== undefined && !rewardCalls(source).includes('bond')) {
+        problems.push(`student "${id}" hangout: ${student.hangout}.ink must give bond (add_bond)`);
+      }
+    }
     if (!student.greeting.trim()) problems.push(`student "${id}": needs a greeting`);
     for (const item of [...student.gifts.loved, ...student.gifts.hated]) {
       exists(`student "${id}" gifts`, 'item', item, data.items);

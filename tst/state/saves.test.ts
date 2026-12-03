@@ -28,7 +28,7 @@ describe('save migrations', () => {
 
     const state = new SaveManager(storage).load('main');
 
-    expect(SAVE_VERSION).toBe(8);
+    expect(SAVE_VERSION).toBe(9);
     expect(state).toEqual({
       gold: 12,
       elo: 1000,
@@ -71,6 +71,23 @@ describe('save migrations', () => {
     const storage = memoryStorage();
     storage.set('royale:save:main', JSON.stringify({ version: 7, savedAt: 0, state: { gold: 3 } }));
     expect(new SaveManager(storage).load('main')).toEqual({ gold: 3, royale: null });
+  });
+
+  it('turns a v8 save\'s slot times into days', () => {
+    const storage = memoryStorage();
+    const v8 = {
+      gold: 3,
+      calendar: { time: 7, lostSlots: [8, 9, 10], seed: 1, place: 'room' },
+      history: [{ time: 5, student: 'thief', event: 'beaten' }],
+      royale: null,
+    };
+    storage.set('royale:save:main', JSON.stringify({ version: 8, savedAt: 0, state: v8 }));
+    expect(new SaveManager(storage).load('main')).toEqual({
+      gold: 3,
+      calendar: { time: 3, lostSlots: [4, 5], seed: 1, place: 'room' },
+      history: [{ time: 2, student: 'thief', event: 'beaten' }],
+      royale: null,
+    });
   });
 
   it('takes a v1 save all the way up', () => {

@@ -16,6 +16,7 @@ mage: Hey. Wait.
 #enter mage
 The mage is singed at the edges.
 mage: That spell would've hit me too. You pulled me out. I owe you.
+~ add_disposition("mage", 2)
 
 // closing: to black, and back to school
 #fade out

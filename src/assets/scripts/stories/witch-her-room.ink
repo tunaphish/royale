@@ -22,6 +22,7 @@ She steps close enough that you can count her lashes.
 witch: You came. I wondered if you would.
 #still none
 witch: Well. Sit, before I change my mind.
+~ add_disposition("witch", 2)
 
 // closing: to black, and back to school
 #fade out

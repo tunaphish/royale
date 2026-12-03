@@ -1,6 +1,6 @@
 import { characterName } from '../data/characters';
 import { SCHOOL_TEXT as T } from '../data/school/text';
-import { calendarAt, DAY_NAMES } from './calendar';
+import { calendarAt, DAY_NAMES, SLOTS } from './calendar';
 import type { DispositionBand } from './disposition';
 import type { Change, Meeting, SchoolData } from './school';
 import { SOCIAL_STAT_NAMES, type SocialStat } from './socialStats';
@@ -10,10 +10,10 @@ import { SOCIAL_STAT_NAMES, type SocialStat } from './socialStats';
 export const BAND_NAMES: Record<DispositionBand, string> = T.bands;
 
 
-/** "Monday afternoon" */
+/** "Monday", or "Monday afternoon" when days have more than one slot. */
 export const slotName = (time: number): string => {
   const { day, slot } = calendarAt(time);
-  return `${DAY_NAMES[day]} ${slot}`;
+  return SLOTS.length === 1 ? DAY_NAMES[day] : `${DAY_NAMES[day]} ${slot}`;
 };
 
 /** A student's name, from `data/characters.ts`. */
@@ -100,44 +100,4 @@ export const bannerText = (reward: Reward): string | undefined => {
   if (reward.kind === 'stat') return T.banner.up(SOCIAL_STAT_NAMES[reward.stat]);
   if (reward.kind === 'rank') return T.banner.rank(SOCIAL_STAT_NAMES[reward.stat], reward.rank);
   return undefined;
-};
-
-/** One step of what a scene or activity did, shown in the box until the player taps on; its reward plays as it shows. */
-export type Beat = { text: string; reward?: Reward };
-
-/**
- * What a scene or activity did, as beats, each narrated without numbers
- * (`narrateChange`): `lead` first if there is one (the plain hangout's line,
- * which carries the bond that comes with it), then one beat per change, and
- * one more for each new rank. `gold` is the player's gold after the changes.
- */
-export const beatsFor = (
-  data: SchoolData,
-  intelNames: Record<string, string>,
-  changes: readonly Change[],
-  gold: number,
-  lead?: string,
-): Beat[] => {
-  const beats: Beat[] = [];
-  let rest = changes;
-  if (lead !== undefined) {
-    const [first] = changes;
-    if (first?.kind === 'bond') {
-      beats.push({ text: lead, reward: rewardsOf(first, gold)[0] });
-      rest = changes.slice(1);
-    } else {
-      beats.push({ text: lead });
-    }
-  }
-  for (const change of rest) {
-    const rewards = rewardsOf(change, gold);
-    if (rewards.length === 0) {
-      beats.push({ text: narrateChange(data, intelNames, change) });
-      continue;
-    }
-    for (const reward of rewards) {
-      beats.push({ text: reward.kind === 'rank' ? T.stats[reward.stat].rank : narrateChange(data, intelNames, change), reward });
-    }
-  }
-  return beats;
 };

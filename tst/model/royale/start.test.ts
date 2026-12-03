@@ -7,7 +7,7 @@ import { startRun } from '../../../src/model/royale/start';
 
 const thursday = (week: number, seed = 5) => {
   const state = new GameState({ ...newGameState(), calendar: { ...newGameState().calendar, seed } });
-  state.setTime(timeOf(week, 'thu', 'afternoon'));
+  state.setTime(timeOf(week, 'thu', 'day'));
   return state;
 };
 

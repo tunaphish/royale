@@ -6,7 +6,7 @@ import { when } from '../../src/model/conditions';
 import { seededRoll } from '../../src/model/random';
 import {
   applyEffects, eventFlag, checkedPlace, scriptedEvent, finishScene, giftEffect, giveGift, sceneMusic, sceneStory, usesSlot, openLocations, optionsAt, pickDayEvent, possibleEvents,
-  hangoutBond, hangoutFlag, meetingFor, nextBond, pickHangout, possibleHangouts, readyAutoStar, readyStarOf, starStatus, studentsAt, type SchoolData,
+  hangoutFlag, meetingFor, nextBond, pickHangout, possibleHangouts, readyAutoStar, readyStarOf, starStatus, studentsAt, type SchoolData,
 } from '../../src/model/school';
 
 const DATA: SchoolData = {
@@ -22,10 +22,10 @@ const DATA: SchoolData = {
     chat: { name: 'Chat', location: 'cafeteria', effects: [{ kind: 'stat', stat: 'charm', points: 1 }] },
   },
   students: {
-    rena: { location: 'cafeteria', hangout: 'You hang out.', greeting: 'Hey.', gifts: { loved: ['pie'], hated: ['onion'] } },
-    thief: { location: 'cafeteria', hangout: 'You hang out.', greeting: 'Hey.', gifts: { loved: [], hated: [] } },
+    rena: { location: 'cafeteria', hangout: 'plain', greeting: 'Hey.', gifts: { loved: ['pie'], hated: ['onion'] } },
+    thief: { location: 'cafeteria', hangout: 'plain', greeting: 'Hey.', gifts: { loved: [], hated: [] } },
     // only in town, and not on Sundays
-    mage: { location: 'town', available: when.not(when.day('sun')), hangout: 'You hang out.', greeting: 'Hey.', gifts: { loved: [], hated: [] } },
+    mage: { location: 'town', available: when.not(when.day('sun')), hangout: 'plain', greeting: 'Hey.', gifts: { loved: [], hated: [] } },
   },
   hangouts: {
     'rena-dishes': { student: 'rena', scene: 'rena-dishes' },
@@ -51,9 +51,9 @@ describe('where students are', () => {
     const state = fresh();
     expect(studentsAt(DATA, 'cafeteria', state)).toEqual(['rena', 'thief']);
     expect(studentsAt(DATA, 'town', state)).toEqual(['mage']);
-    state.setTime(timeOf(1, 'sun', 'morning'));
+    state.setTime(timeOf(1, 'sun', 'day'));
     expect(studentsAt(DATA, 'town', state)).toEqual([]);
-    state.setTime(timeOf(1, 'mon', 'morning'));
+    state.setTime(timeOf(1, 'mon', 'day'));
     expect(studentsAt(DATA, 'town', state)).toEqual([]);
     expect(studentsAt(DATA, 'cafeteria', state)).toEqual(['rena', 'thief']);
   });
@@ -75,7 +75,7 @@ describe('openLocations', () => {
   it('opens town on weekends only', () => {
     const state = fresh();
     expect(openLocations(DATA, state)).toEqual(['cafeteria', 'library', 'town']);
-    state.setTime(timeOf(1, 'mon', 'morning'));
+    state.setTime(timeOf(1, 'mon', 'day'));
     expect(openLocations(DATA, state)).toEqual(['cafeteria', 'library']);
   });
 });
@@ -84,7 +84,7 @@ describe('checkedPlace', () => {
   it('keeps an open place, and goes home from one that has closed or does not exist', () => {
     const state = fresh();
     expect(checkedPlace(DATA, state, 'library')).toBe('library');
-    state.setTime(timeOf(1, 'mon', 'afternoon'));
+    state.setTime(timeOf(1, 'mon', 'day'));
     expect(checkedPlace(DATA, state, 'town')).toBe('cafeteria');
     expect(checkedPlace(DATA, state, 'moon')).toBe('cafeteria');
   });
@@ -162,11 +162,6 @@ describe('stars', () => {
 });
 
 describe('hangouts', () => {
-  it('give one more bond with Warm students', () => {
-    expect(hangoutBond(0)).toBe(1);
-    expect(hangoutBond(3)).toBe(2);
-  });
-
   it('play a ready star first', () => {
     expect(pickHangout(DATA, 'rena', fresh(), 0)).toEqual({ kind: 'star', star: 'rena-1' });
   });
@@ -202,7 +197,7 @@ describe('events', () => {
 
   it('picks nothing above the chance, else by weight', () => {
     const state = fresh();
-    state.setTime(timeOf(1, 'mon', 'morning'));
+    state.setTime(timeOf(1, 'mon', 'day'));
     expect(pickDayEvent(DATA, state, [0.5, 0], 0.4)).toBeUndefined();
     // rain 1, fair 3, bell 1: rolls split 0-0.2, 0.2-0.8, 0.8-1
     expect(pickDayEvent(DATA, state, [0.1, 0.1], 0.4)).toBe('rain');
@@ -249,17 +244,6 @@ describe('applyEffects', () => {
     ]);
     expect(state.flag('helped')).toBe(true);
     expect(state.items('pie')).toBe(1);
-  });
-
-  it("carries an effect's line onto what it did", () => {
-    const state = fresh();
-    expect(applyEffects(state, [
-      { kind: 'stat', stat: 'nerve', points: 2, line: 'Braver.' },
-      { kind: 'disposition', amount: -1, line: "thief: I won't forget this." },
-    ], 'thief')).toEqual([
-      { kind: 'stat', stat: 'nerve', points: 2, rankBefore: 1, rankAfter: 1, line: 'Braver.' },
-      { kind: 'disposition', student: 'thief', amount: -1, bandBefore: 'neutral', bandAfter: 'neutral', line: "thief: I won't forget this." },
-    ]);
   });
 
   it('records history for the student involved', () => {
@@ -328,7 +312,7 @@ describe('scenes', () => {
     expect(sceneStory(DATA, { kind: 'event', event: 'rain' })).toBe('rain');
     expect(sceneStory(DATA, { kind: 'activity', activity: 'study' })).toBeUndefined();
     expect(sceneStory(DATA, { kind: 'hangout', student: 'rena', hangout: 'rena-dishes' })).toBe('rena-dishes');
-    expect(sceneStory(DATA, { kind: 'hangout', student: 'rena' })).toBeUndefined();
+    expect(sceneStory(DATA, { kind: 'hangout', student: 'rena' })).toBe('plain');
     expect(usesSlot(DATA, { kind: 'hangout', student: 'rena' })).toBe(true);
     expect(usesSlot(DATA, { kind: 'star', star: 'rena-1' })).toBe(true);
     expect(usesSlot(DATA, { kind: 'star', star: 'thief-1' })).toBe(false);
@@ -396,10 +380,9 @@ describe('scenes', () => {
     expect(state.bond('rena')).toBe(0);
   });
 
-  it('gives the plain hangout its bond', () => {
+  it('leaves the plain hangout\'s bond to its story', () => {
     const state = fresh();
-    expect(finishScene(DATA, state, { kind: 'hangout', student: 'rena' })).toEqual([
-      { kind: 'bond', student: 'rena', amount: 1 },
-    ]);
+    expect(finishScene(DATA, state, { kind: 'hangout', student: 'rena' })).toEqual([]);
+    expect(state.bond('rena')).toBe(0);
   });
 });

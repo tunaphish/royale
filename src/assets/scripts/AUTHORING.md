@@ -29,15 +29,15 @@ stage directions, text effects and game state.
 
 | You write | It shows as |
 | --- | --- |
-| `thief: You're late.` | The thief speaking, with a name plate ("The Thief") over the line. |
+| `thief: You're late.` | The thief speaking, as a plain line (no name plate: the stage shows who's talking). |
 | `you: Who are you?` | The player speaking, in quotes. |
 | `Plain text` | Narration, in italics. |
 | `* [Choice]` | A choice button, as in normal ink. |
 
 - Every line shows in the message box at the bottom.
 - The speaker is any character with art in `images/characters/` (the same key
-  `#enter` takes), or `you` for the player. Their name plate uses their name from
-  `src/data/characters.ts`, or their key with a capital letter.
+  `#enter` takes), or `you` for the player. The speaker sets the line's voice;
+  their name isn't shown, so put them on stage (`#enter`) before they talk.
 - A name that isn't a speaker stays part of the line, so narration like
   `Note: the doors lock at nine.` is fine. Loading the game in dev flags a
   line that starts with an unknown lowercase name (`theif:`), in case it's a typo.
@@ -259,15 +259,20 @@ choices can matter beyond one story:
 
 ## School scenes
 
-Constellation stars, hangouts and school events are stories too. Each one in
-`src/data/school/stars.ts`, `hangouts.ts` or `events.ts` names its story
-(`scene: 'rena-first-words'`), and the game plays it when the player hangs out
-with the student or the event happens.
+Constellation stars, hangouts, activities and school events are stories too.
+Each one in `src/data/school/stars.ts`, `hangouts.ts`, `activities.ts` or
+`events.ts` names its story (`scene: 'rena-first-words'`), and the game plays it
+when the player hangs out with the student, does the activity, or the event
+happens. Every activity that uses the day has a scene (only the shop doesn't):
+it sets the place and its ambience, narrates ("The lesson seems to go on
+forever."), and gives its rewards (`~ add_stat("wit", 2)` then "You feel
+yourself getting smarter."). Choices or small games can go in the middle.
 
 - Each student is always at one place. Going up to them shows their greeting
   (`greeting` in `students.ts`) and whether the bond is about to deepen. Then
   it plays their next star if it's ready, else one of their hangouts the player hasn't seen yet
-  (each plays once), else a plain line from `students.ts`.
+  (each plays once), else their plain hangout story (`hangout` in `students.ts`,
+  e.g. `hangout-rena.ink`), which plays every time and gives its own bond.
 - A star needs bond (`bond` in `stars.ts`), earned by hanging out. A hangout
   story gives its bond itself, with `add_bond`: put it right before the student's
   reaction, so the notes rise as they say it. Every hangout story has to call it
@@ -292,13 +297,15 @@ rena: If you're going to stand there, grab a towel.
   startup that the two agree, so a scene that pays has to say so in both places.
 
 - When the story ends, the player goes back to the school, and the star lights
-  or the event's effects apply (disposition, gold, lost time…). Those live in the data,
-  so a scene doesn't have to change anything itself, but it can with the functions above.
-- Those effects show one at a time after the scene, each with its animation and
-  a line, never a number. Give an effect its own `line` in the data, as narration or
-  in a character's voice like a story line:
-  `{ kind: 'disposition', student: 'thief', amount: -2, line: "thief: I won't forget this." }`.
-  Without one it gets a stock line ("The Thief won't forget this.").
+  or the data's effects apply (intel, history, lost time…). Effects carry no
+  words: **the story says what happened**. A detention that costs the day says
+  so in its scene; a grudge is `~ add_disposition("thief", -2)` followed by
+  `thief: I won't forget this.`
+- **Nothing shows after a scene:** the school moves straight on (the next
+  day's card, or the place). So the story has to say everything that happened
+  and give its rewards itself. Anything you can do in ink, do in ink: rewards,
+  `add_disposition`, `set_flag`. The data's effects are only for what ink
+  can't do (learning intel, history, losing days), and the story narrates them.
 - `has_star(...)` is true from the next scene on: a star lights after its own scene ends.
 - To test one: `?scene=Dialogue&storyKey=rena-first-words`, or play it from the school with `?scene=School`.
 
@@ -322,8 +329,7 @@ for, comes last:
 7. **The character:** `#enter` with their first line.
 
 Close it in black: after the last beat, `#fade out`, `#wait 800`, and a line
-from the player, like `you: I should get back.` Then the school fades back in
-and the rewards play there.
+from the player, like `you: I should get back.` Then the school fades back in.
 
 ```ink
 INCLUDE game.ink

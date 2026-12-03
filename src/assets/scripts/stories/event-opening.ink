@@ -13,12 +13,15 @@ You didn't win. But you put the thief on the ground in front of everyone.
 thief: Hey.
 #enter thief
 thief: This isn't over.
+~ add_disposition("thief", -2)
+thief: I won't forget this.
 #enter none
+The thief glares at you across the arena floor as they're helped off it.
 ~ add_gold(10)
 An instructor drops a purse in your hand. "Your prize. Don't get used to it."
 
 // closing: to black, and back to school
 #fade out
 #wait 800
-Saturday morning. The first week begins.
+Saturday. The first week begins.
 -> END

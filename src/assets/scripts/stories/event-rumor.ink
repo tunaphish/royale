@@ -13,6 +13,7 @@ INCLUDE game.ink
 #fx warm-light infinite
 Breakfast, and the whole table is leaning in.
 Someone swears they've heard Friday's match rules.
+By the time the bell rings, half the school knows them. Now you do too.
 
 // closing: to black, and back to school
 #fade out

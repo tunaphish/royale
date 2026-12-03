@@ -20,7 +20,7 @@ export const localStorageStorage: SaveStorage = {
 };
 
 /** Bump this whenever GameStateData changes shape, and add a migration below. */
-export const SAVE_VERSION = 8;
+export const SAVE_VERSION = 9;
 
 /**
  * Upgrades a save from version N to N + 1. To change the save format:
@@ -68,6 +68,20 @@ const MIGRATIONS: Record<number, (state: any) => any> = {
   }),
   // v8 added Friday's royale in progress
   7: (state) => ({ ...state, royale: null }),
+  // v9 made the school one slot a day instead of two: slot times become day times
+  8: (state) => {
+    const day = (time: number) => Math.floor(time / 2);
+    const next = { ...state };
+    if (state.calendar) {
+      next.calendar = {
+        ...state.calendar,
+        time: day(state.calendar.time ?? 0),
+        lostSlots: [...new Set(((state.calendar.lostSlots ?? []) as number[]).map(day))],
+      };
+    }
+    if (state.history) next.history = (state.history as { time: number }[]).map((entry) => ({ ...entry, time: day(entry.time) }));
+    return next;
+  },
 };
 
 export type SaveFile = { version: number; savedAt: number; state: GameStateData };

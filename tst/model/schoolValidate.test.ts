@@ -5,7 +5,7 @@ import type { SchoolData } from '../../src/model/school';
 
 /** A hangout scene that gives bond, as every hangout must. */
 const BOND = 'rena: Thanks.\n~ add_bond("rena", 1)';
-const STORIES = { 'rena-1': '', rain: '', 'rena-dishes': BOND };
+const STORIES = { 'rena-1': '', rain: '', 'rena-dishes': BOND, 'rena-plain': BOND };
 
 const valid = (): SchoolData => ({
   items: { pie: { name: 'Pie', price: 5 } },
@@ -15,11 +15,13 @@ const valid = (): SchoolData => ({
     'hang-out': {
       name: 'Hang out',
       location: 'cafeteria',
+      // free: no scene needed, so its rewards are data effects
+      free: true,
       when: when.gold(1),
       effects: [{ kind: 'stat', stat: 'charm', points: 1 }],
     },
   },
-  students: { rena: { location: 'cafeteria', available: when.band('cold'), hangout: 'You hang out.', greeting: 'Hey.', gifts: { loved: ['pie'], hated: [] } } },
+  students: { rena: { location: 'cafeteria', available: when.band('cold'), hangout: 'rena-plain', greeting: 'Hey.', gifts: { loved: ['pie'], hated: [] } } },
   hangouts: { 'rena-dishes': { student: 'rena', scene: 'rena-dishes', gives: ['bond'] } },
   stars: { 'rena-1': { student: 'rena', name: 'One', hint: '', scene: 'rena-1', bond: 2, when: when.rank('charm', 2) } },
   events: { rain: { name: 'Rain', scene: 'rain' } },
@@ -28,6 +30,14 @@ const valid = (): SchoolData => ({
 describe('checkSchoolData', () => {
   it('passes valid data', () => {
     expect(checkSchoolData(valid(), STORIES, ['backgrounds/bg'])).toEqual([]);
+  });
+
+  it('wants a scene for every activity that uses the day', () => {
+    const data = valid();
+    data.activities['hang-out'].free = false;
+    expect(checkSchoolData(data, STORIES, ['backgrounds/bg'])).toContain(
+      'activity "hang-out": uses the day, so it needs a scene (only free activities, like the shop, have none)',
+    );
   });
 
   it('finds missing IDs, stories and bad numbers', () => {
@@ -45,7 +55,7 @@ describe('checkSchoolData', () => {
     expect(checkSchoolData(data, { 'rena-1': '', 'rena-dishes': BOND }, ['backgrounds/bg'])).toEqual([
       'activity "hang-out": no location "moon"',
       'student "rena": no location "attic"',
-      'student "rena": needs a hangout line',
+      'student "rena": needs a hangout story',
       'student "rena": needs a greeting',
       'student "rena" gifts: no item "onion"',
       'star "rena-1": bond can\'t be negative',
@@ -115,6 +125,17 @@ describe('checkSchoolData', () => {
       'star "rena-1": gives gold, but rena-1.ink never calls add_gold',
       'star "rena-1": rena-1.ink calls add_stat; list "stat" in gives',
       'event "rain": a gold reward goes in its scene: call add_gold in rain.ink and list "gold" in gives',
+    ]);
+  });
+
+  it('wants the plain hangout story to exist and give bond', () => {
+    const data = valid();
+    expect(checkSchoolData(data, { ...STORIES, 'rena-plain': 'rena: Hi.' }, ['backgrounds/bg'])).toEqual([
+      'student "rena" hangout: rena-plain.ink must give bond (add_bond)',
+    ]);
+    data.students.rena.hangout = 'rena-gone';
+    expect(checkSchoolData(data, STORIES, ['backgrounds/bg'])).toEqual([
+      'student "rena" hangout: no story "rena-gone" (add scripts/stories/rena-gone.ink)',
     ]);
   });
 

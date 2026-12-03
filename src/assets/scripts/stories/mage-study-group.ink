@@ -14,6 +14,7 @@ A long table in the library, covered in someone else's notes.
 #enter mage
 The mage slides a stack of them across to you.
 mage: You actually read the last ones. Fine. These too.
+~ add_disposition("mage", 1)
 
 // closing: to black, and back to school
 #fade out
