@@ -6,11 +6,9 @@ INCLUDE game.ink
 
 // opening: the song plays in the black, then the place, its lights, and whoever you came for last
 #wait 600
-#bg dorm
-#light dim
+#place dorm
 #fade in
 #wait 800
-#fx soft-light infinite
 The dorm hall is quiet. Too quiet, for the thief.
 thief: In here. Quick.
 #enter thief

@@ -9,11 +9,9 @@ import { rankOf, type SocialStat } from './socialStats';
 // The shapes of the school's content in src/data/. Plain data, never changed at runtime.
 
 /**
- * What an activity, star or event does when it's done. `student` left out
- * means the one involved. Effects carry no words and show nothing: a scene
- * says what happened in its ink. Anything ink can do itself (rewards,
- * disposition, flags) belongs in the ink; effects are for the rest (intel,
- * history, lost slots, items).
+ * A change to the game's state. Scenes make them from ink (`inkBindings.ts`
+ * binds each ink function to one); gifts make them in code. `student` left
+ * out means the one involved.
  */
 export type Effect = (
   | { kind: 'stat'; stat: SocialStat; points: number }
@@ -36,40 +34,53 @@ export type Effect = (
 export type ChangeLine = { line?: string };
 
 /**
- * Rewards, the effects that show with an animation (`Rewards`): bond, gold
- * and social stats. Anything with a scene gives these in ink, with the
- * function here, so the line after it says why; it lists them in `gives`, and
- * `checkSchoolData` checks the two agree. Without a scene they're effects.
+ * Rewards, the changes that show with an animation (`Rewards`): bond, gold
+ * and social stats, given in ink with the function here, so the line after
+ * it says why.
  */
 export const REWARD_FUNCTIONS = { bond: 'add_bond', gold: 'add_gold', stat: 'add_stat' } as const;
 export type RewardKind = keyof typeof REWARD_FUNCTIONS;
 export const REWARD_KINDS = Object.keys(REWARD_FUNCTIONS) as RewardKind[];
 
-/** What a scene gives in ink (see `REWARD_FUNCTIONS`), and its other effects, applied after it. */
-type SceneOutcome = {
-  /** Rewards its scene gives in ink. Only with a scene. */
-  gives?: RewardKind[];
-  /** Applied after the scene ends, or straight away without one. With a scene, never a reward kind. */
-  effects?: Effect[];
+/**
+ * What every scene is: an ink story, when it can play, and the song it starts
+ * with. Everything a scene does happens in its ink (rewards, disposition,
+ * intel, history, lost days, items); the data only says when and where.
+ */
+export type SceneDef = {
+  /** The ink story it plays: a key in scripts/stories/. */
+  scene: string;
+  /** When it can play. Always, if left out. */
+  when?: Condition;
   /**
    * The song its scene starts with, in place of the default for its kind
-   * (`SchoolData.music`): a key in audio/music. Only with a scene; a `#music`
-   * in the story replaces it.
+   * (`SchoolData.music`): a key in audio/music. A `#music` in the story replaces it.
    */
   music?: string;
 };
 
+/** How a scene is picked among others like it (hangouts with a student, the day's events). */
+export type PickedScene = {
+  /** Odds against the others that could play. 1 if left out. */
+  weight?: number;
+  /** Can play again after it's played once. */
+  repeats?: boolean;
+};
+
 export type LocationDef = {
   name: string;
-  /** What the box says when the map moves to it, before "Go here?": "A place to study." Every place on the map needs one. */
+  /**
+   * The story the campus map plays when it moves here: the place in a line or
+   * two, then "Go here?" (`-> ask_to_go_here`). Every place on the map needs one.
+   */
   description?: string;
   /** Where it is on the campus map, as fractions of the map ([0.5, 0.5] is the middle). Left out, it isn't on the map. */
   map?: [number, number];
   /** Shown on the stage while the player is there: a file in images/backgrounds/, named as in `#bg`. */
   background: string;
   /**
-   * The place's lighting while the player is there, and under the scenes that
-   * play there: a mood from data/lighting.ts and light FX from data/fx.ts,
+   * The place's lighting while the player is there, and in scenes that open
+   * with `#place`: a mood from data/lighting.ts and light FX from data/fx.ts,
    * as `#light` and `#fx` would set them. Flat, with no FX, if left out.
    */
   lighting?: LocationLighting;
@@ -79,6 +90,8 @@ export type LocationDef = {
    * (`layers/forest-foreground`). None, if left out.
    */
   foreground?: string;
+  /** Sounds that loop under scenes that open with `#place`, as `#ambience` plays them (volume 0-1). */
+  ambience?: { sound: string; volume: number }[];
   /** When it's open. Always, if left out. */
   open?: Condition;
 };
@@ -86,13 +99,10 @@ export type LocationDef = {
 export type LocationLighting = { mood: string; fx?: string[] };
 
 /** Something the player does alone at a location (study, train, a job). Students are hung out with instead. */
-export type ActivityDef = SceneOutcome & {
+export type ActivityDef = SceneDef & {
   name: string;
   location: string;
-  when?: Condition;
-  /** An ink story to play. Effects apply after it ends. */
-  scene?: string;
-  /** Doesn't use up the slot (buying something in a shop). */
+  /** Doesn't use up the slot (buying something in a shop): its scene plays, and the player is back at the place. */
   free?: boolean;
 };
 
@@ -109,33 +119,34 @@ export type StudentDef = {
   location: string;
   /** What they're doing there, after their name: "Rena is here, {role}." */
   role?: string;
-  /** What they say when the player goes up to them, before anything plays ("Oh, hey. Want to hang out?"). */
+  /**
+   * The story going up to them plays: their greeting, then "Hang out?"
+   * (`-> ask_to_hang_out`), or why they won't (`will_hang_out` says which).
+   */
   greeting: string;
   /** When they're there (a day off). Always, if left out; never while their location is closed. */
   available?: Condition;
-  /**
-   * The story hanging out with them plays once they have no hangout scene
-   * left: repeatable, and it gives its bond in ink (`add_bond`).
-   */
-  hangout: string;
   gifts: { loved: string[]; hated: string[] };
 };
 
 /**
- * One of a student's hangout scenes, played when the player hangs out with
- * them and no star is ready. Each plays once; its choices can change
- * disposition and bond through ink, and its effects apply after it ends.
+ * Time with a student. A hangout that lights a `star` plays as soon as the
+ * star is ready (its scene shows the rank-up, `rank_up`). Otherwise a hangout
+ * plays once, picked among the student's others; one that `repeats` plays
+ * when none is left (every student has one). Each gives its bond in ink.
  */
-export type HangoutDef = SceneOutcome & {
+export type HangoutDef = SceneDef & PickedScene & {
   student: string;
-  scene: string;
-  when?: Condition;
-  /** Odds against the student's other hangouts that could play. 1 if left out. */
-  weight?: number;
+  /** The constellation star it lights when it ends: it plays once that star is ready. */
+  star?: string;
 };
 
-/** A constellation star: an authored scene with a student, unlocked by conditions. */
-export type StarDef = SceneOutcome & {
+/**
+ * A constellation star: a step with a student, unlocked by conditions. The
+ * scene that lights it is a hangout with its `star`, or an event (a star that
+ * happens on its own, like a grudge).
+ */
+export type StarDef = {
   student: string;
   name: string;
   /** Shown while the star is dim, so the constellation doubles as the quest tracker. */
@@ -144,30 +155,24 @@ export type StarDef = SceneOutcome & {
   /**
    * Bond points it needs on top of `when`, earned by hanging out. Lighting a
    * star that has one (0 included) resets the student's bond to 0, like a
-   * Persona rank-up. Left out, bond doesn't matter (royale stars).
+   * Persona rank-up. Left out, bond doesn't matter (stars events light).
    */
   bond?: number;
-  scene: string;
-  /** Plays by itself at the start of a slot once its conditions hold, like an event. Otherwise it plays on the next hangout. */
-  auto?: boolean;
 };
 
-/** Something that can happen at the start of a day. */
-export type EventDef = SceneOutcome & {
-  /** Shown over what it changed, after its scene. */
-  name: string;
-  scene: string;
-  when?: Condition;
-  /** Odds against other events that could happen that day. 1 if left out. */
-  weight?: number;
-  /** Can happen again after it's happened once. */
-  repeats?: boolean;
+/** Something that can happen at the start of a day. Events happen once unless they `repeat`. */
+export type EventDef = SceneDef & PickedScene & {
   /**
    * Happens whenever a day starts and its conditions hold, ahead of any
    * random event: for scripted beats like the opening.
    */
   always?: boolean;
+  /** The constellation star it lights when it ends: it happens as soon as the star is ready, without a roll. */
+  star?: string;
 };
+
+/** The kinds of scene, for their default songs: hangouts and events that light a star are `star` scenes. */
+export type SceneKind = 'activity' | 'hangout' | 'event' | 'star';
 
 export type SchoolData = {
   items: Record<string, ItemDef>;
@@ -177,12 +182,14 @@ export type SchoolData = {
   hangouts: Record<string, HangoutDef>;
   stars: Record<string, StarDef>;
   events: Record<string, EventDef>;
+  /** The story Thursday night plays: what the player knows about Friday, then off to the royale. */
+  briefing: string;
   /**
    * The song each kind of scene starts with, in the black before it opens,
    * unless the scene names its own (`music`). Keys in audio/music. Scenes of
    * a kind left out start silent.
    */
-  music?: Partial<Record<PlayedScene['kind'], string>>;
+  music?: Partial<Record<SceneKind, string>>;
 };
 // #endregion
 
@@ -221,11 +228,10 @@ export type SchoolOption =
   | { kind: 'hangout'; student: string };
 
 /**
- * Going up to a student, before anything plays: they greet the player, then
- * the box says what's coming. `star`: the star that will play (the bond is
- * about to deepen). `refused`: why they won't hang out (no star is ready, and
- * they don't like the player enough); the slot isn't used. Neither: a hangout
- * ("your bond won't deepen yet").
+ * Going up to a student, before anything plays: what their greeting story
+ * comes to. `star`: the star hanging out will light. `refused`: why they
+ * won't hang out (no star is ready, and they don't like the player enough);
+ * the slot isn't used. Neither: a hangout. Ink reads it with `will_hang_out`.
  */
 export type Meeting = { student: string; star?: string; refused?: 'cold' | 'hostile' };
 
@@ -238,9 +244,21 @@ export const starStatus = (data: SchoolData, starId: string, state: ConditionSta
   return bonded && check(star.when, { state, student: star.student }) ? 'ready' : 'dim';
 };
 
-/** The star the next hangout with a student plays, if one is ready. Never an `auto` star. */
+/** The hangout that lights a star, if any. */
+const starHangout = (data: SchoolData, star: string): string | undefined =>
+  Object.keys(data.hangouts).find((id) => data.hangouts[id].star === star);
+
+/** The star the next hangout with a student lights, if one is ready: one a hangout of theirs lights, never one an event does. */
 export const readyStarOf = (data: SchoolData, student: string, state: ConditionState): string | undefined =>
-  Object.keys(data.stars).find((id) => data.stars[id].student === student && !data.stars[id].auto && starStatus(data, id, state) === 'ready');
+  Object.keys(data.stars).find((id) => {
+    const hangout = starHangout(data, id);
+    return (
+      hangout !== undefined &&
+      data.stars[id].student === student &&
+      starStatus(data, id, state) === 'ready' &&
+      check(data.hangouts[hangout].when, { state, student })
+    );
+  });
 
 /**
  * The bond the student's next star needs: the smallest among their unlit
@@ -286,30 +304,34 @@ export const meetingFor = (data: SchoolData, student: string, state: ConditionSt
   return refused ? { student, refused } : { student };
 };
 
-/** The first `auto` star ready to play, if any. */
-export const readyAutoStar = (data: SchoolData, state: ConditionState): string | undefined =>
-  Object.keys(data.stars).find((id) => data.stars[id].auto && starStatus(data, id, state) === 'ready');
-
 /** The flag that marks a hangout as played. */
 export const hangoutFlag = (hangoutId: string): string => `hangout:${hangoutId}`;
 
-/** The student's hangouts that could play now: unplayed, with their conditions met. */
-export const possibleHangouts = (data: SchoolData, student: string, state: ConditionState): string[] =>
-  Object.keys(data.hangouts).filter((id) => {
+/**
+ * The student's hangouts that could play now, without a star: unplayed ones
+ * with their conditions met, or if none is left, the ones that repeat.
+ */
+export const possibleHangouts = (data: SchoolData, student: string, state: ConditionState): string[] => {
+  const theirs = Object.keys(data.hangouts).filter((id) => {
     const hangout = data.hangouts[id];
-    return hangout.student === student && !state.flag(hangoutFlag(id)) && check(hangout.when, { state, student });
+    return hangout.student === student && !hangout.star && check(hangout.when, { state, student });
   });
+  const fresh = theirs.filter((id) => !data.hangouts[id].repeats && !state.flag(hangoutFlag(id)));
+  return fresh.length > 0 ? fresh : theirs.filter((id) => data.hangouts[id].repeats);
+};
 
 /**
- * What hanging out with a student plays: their ready star, else an unplayed
- * hangout picked by `roll` (in [0, 1), from the save's seed so a reload picks
- * the same), else the plain hangout (`StudentDef.hangout`'s story).
+ * What hanging out with a student plays: the hangout that lights their ready
+ * star, else one picked by `roll` (in [0, 1), from the save's seed so a reload
+ * picks the same) from `possibleHangouts`. Undefined only if they have none
+ * (`checkSchoolData` makes sure every student has one that repeats).
  */
-export const pickHangout = (data: SchoolData, student: string, state: ConditionState, roll: number): PlayedScene => {
+export const pickHangout = (data: SchoolData, student: string, state: ConditionState, roll: number): PlayedScene | undefined => {
   const star = readyStarOf(data, student, state);
-  if (star) return { kind: 'star', star };
-  const hangout = pickWeighted(possibleHangouts(data, student, state), (id) => data.hangouts[id].weight ?? 1, roll);
-  return hangout ? { kind: 'hangout', student, hangout } : { kind: 'hangout', student };
+  const hangout = star
+    ? starHangout(data, star)
+    : pickWeighted(possibleHangouts(data, student, state), (id) => data.hangouts[id].weight ?? 1, roll);
+  return hangout ? { kind: 'hangout', hangout } : undefined;
 };
 // #endregion
 
@@ -321,20 +343,31 @@ export const DAY_EVENT_CHANCE = 0.4;
 /** The flag that marks an event as having happened. */
 export const eventFlag = (eventId: string): string => `event:${eventId}`;
 
-/** Events that could happen now: their conditions hold, and they haven't happened unless they repeat. */
+/**
+ * Events that could happen now: their conditions hold, they haven't happened
+ * unless they repeat, and the star they light (if any) is ready.
+ */
 export const possibleEvents = (data: SchoolData, state: ConditionState): string[] =>
   Object.keys(data.events).filter((id) => {
     const event = data.events[id];
+    if (event.star && starStatus(data, event.star, state) !== 'ready') return false;
     return (event.repeats || !state.flag(eventFlag(id))) && check(event.when, { state });
   });
 
-/** The first `always` event that could happen now: scripted beats, which don't need a roll. */
+/** Events that happen as soon as they can, without a roll: `always` ones and ones that light a star. */
+const isScripted = (event: EventDef): boolean => Boolean(event.always || event.star);
+
+/** The first scripted event that could happen now (`always`, or lighting a star). */
 export const scriptedEvent = (data: SchoolData, state: ConditionState): string | undefined =>
-  possibleEvents(data, state).find((id) => data.events[id].always);
+  possibleEvents(data, state).find((id) => isScripted(data.events[id]));
+
+/** The first event that lights a star and could happen now: these happen even mid-day, right after another scene. */
+export const starEvent = (data: SchoolData, state: ConditionState): string | undefined =>
+  possibleEvents(data, state).find((id) => data.events[id].star);
 
 /**
  * The event that happens at the start of a day, or undefined for none: a
- * scripted (`always`) event if one can happen, else maybe a random one.
+ * scripted event (`always`, or lighting a star) if one can happen, else maybe a random one.
  * `rolls` are two rolls in [0, 1): whether anything happens, then which.
  */
 export const pickDayEvent = (
@@ -346,7 +379,7 @@ export const pickDayEvent = (
   const scripted = scriptedEvent(data, state);
   if (scripted) return scripted;
   if (rolls[0] >= chance) return undefined;
-  const random = possibleEvents(data, state).filter((id) => !data.events[id].always);
+  const random = possibleEvents(data, state).filter((id) => !isScripted(data.events[id]));
   return pickWeighted(random, (id) => data.events[id].weight ?? 1, rolls[1]);
 };
 // #endregion
@@ -377,7 +410,6 @@ export type Change = ChangeLine & (
   | { kind: 'item'; item: string; amount: number }
   | { kind: 'intel'; intel: string }
   | { kind: 'loseSlots'; times: number[] }
-  | { kind: 'star'; star: string }
   | { kind: 'history'; student: string; event: string }
   | { kind: 'bond'; student: string; amount: number }
 );
@@ -482,74 +514,49 @@ export const giveGift = (data: SchoolData, state: EffectState & { items(item: st
 
 /** A scene the School scene sent the player to, so it can finish it when the story ends. */
 export type PlayedScene =
-  | { kind: 'star'; star: string }
   | { kind: 'activity'; activity: string }
-  /** Hanging out with a student: one of their hangout scenes, or none (the plain hangout, `StudentDef.hangout`). */
-  | { kind: 'hangout'; student: string; hangout?: string }
+  | { kind: 'hangout'; hangout: string }
   | { kind: 'event'; event: string };
 
-/** The story a played scene runs, if any. */
-export const sceneStory = (data: SchoolData, played: PlayedScene): string | undefined => {
+/** A played scene's definition. */
+export const sceneOf = (data: SchoolData, played: PlayedScene): SceneDef => {
   switch (played.kind) {
-    case 'star':
-      return data.stars[played.star].scene;
     case 'activity':
-      return data.activities[played.activity].scene;
+      return data.activities[played.activity];
     case 'hangout':
-      return played.hangout ? data.hangouts[played.hangout].scene : data.students[played.student].hangout;
+      return data.hangouts[played.hangout];
     case 'event':
-      return data.events[played.event].scene;
+      return data.events[played.event];
   }
 };
 
-/** The song a played scene's story starts with: its own `music`, else its kind's default. */
-export const sceneMusic = (data: SchoolData, played: PlayedScene): string | undefined => {
-  const own = (() => {
-    switch (played.kind) {
-      case 'star':
-        return data.stars[played.star].music;
-      case 'activity':
-        return data.activities[played.activity].music;
-      case 'hangout':
-        return played.hangout ? data.hangouts[played.hangout].music : undefined;
-      case 'event':
-        return data.events[played.event].music;
-    }
-  })();
-  return own ?? data.music?.[played.kind];
-};
+/** The star a played scene lights when it ends, if any. */
+export const sceneStar = (data: SchoolData, played: PlayedScene): string | undefined =>
+  played.kind === 'hangout' ? data.hangouts[played.hangout].star : played.kind === 'event' ? data.events[played.event].star : undefined;
 
-/**
- * Whether playing it uses up the slot. Activities, hangouts and the stars
- * they play do; events and `auto` stars happen on their own and don't.
- */
+/** The student a scene is with: a hangout's. Events and activities have nobody on stage to start with. */
+export const sceneStudent = (data: SchoolData, played: PlayedScene): string | undefined =>
+  played.kind === 'hangout' ? data.hangouts[played.hangout].student : undefined;
+
+/** The song a played scene's story starts with: its own `music`, else its kind's default (`star` for one that lights a star). */
+export const sceneMusic = (data: SchoolData, played: PlayedScene): string | undefined =>
+  sceneOf(data, played).music ?? data.music?.[sceneStar(data, played) ? 'star' : played.kind];
+
+/** Whether playing it uses up the slot: hangouts and activities that aren't `free`. Events happen on their own. */
 export const usesSlot = (data: SchoolData, played: PlayedScene): boolean =>
-  played.kind === 'activity' || played.kind === 'hangout' || (played.kind === 'star' && !data.stars[played.star].auto);
+  played.kind === 'hangout' || (played.kind === 'activity' && !data.activities[played.activity].free);
 
 /**
- * What finishing a scene does: lights its star (resetting bond if it needed
- * some), marks its event or hangout as played, then applies its effects
- * (silently: the story said what happened). Returns what changed, star first.
+ * What finishing a scene does, after its ink did the rest: marks its hangout
+ * or event as played, and lights the star it lights (resetting bond if the
+ * star needed some).
  */
-export const finishScene = (data: SchoolData, state: EffectState, played: PlayedScene): Change[] => {
-  switch (played.kind) {
-    case 'star': {
-      const star = data.stars[played.star];
-      state.lightStar(played.star);
-      if (star.bond !== undefined) state.resetBond(star.student);
-      return [{ kind: 'star', star: played.star }, ...applyEffects(state, star.effects ?? [], star.student)];
-    }
-    case 'activity':
-      return applyEffects(state, data.activities[played.activity].effects ?? []);
-    case 'hangout': {
-      const { student, hangout } = played;
-      if (!hangout) return [];
-      state.setFlag(hangoutFlag(hangout), true);
-      return applyEffects(state, data.hangouts[hangout].effects ?? [], student);
-    }
-    case 'event':
-      state.setFlag(eventFlag(played.event), true);
-      return applyEffects(state, data.events[played.event].effects ?? []);
-  }
+export const finishScene = (data: SchoolData, state: EffectState, played: PlayedScene): void => {
+  if (played.kind === 'hangout') state.setFlag(hangoutFlag(played.hangout), true);
+  if (played.kind === 'event') state.setFlag(eventFlag(played.event), true);
+  const star = sceneStar(data, played);
+  if (!star) return;
+  state.lightStar(star);
+  if (data.stars[star].bond !== undefined) state.resetBond(data.stars[star].student);
 };
 // #endregion

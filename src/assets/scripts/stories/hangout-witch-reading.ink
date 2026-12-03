@@ -6,11 +6,9 @@ INCLUDE game.ink
 
 // opening: the song plays in the black, then the place, its lights, and whoever you came for last
 #wait 600
-#bg library
-#light dim
+#place library
 #fade in
 #wait 800
-#fx candlelight infinite
 The library is silent but for pages turning, one candle burning in the restricted stacks.
 #enter witch
 witch: You're in my light.

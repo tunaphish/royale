@@ -5,12 +5,9 @@ INCLUDE game.ink
 
 // opening: the song plays in the black, then the place, its lights, and whoever you came for last
 #wait 600
-#bg classroom
-#foreground layers/desks
-#light dim
+#place classroom
 #fade in
 #wait 800
-#fx god-rays infinite
 #ambience crowd 0.45
 The hall between classes, shoulder to shoulder.
 Someone shoves through the crowd behind you.

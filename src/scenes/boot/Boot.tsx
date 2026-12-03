@@ -182,7 +182,7 @@ export class Boot extends Phaser.Scene {
     // Bad FX or lighting data fails here, not halfway through a story.
     checkFxData(this.textures);
     // Same for the school sim's data: students, stars, events and the stories they play.
-    const schoolProblems = checkSchoolData(SCHOOL, INK_STORIES, Object.keys(IMAGES), Object.keys(MUSIC));
+    const schoolProblems = checkSchoolData(SCHOOL, INK_STORIES, Object.keys(IMAGES), Object.keys(MUSIC), Object.keys(SFX));
     if (schoolProblems.length > 0) {
       throw new Error(`[Boot] school data has ${schoolProblems.length} problem(s):\n${schoolProblems.join('\n')}`);
     }

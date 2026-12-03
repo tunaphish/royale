@@ -5,11 +5,9 @@ INCLUDE game.ink
 
 // opening: the song plays in the black, then the place, its lights, and whoever you came for last
 #wait 600
-#bg library
-#light dim
+#place library
 #fade in
 #wait 800
-#fx candlelight infinite
 The library is closing. One reader is left at the back.
 #enter witch
 The witch closes her book.

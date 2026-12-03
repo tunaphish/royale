@@ -2,7 +2,7 @@ import { characterName } from '../data/characters';
 import { SCHOOL_TEXT as T } from '../data/school/text';
 import { calendarAt, DAY_NAMES, SLOTS } from './calendar';
 import type { DispositionBand } from './disposition';
-import type { Change, Meeting, SchoolData } from './school';
+import type { Change, SchoolData } from './school';
 import { SOCIAL_STAT_NAMES, type SocialStat } from './socialStats';
 
 /** The school's changes and rewards as words for the screen. The words themselves are in `data/school/text.ts`. */
@@ -24,45 +24,6 @@ export const intelName = (data: SchoolData, names: Record<string, string>, intel
   const [base, student] = intel.split(':');
   const name = names[base] ?? base;
   return student ? name.replace('{student}', studentName(student)) : name;
-};
-
-/**
- * What the box says for a change, without its numbers (the reward's
- * animation shows those): the effect's own `line` if it has one, else a stock
- * line (`SCHOOL_TEXT.changes`).
- */
-export const narrateChange = (data: SchoolData, intelNames: Record<string, string>, change: Change): string => {
-  if (change.line) return change.line;
-  switch (change.kind) {
-    case 'stat':
-      return T.stats[change.stat].gain;
-    case 'disposition':
-      return change.amount >= 0 ? T.changes.likesMore(studentName(change.student)) : T.changes.wontForget(studentName(change.student));
-    case 'gold':
-      return change.amount >= 0 ? T.changes.goldIn : T.changes.goldOut;
-    case 'item': {
-      const name = (data.items[change.item]?.name ?? change.item).toLowerCase();
-      return change.amount > 0 ? T.changes.itemIn(name) : T.changes.itemOut(name);
-    }
-    case 'intel':
-      return T.changes.intel(intelName(data, intelNames, change.intel));
-    case 'loseSlots':
-      return T.changes.lostSlots(change.times.map(slotName).join(' and '));
-    case 'star':
-      return `★ ${data.stars[change.star]?.name ?? change.star}`;
-    case 'history':
-      return T.changes.history(studentName(change.student), change.event);
-    case 'bond':
-      return T.changes.bond(studentName(change.student));
-  }
-};
-
-/** What the box says after a student's greeting: whether the bond will deepen, or why they won't hang out. */
-export const meetingLine = (meeting: Meeting): string => {
-  const name = studentName(meeting.student);
-  if (meeting.star) return T.meeting.star(name);
-  if (meeting.refused) return T.meeting[meeting.refused](name);
-  return T.meeting.notYet(name);
 };
 
 /**

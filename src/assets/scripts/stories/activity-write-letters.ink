@@ -6,11 +6,9 @@ INCLUDE game.ink
 
 // opening: the song plays in the black, then the place, its lights, and its ambience
 #wait 600
-#bg dorm
-#light dim
+#place dorm
 #fade in
 #wait 800
-#fx soft-light infinite
 You sit at the desk with a blank page and the week to tell.
 ~ add_stat("charm", 1)
 Writing home warmly comes easier than you expected.

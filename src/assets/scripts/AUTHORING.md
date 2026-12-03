@@ -103,6 +103,7 @@ Two words remove things, always the same way:
 | `#foreground none` | Removes the foreground. |
 | `#still <key>` | A still for a big moment, from `images/stills/`: `#still witch-2`. It fades in over the character, is lit like them (a `<key>_n.png` normal map next to it is used), and hides the character and foreground while it's up. |
 | `#still none` | Fades the still out; the character and foreground come back. |
+| `#place <location>` | Sets the stage for a school place from `src/data/school/locations.ts`, the way the school shows it: background, foreground and mood at once, its lights (`#fx`) and its ambience. Tags after it change any of that. The next `#place` stops the last one's lights and ambience. |
 
 ### Sound
 
@@ -125,6 +126,7 @@ Music and ambience stop when the story ends.
 | `#fade in [ms]` | Fades the stage back from black. |
 | `#transition <kind> <out\|in> [ms]` | Goes to black, or back from it, with a transition. Kinds: `fade` (the same as `#fade`) and `iris` (a circle closes on the middle of the stage, or opens from it). 1000ms unless you give a time: `#transition iris out 800`. |
 | `#wait <ms>` | Holds the story there for a moment before what follows (the tags after it, then the next line). A tap ends the wait early. |
+| `#card <text>` | A card over the whole screen (`#card Two days later`), with the new-day sound. The story waits for it; taps don't skip it. |
 
 Tags take effect the moment the story reaches them, so set things up in the
 black and `#fade in` to reveal them all at once, then `#wait` between steps
@@ -243,6 +245,20 @@ choices can matter beyond one story:
 | `has_star("rena-first-meeting")` | true once that constellation star is lit |
 | `~ rank_up("rena")` | Shows a star lighting with Rena: sparkles on her and a "bond deepened" banner, with the next line. Only in the scene of a star lit with her |
 | `history("rena", "humiliated")` | true if that happened between you and the student in a royale |
+| `~ add_history("thief", "humiliated")` | Records something between you and a student, as a royale would |
+| `band("rena")` | Her disposition band: `"hostile"`, `"cold"`, `"neutral"`, `"warm"` or `"close"` |
+| `will_hang_out("rena")` | false if she won't hang out right now (Cold or Hostile, and no star ready); for greetings |
+| `~ learn_intel("match-rules")` | Learns something about Friday (`"deck:knight"` for the knight's deck) |
+| `has_intel("match-rules")` | true once it's learned |
+| `intel_known()` | Everything known about Friday, as words (`""` if nothing); for the briefing |
+| `~ lose_days(1)` | The next day is lost (a detention, an injury); say so in the story |
+| `gold()` | The player's gold |
+| `~ add_item("sweet-bun", 1)` | Gives an item (a negative amount takes it) |
+| `price("sweet-bun")` | What an item costs |
+
+Two shared endings make every school story ask the same way:
+`-> ask_to_hang_out` ends a greeting ("Hang out" / "Not now"), and
+`-> ask_to_go_here` ends a place's description on the map ("Go here" / "Not now").
 
 ```ink
 { flag("knows_timeline"):
@@ -262,24 +278,40 @@ choices can matter beyond one story:
 
 ## School scenes
 
-Constellation stars, hangouts, activities and school events are stories too.
-Each one in `src/data/school/stars.ts`, `hangouts.ts`, `activities.ts` or
-`events.ts` names its story (`scene: 'rena-first-words'`), and the game plays it
-when the player hangs out with the student, does the activity, or the event
-happens. Every activity that uses the day has a scene (only the shop doesn't):
-it sets the place and its ambience, narrates ("The lesson seems to go on
-forever."), and gives its rewards (`~ add_stat("wit", 2)` then "You feel
-yourself getting smarter."). Choices or small games can go in the middle.
+Everything the school says is a story, and everything a school scene does is
+in its ink: rewards, disposition, history, intel, lost days, items. The data in
+`src/data/school/` only says when and where each story plays.
 
-- Each student is always at one place. Going up to them shows their greeting
-  (`greeting` in `students.ts`) and whether the bond is about to deepen. Then
-  it plays their next star if it's ready, else one of their hangouts the player hasn't seen yet
-  (each plays once), else their plain hangout story (`hangout` in `students.ts`,
-  e.g. `hangout-rena.ink`), which plays every time and gives its own bond.
+- **Scenes:** activities (`activities.ts`), hangouts (`hangouts.ts`) and events
+  (`events.ts`) each name their story (`scene: 'rena-first-words'`), and can
+  name a song (`music`). Every activity has a scene, built like a hangout: it
+  sets the place (`#place`), narrates ("The lesson seems to go on forever."),
+  and gives its rewards (`~ add_stat("wit", 2)` then "You feel yourself getting
+  smarter."). Choices or small games can go in the middle. A `free` activity
+  (the shop, paused for now) doesn't use the day.
+- **Stars** (`stars.ts`) are only the constellation: a name, a hint, conditions
+  and the bond they need. A star is lit by exactly one scene: a hangout with
+  `star: 'rena-first-words'` (played as soon as the star is ready and the player
+  hangs out with her), or an event with `star` for one that happens on its own
+  (the thief's grudge). A test checks each star has one, with its student.
+- **Going up to a student** plays their greeting story (`greet-rena.ink`,
+  `greeting` in `students.ts`). It ends with `-> ask_to_hang_out` ("Hang out" /
+  "Not now") if `will_hang_out("rena")`, or with a refusal if not (she's Cold or
+  Hostile and no star is ready; write it by `band("rena")`). Never hint in the
+  greeting that a star is ready.
+- **Hanging out** plays her ready star's hangout, else one of her hangouts the
+  player hasn't seen yet (each plays once), else her hangout with
+  `repeats: true` (e.g. `hangout-rena.ink`), which every student has.
+- **Places on the campus map** describe themselves in a story
+  (`place-cafeteria.ink`, `description` in `locations.ts`), ending in
+  `-> ask_to_go_here` ("Go here" / "Not now"). It plays over the map as it is:
+  no `#place`, no fades.
+- **The Friday briefing** is `friday-briefing.ink`: `intel_known()` gives what
+  the player has learned, as words.
 - A star needs bond (`bond` in `stars.ts`), earned by hanging out. A hangout
   story gives its bond itself, with `add_bond`: put it right before the student's
-  reaction, so the notes rise as they say it. Every hangout story has to call it
-  somewhere (a test checks). Choices can also change disposition:
+  reaction, so the notes rise as they say it. Every hangout without a star has
+  to call it somewhere (a test checks). Choices can also change disposition:
 
 ```ink
 #enter rena
@@ -295,26 +327,18 @@ rena: If you're going to stand there, grab a towel.
 
 - Rewards work the same way anywhere: `~ add_gold(8)` then `rena: Here's your pay.`
   shows the gold pop-up as Rena says it, and `~ add_stat("wit", 2)` shows a banner.
-- A school scene gives its rewards (bond, gold, stats) itself, in ink, and its entry
-  in the data lists which with `gives` (`gives: ['gold']`). The game checks at
-  startup that the two agree, so a scene that pays has to say so in both places.
-
-- When the story ends, the player goes back to the school, and the star lights
-  or the data's effects apply (intel, history, lost time…). Effects carry no
-  words: **the story says what happened**. A detention that costs the day says
-  so in its scene; a grudge is `~ add_disposition("thief", -2)` followed by
-  `thief: I won't forget this.`
 - **Nothing shows after a scene:** the school moves straight on (the next
-  day's card, or the place). So the story has to say everything that happened
-  and give its rewards itself. Anything you can do in ink, do in ink: rewards,
-  `add_disposition`, `set_flag`. The data's effects are only for what ink
-  can't do (learning intel, history, losing days), and the story narrates them.
-- **A star's scene shows its own rank-up:** call `~ rank_up("rena")` while
+  day's card, or the place), so **the story says what happened** and does it as
+  it goes. A detention that costs a day is `~ lose_days(1)` and a line saying
+  so; a grudge is `~ add_disposition("thief", -2)` followed by
+  `thief: I won't forget this.`
+- **A star's hangout shows its own rank-up:** call `~ rank_up("rena")` while
   she's on stage, right before the line it should play with (sparkles on her,
-  and "Your bond with Rena deepened!"). Every star lit with a student calls it
-  once (a test checks); nothing else does, including `auto` stars, which happen
-  on their own like events.
-- `has_star(...)` is true from the next scene on: a star lights after its own scene ends.
+  and "Your bond with Rena deepened!"). Every hangout that lights a star calls it
+  once (a test checks); nothing else does, including events that light a star,
+  which happen on their own.
+- When the story ends, the school marks it played and lights its star, if it has one.
+  `has_star(...)` is true from the next scene on.
 - To test one: `?scene=Dialogue&storyKey=rena-first-words`, or play it from the school with `?scene=School`.
 
 ### Opening and closing a school scene
@@ -329,12 +353,13 @@ Build the scene up in this order, so the character, who the player is waiting
 for, comes last:
 
 1. **Music:** already playing. `#wait 600` to let it play in the black.
-2. **Background:** `#bg`, `#foreground` and `#light`, the place in its mood (as `locations.ts` lights it). Then `#fade in` and `#wait 800`.
-3. **Lights:** the place's light `#fx` (`infinite`), so they come up after the room does.
-4. **Ambience:** `#ambience`, if the place has a sound.
-5. **Narration:** a line or two setting the scene.
-6. **A cue that someone's coming:** an `#sfx` (a door, footsteps), or their voice before they're on stage (`rena: Psst. Over here.`).
-7. **The character:** `#enter` with their first line.
+2. **The place:** `#place cafeteria` sets it up the way the school shows it:
+   background, foreground, mood, lights and ambience. Tags after it change any
+   of that (`#light night`, `#ambience crowd 0.6`, `#foreground none`). Then
+   `#fade in` and `#wait 800`.
+3. **Narration:** a line or two setting the scene.
+4. **A cue that someone's coming:** an `#sfx` (a door, footsteps), or their voice before they're on stage (`rena: Psst. Over here.`).
+5. **The character:** `#enter` with their first line.
 
 Close it in black: after the last beat, `#fade out`, `#wait 800`, and a line
 from the player, like `you: I should get back.` Then the school fades back in.
@@ -343,12 +368,9 @@ from the player, like `you: I should get back.` Then the school fades back in.
 INCLUDE game.ink
 
 #wait 600
-#bg cafeteria
-#foreground layers/foliage
-#light dim
+#place cafeteria
 #fade in
 #wait 800
-#fx warm-light infinite
 The cafeteria has emptied out. Someone waves you over to the counter.
 rena: Psst. Over here.
 #enter rena

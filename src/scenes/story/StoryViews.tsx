@@ -6,7 +6,7 @@ import styles from './story.module.css';
 import { RichText } from '../ui/RichText';
 import { Choice, ChoiceList } from '../ui/Choices';
 import type { StoryPlayer } from './StoryPlayer';
-import { StoryStore, type Iris, type Message, type Typing } from './storyStore';
+import { CARD_MS, StoryStore, type Iris, type Message, type Typing } from './storyStore';
 import { PLAYER_SPEAKER } from '../../model/storyTags';
 
 /**
@@ -136,3 +136,25 @@ export const ChoicesView = observer(({ player }: { player: StoryPlayer }): React
     ))}
   </ChoiceList>
 ));
+
+/**
+ * A transition card over the whole screen (`#card`, School's day cards):
+ * fades in, holds so it can be read, and fades out, all in `CARD_MS`. It
+ * takes no input. Put it last in a screen's root, which must be positioned.
+ */
+export const CardView = observer(({ player }: { player: StoryPlayer }) => {
+  const { card } = player.store;
+  if (!card) return null;
+  return (
+    <motion.div
+      key={card.id}
+      className={styles.card}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: [0, 1, 1, 0] }}
+      transition={{ duration: CARD_MS / 1000, times: [0, 0.25, 0.75, 1], ease: 'easeInOut' }}
+    >
+      {card.title && <span className={styles.cardTitle}>{card.title}</span>}
+      <span className={styles.cardText}>{card.text}</span>
+    </motion.div>
+  );
+});

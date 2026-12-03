@@ -6,13 +6,12 @@ INCLUDE game.ink
 
 // opening: the song plays in the black, then the place, its lights, and its ambience
 #wait 600
-#bg library
-#light dim
+#place library
 #fade in
 #wait 800
-#fx candlelight infinite
 You unroll map after map across the reading table.
 One has Friday's date pencilled in the corner.
+~ learn_intel("match-biome")
 An old map shows you where Friday's match will be fought.
 
 // closing: to black, and back to school

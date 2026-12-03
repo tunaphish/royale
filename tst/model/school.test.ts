@@ -5,8 +5,8 @@ import { timeOf } from '../../src/model/calendar';
 import { when } from '../../src/model/conditions';
 import { seededRoll } from '../../src/model/random';
 import {
-  ON_MAP, applyEffects, eventFlag, checkedPlace, scriptedEvent, finishScene, giftEffect, giveGift, sceneMusic, sceneStory, usesSlot, openLocations, optionsAt, pickDayEvent, possibleEvents,
-  hangoutFlag, meetingFor, nextBond, pickHangout, possibleHangouts, readyAutoStar, readyStarOf, starStatus, studentsAt, type SchoolData,
+  ON_MAP, applyEffects, eventFlag, checkedPlace, scriptedEvent, finishScene, giftEffect, giveGift, sceneMusic, sceneOf, sceneStar, sceneStudent, usesSlot, openLocations, optionsAt, pickDayEvent, possibleEvents,
+  hangoutFlag, meetingFor, nextBond, pickHangout, possibleHangouts, readyStarOf, starEvent, starStatus, studentsAt, type SchoolData,
 } from '../../src/model/school';
 
 const DATA: SchoolData = {
@@ -17,30 +17,36 @@ const DATA: SchoolData = {
     town: { name: 'Town', background: 'bg', open: when.weekend() },
   },
   activities: {
-    study: { name: 'Study', location: 'library', effects: [{ kind: 'stat', stat: 'wit', points: 2 }] },
-    chat: { name: 'Chat', location: 'cafeteria', effects: [{ kind: 'stat', stat: 'charm', points: 1 }] },
+    study: { name: 'Study', location: 'library', scene: 'study' },
+    chat: { name: 'Chat', location: 'cafeteria', scene: 'chat' },
+    shop: { name: 'Shop', location: 'cafeteria', scene: 'shop', free: true },
   },
   students: {
-    rena: { location: 'cafeteria', hangout: 'plain', greeting: 'Hey.', gifts: { loved: ['pie'], hated: ['onion'] } },
-    thief: { location: 'cafeteria', hangout: 'plain', greeting: 'Hey.', gifts: { loved: [], hated: [] } },
+    rena: { location: 'cafeteria', greeting: 'greet-rena', gifts: { loved: ['pie'], hated: ['onion'] } },
+    thief: { location: 'cafeteria', greeting: 'greet-thief', gifts: { loved: [], hated: [] } },
     // only in town, and not on Sundays
-    mage: { location: 'town', available: when.not(when.day('sun')), hangout: 'plain', greeting: 'Hey.', gifts: { loved: [], hated: [] } },
+    mage: { location: 'town', available: when.not(when.day('sun')), greeting: 'greet-mage', gifts: { loved: [], hated: [] } },
   },
   hangouts: {
     'rena-dishes': { student: 'rena', scene: 'rena-dishes' },
-    'rena-gossip': { student: 'rena', scene: 'rena-gossip', weight: 3, effects: [{ kind: 'gold', amount: 1 }] },
+    'rena-gossip': { student: 'rena', scene: 'rena-gossip', weight: 3 },
     'rena-late': { student: 'rena', scene: 'rena-late', when: when.week(2) },
+    'rena-plain': { student: 'rena', scene: 'rena-plain', repeats: true },
+    'rena-1': { student: 'rena', scene: 'rena-1', star: 'rena-1' },
+    'rena-2': { student: 'rena', scene: 'rena-2', star: 'rena-2' },
   },
   stars: {
-    'rena-1': { student: 'rena', name: 'First words', hint: '', scene: 'rena-1', bond: 0 },
-    'rena-2': { student: 'rena', name: 'Study date', hint: '', scene: 'rena-2', when: when.star('rena-1'), bond: 2 },
-    'thief-1': { student: 'thief', name: 'Grudge', hint: '', scene: 'thief-1', auto: true, when: when.history('humiliated') },
+    'rena-1': { student: 'rena', name: 'First words', hint: '', bond: 0 },
+    'rena-2': { student: 'rena', name: 'Study date', hint: '', when: when.star('rena-1'), bond: 2 },
+    'thief-1': { student: 'thief', name: 'Grudge', hint: '', when: when.history('humiliated') },
   },
   events: {
-    rain: { name: 'Rain', scene: 'rain' },
-    fair: { name: 'Fair', scene: 'fair', when: when.weekday(), weight: 3 },
-    bell: { name: 'Bell', scene: 'bell', repeats: true },
+    rain: { scene: 'rain' },
+    fair: { scene: 'fair', when: when.weekday(), weight: 3 },
+    bell: { scene: 'bell', repeats: true },
+    grudge: { scene: 'thief-1', star: 'thief-1' },
   },
+  briefing: 'briefing',
 };
 
 const fresh = () => new GameState(newGameState());
@@ -99,6 +105,7 @@ describe('optionsAt', () => {
       { kind: 'hangout', student: 'rena' },
       { kind: 'hangout', student: 'thief' },
       { kind: 'activity', activity: 'chat' },
+      { kind: 'activity', activity: 'shop' },
     ]);
   });
 });
@@ -142,12 +149,12 @@ describe('stars', () => {
     expect(starStatus(DATA, 'rena-2', state)).toBe('lit');
   });
 
-  it('finds the star a hangout will play, never an auto star', () => {
+  it('finds the star a hangout will light, never one an event lights', () => {
     const state = fresh();
     expect(readyStarOf(DATA, 'rena', state)).toBe('rena-1');
     state.addHistory('thief', 'humiliated');
     expect(readyStarOf(DATA, 'thief', state)).toBeUndefined();
-    expect(readyAutoStar(DATA, state)).toBe('thief-1');
+    expect(starEvent(DATA, state)).toBe('grudge');
   });
 
   it('finds the bond the next star needs', () => {
@@ -162,8 +169,8 @@ describe('stars', () => {
 });
 
 describe('hangouts', () => {
-  it('play a ready star first', () => {
-    expect(pickHangout(DATA, 'rena', fresh(), 0)).toEqual({ kind: 'star', star: 'rena-1' });
+  it('play the one that lights a ready star first', () => {
+    expect(pickHangout(DATA, 'rena', fresh(), 0)).toEqual({ kind: 'hangout', hangout: 'rena-1' });
   });
 
   it('then an unplayed hangout by weight, the same for the same roll', () => {
@@ -171,18 +178,25 @@ describe('hangouts', () => {
     state.lightStar('rena-1');
     expect(possibleHangouts(DATA, 'rena', state)).toEqual(['rena-dishes', 'rena-gossip']);
     // dishes 1, gossip 3: rolls split 0-0.25, 0.25-1
-    expect(pickHangout(DATA, 'rena', state, 0.1)).toEqual({ kind: 'hangout', student: 'rena', hangout: 'rena-dishes' });
-    expect(pickHangout(DATA, 'rena', state, 0.5)).toEqual({ kind: 'hangout', student: 'rena', hangout: 'rena-gossip' });
+    expect(pickHangout(DATA, 'rena', state, 0.1)).toEqual({ kind: 'hangout', hangout: 'rena-dishes' });
+    expect(pickHangout(DATA, 'rena', state, 0.5)).toEqual({ kind: 'hangout', hangout: 'rena-gossip' });
     state.setFlag(hangoutFlag('rena-gossip'), true);
     expect(possibleHangouts(DATA, 'rena', state)).toEqual(['rena-dishes']);
   });
 
-  it('then the plain hangout once every hangout has played', () => {
+  it('then the one that repeats once every other has played', () => {
     const state = fresh();
     state.lightStar('rena-1');
     state.setFlag(hangoutFlag('rena-dishes'), true);
     state.setFlag(hangoutFlag('rena-gossip'), true);
-    expect(pickHangout(DATA, 'rena', state, 0.5)).toEqual({ kind: 'hangout', student: 'rena' });
+    expect(possibleHangouts(DATA, 'rena', state)).toEqual(['rena-plain']);
+    expect(pickHangout(DATA, 'rena', state, 0.5)).toEqual({ kind: 'hangout', hangout: 'rena-plain' });
+    state.setFlag(hangoutFlag('rena-plain'), true);
+    expect(pickHangout(DATA, 'rena', state, 0.5)).toEqual({ kind: 'hangout', hangout: 'rena-plain' });
+  });
+
+  it('play nothing for a student with none', () => {
+    expect(pickHangout(DATA, 'mage', fresh(), 0.5)).toBeUndefined();
   });
 });
 
@@ -209,7 +223,7 @@ describe('events', () => {
 describe('scripted events', () => {
   const data: SchoolData = {
     ...DATA,
-    events: { ...DATA.events, opening: { name: 'Opening', scene: 'opening', always: true, when: when.week(1) } },
+    events: { ...DATA.events, opening: { scene: 'opening', always: true, when: when.week(1) } },
   };
 
   it('happen without a roll, ahead of random events, until they have happened', () => {
@@ -218,6 +232,16 @@ describe('scripted events', () => {
     expect(pickDayEvent(data, state, [0.99, 0])).toBe('opening');
     state.setFlag(eventFlag('opening'), true);
     expect(pickDayEvent(data, state, [0.1, 0.1])).toBe('rain');
+  });
+
+  it('include events that light a star, once it is ready, never rolled', () => {
+    const state = fresh();
+    expect(possibleEvents(DATA, state)).not.toContain('grudge');
+    state.addHistory('thief', 'humiliated');
+    expect(scriptedEvent(DATA, state)).toBe('grudge');
+    expect(pickDayEvent(DATA, state, [0.99, 0])).toBe('grudge');
+    state.lightStar('thief-1');
+    expect(starEvent(DATA, state)).toBeUndefined();
   });
 });
 
@@ -307,82 +331,64 @@ describe('giveGift', () => {
 });
 
 describe('scenes', () => {
-  it('finds the story a scene plays, and whether it uses the slot', () => {
-    expect(sceneStory(DATA, { kind: 'star', star: 'rena-1' })).toBe('rena-1');
-    expect(sceneStory(DATA, { kind: 'event', event: 'rain' })).toBe('rain');
-    expect(sceneStory(DATA, { kind: 'activity', activity: 'study' })).toBeUndefined();
-    expect(sceneStory(DATA, { kind: 'hangout', student: 'rena', hangout: 'rena-dishes' })).toBe('rena-dishes');
-    expect(sceneStory(DATA, { kind: 'hangout', student: 'rena' })).toBe('plain');
-    expect(usesSlot(DATA, { kind: 'hangout', student: 'rena' })).toBe(true);
-    expect(usesSlot(DATA, { kind: 'star', star: 'rena-1' })).toBe(true);
-    expect(usesSlot(DATA, { kind: 'star', star: 'thief-1' })).toBe(false);
-    expect(usesSlot(DATA, { kind: 'event', event: 'rain' })).toBe(false);
+  it('finds a scene, its star, its student, and whether it uses the slot', () => {
+    expect(sceneOf(DATA, { kind: 'hangout', hangout: 'rena-1' }).scene).toBe('rena-1');
+    expect(sceneOf(DATA, { kind: 'event', event: 'rain' }).scene).toBe('rain');
+    expect(sceneOf(DATA, { kind: 'activity', activity: 'study' }).scene).toBe('study');
+    expect(sceneStar(DATA, { kind: 'hangout', hangout: 'rena-1' })).toBe('rena-1');
+    expect(sceneStar(DATA, { kind: 'event', event: 'grudge' })).toBe('thief-1');
+    expect(sceneStar(DATA, { kind: 'hangout', hangout: 'rena-plain' })).toBeUndefined();
+    expect(sceneStudent(DATA, { kind: 'hangout', hangout: 'rena-1' })).toBe('rena');
+    expect(sceneStudent(DATA, { kind: 'event', event: 'grudge' })).toBeUndefined();
+    expect(usesSlot(DATA, { kind: 'hangout', hangout: 'rena-plain' })).toBe(true);
+    expect(usesSlot(DATA, { kind: 'hangout', hangout: 'rena-1' })).toBe(true);
+    expect(usesSlot(DATA, { kind: 'event', event: 'grudge' })).toBe(false);
     expect(usesSlot(DATA, { kind: 'activity', activity: 'study' })).toBe(true);
+    expect(usesSlot(DATA, { kind: 'activity', activity: 'shop' })).toBe(false);
   });
 
-  it("starts a scene with its own song, else its kind's, else none", () => {
+  it("starts a scene with its own song, else its kind's (star for one that lights a star), else none", () => {
     const data: SchoolData = {
       ...DATA,
       music: { star: 'stars', event: 'events' },
       events: { ...DATA.events, fair: { ...DATA.events.fair, music: 'fanfare' } },
     };
-    expect(sceneMusic(data, { kind: 'star', star: 'rena-1' })).toBe('stars');
+    expect(sceneMusic(data, { kind: 'hangout', hangout: 'rena-1' })).toBe('stars');
+    expect(sceneMusic(data, { kind: 'event', event: 'grudge' })).toBe('stars');
     expect(sceneMusic(data, { kind: 'event', event: 'fair' })).toBe('fanfare');
     expect(sceneMusic(data, { kind: 'event', event: 'rain' })).toBe('events');
-    expect(sceneMusic(data, { kind: 'hangout', student: 'rena', hangout: 'rena-dishes' })).toBeUndefined();
-    expect(sceneMusic(DATA, { kind: 'star', star: 'rena-1' })).toBeUndefined();
+    expect(sceneMusic(data, { kind: 'hangout', hangout: 'rena-dishes' })).toBeUndefined();
+    expect(sceneMusic(DATA, { kind: 'hangout', hangout: 'rena-1' })).toBeUndefined();
   });
 
-  it('lights a star and applies its effects for its student', () => {
-    const data: SchoolData = {
-      ...DATA,
-      stars: { ...DATA.stars, 'rena-1': { ...DATA.stars['rena-1'], effects: [{ kind: 'disposition', amount: 2 }] } },
-    };
-    const state = fresh();
-    expect(finishScene(data, state, { kind: 'star', star: 'rena-1' })).toEqual([
-      { kind: 'star', star: 'rena-1' },
-      { kind: 'disposition', student: 'rena', amount: 2, bandBefore: 'neutral', bandAfter: 'warm' },
-    ]);
-    expect(state.hasStar('rena-1')).toBe(true);
-  });
-
-  it('resets bond when a star that needs bond lights, and not otherwise', () => {
+  it('lights the star a hangout lights, resetting bond if it needs some', () => {
     const state = fresh();
     state.addBond('rena', 3);
-    finishScene(DATA, state, { kind: 'star', star: 'rena-2' });
+    finishScene(DATA, state, { kind: 'hangout', hangout: 'rena-2' });
+    expect(state.hasStar('rena-2')).toBe(true);
     expect(state.bond('rena')).toBe(0);
+    expect(state.flag(hangoutFlag('rena-2'))).toBe(true);
+  });
+
+  it('lights the star an event lights, leaving bond alone', () => {
+    const state = fresh();
     state.addBond('thief', 3);
-    finishScene(DATA, state, { kind: 'star', star: 'thief-1' });
+    finishScene(DATA, state, { kind: 'event', event: 'grudge' });
+    expect(state.hasStar('thief-1')).toBe(true);
     expect(state.bond('thief')).toBe(3);
   });
 
   it('marks an event as having happened', () => {
-    const data: SchoolData = { ...DATA, events: { ...DATA.events, rain: { ...DATA.events.rain, effects: [{ kind: 'gold', amount: 3 }] } } };
     const state = fresh();
-    expect(finishScene(data, state, { kind: 'event', event: 'rain' })).toEqual([{ kind: 'gold', amount: 3 }]);
-    expect(possibleEvents(data, state)).not.toContain('rain');
+    finishScene(DATA, state, { kind: 'event', event: 'rain' });
+    expect(possibleEvents(DATA, state)).not.toContain('rain');
   });
 
-  it('applies an activity', () => {
-    const state = fresh();
-    expect(finishScene(DATA, state, { kind: 'activity', activity: 'study' })).toEqual([
-      { kind: 'stat', stat: 'wit', points: 2, rankBefore: 1, rankAfter: 1 },
-    ]);
-  });
-
-  it('marks a hangout story as played and applies its effects, leaving its bond to ink', () => {
+  it('marks a hangout as played, leaving its bond to ink', () => {
     const state = fresh();
     state.lightStar('rena-1');
-    expect(finishScene(DATA, state, { kind: 'hangout', student: 'rena', hangout: 'rena-gossip' })).toEqual([
-      { kind: 'gold', amount: 1 },
-    ]);
+    finishScene(DATA, state, { kind: 'hangout', hangout: 'rena-gossip' });
     expect(state.flag(hangoutFlag('rena-gossip'))).toBe(true);
-    expect(state.bond('rena')).toBe(0);
-  });
-
-  it('leaves the plain hangout\'s bond to its story', () => {
-    const state = fresh();
-    expect(finishScene(DATA, state, { kind: 'hangout', student: 'rena' })).toEqual([]);
     expect(state.bond('rena')).toBe(0);
   });
 });

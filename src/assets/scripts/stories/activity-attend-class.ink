@@ -6,12 +6,9 @@ INCLUDE game.ink
 
 // opening: the song plays in the black, then the place, its lights, and its ambience
 #wait 600
-#bg classroom
-#foreground layers/desks
-#light dim
+#place classroom
 #fade in
 #wait 800
-#fx god-rays infinite
 The lecturer drones on about ward theory.
 The lesson seems to go on forever.
 Somewhere around the third diagram, it starts to make sense.

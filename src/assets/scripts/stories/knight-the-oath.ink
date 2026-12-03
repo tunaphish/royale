@@ -5,12 +5,9 @@ INCLUDE game.ink
 
 // opening: the song plays in the black, then the place, its lights, and whoever you came for last
 #wait 600
-#bg forest
-#foreground layers/forest-foreground
-#light forest-day
+#place training
 #fade in
 #wait 800
-#fx dappled-light infinite
 The drills stop when you walk up. The recruits part.
 #enter knight
 The knight bows, stiffly, before speaking to you.

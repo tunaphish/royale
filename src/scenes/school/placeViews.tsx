@@ -2,22 +2,22 @@ import * as React from 'react';
 import { observer } from 'mobx-react-lite';
 import { AnimatePresence, motion } from 'framer-motion';
 import styles from './school.module.css';
-import story from '../story/story.module.css';
 import { SCHOOL } from '../../data/school';
-import { INTEL } from '../../data/school/intel';
 import { SCHOOL_TEXT as T } from '../../data/school/text';
-import { intelName, meetingLine, studentName } from '../../model/schoolText';
+import { studentName } from '../../model/schoolText';
 import { Choice, ChoiceList } from '../ui/Choices';
 import { Face, Lines, type Props } from './viewParts';
-import type { Change, Meeting as MeetingState } from '../../model/school';
-import type { MeetingStep } from './schoolStore';
 
-/** The box outside the menu: where the player is, where they can go, Friday. */
+/**
+ * The box outside the menu and stories: the places to pick on the map, and
+ * what can be done at a place. Everything said in the box (greetings, a
+ * place's description, the briefing) is a story, played in the `StoryBox`.
+ */
 
 /**
  * The campus map, over the (empty) stage: a marker for each place on it,
  * with the faces of who's there. Picking one moves the map to it and
- * highlights it; the box asks "Go here?" (`MapBox`).
+ * highlights it, while its description story asks "Go here?".
  */
 export const CampusMap = observer(({ school }: Props) => {
   const { screen } = school.store;
@@ -66,24 +66,8 @@ export const CampusMap = observer(({ school }: Props) => {
 /** How far the map zooms in on a picked place. */
 const MAP_ZOOM = 1.8;
 
-/**
- * The box on the map: every place to pick (no faces: the map shows who's
- * where), or, once one is picked, what it is and "Go here?".
- */
-export const MapBox = observer(({ school, picked }: Props & { picked?: string }) => {
-  if (picked) {
-    const location = SCHOOL.locations[picked];
-    return (
-      <>
-        <Lines lines={[`${location.name}.`, ...(location.description ? [location.description] : [])]} />
-        <Lines lines={[T.map.goHere]} dim />
-        <ChoiceList>
-          <Choice onPick={() => school.goHere(true)} onHover={() => school.hover()}>{T.map.yes}</Choice>
-          <Choice onPick={() => school.goHere(false)} onHover={() => school.hover()}>{T.map.no}</Choice>
-        </ChoiceList>
-      </>
-    );
-  }
+/** The box on the map: every place to pick (no faces: the map shows who's where). */
+export const MapBox = observer(({ school }: Props) => {
   const open = school.openLocations;
   return (
     <>
@@ -105,9 +89,9 @@ export const MapBox = observer(({ school, picked }: Props & { picked?: string })
 /**
  * Where the player is: who's here and what they're doing, what can be done
  * here, and the way to somewhere else. Whether a student's star is ready only
- * shows once the player goes up to them (`Meeting`).
+ * shows in the star's scene.
  */
-export const Here = observer(({ school, notice }: Props & { notice?: Change[] }) => {
+export const Here = observer(({ school }: Props) => {
   const location = school.place;
   const options = school.options(location);
   const lines = [SCHOOL.locations[location].name + '.'];
@@ -121,7 +105,6 @@ export const Here = observer(({ school, notice }: Props & { notice?: Change[] })
   return (
     <>
       <Lines lines={lines} />
-      {notice && notice.length > 0 && <Lines lines={notice.map(school.narrate)} dim />}
       <ChoiceList>
         {options.map((option, i) => {
           const free = option.kind === 'activity' && SCHOOL.activities[option.activity].free;
@@ -133,43 +116,6 @@ export const Here = observer(({ school, notice }: Props & { notice?: Change[] })
         })}
         <Choice onPick={() => school.toMap()} onHover={() => school.hover()}>{T.place.goElsewhere}</Choice>
       </ChoiceList>
-    </>
-  );
-});
-
-/**
- * Going up to a student, a tap at a time: their greeting (tap on), then
- * whether the bond will deepen (a star) or not yet (a hangout) and "Hang
- * out?", or why they won't. No goes back to the place without using the slot.
- */
-export const Meeting = observer(({ school, meeting, step }: Props & { meeting: MeetingState; step: MeetingStep }) => {
-  if (step === 'greeting') {
-    const { greeting } = SCHOOL.students[meeting.student];
-    // looks and taps like a story line
-    return (
-      <div className={story.actorMessage} onClick={() => school.meetNext()}>
-        <div className={story.actorDialogue}>
-          <span className={story.lineText}>{greeting}</span>
-        </div>
-      </div>
-    );
-  }
-  return (
-    <>
-      <div className={`${styles.lines} ${meeting.star ? styles.starMark : styles.dimLines}`}>{meetingLine(meeting)}</div>
-      {meeting.refused ? (
-        <ChoiceList>
-          <Choice onHover={() => school.hover()} onPick={() => school.meet(false)}>{T.back}</Choice>
-        </ChoiceList>
-      ) : (
-        <>
-          <Lines lines={[T.place.askHangOut]} />
-          <ChoiceList>
-            <Choice onHover={() => school.hover()} onPick={() => school.meet()}>{T.map.yes}</Choice>
-            <Choice onHover={() => school.hover()} onPick={() => school.meet(false)}>{T.map.no}</Choice>
-          </ChoiceList>
-        </>
-      )}
     </>
   );
 });
@@ -228,20 +174,6 @@ export const RewardOverlay = observer(({ school }: Props) => {
           </motion.div>
         )}
       </AnimatePresence>
-    </>
-  );
-});
-
-/** Thursday night: everything the player learned about Friday's match. */
-export const Briefing = observer(({ school }: Props) => {
-  const intel = school.state.intel;
-  return (
-    <>
-      <Lines lines={[T.friday.briefing]} dim />
-      <Lines lines={intel.length === 0 ? [T.friday.blind] : intel.map((id) => intelName(SCHOOL, INTEL, id))} />
-      <ChoiceList>
-        <Choice onHover={() => school.hover()} onPick={() => school.continue()}>{T.friday.toRoyale}</Choice>
-      </ChoiceList>
     </>
   );
 });

@@ -60,7 +60,15 @@ export type StageCommand =
    */
   | { kind: 'fade'; direction: 'in' | 'out'; ms: number; transition: Transition }
   /** Holds the story before what follows, unless the player taps. */
-  | { kind: 'wait'; ms: number };
+  | { kind: 'wait'; ms: number }
+  /**
+   * Sets the stage for a place in `data/school/locations.ts`: its background,
+   * foreground, mood and light FX, and its ambience, as the tags for each
+   * would. Tags after it change any of them.
+   */
+  | { kind: 'place'; location: string }
+  /** A transition card over the whole screen (`CARD_MS`), holding the story; taps don't skip it. */
+  | { kind: 'card'; text: string };
 
 /**
  * What exists, so tags can be checked against it. The scene and the startup
@@ -76,6 +84,8 @@ export interface TagAssets {
   fx(id: string): boolean;
   mood(id: string): boolean;
   voice(key: string): boolean;
+  /** A place in `data/school/locations.ts`. */
+  place(id: string): boolean;
 }
 
 /** What a tag turned out to be. A tag with a problem does nothing. */
@@ -98,6 +108,8 @@ const USAGE: Record<string, string> = {
   fade: '#fade <in|out> [ms]',
   transition: `#transition <${TRANSITIONS.join('|')}> <in|out> [ms]`,
   wait: '#wait <ms>',
+  place: '#place <location>',
+  card: '#card <text>',
 };
 
 /** Every tag name writers can use. */
@@ -215,6 +227,17 @@ export function parseTag(tag: string, assets: TagAssets): TagResult {
       const ms = Number(args[0]);
       if (!Number.isFinite(ms) || ms <= 0) return problem('time must be a number of ms');
       return { command: { kind: 'wait', ms } };
+    }
+
+    case 'place': {
+      if (!count(1)) return problem('needs a place');
+      if (!assets.place(args[0])) return problem(`no place "${args[0]}" in data/school/locations.ts`);
+      return { command: { kind: 'place', location: args[0] } };
+    }
+
+    case 'card': {
+      if (args.length === 0) return problem('needs the text to show');
+      return { command: { kind: 'card', text: args.join(' ') } };
     }
 
     case 'fx':

@@ -6,12 +6,9 @@ INCLUDE game.ink
 
 // opening: the song plays in the black, then the place, its lights, and whoever you came for last
 #wait 600
-#bg cafeteria
-#foreground layers/foliage
-#light dim
+#place cafeteria
 #fade in
 #wait 800
-#fx warm-light infinite
 #ambience crowd 0.25
 The lunch rush is over. Water runs somewhere behind the counter.
 #enter rena

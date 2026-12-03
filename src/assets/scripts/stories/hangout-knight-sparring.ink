@@ -6,12 +6,9 @@ INCLUDE game.ink
 
 // opening: the song plays in the black, then the place, its lights, and whoever you came for last
 #wait 600
-#bg forest
-#foreground layers/forest-foreground
-#light forest-day
+#place training
 #fade in
 #wait 800
-#fx dappled-light infinite
 Steel rings across the yard: the knight is drilling the recruits.
 #enter knight
 knight: Watch the footwork, not the blade.
@@ -23,6 +20,8 @@ knight: Watch the footwork, not the blade.
     The knight sends you sprawling, then offers a hand.
     knight: Again, when you can stand.
 -
+// either way, you've seen how the knight fights: their deck, for Friday
+~ learn_intel("deck:knight")
 
 // closing: to black, and back to school
 #fade out

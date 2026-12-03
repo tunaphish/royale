@@ -9,6 +9,7 @@ const assets: TagAssets = {
   fx: (id) => ['campfire', 'heal-burst', 'moonlight'].includes(id),
   mood: (id) => ['flat', 'night'].includes(id),
   voice: (key) => key === 'witch',
+  place: (id) => id === 'library',
 };
 
 const command = (tag: string) => {
@@ -24,6 +25,14 @@ const problem = (tag: string) => {
 };
 
 describe('parseTag: pictures', () => {
+  it('sets the stage for a place, and shows a card', () => {
+    expect(parseTag('place library', assets)).toEqual({ command: { kind: 'place', location: 'library' } });
+    expect(parseTag('place moon', assets)).toHaveProperty('problem');
+    expect(parseTag('place', assets)).toHaveProperty('problem');
+    expect(parseTag('card That night', assets)).toEqual({ command: { kind: 'card', text: 'That night' } });
+    expect(parseTag('card', assets)).toHaveProperty('problem');
+  });
+
   it('sets and removes the background', () => {
     expect(command('bg forest')).toEqual({ kind: 'bg', background: 'forest' });
     expect(command('bg none')).toEqual({ kind: 'bg', background: null });

@@ -5,14 +5,12 @@ INCLUDE game.ink
 
 // opening: the song plays in the black, then the place, its lights, and whoever you came for last
 #wait 600
-#bg classroom
-#foreground layers/desks
-#light dim
+#place classroom
 #fade in
 #wait 800
-#fx god-rays infinite
 The hall is empty except for one proctor, and they're looking at you.
 Your uniform is out of order. You'll be spending the day here.
+~ lose_days(1)
 Detention eats the whole day.
 
 // closing: to black, and back to school

@@ -6,11 +6,9 @@ INCLUDE game.ink
 
 // opening: the song plays in the black, then the place, its lights, and whoever you came for last
 #wait 600
-#bg dorm
-#light dim
+#place dorm
 #fade in
 #wait 800
-#fx soft-light infinite
 Something rattles behind the broom closet door.
 #enter thief
 The thief rattles two dice in a cupped hand.

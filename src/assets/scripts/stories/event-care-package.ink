@@ -5,11 +5,9 @@ INCLUDE game.ink
 
 // opening: the song plays in the black, then the place, its lights, and whoever you came for last
 #wait 600
-#bg indoor-dorm
-#light dim
+#place room
 #fade in
 #wait 800
-#fx soft-light infinite
 A parcel waits on your bed: a letter from home, and a few coins folded inside.
 ~ add_gold(10)
 You tuck the coins away somewhere safe.

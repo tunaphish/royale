@@ -6,12 +6,9 @@ INCLUDE game.ink
 
 // opening: the song plays in the black, then the place, its lights, and whoever you came for last
 #wait 600
-#bg classroom
-#foreground layers/desks
-#light dim
+#place classroom
 #fade in
 #wait 800
-#fx god-rays infinite
 Desks are pulled out, drawers left open. Someone has been searching.
 mage: Professor? Professor!
 #enter mage

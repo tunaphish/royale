@@ -12,9 +12,10 @@ import { CHARACTER_PARTS, parseSpeaker, parseTag, PLAYER_SPEAKER, type Speaker, 
 import type GameSession from '../../plugins/GameSession';
 import { STAGE_COLOR, type Stage } from '../../stage/Stage';
 import { parseMarkup, plainText } from '../ui/markup';
-import { bindGameFunctions } from './inkBindings';
+import { bindGameFunctions, type InkAnswer } from './inkBindings';
 import type { Change } from '../../model/school';
-import { Choice, Line, StoryStore } from './storyStore';
+import { LOCATIONS } from '../../data/school/locations';
+import { CARD_MS, type Card, Choice, Line, StoryStore } from './storyStore';
 import { TAG_ASSETS } from './tagAssets';
 import { resolveVoice, Voicebox } from './Voicebox';
 
@@ -28,6 +29,8 @@ const IRIS_SETTLE_MS = 50;
 const AMBIENCE_FADE_MS = 1000;
 /** How long the lights take to go back to `flat` after a story, in `reset`. */
 const RESET_FADE_MS = 500;
+/** What a transition card plays as it comes up. */
+const CARD_SOUND = 'new-day';
 
 /**
  * Typewriter speed: time per letter, plus a pause after punctuation that ends
@@ -92,6 +95,11 @@ export class StoryPlayer {
   private waiting?: Waiting;
   /** The stage is faded to black (`#fade out`, or `fade('out')`). */
   private dark = false;
+  /** The FX and ambience the last `#place` started, so the next one can stop them. */
+  private place?: { fx: string[]; ambience: string[] };
+  /** A `#card` is up: it holds the story, and taps do nothing. */
+  private holding = false;
+  private nextCard = 0;
 
   /** Blips in the voice of the line being typed. */
   private voicebox: Voicebox;
@@ -110,6 +118,9 @@ export class StoryPlayer {
 
   /** Called on `rank_up(student)` in ink, as the next line starts, so School can show the rank-up. */
   onRankUp?: (student: string) => void;
+
+  /** Called on an answer from game.ink's shared endings (`hang_out()`, `go_here()`), so School can act on it when the story ends. */
+  onAnswer?: (answer: InkAnswer) => void;
 
   constructor(private scene: StoryHost, readonly stage: Stage, store = new StoryStore()) {
     this.store = store;
@@ -153,12 +164,11 @@ export class StoryPlayer {
    */
   play(storyKey: string, { music }: { music?: string } = {}): Promise<void> {
     this.story = createStory(this.scene.cache, storyKey);
-    bindGameFunctions(
-      this.story,
-      this.scene.session.state,
-      (changes) => this.onRewards?.(changes),
-      (student) => this.onRankUp?.(student),
-    );
+    bindGameFunctions(this.story, this.scene.session.state, {
+      onChanges: (changes) => this.onRewards?.(changes),
+      onRankUp: (student) => this.onRankUp?.(student),
+      onAnswer: (answer) => this.onAnswer?.(answer),
+    });
     this.store.clearText();
     this.store.setPlaying(true);
     if (music) this.playSong(music);
@@ -176,6 +186,7 @@ export class StoryPlayer {
   reset(): void {
     this.finishTyping();
     this.cancelWait();
+    this.place = undefined;
     this.stopFx();
     this.stopMusic();
     this.stopAmbience();
@@ -184,6 +195,35 @@ export class StoryPlayer {
     this.store.setStill(null);
     this.store.setIris(null);
     this.store.clearText();
+  }
+
+  /**
+   * Ends the story now, without its ending (no autosave, its sounds left
+   * playing): for a screen that moves on mid-story, like the campus map
+   * moving to another place while one is asking "Go here?". `play` resolves.
+   */
+  stop(): void {
+    if (!this.store.playing) return;
+    this.finishTyping();
+    this.cancelWait();
+    this.store.clearText();
+    this.store.setPlaying(false);
+    const onEnd = this.onEnd;
+    this.onEnd = undefined;
+    onEnd?.();
+  }
+
+  /**
+   * Shows a transition card over the whole screen, like `#card`: it plays
+   * the card sound, fades in, holds and fades out (`CardView`), and resolves
+   * after `CARD_MS`.
+   */
+  async showCard(card: Omit<Card, 'id'>): Promise<void> {
+    const shown = { ...card, id: this.nextCard++ };
+    this.store.setCard(shown);
+    this.playSound(CARD_SOUND);
+    await this.delay(CARD_MS);
+    if (this.store.card?.id === shown.id) this.store.setCard(null);
   }
 
   /** Whether the stage is faded to black. */
@@ -240,7 +280,7 @@ export class StoryPlayer {
   // #region Player input
   advance(): void {
     const { store } = this;
-    if (!store.playing || store.choices) return;
+    if (!store.playing || store.choices || this.holding) return;
 
     // a tap during a #wait ends it
     if (this.waiting) {
@@ -295,6 +335,16 @@ export class StoryPlayer {
       if (command.kind === 'wait') {
         const timer = this.scene.time.delayedCall(command.ms, () => this.endWait());
         this.waiting = { timer, rest: commands.slice(i + 1) };
+        return;
+      }
+      if (command.kind === 'card') {
+        // a card holds the story, and taps don't skip it
+        const rest = commands.slice(i + 1);
+        this.holding = true;
+        void this.showCard({ text: command.text }).then(() => {
+          this.holding = false;
+          this.runCommands(rest);
+        });
         return;
       }
       this.runCommand(command);
@@ -386,7 +436,11 @@ export class StoryPlayer {
         void this.transition(command.transition, command.direction, command.ms);
         break;
       case 'wait':
+      case 'card':
         // handled by runCommands
+        break;
+      case 'place':
+        this.showPlace(command.location);
         break;
       case 'line': {
         const line = toLine(command.text);
@@ -426,6 +480,26 @@ export class StoryPlayer {
     const handle = this.scene.fx.play(id, { duration, at: target });
     const handles = (this.runningFx.get(id) ?? []).filter((h) => !h.isFinished);
     this.runningFx.set(id, [...handles, handle]);
+  }
+
+  /**
+   * Sets the stage for a place, like `#place`: its background, foreground,
+   * mood (at once: places are set in the black) and light FX, and its
+   * ambience. The last place's FX and ambience stop first.
+   */
+  private showPlace(id: string): void {
+    const place = LOCATIONS[id];
+    if (!place) return;
+    this.place?.fx.forEach((fx) => this.stopFx(fx));
+    this.place?.ambience.forEach((sound) => this.stopAmbience(sound));
+    this.store.setBackground(place.background);
+    this.store.setForeground(place.foreground ?? null, false);
+    this.scene.fx.setMood(place.lighting?.mood ?? 'flat', { fade: 0 });
+    const fx = place.lighting?.fx ?? [];
+    fx.forEach((fxId) => this.playFx({ kind: 'fx', id: fxId, duration: 'infinite' }));
+    const ambience = place.ambience ?? [];
+    ambience.forEach(({ sound, volume }) => this.playAmbience(sound, volume));
+    this.place = { fx, ambience: ambience.map(({ sound }) => sound) };
   }
 
   /** Stops one FX by ID (every copy of it running), or all of them, lights included. */

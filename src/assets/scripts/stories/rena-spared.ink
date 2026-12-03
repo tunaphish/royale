@@ -5,12 +5,9 @@ INCLUDE game.ink
 
 // opening: the song plays in the black, then the place, its lights, and whoever you came for last
 #wait 600
-#bg cafeteria
-#foreground layers/foliage
-#light dim
+#place cafeteria
 #fade in
 #wait 800
-#fx warm-light infinite
 The cafeteria, the morning after the royale. Quieter than usual.
 #enter rena
 Rena won't quite meet your eyes.

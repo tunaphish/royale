@@ -5,16 +5,15 @@ import story from '../story/story.module.css';
 import styles from './school.module.css';
 import { DAY_NAMES } from '../../model/calendar';
 import { SCHOOL_TEXT } from '../../data/school/text';
-import { StageView, StoryBox } from '../story/StoryViews';
+import { CardView, StageView, StoryBox } from '../story/StoryViews';
 import { ConstellationSky, Menu } from './menuViews';
-import { Briefing, CampusMap, Here, MapBox, Meeting, RewardOverlay } from './placeViews';
-import { CARD_MS, type Card } from './schoolStore';
+import { CampusMap, Here, MapBox, RewardOverlay } from './placeViews';
 import type { Props } from './viewParts';
 
 /**
  * The story screen's layout: the stage on top, the message box below. The
  * menu button sits in the screen's bottom-right corner, under the thumb.
- * A transition card covers both while it plays.
+ * A transition card (`CardView`) covers both while it plays.
  */
 export const SchoolView = observer(({ school }: Props): React.JSX.Element => {
   const { store } = school;
@@ -32,7 +31,7 @@ export const SchoolView = observer(({ school }: Props): React.JSX.Element => {
         </div>
       </div>
       {!store.menuLocked && <MenuButton school={school} />}
-      {screen.kind === 'card' && <TransitionCard key={`${screen.card.title ?? ''}${screen.card.text}${school.state.calendar.time}`} card={screen.card} />}
+      <CardView player={school.player} />
     </motion.div>
   );
 });
@@ -50,38 +49,16 @@ const MenuButton = observer(({ school }: Props) => {
 });
 
 /**
- * A transition card over the whole screen: fades in, holds so it can be
- * read, and fades out, all in `CARD_MS`. It takes no input; the scene moves
- * on when it's done.
+ * What the message box shows: a story while one is in it (a scene, a
+ * greeting, a place's description, the briefing), else the menu if it's
+ * open, else the places on the map, or what can be done here.
  */
-const TransitionCard = ({ card }: { card: Card }) => (
-  <motion.div
-    className={styles.card}
-    initial={{ opacity: 0 }}
-    animate={{ opacity: [0, 1, 1, 0] }}
-    transition={{ duration: CARD_MS / 1000, times: [0, 0.25, 0.75, 1], ease: 'easeInOut' }}
-  >
-    {card.title && <span className={styles.cardTitle}>{card.title}</span>}
-    <span className={styles.cardText}>{card.text}</span>
-  </motion.div>
-);
-
-/** What the message box shows: the story while one plays, else the menu if it's open, else the screen. */
 const BoxContent = observer(({ school }: Props) => {
   const { store } = school;
   const { screen } = store;
-  if (screen.kind === 'scene') return <StoryBox player={school.player} />;
+  if (store.talking) return <StoryBox player={school.player} />;
   if (store.menu) return <Menu school={school} tab={store.menu} />;
-  switch (screen.kind) {
-    case 'map':
-      return <MapBox school={school} picked={screen.picked} />;
-    case 'here':
-      return <Here school={school} notice={screen.notice} />;
-    case 'meeting':
-      return <Meeting school={school} meeting={screen.meeting} step={screen.step} />;
-    case 'friday':
-      return <Briefing school={school} />;
-    case 'card':
-      return null;
-  }
+  if (screen.kind === 'map') return <MapBox school={school} />;
+  if (screen.kind === 'here') return <Here school={school} />;
+  return null;
 });

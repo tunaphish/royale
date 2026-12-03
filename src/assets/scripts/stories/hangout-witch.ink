@@ -6,11 +6,9 @@ INCLUDE game.ink
 
 // opening: the song plays in the black, then the place, its lights, and whoever you came for last
 #wait 600
-#bg library
-#light dim
+#place library
 #fade in
 #wait 800
-#fx candlelight infinite
 #enter witch
 You read beside the witch until the candles gutter. Neither of you says much.
 { disposition("witch") >= 2:

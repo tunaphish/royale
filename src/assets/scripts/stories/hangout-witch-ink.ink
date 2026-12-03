@@ -6,11 +6,9 @@ INCLUDE game.ink
 
 // opening: the song plays in the black, then the place, its lights, and whoever you came for last
 #wait 600
-#bg library
-#light dim
+#place library
 #fade in
 #wait 800
-#fx candlelight infinite
 Deep in the stacks, something smells of iron.
 #enter witch
 The witch is mixing ink in a little glass bottle.

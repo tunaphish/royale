@@ -1,32 +1,29 @@
 import type { Condition } from './conditions';
 import { requiredStars } from './constellation';
 import { MAX_RANK, SOCIAL_STATS } from './socialStats';
-import { REWARD_FUNCTIONS, REWARD_KINDS, type Effect, type RewardKind, type SchoolData } from './school';
+import { REWARD_FUNCTIONS, REWARD_KINDS, type RewardKind, type SchoolData, type SceneDef } from './school';
 import { FX } from '../data/fx';
 import { LIGHTING } from '../data/lighting';
 
 /**
  * Checks what TypeScript can't in the school's data: every ID it mentions
  * (students, locations, stars, hangouts, items, stories, moods, FX) exists,
- * numbers make sense, and anything with a scene gives its rewards in the
- * scene's ink, as its `gives` says. Returns one line per problem. Boot throws
+ * numbers make sense, and the stories do what their place in the data needs:
+ * every plain hangout gives bond, every hangout that lights a star shows its
+ * rank-up, and nothing else does. Returns one line per problem. Boot throws
  * if there are any. `stories` are the ink sources by story key;
  * `imageKeys` are the images that exist (`backgrounds/forest`), for backgrounds and foregrounds;
- * `songKeys` the songs in audio/music, for scene music (unchecked if left out).
+ * `songKeys` the songs in audio/music, for scene music (unchecked if left out);
+ * `soundKeys` the sounds in audio/sfx, for places' ambience (unchecked if left out).
  */
 export const checkSchoolData = (
   data: SchoolData,
   stories: Readonly<Record<string, string>>,
   imageKeys: readonly string[],
   songKeys?: readonly string[],
+  soundKeys?: readonly string[],
 ): string[] => {
   const problems: string[] = [];
-  /** A scene's own song: only with a scene, and it must exist. */
-  const music = (where: string, scene: string | undefined, song: string | undefined) => {
-    if (song === undefined) return;
-    if (!scene) problems.push(`${where}: "music" is for a scene's song, and this has no scene`);
-    else if (songKeys && !songKeys.includes(song)) problems.push(`${where}: no song "${song}" in audio/music`);
-  };
   for (const [kind, song] of Object.entries(data.music ?? {})) {
     if (songKeys && !songKeys.includes(song)) problems.push(`music for ${kind} scenes: no song "${song}" in audio/music`);
   }
@@ -34,47 +31,30 @@ export const checkSchoolData = (
     if (!(id in table)) problems.push(`${where}: no ${what} "${id}"`);
   };
   const story = (where: string, key: string) => {
-    if (!(key in stories)) problems.push(`${where}: no story "${key}" (add scripts/stories/${key}.ink)`);
+    if (!key.trim()) problems.push(`${where}: needs a story`);
+    else if (!(key in stories)) problems.push(`${where}: no story "${key}" (add scripts/stories/${key}.ink)`);
   };
   /**
-   * A star lit with a student shows its rank-up in its scene (`rank_up`);
-   * nothing else does, auto stars included, since no star lights with them.
+   * A scene: its story exists, its song does, and it shows a rank-up only if
+   * it's a hangout that lights a star with `rankUp`, then always.
    */
-  const rankUp = (where: string, scene: string | undefined, student: string | null) => {
-    const source = scene === undefined ? undefined : stories[scene];
+  const scene = (where: string, def: SceneDef, rankUp: string | null) => {
+    story(where, def.scene);
+    if (def.music !== undefined && songKeys && !songKeys.includes(def.music)) problems.push(`${where}: no song "${def.music}" in audio/music`);
+    const source = stories[def.scene];
     if (source === undefined) return;
     const called = rankUpCalls(source);
-    if (student && !called.includes(student)) problems.push(`${where}: ${scene}.ink must show its rank-up: call rank_up("${student}")`);
+    if (rankUp && !called.includes(rankUp)) problems.push(`${where}: ${def.scene}.ink must show its rank-up: call rank_up("${rankUp}")`);
     for (const who of called) {
-      if (who !== student) problems.push(`${where}: ${scene}.ink calls rank_up("${who}"), but only a star lit with ${who} shows a rank-up`);
+      if (who !== rankUp) problems.push(`${where}: ${def.scene}.ink calls rank_up("${who}"), but only a hangout that lights a star with ${who} shows a rank-up`);
     }
   };
-
-  /**
-   * Rewards (bond, gold, stats) go in the scene's ink when there is one, and
-   * `gives` lists them: no reward effects in the data, and every reward the
-   * ink gives listed, and the other way round.
-   */
-  const rewards = (where: string, scene: string | undefined, gives: readonly RewardKind[] | undefined, list: readonly Effect[] | undefined) => {
-    if (!scene) {
-      if (gives?.length) problems.push(`${where}: "gives" is for rewards a scene gives in ink, and this has no scene`);
-      return;
-    }
-    for (const effect of list ?? []) {
-      if ((REWARD_KINDS as readonly string[]).includes(effect.kind)) {
-        const kind = effect.kind as RewardKind;
-        problems.push(`${where}: a ${kind} reward goes in its scene: call ${REWARD_FUNCTIONS[kind]} in ${scene}.ink and list "${kind}" in gives`);
-      }
-    }
-    const source = stories[scene];
-    if (source === undefined) return;
-    const called = rewardCalls(source);
-    for (const kind of gives ?? []) {
-      if (!called.includes(kind)) problems.push(`${where}: gives ${kind}, but ${scene}.ink never calls ${REWARD_FUNCTIONS[kind]}`);
-    }
-    for (const kind of called) {
-      if (!gives?.includes(kind)) problems.push(`${where}: ${scene}.ink calls ${REWARD_FUNCTIONS[kind]}; list "${kind}" in gives`);
-    }
+  /** Stars that something lights, to check each is lit by exactly one scene. */
+  const litBy = new Map<string, string[]>();
+  const lights = (where: string, star: string | undefined) => {
+    if (star === undefined) return;
+    exists(where, 'star', star, data.stars);
+    litBy.set(star, [...(litBy.get(star) ?? []), where]);
   };
 
   /** `student` is whether a student is involved, for conditions that leave theirs out. */
@@ -117,56 +97,32 @@ export const checkSchoolData = (
     }
   };
 
-  const effects = (where: string, list: readonly Effect[] | undefined, student: boolean): void => {
-    for (const effect of list ?? []) {
-      const studentRef = (named?: string) => {
-        if (named) exists(where, 'student', named, data.students);
-        else if (!student) problems.push(`${where}: "${effect.kind}" effect needs a student; none is involved here`);
-      };
-      switch (effect.kind) {
-        case 'stat':
-          if (!(SOCIAL_STATS as readonly string[]).includes(effect.stat)) problems.push(`${where}: no social stat "${effect.stat}"`);
-          break;
-        case 'disposition':
-        case 'history':
-        case 'bond':
-          studentRef(effect.student);
-          break;
-        case 'intel':
-          if (effect.ofStudent) studentRef();
-          break;
-        case 'item':
-          exists(where, 'item', effect.item, data.items);
-          break;
-        case 'loseSlots':
-          if (effect.count < 1) problems.push(`${where}: loseSlots count must be at least 1`);
-          break;
-      }
-    }
-  };
-
-
   for (const [id, location] of Object.entries(data.locations)) {
-    condition(`location "${id}"`, location.open, false);
+    const where = `location "${id}"`;
+    condition(where, location.open, false);
     if (!imageKeys.includes(`backgrounds/${location.background}`)) {
-      problems.push(`location "${id}": no background "${location.background}" (put it in src/assets/images/backgrounds/)`);
+      problems.push(`${where}: no background "${location.background}" (put it in src/assets/images/backgrounds/)`);
     }
     if (location.foreground) {
       const key = location.foreground;
       if (!imageKeys.includes(`foregrounds/${key}`) && !imageKeys.includes(key)) {
-        problems.push(`location "${id}": no foreground "${key}" (in images/foregrounds/, or any image key)`);
+        problems.push(`${where}: no foreground "${key}" (in images/foregrounds/, or any image key)`);
       }
     }
     if (location.lighting) {
-      exists(`location "${id}"`, 'mood', location.lighting.mood, LIGHTING);
-      location.lighting.fx?.forEach((fx) => exists(`location "${id}"`, 'FX', fx, FX));
+      exists(where, 'mood', location.lighting.mood, LIGHTING);
+      location.lighting.fx?.forEach((fx) => exists(where, 'FX', fx, FX));
     }
-  }
-
-  for (const [id, location] of Object.entries(data.locations)) {
-    // every place on the map is picked from it, and asks "Go here?" with its description
-    if (location.map && !location.description?.trim()) problems.push(`location "${id}": is on the map, so it needs a description`);
-    if (location.map?.some((n) => n < 0 || n > 1)) problems.push(`location "${id}": map spot must be fractions from 0 to 1`);
+    for (const { sound, volume } of location.ambience ?? []) {
+      if (soundKeys && !soundKeys.includes(sound)) problems.push(`${where}: no sound "${sound}" in audio/sfx for its ambience`);
+      if (volume < 0 || volume > 1) problems.push(`${where}: ambience volume must be 0-1`);
+    }
+    // every place on the map is picked from it, and its description story asks "Go here?"
+    if (location.map) {
+      if (location.description === undefined) problems.push(`${where}: is on the map, so it needs a description story`);
+      else story(`${where} description`, location.description);
+    }
+    if (location.map?.some((n) => n < 0 || n > 1)) problems.push(`${where}: map spot must be fractions from 0 to 1`);
   }
 
   for (const [id, item] of Object.entries(data.items)) {
@@ -177,58 +133,59 @@ export const checkSchoolData = (
     const where = `activity "${id}"`;
     exists(where, 'location', activity.location, data.locations);
     condition(where, activity.when, false);
-    effects(where, activity.effects, false);
-    if (activity.scene) story(where, activity.scene);
-    else if (!activity.free) problems.push(`${where}: uses the day, so it needs a scene (only free activities, like the shop, have none)`);
-    rewards(where, activity.scene, activity.gives, activity.effects);
-    rankUp(where, activity.scene, null);
-    music(where, activity.scene, activity.music);
+    scene(where, activity, null);
   }
 
   for (const [id, student] of Object.entries(data.students)) {
-    exists(`student "${id}"`, 'location', student.location, data.locations);
-    condition(`student "${id}" available`, student.available, true);
-    // the plain hangout: a repeatable story that, like every hangout, gives bond
-    if (!student.hangout.trim()) problems.push(`student "${id}": needs a hangout story`);
-    else {
-      story(`student "${id}" hangout`, student.hangout);
-      const source = stories[student.hangout];
-      if (source !== undefined && !rewardCalls(source).includes('bond')) {
-        problems.push(`student "${id}" hangout: ${student.hangout}.ink must give bond (add_bond)`);
-      }
-      rankUp(`student "${id}" hangout`, student.hangout, null);
+    const where = `student "${id}"`;
+    exists(where, 'location', student.location, data.locations);
+    condition(`${where} available`, student.available, true);
+    story(`${where} greeting`, student.greeting);
+    // the hangout they fall back on, so hanging out always plays something
+    if (!Object.values(data.hangouts).some((h) => h.student === id && h.repeats && !h.star)) {
+      problems.push(`${where}: needs a hangout that repeats, for when the others are used up`);
     }
-    if (!student.greeting.trim()) problems.push(`student "${id}": needs a greeting`);
     for (const item of [...student.gifts.loved, ...student.gifts.hated]) {
-      exists(`student "${id}" gifts`, 'item', item, data.items);
+      exists(`${where} gifts`, 'item', item, data.items);
     }
-  }
-
-  for (const [id, star] of Object.entries(data.stars)) {
-    const where = `star "${id}"`;
-    exists(where, 'student', star.student, data.students);
-    if (star.bond !== undefined && star.bond < 0) problems.push(`${where}: bond can't be negative`);
-    if (star.auto && star.bond !== undefined) problems.push(`${where}: auto stars don't play on hangouts, so they can't need bond`);
-    condition(where, star.when, true);
-    effects(where, star.effects, true);
-    story(where, star.scene);
-    rewards(where, star.scene, star.gives, star.effects);
-    rankUp(where, star.scene, star.auto ? null : star.student);
-    music(where, star.scene, star.music);
   }
 
   for (const [id, hangout] of Object.entries(data.hangouts)) {
     const where = `hangout "${id}"`;
     exists(where, 'student', hangout.student, data.students);
     condition(where, hangout.when, true);
-    effects(where, hangout.effects, true);
-    story(where, hangout.scene);
-    rewards(where, hangout.scene, hangout.gives, hangout.effects);
-    rankUp(where, hangout.scene, null);
-    music(where, hangout.scene, hangout.music);
-    // hanging out is how bond is earned
-    if (!hangout.gives?.includes('bond')) problems.push(`${where}: every hangout gives bond (add_bond in its scene, "bond" in gives)`);
+    lights(where, hangout.star);
+    const star = hangout.star ? data.stars[hangout.star] : undefined;
+    scene(where, hangout, star ? hangout.student : null);
     if (hangout.weight !== undefined && hangout.weight <= 0) problems.push(`${where}: weight must be > 0`);
+    if (hangout.star) {
+      if (star && star.student !== hangout.student) problems.push(`${where}: lights ${hangout.star}, a star with ${star.student}, not ${hangout.student}`);
+      if (hangout.repeats || hangout.weight !== undefined) problems.push(`${where}: plays when its star is ready, so it can't repeat or have a weight`);
+    } else {
+      // hanging out is how bond is earned
+      const source = stories[hangout.scene];
+      if (source !== undefined && !rewardCalls(source).includes('bond')) problems.push(`${where}: ${hangout.scene}.ink must give bond (add_bond)`);
+    }
+  }
+
+  for (const [id, event] of Object.entries(data.events)) {
+    const where = `event "${id}"`;
+    condition(where, event.when, false);
+    lights(where, event.star);
+    scene(where, event, null);
+    if (event.weight !== undefined && event.weight <= 0) problems.push(`${where}: weight must be > 0`);
+    if (event.star && (event.always || event.weight !== undefined)) problems.push(`${where}: lights a star, so it happens as soon as it can: no always or weight`);
+    if (event.star && data.stars[event.star]?.bond !== undefined) problems.push(`${where}: lights ${event.star} on its own, so that star can't need bond`);
+  }
+
+  for (const [id, star] of Object.entries(data.stars)) {
+    const where = `star "${id}"`;
+    exists(where, 'student', star.student, data.students);
+    if (star.bond !== undefined && star.bond < 0) problems.push(`${where}: bond can't be negative`);
+    condition(where, star.when, true);
+    const scenes = litBy.get(id) ?? [];
+    if (scenes.length === 0) problems.push(`${where}: nothing lights it (a hangout or an event with star: "${id}")`);
+    if (scenes.length > 1) problems.push(`${where}: lit by more than one scene (${scenes.join(', ')})`);
   }
 
   // a star can't need itself, directly or through other stars, or it could never light
@@ -248,15 +205,11 @@ export const checkSchoolData = (
     }
   }
 
-  for (const [id, event] of Object.entries(data.events)) {
-    const where = `event "${id}"`;
-    condition(where, event.when, false);
-    effects(where, event.effects, false);
-    story(where, event.scene);
-    rewards(where, event.scene, event.gives, event.effects);
-    rankUp(where, event.scene, null);
-    music(where, event.scene, event.music);
-    if (event.weight !== undefined && event.weight <= 0) problems.push(`${where}: weight must be > 0`);
+  story('the Friday briefing', data.briefing);
+
+  // items stories give or take must exist
+  for (const [key, source] of Object.entries(stories)) {
+    for (const item of itemCalls(source)) exists(`${key}.ink`, 'item', item, data.items);
   }
 
   return problems;
@@ -274,3 +227,7 @@ export const rewardCalls = (source: string): RewardKind[] => {
 /** The students an ink story shows a rank-up for: `rank_up("knight")`, ignoring comments. */
 export const rankUpCalls = (source: string): string[] =>
   [...new Set([...inkCode(source).matchAll(/\brank_up\s*\(\s*"([^"]*)"/g)].map((m) => m[1]))];
+
+/** The items an ink story gives or takes: `add_item("sweet-bun", 1)`, ignoring comments. */
+export const itemCalls = (source: string): string[] =>
+  [...new Set([...inkCode(source).matchAll(/\badd_item\s*\(\s*"([^"]*)"/g)].map((m) => m[1]))];

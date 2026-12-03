@@ -6,11 +6,9 @@ INCLUDE game.ink
 
 // opening: the song plays in the black, then the place, its lights, and whoever you came for last
 #wait 600
-#bg pikrepo
-#light dim
+#place town
 #fade in
 #wait 800
-#fx god-rays-behind infinite
 #ambience crowd 0.4
 The market is loud and the crates are heavy.
 You stack them until the stalls close.

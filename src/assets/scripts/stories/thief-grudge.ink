@@ -5,11 +5,9 @@ INCLUDE game.ink
 
 // opening: the song plays in the black, then the place, its lights, and whoever you came for last
 #wait 600
-#bg indoor-dorm
-#light dim
+#place room
 #fade in
 #wait 800
-#fx soft-light infinite
 Morning. You open your door to go out.
 Someone is leaning on the wall outside it.
 #enter thief

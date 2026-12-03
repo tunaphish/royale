@@ -15,13 +15,20 @@ export type Typing = { revealed: number; length: number };
 
 export type Portrait = { character: string; emotion?: string };
 
+/** An iris closing on the middle of the stage (`out`) or opening from it (`in`), over `ms`. */
+export type Iris = { direction: 'in' | 'out'; ms: number; id: number };
+
+/** A transition card over the whole screen: a title (School's day names) and its text. `id` tells one from the next. */
+export type Card = { title?: string; text: string; id: number };
+
+/** How long a transition card plays: it fades in, holds so it can be read, and fades out. */
+export const CARD_MS = 3600;
+
 /**
  * What a story screen shows: the stage's pictures, and the message box's
  * line, choices and typing. `StoryPlayer` fills it from ink; screens like
  * School can also set the stage themselves when no story is playing.
  */
-/** An iris closing on the middle of the stage (`out`) or opening from it (`in`), over `ms`. */
-export type Iris = { direction: 'in' | 'out'; ms: number; id: number };
 
 export class StoryStore {
   // the script sets the whole stage with #bg / #enter / #foreground / #still
@@ -43,6 +50,8 @@ export class StoryStore {
 
   /** An iris transition drawing over the stage (`StageView`); `id` tells one from the next. */
   iris: Iris | null = null;
+  /** A transition card over the whole screen (`CardView`), from `#card` or the screen (School's day cards). */
+  card: Card | null = null;
 
   constructor() {
     makeAutoObservable(this);
@@ -80,6 +89,10 @@ export class StoryStore {
 
   setChoices(choices: Choice[] | null): void {
     this.choices = choices;
+  }
+
+  setCard(card: Card | null): void {
+    this.card = card;
   }
 
   setIris(iris: Iris | null): void {

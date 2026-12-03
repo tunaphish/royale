@@ -1,4 +1,5 @@
 .container {
+  position: relative;
   display: flex;
   height: 100%;
   flex-direction: column;
@@ -135,4 +136,33 @@
 
 .answered::after {
   display: none;
+}
+
+/* A transition card over the whole screen (#card, School's day cards) */
+
+.card {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: rgb(28 28 28);
+  pointer-events: all;
+}
+
+.cardTitle {
+  font-size: 18px;
+  color: var(--dust-gray);
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+}
+
+.cardText {
+  font-size: 30px;
+  color: var(--paper-offwhite);
+  text-align: center;
+  padding: 0 16px;
 }

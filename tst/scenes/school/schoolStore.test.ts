@@ -15,7 +15,7 @@ describe('SchoolStore', () => {
     const store = new SchoolStore();
     store.setScreen({ kind: 'map', picked: 'library' });
     expect(store.busy).toBe(false);
-    store.setScreen({ kind: 'meeting', meeting: { student: 'rena' }, step: 'greeting' });
+    store.setScreen({ kind: 'meeting', student: 'rena' });
     expect(store.busy).toBe(true);
     store.setScreen({ kind: 'friday', friday: { stage: 'briefing' } });
     expect(store.busy).toBe(true);
@@ -23,7 +23,7 @@ describe('SchoolStore', () => {
 
   it('puts the student met, hung out with, or just done something with on stage', () => {
     const store = new SchoolStore();
-    store.setScreen({ kind: 'meeting', meeting: { student: 'rena', star: 'rena-1' }, step: 'ask' });
+    store.setScreen({ kind: 'meeting', student: 'rena' });
     expect(store.withStudent).toBe('rena');
     store.setScreen({ kind: 'scene', student: 'knight', event: false });
     expect(store.withStudent).toBe('knight');
@@ -39,25 +39,24 @@ describe('SchoolStore', () => {
     expect(store.withStudent).toBeNull();
   });
 
-  it('locks the menu during cards and stories, not elsewhere', () => {
+  it('locks the menu during cards and while a story is in the box, not elsewhere', () => {
     const store = new SchoolStore();
     expect(store.menuLocked).toBe(false);
-    store.setScreen({ kind: 'card', card: { text: 'Afternoon' } });
+    store.setScreen({ kind: 'here' });
+    expect(store.menuLocked).toBe(false);
+    store.setScreen({ kind: 'card' });
     expect(store.menuLocked).toBe(true);
     expect(store.busy).toBe(true);
     store.setScreen({ kind: 'scene', event: false });
     expect(store.menuLocked).toBe(true);
-    store.setScreen({ kind: 'meeting', meeting: { student: 'rena' }, step: 'greeting' });
-    expect(store.menuLocked).toBe(false);
+    // a greeting, a place's description and the briefing are stories in the box too
+    store.setScreen({ kind: 'meeting', student: 'rena' });
+    expect(store.talking).toBe(true);
+    expect(store.menuLocked).toBe(true);
+    store.setScreen({ kind: 'map', picked: 'library' });
+    expect(store.menuLocked).toBe(true);
+    store.setScreen({ kind: 'friday', friday: { stage: 'briefing' } });
+    expect(store.menuLocked).toBe(true);
   });
 
-  it('steps a meeting from the greeting to the question, only on a meeting', () => {
-    const store = new SchoolStore();
-    store.setScreen({ kind: 'meeting', meeting: { student: 'rena' }, step: 'greeting' });
-    store.setMeetingStep('ask');
-    expect(store.screen).toEqual({ kind: 'meeting', meeting: { student: 'rena' }, step: 'ask' });
-    store.setScreen({ kind: 'map' });
-    store.setMeetingStep('ask');
-    expect(store.screen).toEqual({ kind: 'map' });
-  });
 });

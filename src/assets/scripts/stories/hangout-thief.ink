@@ -6,11 +6,9 @@ INCLUDE game.ink
 
 // opening: the song plays in the black, then the place, its lights, and whoever you came for last
 #wait 600
-#bg dorm
-#light dim
+#place dorm
 #fade in
 #wait 800
-#fx soft-light infinite
 #enter thief
 You help the thief count stock in the closet. Nothing is missing, for once.
 { disposition("thief") >= 2:

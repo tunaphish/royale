@@ -8,15 +8,16 @@ const DATA: SchoolData = {
   items: {},
   locations: {},
   activities: {},
-  students: { rena: { location: 'cafeteria', hangout: '', greeting: '', gifts: { loved: [], hated: [] } } },
+  students: { rena: { location: 'cafeteria', greeting: '', gifts: { loved: [], hated: [] } } },
   hangouts: {},
   stars: {
-    a: { student: 'rena', name: 'A', hint: '', scene: 'a' },
-    b: { student: 'rena', name: 'B', hint: '', scene: 'b', when: when.all(when.star('a'), when.rank('wit', 2)) },
-    c: { student: 'rena', name: 'C', hint: '', scene: 'c', when: when.star('a') },
-    d: { student: 'rena', name: 'D', hint: '', scene: 'd', when: when.all(when.star('b'), when.not(when.star('c'))) },
+    a: { student: 'rena', name: 'A', hint: '' },
+    b: { student: 'rena', name: 'B', hint: '', when: when.all(when.star('a'), when.rank('wit', 2)) },
+    c: { student: 'rena', name: 'C', hint: '', when: when.star('a') },
+    d: { student: 'rena', name: 'D', hint: '', when: when.all(when.star('b'), when.not(when.star('c'))) },
   },
   events: {},
+  briefing: '',
 };
 
 describe('requiredStars', () => {

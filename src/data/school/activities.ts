@@ -1,30 +1,20 @@
 import type { ActivityDef } from '../../model/school';
 import { when } from '../../model/conditions';
-import { ITEMS } from './items';
 
-/** Buying each gift in town: free (doesn't use the slot), if you have the gold. Paused with gifts: not in ACTIVITIES. */
-export const SHOP: Record<string, ActivityDef> = Object.fromEntries(
-  Object.entries(ITEMS).map(([id, item]) => [
-    `buy-${id}`,
-    {
-      name: `Buy a ${item.name.toLowerCase()} (${item.price}g)`,
-      location: 'town',
-      free: true,
-      when: when.gold(item.price),
-      effects: [
-        { kind: 'gold', amount: -item.price },
-        { kind: 'item', item: id, amount: 1 },
-      ],
-    },
-  ]),
-);
+/**
+ * The town shop: buying gifts, in its scene's choices (`add_gold`, `add_item`).
+ * Free: it doesn't use the day. Paused with gifts: not in ACTIVITIES.
+ */
+export const SHOP: Record<string, ActivityDef> = {
+  shop: { name: 'Browse the stalls', location: 'town', free: true, scene: 'activity-shop' },
+};
 
 /**
  * What the player can do on campus, alone: raise stats, work, learn about
  * Friday. Time with students is hanging out (data/school/hangouts.ts). Every
- * activity that uses the day plays a scene, like a hangout: it sets the place
- * and its ambience, narrates, and gives its rewards in ink (`add_stat`,
- * `add_gold`), listed in `gives`. Only free ones (the shop) have none.
+ * activity plays a scene, like a hangout: it opens on the place (`#place`),
+ * narrates, and does what it does in ink (`add_stat`, `add_gold`,
+ * `learn_intel`). `free` ones (the shop) don't use the day.
  * Placeholder numbers.
  */
 export const ACTIVITIES: Record<string, ActivityDef> = {
@@ -33,7 +23,6 @@ export const ACTIVITIES: Record<string, ActivityDef> = {
     name: 'Attend class',
     location: 'classroom',
     scene: 'activity-attend-class',
-    gives: ['stat'],
   },
 
   // Training grounds
@@ -41,7 +30,6 @@ export const ACTIVITIES: Record<string, ActivityDef> = {
     name: 'Train alone',
     location: 'training',
     scene: 'activity-train',
-    gives: ['stat'],
   },
 
   // Library
@@ -49,21 +37,18 @@ export const ACTIVITIES: Record<string, ActivityDef> = {
     name: 'Study',
     location: 'library',
     scene: 'activity-study',
-    gives: ['stat'],
   },
   'research-rules': {
     name: "Research Friday's match rules",
     location: 'library',
     when: when.not(when.intel('match-rules')),
     scene: 'activity-research-rules',
-    effects: [{ kind: 'intel', intel: 'match-rules' }],
   },
   'research-biome': {
     name: "Research Friday's arena",
     location: 'library',
     when: when.all(when.intel('match-rules'), when.not(when.intel('match-biome'))),
     scene: 'activity-research-biome',
-    effects: [{ kind: 'intel', intel: 'match-biome' }],
   },
 
   // Cafeteria
@@ -71,7 +56,6 @@ export const ACTIVITIES: Record<string, ActivityDef> = {
     name: 'Work the room',
     location: 'cafeteria',
     scene: 'activity-work-the-room',
-    gives: ['stat'],
   },
 
   // A weekday job, while town is closed
@@ -81,7 +65,6 @@ export const ACTIVITIES: Record<string, ActivityDef> = {
     when: when.weekday(),
     // Rena pays you in the scene
     scene: 'activity-wash-dishes',
-    gives: ['gold'],
   },
 
   // Town
@@ -90,7 +73,6 @@ export const ACTIVITIES: Record<string, ActivityDef> = {
     location: 'town',
     // the shopkeeper pays you in the scene
     scene: 'activity-part-time-job',
-    gives: ['gold'],
   },
   // gifts are paused (nothing offers them yet), so the shop is shut; spread `...SHOP` back in to reopen it
 
@@ -99,6 +81,5 @@ export const ACTIVITIES: Record<string, ActivityDef> = {
     name: 'Write letters home',
     location: 'dorm',
     scene: 'activity-write-letters',
-    gives: ['stat'],
   },
 };

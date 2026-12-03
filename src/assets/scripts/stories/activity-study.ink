@@ -6,11 +6,9 @@ INCLUDE game.ink
 
 // opening: the song plays in the black, then the place, its lights, and its ambience
 #wait 600
-#bg library
-#light dim
+#place library
 #fade in
 #wait 800
-#fx candlelight infinite
 You pull a stack of books toward you and start reading.
 The candle burns down a finger's width. Then another.
 ~ add_stat("wit", 2)

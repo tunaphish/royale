@@ -6,12 +6,9 @@ INCLUDE game.ink
 
 // opening: the song plays in the black, then the place, its lights, and its ambience
 #wait 600
-#bg forest
-#foreground layers/forest-foreground
-#light forest-day
+#place training
 #fade in
 #wait 800
-#fx dappled-light infinite
 The yard is empty. Just you and a battered practice dummy.
 You run the drills until your arms shake, then run them again.
 ~ add_stat("nerve", 2)

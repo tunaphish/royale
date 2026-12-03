@@ -5,11 +5,9 @@ INCLUDE game.ink
 
 // opening: the song plays in the black, then the place, its lights, and whoever you came for last
 #wait 600
-#bg dorm
-#light dim
+#place dorm
 #fade in
 #wait 800
-#fx soft-light infinite
 The dorm hall. A broom closet door that never seems to close.
 thief: Buying, or just looking?
 #enter thief

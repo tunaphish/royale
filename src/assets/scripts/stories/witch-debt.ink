@@ -5,11 +5,9 @@ INCLUDE game.ink
 
 // opening: the song plays in the black, then the place, its lights, and whoever you came for last
 #wait 600
-#bg library
-#light dim
+#place library
 #fade in
 #wait 800
-#fx candlelight infinite
 The library after the royale. Someone has left a bundle on your usual table.
 witch: That is yours.
 #enter witch

@@ -2,6 +2,7 @@ import { IMAGES, MUSIC, SFX } from '../../assets/manifest';
 import { VOICES } from '../../data/characters';
 import { FX } from '../../data/fx';
 import { LIGHTING } from '../../data/lighting';
+import { LOCATIONS } from '../../data/school/locations';
 import type { TagAssets } from '../../model/storyTags';
 
 /** What ink tags can refer to: the asset manifest and `data/`. */
@@ -12,4 +13,5 @@ export const TAG_ASSETS: TagAssets = {
   fx: (id) => id in FX,
   mood: (id) => id in LIGHTING,
   voice: (key) => key in VOICES,
+  place: (id) => id in LOCATIONS,
 };

@@ -6,12 +6,9 @@ INCLUDE game.ink
 
 // opening: the song plays in the black, then the place, its lights, and its ambience
 #wait 600
-#bg cafeteria
-#foreground layers/foliage
-#light dim
+#place cafeteria
 #fade in
 #wait 800
-#fx warm-light infinite
 #ambience crowd 0.5
 Lunch. You pick a table you don't usually sit at.
 A joke lands. Then another. Someone pulls up a chair to hear the rest.

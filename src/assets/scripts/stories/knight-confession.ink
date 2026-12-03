@@ -5,12 +5,9 @@ INCLUDE game.ink
 
 // opening: the song plays in the black, then the place, its lights, and whoever you came for last
 #wait 600
-#bg forest
-#foreground layers/forest-foreground
-#light forest-day
+#place training
 #fade in
 #wait 800
-#fx dappled-light infinite
 The recruits have gone. One figure is still at the fence.
 #enter knight
 The knight turns the cross at their collar between two fingers.

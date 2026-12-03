@@ -13,6 +13,7 @@ Orientation day. Eight new students, one arena, and the whole school watching.
 You didn't win. But you put the thief on the ground in front of everyone.
 thief: Hey.
 #enter thief
+~ add_history("thief", "humiliated")
 thief: This isn't over.
 ~ add_disposition("thief", -2)
 thief: I won't forget this.

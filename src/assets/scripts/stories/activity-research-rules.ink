@@ -6,13 +6,12 @@ INCLUDE game.ink
 
 // opening: the song plays in the black, then the place, its lights, and its ambience
 #wait 600
-#bg library
-#light dim
+#place library
 #fade in
 #wait 800
-#fx candlelight infinite
 The archive shelves go back further than you thought.
 You dig through old match ledgers, one dusty folder at a time.
+~ learn_intel("match-rules")
 There: the rules for Friday's match, buried under ten years of paperwork.
 
 // closing: to black, and back to school
