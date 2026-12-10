@@ -1,24 +1,36 @@
 import * as Phaser from 'phaser';
 import { DEPTH } from '../../fx/types';
-import { ZONES } from '../../data/battle';
-import { critArc } from '../../model/battle';
+import { ATTACK_COLOR, HEAVY_ATTACK_COLOR, LIMBS } from '../../data/battle';
+import type { Arc } from '../../model/battle/ring';
+import { LIMB_ORDER, type LimbId, type Weight } from '../../model/battle/types';
 
 /** An incoming hit as the ring draws it. */
 export interface RingHit {
   angle: number;
   width: number;
-  color: number;
-  avoided: boolean;
+  weight: Weight;
+  answered: boolean;
+  landed: boolean;
+}
+
+/** How the limbs look now: each one's crit band, and whether it's warded. */
+export interface LimbLook {
+  crit: Record<LimbId, Arc>;
+  warded: Record<LimbId, boolean>;
 }
 
 const ZONE_COLOR = 0xfdfcfa;
 const CRIT_COLOR = 0xf2b134;
+/** A warded limb: dimmed, with a blue band over it. */
+const WARD_COLOR = 0x4ea8de;
 const TRACK_COLOR = 0xfdfcfa;
 const INDICATOR_COLOR = 0xf7f6f2;
 /** The guard drawn around the ring while blocking: block's blue, a band this wide, pulsing this often. */
 const GUARD_COLOR = 0x4ea8de;
 const GUARD_WIDTH = 26;
 const GUARD_PULSE_MS = 700;
+/** The charge building: a ring inside the ring, this color. */
+const CHARGE_COLOR = 0xffd25e;
 /** How long a struck zone flashes. */
 const FLASH_MS = 220;
 /** Most flashes at once; reused, so drawing allocates nothing. */
@@ -50,6 +62,9 @@ export class Ring {
   private zones: Phaser.GameObjects.Graphics;
   private live: Phaser.GameObjects.Graphics;
   private laidOutFor = { width: 0, height: 0 };
+  /** The limbs' look the zones were last drawn with, as a key, to redraw only when it changes. */
+  private lookKey = '';
+  private look: LimbLook | null = null;
   private flashes: Flash[] = Array.from({ length: FLASH_SLOTS }, () => ({ angle: 0, width: 0, color: 0, at: -Infinity }));
   private nextFlash = 0;
 
@@ -65,6 +80,15 @@ export class Ring {
     this.x = width / 2;
     this.y = height * 0.48;
     this.radius = Math.min(width, height) * 0.36;
+    this.drawZones();
+  }
+
+  /** Redraws the limbs if their look changed (a crit passive filled, a ward came up or went down). */
+  setLook(look: LimbLook): void {
+    const key = LIMB_ORDER.map((id) => `${look.crit[id].angle},${look.crit[id].width},${look.warded[id]}`).join('|');
+    if (key === this.lookKey) return;
+    this.lookKey = key;
+    this.look = look;
     this.drawZones();
   }
 
@@ -91,9 +115,10 @@ export class Ring {
 
   /**
    * `now` is battle time, so flashes hold still during a hit-stop. `blocking`
-   * puts a guard around the whole ring, pulsing while it's held.
+   * puts a guard around the whole ring, pulsing while it's held; `charge`
+   * (0 to 1) draws a charge building inside it.
    */
-  draw(indicator: number, hits: readonly RingHit[], now: number, blocking = false): void {
+  draw(indicator: number, hits: readonly RingHit[], now: number, blocking = false, charge: number | null = null): void {
     const g = this.live;
     g.clear();
 
@@ -104,6 +129,15 @@ export class Ring {
       g.lineStyle(2, GUARD_COLOR, 0.9);
       g.strokeCircle(this.x, this.y, this.radius + GUARD_WIDTH / 2);
       g.strokeCircle(this.x, this.y, this.radius - GUARD_WIDTH / 2);
+    }
+
+    if (charge !== null) {
+      // a ring inside the ring, sweeping round as the charge builds, full and bright at the top
+      const inner = this.radius - 22;
+      g.lineStyle(charge >= 1 ? 8 : 5, CHARGE_COLOR, charge >= 1 ? 0.6 + 0.4 * Math.sin((now / 120) * Math.PI) : 0.8);
+      g.beginPath();
+      g.arc(this.x, this.y, inner, toRadians(0), toRadians(360 * charge));
+      g.strokePath();
     }
 
     for (const flash of this.flashes) {
@@ -117,11 +151,13 @@ export class Ring {
     }
 
     for (const hit of hits) {
-      if (hit.avoided) continue;
+      if (hit.answered || hit.landed) continue;
       const start = toRadians(hit.angle - hit.width / 2);
       const end = toRadians(hit.angle + hit.width / 2);
-      // on the ring itself, see-through so the zones under it still show; its box tells when it lands
-      g.lineStyle(16, hit.color, 0.4);
+      // on the ring itself, see-through so the zones under it still show; its box tells when it lands.
+      // heavy ones are thicker and darker: a plain tap won't clash them
+      const heavy = hit.weight === 'heavy';
+      g.lineStyle(heavy ? 26 : 16, heavy ? HEAVY_ATTACK_COLOR : ATTACK_COLOR, heavy ? 0.6 : 0.4);
       g.beginPath();
       g.arc(this.x, this.y, this.radius, start, end);
       g.strokePath();
@@ -148,13 +184,24 @@ export class Ring {
     g.lineStyle(2, TRACK_COLOR, 0.25);
     g.strokeCircle(this.x, this.y, this.radius);
 
-    for (const zone of ZONES) {
-      g.lineStyle(8, ZONE_COLOR, 0.7);
+    for (const id of LIMB_ORDER) {
+      const zone = LIMBS[id];
+      const warded = this.look?.warded[id] ?? false;
+      g.lineStyle(8, ZONE_COLOR, warded ? 0.25 : 0.7);
       g.beginPath();
       g.arc(this.x, this.y, this.radius, toRadians(zone.angle - zone.width / 2), toRadians(zone.angle + zone.width / 2));
       g.strokePath();
+      if (warded) {
+        // a ward: a blue band just outside the limb, and no crit band
+        g.lineStyle(6, WARD_COLOR, 0.9);
+        g.beginPath();
+        g.arc(this.x, this.y, this.radius + 9, toRadians(zone.angle - zone.width / 2 - 3), toRadians(zone.angle + zone.width / 2 + 3));
+        g.strokePath();
+        continue;
+      }
       // the crit band, at the zone's clockwise end
-      const crit = critArc(zone);
+      const crit = this.look?.crit[id];
+      if (!crit) continue;
       g.lineStyle(8, CRIT_COLOR, 1);
       g.beginPath();
       g.arc(this.x, this.y, this.radius, toRadians(crit.angle - crit.width / 2), toRadians(crit.angle + crit.width / 2));

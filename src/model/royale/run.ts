@@ -458,7 +458,7 @@ export const chooseMeeting = (run: RunState, ctx: RunContext, option: MeetOption
   return events;
 };
 
-/** Hidden, a student walked in: ambush them (you start with bars), or let them pass. */
+/** Hidden, a student walked in: ambush them (you start with mana), or let them pass. */
 export const choosePassing = (run: RunState, ctx: RunContext, ambush: boolean): RunEvent[] => {
   const pending = run.pending;
   if (pending?.kind !== 'passing') return [];

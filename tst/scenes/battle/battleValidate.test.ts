@@ -32,33 +32,58 @@ describe('checkBattleData', () => {
 
   it('catches missing sounds, music and art', () => {
     const problems = problemsWith((c) => {
-      c.sounds.MISS_SOUND = 'nope';
+      c.sounds['SOUNDS.miss'] = 'nope';
       c.enemies.thief.music = 'nope';
       c.enemies.thief.character = 'nope';
       c.enemies.thief.background = 'nope';
     });
     expect(problems).toHaveLength(4);
-    expect(problems[0]).toContain('MISS_SOUND');
+    expect(problems[0]).toContain('SOUNDS.miss');
   });
 
-  it('catches a crit zone wider than its zone', () => {
-    expect(problemsWith((c) => (c.zones[0].critWidth = c.zones[0].width + 1))).toEqual([
+  it('catches a crit band wider than its limb', () => {
+    expect(problemsWith((c) => (c.limbs['left-arm'].critWidth = c.limbs['left-arm'].width + 1))).toEqual([
       expect.stringContaining('critWidth'),
     ]);
   });
 
-  it('catches zones that overlap, across 0°', () => {
+  it('catches limbs that overlap, across 0°', () => {
     const problems = problemsWith((c) => {
-      c.zones = [
-        { name: 'a', angle: 355, width: 20, critWidth: 4 },
-        { name: 'b', angle: 8, width: 10, critWidth: 4 },
-      ];
+      c.limbs['left-arm'] = { name: 'left arm', angle: 355, width: 20, critWidth: 4 };
+      c.limbs['right-arm'] = { name: 'right arm', angle: 8, width: 10, critWidth: 4 };
     });
-    expect(problems).toEqual(['ZONES "a": overlaps "b"']);
+    expect(problems).toEqual(['LIMBS.right-arm: overlaps "left-arm"']);
   });
 
-  it('catches an action that costs more than the gauge holds', () => {
-    expect(problemsWith((c) => (c.atb.bars = 1))).toEqual(['ACTIONS.parry.cost: 2 is more than ATB.bars, so it always ends in debt']);
+  it('catches a slot that costs more than the pool holds', () => {
+    expect(problemsWith((c) => (c.player.mana.max = 4))).toEqual(['PLAYER.mana.slotCost: 6 is more than the pool\'s max 4']);
+  });
+
+  it('catches two techniques on one limb, for the player and the enemy', () => {
+    const problems = problemsWith((c) => {
+      c.techniques[1].limb = c.techniques[0].limb;
+      c.enemies.thief.techniques[1].limb = 'left-arm';
+    });
+    expect(problems).toEqual([
+      'TECHNIQUES "Parry".limb: "right-arm" already has a technique; one per quadrant',
+      'ENEMIES.thief technique "Crescent Cleave".limb: "left-arm" already has a technique; one per limb',
+    ]);
+  });
+
+  it('catches a pose with no still', () => {
+    expect(problemsWith((c) => (c.enemies.thief.techniques[0].pose = 'nope'))).toEqual([
+      'ENEMIES.thief technique "Iron Ward".pose: no still "stills/nope" in src/assets/images',
+    ]);
+  });
+
+  it('catches a ward on its own limb, or on no limb', () => {
+    const problems = problemsWith((c) => {
+      c.enemies.thief.techniques[0].effect = { kind: 'ward', limbs: ['left-arm', 'nope' as never] };
+    });
+    expect(problems).toEqual([
+      'ENEMIES.thief technique "Iron Ward".limbs: wards its own limb, so it could never be broken',
+      expect.stringContaining('no limb "nope"'),
+    ]);
   });
 
   it('catches a backwards range and a round of no actions', () => {

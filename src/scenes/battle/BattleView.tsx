@@ -6,17 +6,18 @@ import story from '../story/story.module.css';
 import styles from './battle.module.css';
 import { StageView } from '../story/StoryViews';
 import type { Battle } from './Battle';
-import { ACTIONS, ACTION_ORDER } from '../../data/battle';
+import { TECHNIQUES } from '../../data/battle';
+import { LIMB_ORDER, type TechniqueDef } from '../../model/battle/types';
+import { gaugeSegments } from '../../model/battle/vitals';
 import { Choice, ChoiceList } from '../ui/Choices';
-import type { HitMarker, Payment } from './battleStore';
-import { gaugeSegments } from '../../model/battle';
+import type { EnemyTechniqueView, HitMarker, Payment } from './battleStore';
 
 /**
  * The battle screen, laid out like every story screen (Dialogue, School): the
  * stage on top (enemy and ring, drawn by Phaser) with the enemy's health, its
- * action and the hits' countdown boxes over it; the message box below with the
- * player's health and ATB gauge, the four actions, and the activate button at
- * the bottom, in reach of a thumb.
+ * techniques, its attack and the hits' countdowns over it; the message box
+ * below with the player's health and mana, the technique slots, and the one
+ * action button at the bottom, in reach of a thumb.
  */
 export const BattleView = observer(({ battle }: { battle: Battle }): React.JSX.Element => {
   const { result, leaving } = battle.store;
@@ -30,28 +31,31 @@ export const BattleView = observer(({ battle }: { battle: Battle }): React.JSX.E
       <div className={`${story.menu} ${styles.box}`}>
         <div className={styles.boxContent}>
           <PlayerBars battle={battle} />
-          {result ? <ResultView battle={battle} /> : <Actions battle={battle} />}
+          {result ? <ResultView battle={battle} /> : <Controls battle={battle} />}
         </div>
       </div>
     </motion.div>
   );
 });
 
-/** What's drawn over the stage: the enemy's health, its action, the hits' countdowns, popups. */
+/** What's drawn over the stage: the enemy's health and techniques, its attack, the hits' countdowns, popups. */
 const StageOverlay = observer(({ battle }: { battle: Battle }): React.JSX.Element => {
-  const { enemyName, enemyHealth, enemyMaxHealth, enemyAction, announceRevealed, markers, popups } = battle.store;
+  const { enemyName, enemyHealth, enemyMaxHealth, enemyAction, enemyActionKind, announceRevealed, markers, popups, enemyTechniques } = battle.store;
   return (
     <>
       <div className={styles.enemyBar}>
         <Bar label={enemyName} value={enemyHealth} max={enemyMaxHealth} />
       </div>
+      {enemyTechniques.map((technique, i) => (
+        <EnemyTechniqueBadge key={i} technique={technique} />
+      ))}
       <div className={styles.announce}>
         {/* slams in, then fades away once the hits are on the ring */}
         <AnimatePresence>
           {enemyAction && (
             <motion.div
               key={enemyAction}
-              className={styles.announceBox}
+              className={`${styles.announceBox} ${enemyActionKind === 'technique' ? styles.announceTechnique : ''}`}
               initial={{ opacity: 0, scale: 1.4 }}
               animate={{ opacity: 1, scale: 1, transition: { duration: 0.25, ease: 'easeOut' } }}
               exit={{ opacity: 0, scale: 0.92, y: -6, transition: { duration: 0.35, ease: 'easeIn' } }}
@@ -84,6 +88,23 @@ const StageOverlay = observer(({ battle }: { battle: Battle }): React.JSX.Elemen
 });
 
 /**
+ * An enemy technique beside its limb: its name, filling as it comes; lit while
+ * online. A signature attack darkens when used, draining until she can use it again.
+ */
+const EnemyTechniqueBadge = observer(({ technique }: { technique: EnemyTechniqueView }): React.JSX.Element | null => {
+  const { name, fill, online, cooldown, x, y } = technique;
+  // nothing to show until it starts filling, so the fight opens bare
+  if (fill <= 0) return null;
+  return (
+    <div className={`${styles.badge} ${online ? styles.badgeOnline : ''}`} style={{ left: `${x * 100}%`, top: `${y * 100}%` }}>
+      <div className={styles.badgeFill} style={{ transform: `scaleX(${fill})` }} />
+      {cooldown > 0 && <div className={styles.badgeCooldown} style={{ transform: `scaleX(${cooldown})` }} />}
+      <span className={styles.badgeName}>{name}</span>
+    </div>
+  );
+});
+
+/**
  * A hit's countdown box, centred inside its arc. It drains with the battle
  * clock, so it holds through hit-stops and pauses and empties as the hit lands.
  */
@@ -92,43 +113,153 @@ const MarkerView = observer(({ marker, battle }: { marker: HitMarker; battle: Ba
   const left = Math.min(1, Math.max(0, (marker.landsAt - clock) / (marker.landsAt - marker.shownAt)));
   return (
     <div
-      className={styles.marker}
+      className={`${styles.marker} ${marker.heavy ? styles.markerHeavy : ''}`}
       style={{ left: `${marker.x * 100}%`, top: `${marker.y * 100}%`, borderColor: marker.color }}
     >
       <div className={styles.markerFill} style={{ backgroundColor: marker.color, transform: `scaleX(${left})` }} />
-      <span className={styles.markerName}>{marker.name}</span>
+      <span className={styles.markerName}>{marker.heavy ? `${marker.name} ◆` : marker.name}</span>
     </div>
   );
 });
 
+/** HP, the ATB gauge and the mana pool. */
 const PlayerBars = observer(({ battle }: { battle: Battle }): React.JSX.Element => {
-  const { playerHealth, playerMaxHealth, hurtCount, hurtHard, shortCount } = battle.store;
+  const { health, maxHealth, hurtCount, healCount, mana, manaMax } = battle.store;
+  const percent = (n: number) => `${maxHealth ? Math.min(100, (n / maxHealth) * 100) : 0}%`;
   return (
     <div className={styles.bars}>
-      {/* a new key on each hurt replays the shake, harder for a blow taken in debt */}
-      <div key={hurtCount} className={hurtCount > 0 ? (hurtHard ? styles.hurtBarHard : styles.hurtBar) : undefined}>
-        <Bar label="HP" value={playerHealth} max={playerMaxHealth} className={styles.health} />
+      {/* a new key on each hurt or heal replays its animation */}
+      <div key={`${hurtCount}-${healCount}`} className={healCount > 0 && hurtCount === 0 ? styles.healBar : hurtCount > 0 ? styles.hurtBar : undefined}>
+        <div className={styles.bar}>
+          <span className={styles.barLabel}>HP</span>
+          <span className={styles.barTrack}>
+            <span className={styles.health} style={{ width: percent(health) }} />
+          </span>
+          <span className={styles.barValue}>{health}</span>
+        </div>
       </div>
-      {/* and on each pick below zero */}
-      <div key={`short-${shortCount}`} className={shortCount > 0 ? styles.shortShake : undefined}>
-        <AtbGauge battle={battle} />
+      <AtbGauge battle={battle} />
+      <div className={styles.bar}>
+        <span className={styles.barLabel}>Mana</span>
+        <span className={styles.manaPips}>
+          {Array.from({ length: manaMax }, (_, i) => (
+            <span key={i} className={`${styles.manaPip} ${i < mana ? styles.manaFull : ''}`} />
+          ))}
+        </span>
+        <span className={styles.barValue}>{mana}</span>
       </div>
     </div>
+  );
+});
+
+/** A labelled bar, like School's stat bars. */
+const Bar = (props: { label: string; value: number; max: number }) => {
+  const { label, value, max } = props;
+  return (
+    <div className={styles.bar}>
+      <span className={styles.barLabel}>{label}</span>
+      <span className={styles.barTrack}>
+        <span className={styles.health} style={{ width: `${max ? Math.min(100, (value / max) * 100) : 0}%` }} />
+      </span>
+      <span className={styles.barValue}>{value}</span>
+    </div>
+  );
+};
+
+/** The technique slots, flee, and the action button. */
+const Controls = observer(({ battle }: { battle: Battle }): React.JSX.Element => (
+  <>
+    <div className={styles.slots}>
+      {/* in quadrant order: arms on top, legs below */}
+      {LIMB_ORDER.map((limb) => TECHNIQUES.find((t) => t.limb === limb)).map((technique, i) =>
+        technique ? <SlotButton key={technique.limb} battle={battle} technique={technique} /> : <div key={i} />,
+      )}
+    </div>
+    {battle.fleeable && (
+      <ChoiceList>
+        <Choice onPick={() => battle.flee()} onHover={() => battle.hover()} note="(costs gold, HP and ELO)">Flee</Choice>
+      </ChoiceList>
+    )}
+    <ActionButton battle={battle} />
+  </>
+));
+
+/**
+ * A technique's slot. Its background is its mana, filling while it's held;
+ * once full, it glows while it's ready: tap it to commit it to the action
+ * button. Holding it again shatters it (the background cracks white).
+ */
+const SlotButton = observer((props: { battle: Battle; technique: TechniqueDef }): React.JSX.Element => {
+  const { battle, technique } = props;
+  const { limb } = technique;
+  const slot = battle.store.slot(limb);
+  const classes = [
+    styles.slot,
+    slot.full ? styles.slotFull : '',
+    slot.ready ? styles.slotReady : '',
+    slot.committed ? styles.slotCommitted : '',
+    slot.locked > 0 ? styles.slotLocked : '',
+  ].join(' ');
+
+  const onPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    battle.pressSlot(limb);
+  };
+
+  return (
+    <button
+      className={classes}
+      onPointerDown={onPointerDown}
+      onPointerUp={() => battle.releaseSlot()}
+      onPointerCancel={() => battle.releaseSlot()}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      <span className={styles.slotFill} style={{ transform: `scaleX(${slot.fill})` }} />
+      {slot.cooldown > 0 && <span className={styles.slotCooldown} style={{ transform: `scaleX(${slot.cooldown})` }} />}
+      {slot.locked > 0 && <span className={styles.slotLock} style={{ transform: `scaleX(${slot.locked})` }} />}
+      {slot.shatter > 0 && <span className={styles.slotShatter} style={{ transform: `scaleY(${slot.shatter})` }} />}
+      <span className={styles.slotName}>{technique.name}</span>
+    </button>
   );
 });
 
 /**
- * The ATB gauge: one segment per bar, filling in turn and lighting up when
- * full. Below zero, the debt shows red from the left and drains as it refills.
- * What the last pick paid flashes hollow over the bars it took.
+ * The one action button, with no text: its color says what it does (blue
+ * blocking, gold with a technique on it, red guard broken).
+ */
+const ActionButton = observer(({ battle }: { battle: Battle }): React.JSX.Element => {
+  const { button } = battle.store;
+
+  const onPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    // keep getting this pointer's events even if the thumb slides off, so a block always ends
+    e.currentTarget.setPointerCapture(e.pointerId);
+    battle.pressButton(e.timeStamp);
+  };
+
+  return (
+    <button
+      className={`${styles.activate} ${styles[`mode-${button}`] ?? ''}`}
+      onPointerDown={onPointerDown}
+      onPointerUp={(e) => battle.releaseButton(e.timeStamp)}
+      onPointerCancel={(e) => battle.releaseButton(e.timeStamp)}
+      onContextMenu={(e) => e.preventDefault()}
+    />
+  );
+});
+
+/**
+ * The ATB gauge, as the prototype had it: one segment per bar, filling in turn
+ * and lighting up when full. Below zero (exhausted), the debt shows red from
+ * the left and drains as it refills. What the last tap (or blocked blow) paid
+ * flashes hollow over the bars it took.
  */
 const AtbGauge = observer(({ battle }: { battle: Battle }): React.JSX.Element => {
-  const { atbShown, atbBars, inDebt, payment } = battle.store;
+  const { stamina, staminaMax, payment } = battle.store;
   return (
     <div className={styles.bar}>
       <span className={styles.barLabel}>ATB</span>
       <span className={styles.atb}>
-        {gaugeSegments(atbShown, atbBars).map(({ fill, debt }, i) => (
+        {gaugeSegments(stamina, staminaMax).map(({ fill, debt }, i) => (
           <span key={i} className={`${styles.atbSegment} ${fill >= 1 ? styles.atbFull : ''}`}>
             <span className={styles.atbFill} style={{ width: `${fill * 100}%` }} />
             {debt > 0 && <span className={styles.atbDebt} style={{ width: `${debt * 100}%` }} />}
@@ -136,9 +267,7 @@ const AtbGauge = observer(({ battle }: { battle: Battle }): React.JSX.Element =>
           </span>
         ))}
       </span>
-      <span className={`${styles.barValue} ${inDebt ? styles.short : ''}`}>
-        {inDebt ? atbShown.toFixed(1) : Math.floor(atbShown)}
-      </span>
+      <span className={styles.barValue}>{stamina < 0 ? stamina.toFixed(1) : Math.floor(stamina)}</span>
     </div>
   );
 });
@@ -156,86 +285,6 @@ const PaidGhost = ({ payment, segment }: { payment: Payment; segment: number }):
     />
   );
 };
-
-/** A labelled bar, like School's stat bars. */
-const Bar = (props: { label: string; value: number; max: number; className?: string }) => {
-  const { label, value, max, className = styles.health } = props;
-  const percent = (n: number) => `${max ? Math.min(100, (n / max) * 100) : 0}%`;
-  return (
-    <div className={styles.bar}>
-      <span className={styles.barLabel}>{label}</span>
-      <span className={styles.barTrack}>
-        <span className={className} style={{ width: percent(value) }} />
-      </span>
-      <span className={styles.barValue}>{value}</span>
-    </div>
-  );
-};
-
-/** The four actions, each with its cost in bars, and the activate button. */
-const Actions = observer(({ battle }: { battle: Battle }): React.JSX.Element => {
-  const { readied, blocking, stunned, shortCount, inDebt } = battle.store;
-  const enabled = (readied !== null && !stunned) || blocking;
-  const action = readied ? ACTIONS[readied] : null;
-  // only block can be readied and still not work: it needs some ATB
-  const tired = action?.kind === 'block' && !blocking && !stunned && !battle.canActivate();
-
-  let label = inDebt ? 'Recovering…' : 'Pick an action';
-  if (stunned) label = 'Guard broken';
-  else if (tired) label = 'Out of ATB';
-  else if (action?.kind === 'block') label = blocking ? 'Blocking…' : 'Hold to block';
-  else if (action) label = action.name;
-
-  const onPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
-    // keep getting this pointer's events even if the thumb slides off, so a block always ends
-    e.currentTarget.setPointerCapture(e.pointerId);
-    battle.press(e.timeStamp);
-  };
-
-  return (
-    <>
-      {/* dimmed below zero, when nothing can be picked (a tap still says so) */}
-      <div className={inDebt ? styles.inDebt : undefined}>
-        <ChoiceList>
-          {ACTION_ORDER.map((id) => {
-            const def = ACTIONS[id];
-            const cost = def.kind === 'block' ? `${'●'.repeat(def.costPerSecond)}/s` : '●'.repeat(def.cost);
-            const affordable = battle.canAfford(id);
-            return (
-              <Choice
-                key={id}
-                onPick={() => battle.ready(id)}
-                onHover={() => battle.hover()}
-                highlight={readied === id}
-                note={def.kind === 'block' ? '(hold)' : undefined}
-                aside={<span className={`${styles.pips} ${affordable ? '' : styles.short}`}>{cost}</span>}
-              >
-                {def.name}
-              </Choice>
-            );
-          })}
-        </ChoiceList>
-      </div>
-      {battle.fleeable && (
-        <ChoiceList>
-          <Choice onPick={() => battle.flee()} onHover={() => battle.hover()} note="(costs gold, HP and ELO)">Flee</Choice>
-        </ChoiceList>
-      )}
-      <button
-        // a new key on each pick below zero replays the shake
-        key={`short-${shortCount}`}
-        className={`${styles.activate} ${blocking ? styles.held : ''} ${tired ? styles.tired : ''} ${shortCount > 0 ? styles.shortShake : ''}`}
-        disabled={!enabled}
-        onPointerDown={onPointerDown}
-        onPointerUp={() => battle.release()}
-        onPointerCancel={() => battle.release()}
-        onContextMenu={(e) => e.preventDefault()}
-      >
-        {label}
-      </button>
-    </>
-  );
-});
 
 /** The fight's outcome, as lines in the message box like School's results. */
 const RESULT_LINES = { won: 'You won.', lost: 'You lost.', fled: 'You got away.' };
@@ -256,20 +305,21 @@ const ResultView = observer(({ battle }: { battle: Battle }): React.JSX.Element 
   </>
 ));
 
-/** Desktop testing: 1–4 ready an action, space is the activate button. */
+/** Desktop testing: space is the action button, 1–4 the technique slots in the loadout's order. */
 const useKeyboard = (battle: Battle): void => {
   React.useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.repeat) return;
-      const index = Number(e.key) - 1;
-      if (index >= 0 && index < ACTION_ORDER.length) battle.ready(ACTION_ORDER[index]);
+      const technique = TECHNIQUES[Number(e.key) - 1];
+      if (technique) battle.pressSlot(technique.limb);
       if (e.code === 'Space') {
         e.preventDefault();
-        battle.press(e.timeStamp);
+        battle.pressButton(e.timeStamp);
       }
     };
     const onKeyUp = (e: KeyboardEvent) => {
-      if (e.code === 'Space') battle.release();
+      if (TECHNIQUES[Number(e.key) - 1]) battle.releaseSlot();
+      if (e.code === 'Space') battle.releaseButton(e.timeStamp);
     };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);

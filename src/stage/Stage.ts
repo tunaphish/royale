@@ -169,9 +169,10 @@ export class Stage {
   /**
    * A still from `images/stills/`, for peak moments: drawn lit like the
    * character, in front of them, and hiding them and the foreground while it's up.
-   * It fades in over what was there; `null` fades it out.
+   * It fades in over what was there; `null` fades it out. Each fade takes
+   * `fadeMs` (300ms unless a caller wants it quicker, like the battle's poses).
    */
-  setStill(key: string | null): void {
+  setStill(key: string | null, fadeMs = STILL_FADE_MS): void {
     const old = this.still;
     this.still = undefined;
     if (old) {
@@ -180,8 +181,8 @@ export class Stage {
       this.scene.tweens.add({
         targets: old.image,
         alpha: 0,
-        duration: STILL_FADE_MS,
-        delay: key ? STILL_FADE_MS : 0,
+        duration: fadeMs,
+        delay: key ? fadeMs : 0,
         onComplete: () => this.removeLayer(old),
       });
     }
@@ -192,7 +193,7 @@ export class Stage {
       this.scene.tweens.add({
         targets: layer.image,
         alpha: 1,
-        duration: STILL_FADE_MS,
+        duration: fadeMs,
         onComplete: () => this.still === layer && this.updateCovered(),
       });
       this.layout();

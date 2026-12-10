@@ -146,21 +146,6 @@
   animation: barShake 0.35s ease-out;
 }
 
-/* hit while the ATB is in debt: double damage, a bigger shake */
-.hurtBarHard {
-  animation: barShakeHard 0.5s ease-out;
-}
-
-@keyframes barShakeHard {
-  0% { transform: translateX(0) scale(1.03); background: rgba(255, 42, 60, 0.7); }
-  15% { transform: translateX(-12px); }
-  30% { transform: translateX(10px); }
-  45% { transform: translateX(-7px); }
-  60% { transform: translateX(5px); }
-  80% { transform: translateX(-2px); }
-  100% { transform: translateX(0) scale(1); background: transparent; }
-}
-
 @keyframes barShake {
   0% { transform: translateX(0); background: rgba(255, 42, 60, 0.45); }
   20% { transform: translateX(-6px); }
@@ -236,7 +221,174 @@
   color: #e8505b;
 }
 
-/* the ATB gauge: a segment per bar, side by side */
+.barTrack {
+  display: flex;
+}
+
+/* a shatter healing: the HP bar glows */
+.healBar {
+  animation: healGlow 0.6s ease-out;
+}
+
+@keyframes healGlow {
+  0% { background: rgba(127, 211, 138, 0.6); transform: scale(1.03); }
+  100% { background: transparent; transform: scale(1); }
+}
+
+/* the mana pool: a pip per point */
+.manaPips {
+  flex: 1;
+  display: flex;
+  gap: 3px;
+}
+
+.manaPip {
+  flex: 1;
+  height: 8px;
+  background: #333;
+}
+
+.manaFull {
+  background: #8f7bff;
+  box-shadow: 0 0 5px rgba(143, 123, 255, 0.7);
+}
+
+/* an enemy technique beside its limb on the ring */
+.badge {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 2px 6px;
+  border: 1px solid var(--dust-gray);
+  background: rgba(28, 28, 28, 0.75);
+  color: var(--dust-gray);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.badgeFill {
+  position: absolute;
+  inset: 0;
+  background: #8f3bd0;
+  opacity: 0.35;
+  transform-origin: left;
+}
+
+.badgeOnline {
+  color: var(--paper-offwhite);
+  border-color: #c58cff;
+  box-shadow: 0 0 8px rgba(197, 140, 255, 0.8);
+}
+
+.badgeOnline .badgeFill {
+  opacity: 0.6;
+}
+
+.badgeCooldown {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.65);
+  transform-origin: left;
+}
+
+.badgeName {
+  position: relative;
+}
+
+.markerHeavy {
+  border-width: 3px;
+  font-weight: bold;
+}
+
+/* the enemy casting a technique: purple, bigger, trembling with power */
+.announceTechnique {
+  font-size: 24px;
+  border-color: #c58cff;
+  background: rgba(40, 10, 60, 0.9);
+  box-shadow: 0 0 12px rgba(197, 140, 255, 0.8);
+  animation: castTremble 0.25s linear infinite;
+}
+
+@keyframes castTremble {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-2px); }
+  75% { transform: translateX(2px); }
+}
+
+.technique { color: #c58cff; font-size: 26px; animation: slam 0.9s ease-out forwards; }
+.broken { color: #ffd25e; font-size: 28px; animation: slam 0.9s ease-out forwards; }
+.clash { color: var(--paper-offwhite); font-size: 30px; animation: slam 0.9s ease-out forwards; }
+.heal { color: #7fd38a; font-size: 30px; }
+
+/* the technique slots, a quadrant each, two by two */
+.slots {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.slot {
+  position: relative;
+  flex: 1;
+  min-height: 52px;
+  overflow: hidden;
+  padding: 2px 4px;
+  font-family: inherit;
+  font-size: 18px;
+  color: var(--dust-gray);
+  background: #222;
+  border: 1px solid #444;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.slot > span:not(.slotName) {
+  position: absolute;
+  inset: 0;
+  transform-origin: left;
+  pointer-events: none;
+}
+
+/* mana in the slot: purple, lighter once full */
+.slotFill { background: #4c3d99; }
+.slotFull .slotFill { background: #6f5ce0; }
+.slotFull { color: var(--paper-offwhite); border-color: #8f7bff; }
+
+/* a technique whose active is ready to commit glows */
+.slotReady {
+  box-shadow: 0 0 8px rgba(255, 210, 94, 0.8);
+  border-color: #ffd25e;
+}
+
+.slotCommitted {
+  border: 2px solid #ffd25e;
+  color: var(--ink-black);
+}
+
+.slotCommitted .slotFill { background: #ffd25e; }
+
+/* its active cooling down: dark, draining */
+.slotCooldown { background: rgba(0, 0, 0, 0.6); }
+
+/* a shattered slot, locked: grey stripes, draining */
+.slotLock { background: repeating-linear-gradient(135deg, #3a3a3a 0 5px, #2a2a2a 5px 10px); }
+.slotLocked { color: #666; }
+
+/* holding a full slot: white cracks rising from the bottom until it shatters */
+.slotShatter {
+  background: rgba(255, 255, 255, 0.75);
+  transform-origin: bottom !important;
+}
+
+.slotName {
+  position: relative;
+}
+
+/* the ATB gauge, as the prototype had it: a segment per bar, side by side */
 .atb {
   flex: 1;
   display: flex;
@@ -264,10 +416,10 @@
   box-shadow: 0 0 6px rgba(127, 211, 138, 0.7);
 }
 
-/* below zero: the debt, red, draining as the gauge refills */
+/* below zero, exhausted: the debt, red, draining as the gauge refills */
 .atbDebt { background: #e8505b; }
 
-/* what the last pick paid, hollow, fading out */
+/* what the last tap paid, hollow, fading out */
 .atbPaid {
   box-sizing: border-box;
   border: 2px solid var(--paper-offwhite);
@@ -279,36 +431,7 @@
   100% { opacity: 0; background: transparent; }
 }
 
-.pips {
-  letter-spacing: 2px;
-}
-
-/* the actions while the ATB is below zero: nothing can be picked */
-.inDebt {
-  opacity: 0.45;
-}
-
-/* picked below zero ATB: the gauge and the button shake, red */
-.shortShake {
-  animation: shortShake 0.4s ease-out;
-}
-
-@keyframes shortShake {
-  0% { transform: translateX(0); background: rgba(232, 80, 91, 0.5); }
-  20% { transform: translateX(-7px); }
-  40% { transform: translateX(6px); }
-  60% { transform: translateX(-4px); }
-  80% { transform: translateX(2px); }
-  100% { transform: translateX(0); background: transparent; }
-}
-
-/* the activate button while block is readied with no ATB */
-.activate.tired {
-  color: #e8505b;
-  background: transparent;
-  border: 2px solid #e8505b;
-}
-
+/* the action button, as the prototype's activate button */
 .activate {
   min-height: 64px;
   margin-top: 8px;
@@ -321,13 +444,13 @@
   touch-action: none;
 }
 
-.activate:disabled {
-  color: var(--dust-gray);
+/* blocking: blue, as the prototype's */
+.mode-block { background: #4ea8de; }
+.mode-charge { background: #ffd25e; }
+.mode-technique { background: #ffd25e; box-shadow: 0 0 10px rgba(255, 210, 94, 0.8); }
+/* guard broken */
+.mode-stunned {
+  color: #e8505b;
   background: transparent;
-  border: 2px solid var(--dust-gray);
-  cursor: default;
-}
-
-.held {
-  background: #4ea8de;
+  border: 2px solid #e8505b;
 }

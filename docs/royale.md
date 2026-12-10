@@ -37,7 +37,7 @@ This doc covers the **vertical slice**. Numbers are starting points for tuning, 
 
 - **6 students:** you and the 5 slice students (Rena, the witch, the thief, the knight, the mage).
 - **HP:**
-	- You: `PLAYER_HEALTH` (100), carried between fights.
+	- You: `PLAYER_HEALTH` (60), carried between fights.
 	- Other students: 100 too, abstract outside fights.
 - **Spawns:** each student starts on a random quiet node (empty or cache), never on the same node as another student.
 
@@ -130,7 +130,7 @@ Kept simple on purpose; it's a slot for something deeper later.
 	- **Bet:** you bet you'll place above them. If you do, you get extra ELO at the end; if you don't, you lose ELO. Later, bets can pay out in other ways.
 	- **Leave:** always offered, unless they're Hostile or they ambushed you.
 - **Ambushes**
-	- **You ambush them** (you were hiding and they moved onto your node): you start the fight with **2 ATB bars**.
+	- **You ambush them** (you were hiding and they moved onto your node): you start the fight with **mana in the pool** (`PLAYER.ambushMana` in `data/battle.ts`).
 	- **They ambush you** (they were hiding and you moved fast onto their node): they attack from the first moment instead of waiting.
 - **Fleeing** is open in any student fight. It costs:
 	- ELO at the end of the run (−5);
@@ -151,7 +151,7 @@ Every fight uses the existing Battle scene, which takes new inputs and reports b
 - **In:**
 	- your current HP;
 	- the enemy: a creature, or a student dressed in the prototype enemy;
-	- who ambushed whom: your starting bars, or the enemy attacking from the start.
+	- who ambushed whom: your starting mana, or the enemy attacking from the start.
 - **Out:**
 	- won, lost or fled;
 	- your HP at the end;
@@ -227,7 +227,7 @@ The results screen shows what carries over. `RoyaleResult` replaces the stub's m
 | Ticks between marks, and mark to out | 7 |
 | Zone damage | 3, +3 per rest site gone |
 | Expected run | 45–50 ticks |
-| Ambush start | 2 bars |
+| Ambush start | 6 mana |
 | Flee | −5 ELO, −25% gold, −10% max HP |
 | Rest | +30% max HP |
 | Investigate | 60%, halved per repeat |

@@ -4,29 +4,26 @@ import ReactOverlay from '../../plugins/ReactOverlay';
 import type { FxSystem, SceneLight } from '../../fx/FxSystem';
 import { Stage } from '../../stage/Stage';
 import {
-  ACTIONS,
-  ATB,
   ATTACK_COLOR,
-  ENEMIES,
-  GUARD_BREAK_MS,
+  CAST_JUICE,
   DEFEND_JUICE,
+  ENEMIES,
+  HEAVY_ATTACK_COLOR,
   HURT_JUICE,
-  IDLE_SPEED,
-  MISS_SOUND,
-  SHORT_SOUND,
-  PLAYER_HEALTH,
+  LIMBS,
+  SHATTER_JUICE,
+  SOUNDS,
   STRIKE_JUICE,
-  ZONES,
-  type ActionId,
-  type EnemyAttackDef,
-  type EnemyDef,
+  duelRules,
 } from '../../data/battle';
-import { angleBetween, critArc, damageTaken, refill, strikeAt } from '../../model/battle';
+import { Duel, type DuelEvent, type IncomingHit } from '../../model/battle/duel';
+import { critArc, type Arc } from '../../model/battle/ring';
+import { LIMB_ORDER, type EnemyDef, type LimbId } from '../../model/battle/types';
 import { LETTER_MS } from '../story/StoryPlayer';
 import { characterName } from '../../data/characters';
 import { resolveVoice, Voicebox } from '../story/Voicebox';
-import { BattleStore, type PopupKind } from './battleStore';
-import { Ring, type RingHit } from './Ring';
+import { BattleStore, type AnnounceKind, type ButtonMode, type PopupKind } from './battleStore';
+import { Ring } from './Ring';
 import { BattleView } from './BattleView';
 
 const sceneConfig: Phaser.Types.Scenes.SettingsConfig = {
@@ -47,7 +44,7 @@ export type BattleData = {
   dressAs?: string;
   /** The player's HP going in; full if left out. */
   hp?: number | string;
-  /** `you`: the player ambushed them and starts with 2 bars. `them`: they attack from the first moment. */
+  /** `you`: the player ambushed them and starts with mana. `them`: they attack from the first moment. */
   ambush?: 'you' | 'them';
   /** Shows a Flee button. */
   fleeable?: boolean | string;
@@ -55,21 +52,16 @@ export type BattleData = {
   returnTo?: string;
 };
 
-/** Bars the player starts with after ambushing the enemy. */
-const AMBUSH_BARS = 2;
-
 /** How long the screen fades in and out, like School's. */
 const FADE_MS = 500;
-/** Ring flash colors for a strike and a crit. */
+/** Ring flash colors. */
 const HIT_FLASH = 0xf7f6f2;
 const CRIT_FLASH = 0xffd25e;
-/** Ring flash colors for a blow that hurts and one that's blocked. */
 const HURT_FLASH = 0xff2a3c;
 const GUARD_FLASH = 0x4ea8de;
-/** Ring flash colors for an evade and a parry. */
 const EVADE_FLASH = 0x7fd38a;
-const PARRY_FLASH = 0xf7f6f2;
-/** How far inside the ring a strike's popup appears, in stage pixels. */
+const CLASH_FLASH = 0xf7f6f2;
+/** How far inside the ring a blow's popup appears, in stage pixels. */
 const POPUP_INSET = 30;
 /** How long a popup stays over the stage. */
 const POPUP_MS = 900;
@@ -77,31 +69,32 @@ const POPUP_MS = 900;
 const MAX_TAP_OFFSET_MS = 100;
 /** The share of `announceMs` an announcement's name types out in, at most: long names type faster. */
 const ANNOUNCE_TYPING_SHARE = 0.6;
-/** Where a hit's countdown box sits from the ring, in stage pixels: inside it, clear of the stage's edges and the announcement. */
+/** Where a hit's countdown box sits from the ring, in stage pixels: inside it. */
 const MARKER_BEYOND = -38;
-
-/** One blow of the enemy's action on the ring. */
-interface IncomingHit extends RingHit {
-  /** Also its countdown box's ID. */
-  id: number;
-  damage: number;
-  landsAt: number;
-  landed: boolean;
-}
+/** Where an enemy technique's badge sits from the ring, beside its limb: just outside. */
+const BADGE_BEYOND = 34;
+/** How long the enemy's pose takes to fade in and out when it casts: quicker than a story's still. */
+const POSE_FADE_MS = 180;
+/** Where FX on the player's side play (a shatter): low in the middle of the stage. */
+const PLAYER_SPOT = { x: 0.5, y: 0.9 };
 
 const cssColor = (color: number): string => `#${color.toString(16).padStart(6, '0')}`;
 
-const randomBetween = ([min, max]: [number, number]): number => min + Math.random() * (max - min);
-
-/** A whole number from `min` to `max`, both included. */
-const randomCount = ([min, max]: [number, number]): number => min + Math.floor(Math.random() * (max - min + 1));
+/** A juice entry: an FX where it happens, a freeze-frame, maybe a sound and a shake. */
+interface Juice {
+  fx: string;
+  hitStopMs: number;
+  sound?: string;
+  shakePx?: number;
+  shakeMs?: number;
+}
 
 /**
- * The ring battle prototype: 1v1 in real time. The ATB gauge refills
- * continuously; the player picks an action, paying its bars then (even into
- * debt), then fires it once with the activate button while the indicator
- * spins around the enemy. Strikes land on body zones; evade and parry only
- * count inside an incoming attack's arc; block is held.
+ * The escalating duel (`docs/battle.md`): 1v1 in real time. One action
+ * button (tap to strike or clash where the indicator is, hold to block),
+ * technique slots infused with mana, and an enemy who casts techniques on a
+ * script. The rules are `model/battle/duel.ts`; this scene
+ * feeds it input and time, draws the ring, and plays what it reports.
  */
 export class Battle extends Phaser.Scene {
   reactOverlay: ReactOverlay;
@@ -110,35 +103,27 @@ export class Battle extends Phaser.Scene {
   readonly store = new BattleStore();
   /** The view reports the stage's box to it. */
   stage: Stage;
+  duel: Duel;
 
   private ring: Ring;
-  /** The enemy's shake after a strike, in wall-clock time so it runs through the hit-stop. */
+  /** The enemy's shake after a blow, in wall-clock time so it runs through the hit-stop. */
   private shake = { at: 0, ms: 0, px: 0 };
   /** TEST: the light that follows the indicator. */
   private indicatorLight: SceneLight;
   private enemy: EnemyDef;
   /** Types the enemy's announcements in its voice. */
   private voicebox: Voicebox;
+  /** How fast the announcement types, ms a letter. */
+  private announceLetterMs = LETTER_MS;
 
   /** `performance.now()` at the last frame, to judge taps between frames. */
   private frameWall = 0;
   /** `performance.now()` a hit-stop ends at: until then the battle holds still. */
   private hitStopUntil = 0;
-  private indicator = 0;
-  private lastSpentAt = -Infinity;
-  private stunnedUntil = 0;
-  private hits: IncomingHit[] = [];
-  private nextAttackAt = 0;
-  /** Actions left in the enemy's current round; a rest follows the last. */
-  private actionsLeftInRound = 0;
-  /** An announced action whose hits haven't appeared yet: when it started typing, how fast, and when its hits appear. */
-  private announced: { attack: EnemyAttackDef; at: number; letterMs: number; hitsAt: number } | null = null;
   private nextId = 0;
   /** Counts fights, to remount the view on each (see `create`). */
   private fight = 0;
   private setup: BattleData = {};
-  /** The last blow that hurt the player, for injuries in the royale. */
-  private lastBlow = 0;
 
   constructor() {
     super(sceneConfig);
@@ -168,27 +153,24 @@ export class Battle extends Phaser.Scene {
     this.stage.setPortrait({ character: this.enemy.character });
     // TEST: dim, with a light that follows the indicator
     this.fx.setMood('dim', { fade: 0 });
-    this.addIndicatorLight();
+    this.indicatorLight = this.fx.addLight({ x: 0, y: 0, color: '#ffe8c0', intensity: 1.6, radius: 360, height: 0.2 });
     this.ring = new Ring(this);
     this.cameras.main.fadeIn(FADE_MS);
 
+    const hp = Number(this.setup.hp);
+    this.duel = new Duel(duelRules(this.enemy), {
+      health: Number.isFinite(hp) && hp > 0 ? hp : undefined,
+      ambush: this.setup.ambush,
+    });
     this.frameWall = performance.now();
-    this.indicator = 0;
-    this.lastSpentAt = -Infinity;
-    this.stunnedUntil = 0;
-    this.hits = [];
-    this.announced = null;
-    this.actionsLeftInRound = randomCount(this.enemy.rounds.actions);
-    const { ambush } = this.setup;
-    // ambushed: they come out attacking instead of sizing the player up
-    this.nextAttackAt = ambush === 'them' ? 0 : randomBetween(this.enemy.openingMs);
-    this.lastBlow = 0;
+    this.hitStopUntil = 0;
 
     this.store.reset();
-    const hp = Number(this.setup.hp);
-    this.store.setPlayerHealth(Number.isFinite(hp) && hp > 0 ? Math.min(hp, PLAYER_HEALTH) : PLAYER_HEALTH, PLAYER_HEALTH);
-    this.store.setEnemy(this.enemy.name, this.enemy.health, this.enemy.health);
-    this.store.setAtb(ambush === 'you' ? Math.min(AMBUSH_BARS, ATB.bars) : ATB.start, ATB.bars);
+    this.store.setEnemy(this.enemy.name, this.duel.enemyHealth, this.enemy.health);
+    this.store.setEnemyTechniques(
+      this.enemy.techniques.map((def) => ({ name: def.name, limb: def.limb, fill: 0, online: false, cooldown: 0, x: 0, y: 0 })),
+    );
+    this.sync();
 
     this.voicebox = new Voicebox(this);
     this.voicebox.voice = resolveVoice(this.enemy.character);
@@ -208,14 +190,9 @@ export class Battle extends Phaser.Scene {
     this.reactOverlay.create(<BattleView key={this.fight} battle={this} />, this);
   }
 
-  /** TEST: a point light that rides the indicator around the ring. */
-  private addIndicatorLight(): void {
-    this.indicatorLight = this.fx.addLight({ x: 0, y: 0, color: '#ffe8c0', intensity: 1.6, radius: 360, height: 0.2 });
-  }
-
   /** TEST: puts the indicator light on the indicator's tip. Run after the ring's layout. */
   private moveIndicatorLight(): void {
-    const a = Phaser.Math.DegToRad(this.indicator - 90);
+    const a = Phaser.Math.DegToRad(this.duel.indicator - 90);
     this.indicatorLight.x = this.ring.x + Math.cos(a) * this.ring.radius;
     this.indicatorLight.y = this.ring.y + Math.sin(a) * this.ring.radius;
   }
@@ -234,192 +211,62 @@ export class Battle extends Phaser.Scene {
     image.y += Phaser.Math.FloatBetween(-0.4, 0.4) * strength;
   }
 
-  /**
-   * Battle time in ms, advanced by frame deltas, so it stops during hit-stops
-   * and while the game is paused. Kept in the store, since the countdown boxes draw from it.
-   */
-  private get clock(): number {
-    return this.store.clock;
-  }
-
   update(_time: number, delta: number): void {
     this.frameWall = performance.now();
     this.ring.layout(this.stage.width, this.stage.height);
     this.moveIndicatorLight();
     this.shakeEnemy();
-    if (this.store.result) {
-      this.ring.draw(this.indicator, [], this.clock);
-      return;
+    // hit-stop: everything holds for a beat when a blow lands
+    if (!this.duel.result && this.frameWall >= this.hitStopUntil) {
+      this.play(this.duel.tick(delta));
+      this.typeAnnouncement();
     }
-    // hit-stop: everything holds for a beat when a strike lands
-    if (this.frameWall < this.hitStopUntil) {
-      this.ring.draw(this.indicator, this.hits, this.clock, this.store.blocking);
-      return;
-    }
-
-    const seconds = delta / 1000;
-    this.store.setClock(this.clock + delta);
-    this.indicator = (this.indicator + this.speed() * seconds) % 360;
-
-    if (this.store.stunned && this.clock >= this.stunnedUntil) this.store.setStunned(false);
-    this.updateAtb(seconds);
-    this.updateEnemy();
-    this.landHits();
-
-    this.ring.draw(this.indicator, this.hits, this.clock, this.store.blocking);
+    this.sync();
+    this.ring.draw(this.duel.indicator, this.duel.hits, this.duel.clock, this.duel.blocking, this.duel.charge);
   }
 
-  /**
-   * Picks an action, paying its bars now (block is free to pick): with too few,
-   * the gauge goes below zero. Picking another pays again; nothing is given
-   * back. Picking the readied one again puts it down, also without a refund.
-   * Nothing can be picked below zero.
-   */
-  ready(id: ActionId): void {
-    if (this.store.result) return;
-    if (this.store.inDebt) {
-      this.tooTired();
-      return;
-    }
-    this.stopBlocking();
-    this.sound.play('choice-select');
-    if (this.store.readied === id) {
-      this.store.setReadied(null);
-      return;
-    }
-    const action = ACTIONS[id];
-    if (action.kind !== 'block') {
-      this.pay(action.cost);
-      if (this.store.inDebt) this.sound.play(SHORT_SOUND);
-    }
-    this.store.setReadied(id);
+  // ---- input, from the view
+
+  /** The action button went down. `timeStamp` is the pointer event's, to judge where the indicator was. */
+  pressButton(timeStamp: number): void {
+    this.play(this.duel.pressButton(this.indicatorAt(timeStamp)));
+  }
+
+  /** The action button was let go: a tap strikes or clashes, a hold stops blocking, a charge goes off. */
+  releaseButton(timeStamp: number): void {
+    this.play(this.duel.releaseButton(this.indicatorAt(timeStamp)));
+  }
+
+  /** A technique slot went down: holding infuses it, or shatters it if it's full. */
+  pressSlot(limb: LimbId): void {
+    this.play(this.duel.pressSlot(limb));
+  }
+
+  /** The held slot was let go: a quick tap on an infused technique commits it to the button. */
+  releaseSlot(): void {
+    this.play(this.duel.releaseSlot());
   }
 
   hover(): void {
     this.sound.play('choice-hover');
   }
 
-  /** Whether the activate button does anything now: the readied action is paid for; block needs some ATB. */
-  canActivate(): boolean {
-    const { readied, stunned, result } = this.store;
-    if (!readied || stunned || result) return false;
-    return ACTIONS[readied].kind !== 'block' || this.store.atbShown > 0;
-  }
-
-  /** Whether the gauge covers an action without going below zero: its cost, or any at all for block. */
-  canAfford(id: ActionId): boolean {
-    const action = ACTIONS[id];
-    // computeds that change rarely, so views that ask don't re-render every frame
-    return action.kind === 'block' ? this.store.atbShown > 0 : this.store.atbWhole >= action.cost;
-  }
-
-  /**
-   * The activate button was pressed. `timeStamp` is the pointer event's, to
-   * judge where the indicator was. A tapped action fires once and is put down.
-   */
-  press(timeStamp: number): void {
-    const { readied, stunned, result } = this.store;
-    if (!readied || stunned || result) return;
-    const action = ACTIONS[readied];
-    if (action.kind === 'block') {
-      if (!this.canActivate()) {
-        this.tooTired();
-        return;
-      }
-      this.store.setBlocking(true);
-      this.sound.play('block');
-      return;
-    }
-
-    // before putting it down: the indicator's speed depends on what's readied
-    const angle = this.indicatorAt(timeStamp);
-    this.store.setReadied(null);
-
-    if (action.kind === 'strike') {
-      const struck = strikeAt(angle, ZONES);
-      if (!struck) {
-        this.miss();
-        return;
-      }
-      const { zone, crit } = struck;
-      const damage = crit ? action.critDamage : action.damage;
-      this.damageEnemy(damage);
-      const arc = crit ? critArc(zone) : zone;
-      this.landStrike(arc.angle, arc.width, crit, crit ? `CRIT ${damage}!` : `${damage}`);
-      return;
-    }
-
-    // evade and parry: the soonest unanswered hit whose arc the indicator is in
-    let target: IncomingHit | undefined;
-    for (const hit of this.hits) {
-      if (hit.landed || hit.avoided || angleBetween(angle, hit.angle) > hit.width / 2) continue;
-      if (!target || hit.landsAt < target.landsAt) target = hit;
-    }
-    if (!target) {
-      this.miss();
-      return;
-    }
-    target.avoided = true;
-    this.store.removeMarker(target.id);
-    if (action.kind === 'parry') {
-      const reflected = Math.round(target.damage * action.reflect);
-      this.answer(target, 'parry', `PARRY ${reflected}`);
-      this.damageEnemy(reflected);
-      // a parry that lands pays for itself
-      this.store.setAtb(Math.min(ATB.bars, this.store.atb + action.cost));
-    } else {
-      this.answer(target, 'evade', 'EVADE');
-    }
-  }
-
-  /**
-   * The juice of an evade or a parry (`DEFEND_JUICE`): the blow's arc flashes,
-   * an FX where it would have landed, a freeze-frame, a sound, the word there.
-   * A parry also shakes the enemy.
-   */
-  private answer(hit: IncomingHit, kind: 'evade' | 'parry', text: string): void {
-    const juice = DEFEND_JUICE[kind];
-    this.ring.flash(hit.angle, hit.width, kind === 'parry' ? PARRY_FLASH : EVADE_FLASH, this.clock);
-    const at = this.ring.placeAt(hit.angle, 0);
-    this.fx.play(juice.fx, { at: { stage: [at.x, at.y] } });
-    this.hitStopUntil = Math.max(this.hitStopUntil, performance.now() + juice.hitStopMs);
-    this.sound.play(juice.sound);
-    this.popup(text, kind === 'parry' ? 'parry' : 'avoid', this.ring.placeAt(hit.angle, -POPUP_INSET));
-    if (kind === 'parry') {
-      const { shakePx, shakeMs } = DEFEND_JUICE.parry;
-      this.shake.at = performance.now();
-      this.shake.ms = shakeMs;
-      this.shake.px = shakePx;
-    }
-  }
-
-  /** Picked below zero ATB, or blocked with none: a sound, and the gauge and button shake. */
-  private tooTired(): void {
-    this.sound.play(SHORT_SOUND);
-    this.store.short();
-  }
-
-  /** The activate button was let go (ends a block). */
-  release(): void {
-    this.stopBlocking();
-  }
-
   /** Runs from the fight, if this one allows it. */
   flee(): void {
-    if (!this.fleeable || this.store.result) return;
+    if (!this.fleeable) return;
     this.sound.play('menu-exit');
-    this.end('fled');
+    this.play(this.duel.flee());
   }
 
   /** Fades out and goes back to the scene that started the fight, with how it went. */
   goBack(): void {
     const { returnTo } = this.setup;
-    const { result } = this.store;
+    const { result } = this.duel;
     if (!returnTo || !result || this.store.leaving) return;
     this.sound.play('choice-select');
     this.store.setLeaving(true);
     this.cameras.main.fadeOut(FADE_MS);
-    const fight = { outcome: result, hp: this.store.playerHealth, lastBlow: this.lastBlow };
+    const fight = { outcome: result, hp: Math.ceil(this.duel.health), lastBlow: this.duel.lastBlow };
     this.time.delayedCall(FADE_MS, () => this.scene.start(returnTo, { fight }));
   }
 
@@ -437,107 +284,182 @@ export class Battle extends Phaser.Scene {
     this.time.delayedCall(FADE_MS, () => this.scene.start('MainMenu'));
   }
 
-  private speed(): number {
-    return this.store.readied ? ACTIONS[this.store.readied].speed : IDLE_SPEED;
+  /** Where the indicator was at a pointer event's time, working from the last frame. */
+  private indicatorAt(timeStamp: number): number {
+    const { indicator } = this.duel;
+    // it isn't moving during a hit-stop
+    if (timeStamp < this.hitStopUntil) return indicator;
+    const offset = Phaser.Math.Clamp(timeStamp - this.frameWall, -MAX_TAP_OFFSET_MS, MAX_TAP_OFFSET_MS);
+    return (((indicator + (this.duel.indicatorSpeed * offset) / 1000) % 360) + 360) % 360;
   }
 
-  /**
-   * The juice of a strike that lands: the zone flashes, an FX bursts where it
-   * hit (`STRIKE_JUICE`), the battle freezes for a beat, and the damage pops up there.
-   */
-  private landStrike(angle: number, width: number, crit: boolean, text: string): void {
-    const juice = crit ? STRIKE_JUICE.crit : STRIKE_JUICE.hit;
-    this.ring.flash(angle, width, crit ? CRIT_FLASH : HIT_FLASH, this.clock);
-    const at = this.ring.placeAt(angle, 0);
+  // ---- showing what happened
+
+  /** Plays what the duel reports: juice, sounds, popups, the announcement and the countdowns. */
+  private play(events: DuelEvent[]): void {
+    for (const event of events) this.playOne(event);
+  }
+
+  private playOne(event: DuelEvent): void {
+    switch (event.kind) {
+      case 'strike': {
+        const juice = event.heavy ? STRIKE_JUICE.heavy : event.crit ? STRIKE_JUICE.crit : STRIKE_JUICE.hit;
+        this.blowLands(event.arc, juice, event.crit || event.heavy ? CRIT_FLASH : HIT_FLASH);
+        this.sound.play('attack');
+        const text = event.crit ? `CRIT ${event.damage}!` : `${event.damage}`;
+        this.popup(text, event.crit || event.heavy ? 'crit' : 'hit', this.ring.placeAt(event.arc.angle, -POPUP_INSET));
+        return;
+      }
+      case 'warded':
+        this.ring.flash(event.arc.angle, event.arc.width, GUARD_FLASH, this.duel.clock);
+        this.sound.play(SOUNDS.warded);
+        this.popup('warded', 'block', this.ring.placeAt(event.arc.angle, -POPUP_INSET));
+        return;
+      case 'miss':
+        this.popup('miss', 'miss');
+        this.sound.play(SOUNDS.miss);
+        return;
+      case 'clash':
+        this.answer(event.hit, event.heavy ? DEFEND_JUICE.parry : DEFEND_JUICE.clash, CLASH_FLASH, 'CLASH', 'clash');
+        return;
+      case 'too-heavy':
+        this.ring.flash(event.hit.angle, event.hit.width, HURT_FLASH, this.duel.clock);
+        this.sound.play(SOUNDS.tooHeavy);
+        this.popup('too heavy', 'miss', this.ring.placeAt(event.hit.angle, -POPUP_INSET));
+        return;
+      case 'parry':
+        this.answer(event.hit, DEFEND_JUICE.parry, CLASH_FLASH, 'PARRY', 'parry');
+        return;
+      case 'evade':
+        this.answer(event.hit, DEFEND_JUICE.evade, EVADE_FLASH, 'EVADE', 'avoid');
+        return;
+      case 'sweep':
+        for (const hit of event.hits) this.ring.flash(hit.angle, hit.width, CLASH_FLASH, this.duel.clock);
+        this.juice(DEFEND_JUICE.sweep, this.ringCentre());
+        this.popup('SWEEP', 'parry');
+        return;
+      case 'hurt':
+        // blocked, it cost stamina instead; exhausted, it hit twice as hard
+        this.takeHit(event.hit, event.blocked, event.blocked ? 'blocked' : `-${event.damage}${event.exhausted ? ' ×2' : ''}`);
+        return;
+      case 'exhausted':
+        return;
+      case 'guard-break':
+        this.popup('guard break', 'hurt');
+        this.sound.play(SOUNDS.short);
+        return;
+      case 'short':
+        this.sound.play(SOUNDS.short);
+        return;
+      case 'block':
+        this.sound.play(SOUNDS.block);
+        return;
+      case 'charge':
+        this.sound.play(SOUNDS.charge);
+        return;
+      case 'thorns':
+        this.sound.play(SOUNDS.thorns);
+        this.popup('thorns!', 'hurt');
+        return;
+      case 'announce':
+        this.announce(event.attack.name, 'attack');
+        return;
+      case 'cast':
+        // the enemy's moment: its technique's name at the top, typed in its voice, in its pose
+        this.announce(event.name, 'technique');
+        this.sound.play(SOUNDS.enemyCast);
+        // a pose is the enemy's own art, so one dressed as someone else keeps their look
+        if (event.pose && !this.setup.dressAs) this.stage.setStill(event.pose, POSE_FADE_MS);
+        return;
+      case 'hits':
+        // the announcement has done its job once the hits are on the ring, with their own boxes
+        this.store.setEnemyAction(null);
+        for (const hit of event.hits) this.addMarker(hit);
+        return;
+      case 'enemy-online':
+        this.store.setEnemyAction(null);
+        this.stage.setStill(null, POSE_FADE_MS);
+        this.sound.play(SOUNDS.enemyOnline);
+        this.juice(CAST_JUICE, this.ring.placeAt(LIMBS[event.limb].angle, 0));
+        return;
+      case 'enemy-broken':
+        this.sound.play(SOUNDS.enemyBroken);
+        this.popup(`${event.name} broken!`, 'broken', this.ring.placeAt(LIMBS[event.limb].angle, BADGE_BEYOND));
+        return;
+      case 'infused':
+        this.sound.play(SOUNDS.infused);
+        return;
+      case 'slot-locked':
+        this.sound.play(SOUNDS.short);
+        return;
+      case 'shatter':
+        this.juice(SHATTER_JUICE, PLAYER_SPOT);
+        this.store.healed();
+        this.popup(event.healed > 0 ? `+${Math.round(event.healed)}` : 'shattered', 'heal', { x: 0.5, y: 0.75 });
+        return;
+      case 'commit':
+        this.sound.play(SOUNDS.commit);
+        this.popup(event.name, 'technique');
+        return;
+      case 'uncommit':
+        this.sound.play(SOUNDS.uncommit);
+        return;
+      case 'end':
+        this.store.setEnemyAction(null);
+        this.stage.setStill(null);
+        this.store.clearMarkers();
+        this.store.setResult(event.result);
+        return;
+    }
+  }
+
+  /** The middle of the ring, as fractions of the stage. */
+  private ringCentre(): { x: number; y: number } {
+    return this.ring.placeAt(0, -this.ring.radius);
+  }
+
+  /** An FX at a point (fractions of the stage), a freeze-frame, and its sound if it has one. */
+  private juice(juice: Juice, at: { x: number; y: number }): void {
     this.fx.play(juice.fx, { at: { stage: [at.x, at.y] } });
     this.hitStopUntil = Math.max(this.hitStopUntil, performance.now() + juice.hitStopMs);
+    if (juice.sound) this.sound.play(juice.sound);
+  }
+
+  private shakeFor(juice: Juice): void {
+    if (!juice.shakePx || !juice.shakeMs) return;
     this.shake.at = performance.now();
     this.shake.ms = juice.shakeMs;
     this.shake.px = juice.shakePx;
-    const above = this.ring.placeAt(angle, -POPUP_INSET);
-    this.popup(text, crit ? 'crit' : 'hit', above);
-    this.sound.play('attack');
   }
 
-  /**
-   * The juice of a blow that lands on the player (`HURT_JUICE`): its arc
-   * flashes, an FX where it lands, a freeze-frame, a sound, the damage there,
-   * and the HP bar shakes (harder when `hard`: hit in ATB debt). A blocked blow gets a lighter version in blue.
-   */
-  private takeHit(hit: IncomingHit, blocked: boolean, text: string, hard = false): void {
+  /** A blow that lands on the enemy: the arc flashes, an FX bursts there, a freeze-frame, the enemy shakes. */
+  private blowLands(arc: Arc, juice: Juice, flash: number): void {
+    this.ring.flash(arc.angle, arc.width, flash, this.duel.clock);
+    this.juice(juice, this.ring.placeAt(arc.angle, 0));
+    this.shakeFor(juice);
+  }
+
+  /** Answering an attack (a clash, a parry): its arc flashes, an FX where it would have landed, the word there. */
+  private answer(hit: IncomingHit, juice: Juice, flash: number, text: string, kind: PopupKind): void {
+    this.ring.flash(hit.angle, hit.width, flash, this.duel.clock);
+    this.juice(juice, this.ring.placeAt(hit.angle, 0));
+    this.shakeFor(juice);
+    this.popup(text, kind, this.ring.placeAt(hit.angle, -POPUP_INSET));
+  }
+
+  /** A blow that lands on the player (`HURT_JUICE`); a blocked blow gets a lighter version in blue. */
+  private takeHit(hit: IncomingHit, blocked: boolean, text: string): void {
     const juice = blocked ? HURT_JUICE.blocked : HURT_JUICE.hurt;
-    this.ring.flash(hit.angle, hit.width, blocked ? GUARD_FLASH : HURT_FLASH, this.clock);
-    const at = this.ring.placeAt(hit.angle, 0);
-    this.fx.play(juice.fx, { at: { stage: [at.x, at.y] } });
-    this.hitStopUntil = Math.max(this.hitStopUntil, performance.now() + juice.hitStopMs);
-    this.sound.play(juice.sound);
+    this.ring.flash(hit.angle, hit.width, blocked ? GUARD_FLASH : HURT_FLASH, this.duel.clock);
+    this.juice(juice, this.ring.placeAt(hit.angle, 0));
     this.popup(text, blocked ? 'block' : 'hurt', this.ring.placeAt(hit.angle, -POPUP_INSET));
-    if (!blocked) this.store.hurt(hard);
+    if (!blocked) this.store.hurt();
   }
 
-  /** Where the indicator was at a pointer event's time, working from the last frame. */
-  private indicatorAt(timeStamp: number): number {
-    // it isn't moving during a hit-stop
-    if (timeStamp < this.hitStopUntil) return this.indicator;
-    const offset = Phaser.Math.Clamp(timeStamp - this.frameWall, -MAX_TAP_OFFSET_MS, MAX_TAP_OFFSET_MS);
-    return (((this.indicator + (this.speed() * offset) / 1000) % 360) + 360) % 360;
-  }
-
-  /** Pays bars for an action, into debt if there aren't enough, and marks what it took on the gauge. */
-  private pay(cost: number): void {
-    const from = this.store.atb;
-    this.store.setAtb(from - cost);
-    this.store.setPayment({ id: this.nextId++, from, to: from - cost });
-    this.lastSpentAt = this.clock;
-  }
-
-  private updateAtb(seconds: number): void {
-    if (this.store.blocking) {
-      const block = ACTIONS.block;
-      if (block.kind === 'block') this.store.setAtb(Math.max(0, this.store.atb - block.costPerSecond * seconds));
-      this.lastSpentAt = this.clock;
-      if (this.store.atb <= 0) {
-        // guard break
-        this.stopBlocking();
-        this.stunnedUntil = this.clock + GUARD_BREAK_MS;
-        this.store.setStunned(true);
-        this.popup('guard break', 'hurt');
-        this.sound.play('stamina-depleted');
-      }
-      return;
-    }
-    const { atb } = this.store;
-    if (this.clock - this.lastSpentAt < ATB.pauseMs || atb >= ATB.bars) return;
-    this.store.setAtb(refill(atb, seconds, ATB.secondsPerBar, ATB.bars));
-  }
-
-  private stopBlocking(): void {
-    if (this.store.blocking) this.store.setBlocking(false);
-  }
-
-  /**
-   * One action at a time: once the last one is over and its gap has passed,
-   * announces the next, typing its name out, then puts its hits on the ring after `announceMs`.
-   */
-  private updateEnemy(): void {
-    if (this.announced) {
-      this.typeAnnouncement();
-      if (this.clock < this.announced.hitsAt) return;
-      this.placeHits(this.announced.attack);
-      this.announced = null;
-      // the announcement has done its job once the hits are on the ring, with their own boxes
-      this.store.setEnemyAction(null);
-      return;
-    }
-    if (this.hits.length > 0 || this.clock < this.nextAttackAt) return;
-    this.announce(Phaser.Utils.Array.GetRandom(this.enemy.attacks) as EnemyAttackDef);
-  }
-
-  private announce(attack: EnemyAttackDef): void {
-    this.store.setEnemyAction(attack.name);
-    const { announceMs } = this.enemy;
-    const letterMs = Math.min(LETTER_MS, (announceMs * ANNOUNCE_TYPING_SHARE) / attack.name.length);
-    this.announced = { attack, at: this.clock, letterMs, hitsAt: this.clock + announceMs };
+  private announce(name: string, kind: AnnounceKind): void {
+    this.store.setEnemyAction(name, kind);
+    const ms = kind === 'technique' ? this.enemy.castMs : this.enemy.announceMs;
+    this.announceLetterMs = Math.min(LETTER_MS, (ms * ANNOUNCE_TYPING_SHARE) / name.length);
   }
 
   /**
@@ -545,109 +467,28 @@ export class Battle extends Phaser.Scene {
    * hit-stops like the hits do), blipping in the enemy's voice.
    */
   private typeAnnouncement(): void {
-    if (!this.announced) return;
-    const { attack, at, letterMs } = this.announced;
-    const { name } = attack;
-    const revealed = Math.min(name.length, Math.floor((this.clock - at) / letterMs));
+    const at = this.duel.announced?.at ?? this.duel.casting?.at;
+    const name = this.store.enemyAction;
+    if (at === undefined || !name) return;
+    const revealed = Math.min(name.length, Math.floor((this.duel.clock - at) / this.announceLetterMs));
     if (revealed <= this.store.announceRevealed) return;
     this.voicebox.blip(name[revealed - 1]);
     this.store.setAnnounceRevealed(revealed);
   }
 
-  /** Puts all of an action's hits on the ring, each with a countdown box. */
-  private placeHits(attack: EnemyAttackDef): void {
-    // aimed at a body zone, so the blow comes from somewhere on the body
-    const aim = Phaser.Utils.Array.GetRandom(ZONES).angle as number;
-    for (const def of attack.hits) {
-      const hit: IncomingHit = {
-        id: this.nextId++,
-        angle: (aim + def.offset) % 360,
-        width: def.width,
-        color: ATTACK_COLOR,
-        avoided: false,
-        damage: def.damage,
-        landsAt: this.clock + def.windupMs,
-        landed: false,
-      };
-      this.hits.push(hit);
-      const place = this.ring.placeAt(hit.angle, MARKER_BEYOND);
-      this.store.addMarker({
-        id: hit.id,
-        name: def.name ?? attack.name,
-        color: cssColor(ATTACK_COLOR),
-        x: place.x,
-        y: place.y,
-        shownAt: this.clock,
-        landsAt: hit.landsAt,
-      });
-    }
-  }
-
-  /** Lands every hit whose wind-up is over; the action ends with its last hit. */
-  private landHits(): void {
-    let landedAny = false;
-    for (const hit of this.hits) {
-      // a blow that ended the fight ends the action too: the rest don't land
-      if (this.store.result) return;
-      if (hit.landed || this.clock < hit.landsAt) continue;
-      hit.landed = true;
-      landedAny = true;
-      this.store.removeMarker(hit.id);
-      if (hit.avoided) continue;
-
-      const block = ACTIONS.block;
-      const blocking = this.store.blocking && block.kind === 'block';
-      const { atb, inDebt } = this.store;
-      const damage = damageTaken(hit.damage, {
-        blockReduction: blocking ? block.reduction : 0,
-        atb,
-        debtDamage: ATB.debtDamage,
-      });
-      const doubled = inDebt ? ` ×${ATB.debtDamage}` : '';
-      if (blocking) this.takeHit(hit, true, damage > 0 ? `blocked -${damage}${doubled}` : 'blocked');
-      else this.takeHit(hit, false, `-${damage}${doubled}`, inDebt);
-      if (damage > 0) this.lastBlow = damage;
-      this.store.setPlayerHealth(Math.max(0, this.store.playerHealth - damage));
-      if (this.store.playerHealth === 0) this.end('lost');
-    }
-    if (!landedAny || this.hits.some((hit) => !hit.landed)) return;
-
-    this.hits = [];
-    this.store.setEnemyAction(null);
-    this.pauseAfterAction();
-  }
-
-  /** A short gap before the round's next action, or a rest once the round is over. */
-  private pauseAfterAction(): void {
-    const { rounds } = this.enemy;
-    this.actionsLeftInRound -= 1;
-    if (this.actionsLeftInRound > 0) {
-      this.nextAttackAt = this.clock + randomBetween(rounds.gapMs);
-      return;
-    }
-    this.actionsLeftInRound = randomCount(rounds.actions);
-    this.nextAttackAt = this.clock + randomBetween(rounds.restMs);
-  }
-
-  /** A strike, evade or parry that found nothing. */
-  private miss(): void {
-    this.popup('miss', 'miss');
-    this.sound.play(MISS_SOUND);
-  }
-
-  private damageEnemy(damage: number): void {
-    this.store.setEnemy(this.enemy.name, Math.max(0, this.store.enemyHealth - damage));
-    if (this.store.enemyHealth === 0) this.end('won');
-  }
-
-  private end(result: 'won' | 'lost' | 'fled'): void {
-    if (this.store.result) return;
-    this.stopBlocking();
-    this.hits = [];
-    this.announced = null;
-    this.store.setEnemyAction(null);
-    this.store.clearMarkers();
-    this.store.setResult(result);
+  private addMarker(hit: IncomingHit): void {
+    const place = this.ring.placeAt(hit.angle, MARKER_BEYOND);
+    const heavy = hit.weight === 'heavy';
+    this.store.addMarker({
+      id: hit.id,
+      name: hit.name,
+      color: cssColor(heavy ? HEAVY_ATTACK_COLOR : ATTACK_COLOR),
+      heavy,
+      x: place.x,
+      y: place.y,
+      shownAt: hit.shownAt,
+      landsAt: hit.landsAt,
+    });
   }
 
   /** Text over the stage; at a point (fractions of the stage) if given, else low in the middle. */
@@ -655,5 +496,63 @@ export class Battle extends Phaser.Scene {
     const id = this.nextId++;
     this.store.addPopup({ id, text, kind, ...at });
     this.time.delayedCall(POPUP_MS, () => this.store.removePopup(id));
+  }
+
+  /** Copies what the view shows from the duel into the store, rounded so views re-render only on change. */
+  private sync(): void {
+    const { duel, store } = this;
+    const { player } = duel.rules;
+    store.setClock(duel.clock);
+    store.setHealth(duel.health, player.health);
+    store.setEnemy(this.enemy.name, duel.enemyHealth);
+    store.setStamina(duel.stamina, player.stamina.max, player.stamina.tapCost, duel.payment);
+    store.setMana(duel.mana, player.mana.max);
+
+    const technique = duel.committed ? (duel.technique(duel.committed)?.name ?? null) : null;
+    let button: ButtonMode = 'strike';
+    if (duel.stunned) button = 'stunned';
+    else if (duel.blocking) button = 'block';
+    else if (duel.charge !== null) button = 'charge';
+    else if (technique) button = 'technique';
+    store.setButton(button, technique, duel.charge ?? 0);
+
+    for (const technique of duel.rules.techniques) {
+      const { limb } = technique;
+      const slot = duel.slots[limb];
+      if (!slot) continue;
+      const { cooldownMs } = technique;
+      store.setSlot(limb, {
+        fill: slot.mana / player.mana.slotCost,
+        full: duel.isFull(limb),
+        locked: Math.max(0, slot.lockedUntil - duel.clock) / player.mana.lockoutMs,
+        cooldown: cooldownMs > 0 ? Math.max(0, slot.cooldownUntil - duel.clock) / cooldownMs : 0,
+        shatter: duel.shatterProgress(limb),
+        committed: duel.committed === limb,
+        ready: duel.canCommit(limb),
+      });
+    }
+
+    // badges sit beside the ring, which has no size until its first layout
+    if (this.ring.radius > 0) this.enemy.techniques.forEach((def, i) => {
+      const at = this.ring.placeAt(LIMBS[def.limb].angle, BADGE_BEYOND);
+      store.setEnemyTechnique(i, {
+        fill: duel.enemyTechniqueFill(i),
+        online: duel.enemyTechniques[i].online,
+        cooldown: duel.enemySignatureCooldown(i),
+        x: Math.round(at.x * 1000) / 1000,
+        y: Math.round(at.y * 1000) / 1000,
+      });
+    });
+
+    this.ring.setLook({
+      crit: Object.fromEntries(LIMB_ORDER.map((limb) => [limb, critArc(LIMBS[limb])])) as Record<LimbId, Arc>,
+      warded: Object.fromEntries(LIMB_ORDER.map((limb) => [limb, duel.isWarded(limb)])) as Record<LimbId, boolean>,
+    });
+
+    // countdowns go when their hit is answered or lands
+    for (const marker of store.markers) {
+      const hit = duel.hits.find((h) => h.id === marker.id);
+      if (!hit || hit.answered || hit.landed) store.removeMarker(marker.id);
+    }
   }
 }

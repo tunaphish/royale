@@ -1,5 +1,7 @@
 import * as battle from '../../data/battle';
-import type { ActionDef, ActionId, EnemyDef, ZoneDef } from '../../data/battle';
+import type { EnemyAttackDef, EnemyDef, LimbDef, LimbId, PlayerTuning, TechniqueDef } from '../../model/battle/types';
+import { LIMB_ORDER } from '../../model/battle/types';
+import { angleBetween } from '../../model/battle/ring';
 
 /** What battle data can point at, by key. */
 export interface BattleAssets {
@@ -21,13 +23,9 @@ interface Juice {
 
 /** Everything in `data/battle.ts` that can be wrong in ways TypeScript doesn't catch. */
 export interface BattleContent {
-  playerHealth: number;
-  atb: typeof battle.ATB;
-  idleSpeed: number;
-  guardBreakMs: number;
-  actions: Record<ActionId, ActionDef>;
-  actionOrder: ActionId[];
-  zones: ZoneDef[];
+  player: PlayerTuning;
+  limbs: Record<LimbId, LimbDef>;
+  techniques: TechniqueDef[];
   enemies: Record<string, EnemyDef>;
   juice: Record<string, Juice>;
   /** One-off sound keys the battle plays, by name. */
@@ -36,33 +34,25 @@ export interface BattleContent {
 
 /** The battle data as it is. */
 export const BATTLE_CONTENT: BattleContent = {
-  playerHealth: battle.PLAYER_HEALTH,
-  atb: battle.ATB,
-  idleSpeed: battle.IDLE_SPEED,
-  guardBreakMs: battle.GUARD_BREAK_MS,
-  actions: battle.ACTIONS,
-  actionOrder: battle.ACTION_ORDER,
-  zones: battle.ZONES,
+  player: battle.PLAYER,
+  limbs: battle.LIMBS,
+  techniques: battle.TECHNIQUES,
   enemies: battle.ENEMIES,
   juice: {
-    'STRIKE_JUICE.hit': battle.STRIKE_JUICE.hit,
-    'STRIKE_JUICE.crit': battle.STRIKE_JUICE.crit,
-    'HURT_JUICE.hurt': battle.HURT_JUICE.hurt,
-    'HURT_JUICE.blocked': battle.HURT_JUICE.blocked,
-    'DEFEND_JUICE.evade': battle.DEFEND_JUICE.evade,
-    'DEFEND_JUICE.parry': battle.DEFEND_JUICE.parry,
+    ...Object.fromEntries(Object.entries(battle.STRIKE_JUICE).map(([k, v]) => [`STRIKE_JUICE.${k}`, v])),
+    ...Object.fromEntries(Object.entries(battle.HURT_JUICE).map(([k, v]) => [`HURT_JUICE.${k}`, v])),
+    ...Object.fromEntries(Object.entries(battle.DEFEND_JUICE).map(([k, v]) => [`DEFEND_JUICE.${k}`, v])),
+    SHATTER_JUICE: battle.SHATTER_JUICE,
+    CAST_JUICE: battle.CAST_JUICE,
   },
-  sounds: { MISS_SOUND: battle.MISS_SOUND, SHORT_SOUND: battle.SHORT_SOUND },
+  sounds: Object.fromEntries(Object.entries(battle.SOUNDS).map(([k, v]) => [`SOUNDS.${k}`, v])),
 };
-
-/** Shortest distance between two ring angles, in degrees (0 to 180). */
-const angleBetween = (a: number, b: number): number => Math.abs((((a - b) % 360) + 540) % 360 - 180);
 
 /**
  * Checks what TypeScript can't in `data/battle.ts`: FX, sounds, music and art
- * exist, numbers are in range, zones don't overlap. Boot calls it, so bad
- * battle data fails at startup instead of halfway through a fight. Returns the
- * problems, one line each.
+ * exist, numbers are in range, limbs don't overlap, techniques sit on their
+ * own limb, enemy scripts name real limbs. Boot calls it, so bad battle data
+ * fails at startup instead of halfway through a fight. Returns the problems, one line each.
  */
 export function checkBattleData(content: BattleContent, assets: BattleAssets): string[] {
   const problems: string[] = [];
@@ -71,6 +61,7 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
   const sounds = new Set(assets.sounds);
   const music = new Set(assets.music);
   const images = new Set(assets.images);
+  const limbs = new Set<string>(LIMB_ORDER);
 
   const positive = (where: string, value: number) => {
     if (!(value > 0)) fail(where, `must be > 0 (is ${value})`);
@@ -85,55 +76,71 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
     notNegative(where, min);
     if (min > max) fail(where, `min ${min} is more than max ${max}`);
   };
+  const limb = (where: string, id: string) => {
+    if (!limbs.has(id)) fail(where, `no limb "${id}" (limbs: ${LIMB_ORDER.join(', ')})`);
+  };
 
-  positive('PLAYER_HEALTH', content.playerHealth);
-  const { atb } = content;
-  if (!(Number.isInteger(atb.bars) && atb.bars >= 1)) fail('ATB.bars', `must be a whole number, at least 1 (is ${atb.bars})`);
-  if (!(atb.start >= 0 && atb.start <= atb.bars)) fail('ATB.start', `must be 0 to bars (is ${atb.start})`);
-  positive('ATB.secondsPerBar', atb.secondsPerBar);
-  notNegative('ATB.pauseMs', atb.pauseMs);
-  if (!(atb.debtDamage >= 1)) fail('ATB.debtDamage', `must be at least 1 (is ${atb.debtDamage})`);
-  positive('IDLE_SPEED', content.idleSpeed);
-  notNegative('GUARD_BREAK_MS', content.guardBreakMs);
+  // the player
+  const { player } = content;
+  positive('PLAYER.health', player.health);
+  const { stamina, mana } = player;
+  positive('PLAYER.stamina.max', stamina.max);
+  if (!(stamina.start >= 0 && stamina.start <= stamina.max)) fail('PLAYER.stamina.start', `must be 0 to max (is ${stamina.start})`);
+  positive('PLAYER.stamina.tapCost', stamina.tapCost);
+  if (stamina.tapCost > stamina.max) fail('PLAYER.stamina.tapCost', `${stamina.tapCost} is more than max ${stamina.max}, so the player can never tap`);
+  positive('PLAYER.stamina.regenPerSecond', stamina.regenPerSecond);
+  notNegative('PLAYER.stamina.pauseMs', stamina.pauseMs);
+  positive('PLAYER.stamina.holdPerSecond', stamina.holdPerSecond);
+  positive('PLAYER.mana.max', mana.max);
+  for (const key of ['hit', 'crit', 'clash'] as const) notNegative(`PLAYER.mana.${key}`, mana[key]);
+  positive('PLAYER.mana.slotCost', mana.slotCost);
+  if (mana.slotCost > mana.max) fail('PLAYER.mana.slotCost', `${mana.slotCost} is more than the pool's max ${mana.max}`);
+  positive('PLAYER.mana.infusePerSecond', mana.infusePerSecond);
+  positive('PLAYER.mana.shatterMs', mana.shatterMs);
+  notNegative('PLAYER.mana.lockoutMs', mana.lockoutMs);
+  if (!(mana.shatterMs > player.holdMs)) fail('PLAYER.mana.shatterMs', `must be longer than holdMs (${player.holdMs}), or tapping an active would shatter it`);
+  notNegative('PLAYER.shatterHeal', player.shatterHeal);
+  notNegative('PLAYER.damage', player.damage);
+  notNegative('PLAYER.critDamage', player.critDamage);
+  notNegative('PLAYER.stamina.blockPerDamage', stamina.blockPerDamage);
+  if (!(stamina.exhaustedDamage >= 1)) fail('PLAYER.stamina.exhaustedDamage', `must be at least 1 (is ${stamina.exhaustedDamage})`);
+  notNegative('PLAYER.guardBreakMs', player.guardBreakMs);
+  positive('PLAYER.holdMs', player.holdMs);
+  positive('PLAYER.indicatorSpeed', player.indicatorSpeed);
+  notNegative('PLAYER.ambushMana', player.ambushMana);
 
-  // actions
-  for (const [id, action] of Object.entries(content.actions)) {
-    const where = `ACTIONS.${id}`;
-    if (action.kind !== id) fail(where, `kind is "${action.kind}"; each action's kind should match its ID`);
-    positive(`${where}.speed`, action.speed);
-    if (action.kind === 'block') {
-      positive(`${where}.costPerSecond`, action.costPerSecond);
-      notNegative(`${where}.reduction`, action.reduction);
-      continue;
-    }
-    notNegative(`${where}.cost`, action.cost);
-    if (action.cost > atb.bars) fail(`${where}.cost`, `${action.cost} is more than ATB.bars, so it always ends in debt`);
-    if (action.kind === 'strike') {
-      notNegative(`${where}.damage`, action.damage);
-      notNegative(`${where}.critDamage`, action.critDamage);
-    }
-    if (action.kind === 'parry' && !(action.reflect >= 0 && action.reflect <= 1)) {
-      fail(`${where}.reflect`, `must be 0 to 1 (is ${action.reflect})`);
-    }
-  }
-  const ids = Object.keys(content.actions);
-  const order = content.actionOrder;
-  if (new Set(order).size !== order.length) fail('ACTION_ORDER', 'lists an action twice');
-  for (const id of ids) if (!order.includes(id as ActionId)) fail('ACTION_ORDER', `is missing "${id}"`);
-
-  // zones
-  if (content.zones.length === 0) fail('ZONES', 'needs at least one zone');
-  content.zones.forEach((zone, i) => {
-    const where = `ZONES "${zone.name}"`;
+  // limbs
+  const limbEntries = Object.entries(content.limbs);
+  limbEntries.forEach(([id, zone], i) => {
+    const where = `LIMBS.${id}`;
     if (!(zone.angle >= 0 && zone.angle < 360)) fail(`${where}.angle`, `must be 0 to under 360 (is ${zone.angle})`);
     positive(`${where}.width`, zone.width);
     positive(`${where}.critWidth`, zone.critWidth);
     if (zone.critWidth > zone.width) fail(`${where}.critWidth`, `${zone.critWidth} is wider than its width ${zone.width}`);
-    for (const other of content.zones.slice(i + 1)) {
-      if (other.name === zone.name) fail(where, 'two zones have this name');
-      if (angleBetween(zone.angle, other.angle) < (zone.width + other.width) / 2) fail(where, `overlaps "${other.name}"`);
+    for (const [otherId, other] of limbEntries.slice(i + 1)) {
+      if (angleBetween(zone.angle, other.angle) < (zone.width + other.width) / 2) fail(where, `overlaps "${otherId}"`);
     }
   });
+
+  // the player's techniques
+  const loadout = new Set<string>();
+  for (const technique of content.techniques) {
+    const where = `TECHNIQUES "${technique.name}"`;
+    limb(`${where}.limb`, technique.limb);
+    if (loadout.has(technique.limb)) fail(`${where}.limb`, `"${technique.limb}" already has a technique; one per quadrant`);
+    loadout.add(technique.limb);
+    notNegative(`${where}.cooldownMs`, technique.cooldownMs);
+    if (technique.indicatorSpeed !== undefined) positive(`${where}.indicatorSpeed`, technique.indicatorSpeed);
+    if (technique.cost !== undefined) notNegative(`${where}.cost`, technique.cost);
+    const effect = technique.effect;
+    if (effect.kind === 'charge') {
+      positive(`${where}.chargeMs`, effect.chargeMs);
+      notNegative(`${where}.damage`, effect.damage);
+      if (effect.maxDamage < effect.damage) fail(`${where}.maxDamage`, `${effect.maxDamage} is less than damage ${effect.damage}`);
+      notNegative(`${where}.critBonus`, effect.critBonus);
+    }
+    if (effect.kind === 'deathblow') notNegative(`${where}.damage`, effect.damage);
+  }
 
   // juice
   for (const [name, juice] of Object.entries(content.juice)) {
@@ -146,6 +153,15 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
   for (const [name, key] of Object.entries(content.sounds)) sound(name, key);
 
   // enemies
+  const attack = (where: string, def: EnemyAttackDef) => {
+    if (def.hits.length === 0) fail(where, 'needs at least one hit');
+    def.hits.forEach((hit, i) => {
+      const h = `${where} hit ${i + 1}`;
+      if (!(hit.width > 0 && hit.width < 360)) fail(`${h}.width`, `must be over 0 and under 360 (is ${hit.width})`);
+      positive(`${h}.windupMs`, hit.windupMs);
+      notNegative(`${h}.damage`, hit.damage);
+    });
+  };
   for (const [id, enemy] of Object.entries(content.enemies)) {
     const where = `ENEMIES.${id}`;
     if (!images.has(`characters/${enemy.character}`)) fail(`${where}.character`, `no art "characters/${enemy.character}" in src/assets/images`);
@@ -161,15 +177,34 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
       fail(`${where}.rounds.actions`, `must be whole numbers, at least 1, min no more than max (is [${fewest}, ${most}])`);
     }
     if (enemy.attacks.length === 0) fail(`${where}.attacks`, 'needs at least one attack');
-    for (const attack of enemy.attacks) {
-      const at = `${where} "${attack.name}"`;
-      if (attack.hits.length === 0) fail(at, 'needs at least one hit');
-      attack.hits.forEach((hit, i) => {
-        const h = `${at} hit ${i + 1}`;
-        if (!(hit.width > 0 && hit.width < 360)) fail(`${h}.width`, `must be over 0 and under 360 (is ${hit.width})`);
-        positive(`${h}.windupMs`, hit.windupMs);
-        notNegative(`${h}.damage`, hit.damage);
-      });
+    for (const def of enemy.attacks) attack(`${where} "${def.name}"`, def);
+    positive(`${where}.castMs`, enemy.castMs);
+
+    const used = new Set<string>();
+    for (const technique of enemy.techniques) {
+      const t = `${where} technique "${technique.name}"`;
+      limb(`${t}.limb`, technique.limb);
+      if (used.has(technique.limb)) fail(`${t}.limb`, `"${technique.limb}" already has a technique; one per limb`);
+      used.add(technique.limb);
+      if (technique.pose !== undefined && !images.has(`stills/${technique.pose}`)) fail(`${t}.pose`, `no still "stills/${technique.pose}" in src/assets/images`);
+      notNegative(`${t}.startsAt`, technique.startsAt);
+      positive(`${t}.fillMs`, technique.fillMs);
+      positive(`${t}.breakDamage`, technique.breakDamage);
+      notNegative(`${t}.refillDelayMs`, technique.refillDelayMs);
+      const effect = technique.effect;
+      if (effect.kind === 'ward') {
+        if (effect.limbs.length === 0) fail(`${t}.limbs`, 'wards no limbs');
+        for (const warded of effect.limbs) {
+          limb(`${t}.limbs`, warded);
+          if (warded === technique.limb) fail(`${t}.limbs`, "wards its own limb, so it could never be broken");
+        }
+      }
+      if (effect.kind === 'thorns') positive(`${t}.damagePerSecond`, effect.damagePerSecond);
+      if (effect.kind === 'haste') positive(`${t}.multiplier`, effect.multiplier);
+      if (effect.kind === 'attack') {
+        attack(`${t} "${effect.attack.name}"`, effect.attack);
+        notNegative(`${t}.cooldownMs`, effect.cooldownMs);
+      }
     }
   }
 
