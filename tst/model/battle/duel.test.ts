@@ -5,10 +5,10 @@ import type { DuelRules, EnemyDef, LimbId, TechniqueDef } from '../../../src/mod
 
 /** Every kind of technique, so the rules are tested beyond the demo's loadout. Sweep shares the left leg's quadrant in `withSweep`. */
 const LOADOUT: TechniqueDef[] = [
-  { name: 'Charge', limb: 'right-arm', cooldownMs: 6000, effect: { kind: 'charge', chargeMs: 1200, damage: 12, maxDamage: 30, critBonus: 12 } },
+  { name: 'Charge', limb: 'right-arm', cooldownMs: 6000, effect: { kind: 'charge', chargeMs: 1200, damage: 12, maxDamage: 30, critBonus: 12, maxIndicatorSpeed: 360 } },
   { name: 'Parry', limb: 'left-arm', cooldownMs: 5000, indicatorSpeed: 280, cost: 2, effect: { kind: 'parry' } },
   { name: 'Evade', limb: 'left-leg', cooldownMs: 3000, indicatorSpeed: 200, cost: 0, effect: { kind: 'evade' } },
-  { name: 'Deathblow', limb: 'right-leg', cooldownMs: 8000, indicatorSpeed: 80, effect: { kind: 'deathblow', damage: 28 } },
+  { name: 'Flurry', limb: 'right-leg', cooldownMs: 8000, effect: { kind: 'flurry', damage: 3, critDamage: 6, indicatorSpeed: 30 } },
 ];
 
 /**
@@ -82,11 +82,12 @@ const commit = (duel: Duel, limb: LimbId): DuelEvent[] => {
   return duel.releaseSlot();
 };
 
-const RIGHT_ARM = LIMBS['right-arm'].angle;
-/** The middle of the right arm's crit band, at its clockwise end. */
-const RIGHT_ARM_CRIT = RIGHT_ARM + LIMBS['right-arm'].width / 2 - 1;
+/** On the right arm, clear of its crit band (at the centre). */
+const RIGHT_ARM = LIMBS['right-arm'].angle - 8;
+/** The right arm's crit band, at its centre. */
+const RIGHT_ARM_CRIT = LIMBS['right-arm'].angle;
 const LEFT_ARM = LIMBS['left-arm'].angle;
-const LEFT_LEG = LIMBS['left-leg'].angle;
+const LEFT_LEG = LIMBS['left-leg'].angle - 8;
 const { tapCost, max: staminaMax } = PLAYER.stamina;
 
 describe('the action button', () => {
@@ -125,9 +126,9 @@ describe('the action button', () => {
     expect(duel.mana).toBe(PLAYER.mana.hit);
   });
 
-  it('crits at the clockwise end of a limb', () => {
+  it('crits in the small band at the centre of a limb', () => {
     const duel = duelWith();
-    const [strike] = tap(duel, RIGHT_ARM + LIMBS['right-arm'].width / 2 - 1);
+    const [strike] = tap(duel, RIGHT_ARM_CRIT);
     expect(strike).toMatchObject({ kind: 'strike', crit: true, damage: PLAYER.critDamage, mana: PLAYER.mana.crit });
   });
 
@@ -206,10 +207,11 @@ describe('enemy attacks', () => {
     run(duel, 950);
     duel.stamina = 1;
     const events = run(duel, 50);
-    expect(events.find((e) => e.kind === 'hurt')).toMatchObject({ blocked: true, damage: 0, stamina: 3 });
+    // a bar per 5 damage: 30 costs 6
+    expect(events.find((e) => e.kind === 'hurt')).toMatchObject({ blocked: true, damage: 0, stamina: 30 * PLAYER.stamina.blockPerDamage });
     expect(kinds(events)).toContain('exhausted');
     expect(duel.health).toBe(PLAYER.health);
-    expect(duel.stamina).toBeCloseTo(-2, 1);
+    expect(duel.stamina).toBeCloseTo(1 - 30 * PLAYER.stamina.blockPerDamage, 1);
     expect(duel.blocking).toBe(false);
     expect(duel.stunned).toBe(false);
   });
@@ -319,9 +321,23 @@ describe('techniques', () => {
     expect(kinds(duel.pressButton(0))).toEqual(['charge']);
     run(duel, 1200);
     expect(duel.charge).toBe(1);
-    const [strike] = duel.releaseButton(LIMBS['right-leg'].angle);
+    const [strike] = duel.releaseButton(LIMBS['right-leg'].angle - 8);
     expect(strike).toMatchObject({ kind: 'strike', heavy: true, damage: 30 });
     expect(duel.committed).toBeNull();
+  });
+
+  it('a charge builds exponentially, and speeds the indicator up as it does', () => {
+    const duel = duelWith();
+    commit(duel, 'right-arm');
+    duel.pressButton(0);
+    run(duel, 600);
+    // halfway through the charge: far less than halfway in damage and speed
+    expect(duel.indicatorSpeed).toBeGreaterThan(PLAYER.indicatorSpeed);
+    expect(duel.indicatorSpeed).toBeLessThan((PLAYER.indicatorSpeed + 360) / 2);
+    const [strike] = duel.releaseButton(LIMBS['right-leg'].angle - 8);
+    expect(strike).toMatchObject({ kind: 'strike', heavy: true });
+    expect(strike.kind === 'strike' && strike.damage).toBeLessThan(18);
+    expect(duel.indicatorSpeed).toBe(PLAYER.indicatorSpeed);
   });
 
   it('a charge clashes a heavy attack', () => {
@@ -352,20 +368,43 @@ describe('techniques', () => {
     expect(duel.canCommit('left-leg')).toBe(false);
   });
 
-  it('a deathblow slows the indicator, and lands big on a crit', () => {
+  it('a flurry lands on a limb, slows the indicator, and hits again free on every tap in that zone', () => {
     const duel = duelWith();
     commit(duel, 'right-leg');
-    expect(duel.indicatorSpeed).toBe(80);
-    expect(tap(duel, RIGHT_ARM_CRIT)[0]).toMatchObject({ kind: 'strike', crit: true, damage: 28 });
-    expect(duel.enemyHealth).toBe(72);
+    const legStart = LIMBS['right-arm'].angle - 10;
+    expect(tap(duel, legStart)[0]).toMatchObject({ kind: 'strike', limb: 'right-arm', damage: 3, mana: PLAYER.mana.hit });
+    expect(duel.flurry).toEqual({ zone: 'right-arm', from: 'right-leg' });
+    expect(duel.indicatorSpeed).toBe(30);
+    const stamina = duel.stamina;
+    const mana = duel.mana;
+    for (let i = 0; i < 5; i++) expect(tap(duel, legStart + i)[0]).toMatchObject({ kind: 'strike', limb: 'right-arm', mana: 0 });
+    expect(duel.stamina).toBe(stamina);
+    expect(duel.mana).toBe(mana);
+    expect(duel.enemyHealth).toBe(100 - 6 * 3);
   });
 
-  it("a deathblow anywhere but a crit band is a miss, even on a limb", () => {
+  it('a flurry ends when the indicator leaves the zone, then cools down', () => {
     const duel = duelWith();
     commit(duel, 'right-leg');
-    expect(kinds(tap(duel, RIGHT_ARM))).toEqual(['miss']);
-    expect(duel.enemyHealth).toBe(100);
-    expect(duel.committed).toBeNull();
+    duel.indicator = LIMBS['right-arm'].angle;
+    tap(duel, duel.indicator);
+    expect(duel.flurry).not.toBeNull();
+    // 11° to the zone's edge at 30°/s
+    const events = run(duel, 500);
+    expect(kinds(events)).toContain('flurry-end');
+    expect(duel.flurry).toBeNull();
+    expect(duel.indicatorSpeed).toBe(PLAYER.indicatorSpeed);
+    expect(duel.canCommit('right-leg')).toBe(false);
+    run(duel, LOADOUT[3].cooldownMs);
+    expect(duel.canCommit('right-leg')).toBe(true);
+  });
+
+  it('a flurry that misses is used up', () => {
+    const duel = duelWith();
+    commit(duel, 'right-leg');
+    expect(kinds(tap(duel, 0))).toEqual(['miss']);
+    expect(duel.flurry).toBeNull();
+    expect(duel.canCommit('right-leg')).toBe(false);
   });
 
   it('a sweep clears the ring', () => {

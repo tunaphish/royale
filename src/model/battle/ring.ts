@@ -27,21 +27,20 @@ export const inArc = (angle: number, arc: Arc): boolean => angleBetween(angle, a
 
 /**
  * The zone a tap at `angle` lands in, and whether it's a crit: inside the
- * zone's last `critWidth` (plus `critBonus`, at most the whole zone) degrees
- * clockwise, the end the indicator reaches last. Null on a miss.
+ * `critWidth` degrees at the zone's centre. Null on a miss.
  */
-export function strikeAt<Z extends Zone>(angle: number, zones: readonly Z[], critBonus = 0): { zone: Z; crit: boolean } | null {
+export function strikeAt<Z extends Zone>(angle: number, zones: readonly Z[]): { zone: Z; crit: boolean } | null {
   for (const zone of zones) {
-    const offset = angleFrom(angle, zone.angle);
-    const half = zone.width / 2;
-    if (Math.abs(offset) > half) continue;
-    return { zone, crit: offset >= half - Math.min(zone.width, zone.critWidth + critBonus) };
+    const offset = Math.abs(angleFrom(angle, zone.angle));
+    if (offset > zone.width / 2) continue;
+    return { zone, crit: offset <= Math.min(zone.width, zone.critWidth) / 2 };
   }
   return null;
 }
 
-/** A zone's crit band as an arc, `critBonus` degrees wider (at most the whole zone). */
-export const critArc = (zone: Zone, critBonus = 0): Arc => {
-  const width = Math.min(zone.width, zone.critWidth + critBonus);
-  return { angle: wrapAngle(zone.angle + zone.width / 2 - width / 2), width };
-};
+/** A zone's crit band as an arc: at its centre. */
+export const critArc = (zone: Zone): Arc => ({ angle: wrapAngle(zone.angle), width: Math.min(zone.width, zone.critWidth) });
+
+/** An exponential ease from 0 to 1: slow at first, then steep (a charge building). */
+export const exponential = (t: number, steepness = 3): number =>
+  (Math.exp(steepness * Math.min(1, Math.max(0, t))) - 1) / (Math.exp(steepness) - 1);

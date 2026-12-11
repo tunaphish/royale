@@ -139,7 +139,12 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
       if (effect.maxDamage < effect.damage) fail(`${where}.maxDamage`, `${effect.maxDamage} is less than damage ${effect.damage}`);
       notNegative(`${where}.critBonus`, effect.critBonus);
     }
-    if (effect.kind === 'deathblow') notNegative(`${where}.damage`, effect.damage);
+    if (effect.kind === 'charge') positive(`${where}.maxIndicatorSpeed`, effect.maxIndicatorSpeed);
+    if (effect.kind === 'flurry') {
+      notNegative(`${where}.damage`, effect.damage);
+      notNegative(`${where}.critDamage`, effect.critDamage);
+      positive(`${where}.indicatorSpeed`, effect.indicatorSpeed);
+    }
   }
 
   // juice

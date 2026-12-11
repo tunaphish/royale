@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { angleBetween, angleFrom, critArc, inArc, strikeAt, wrapAngle } from '../../../src/model/battle/ring';
+import { angleBetween, angleFrom, critArc, exponential, inArc, strikeAt, wrapAngle } from '../../../src/model/battle/ring';
 
 const zones = [
-  { name: 'head', angle: 0, width: 10, critWidth: 3 },
+  { name: 'head', angle: 0, width: 10, critWidth: 2 },
   { name: 'arm', angle: 90, width: 20, critWidth: 4 },
 ];
 
@@ -27,28 +27,30 @@ describe('strikeAt', () => {
     expect(strikeAt(101, zones)).toBeNull();
   });
 
-  it('crits only at the clockwise end of a zone', () => {
-    expect(strikeAt(90, zones)).toEqual({ zone: zones[1], crit: false });
-    expect(strikeAt(96, zones)).toEqual({ zone: zones[1], crit: true });
-    expect(strikeAt(100, zones)).toEqual({ zone: zones[1], crit: true });
+  it('crits only in the small band at the centre of a zone', () => {
+    expect(strikeAt(90, zones)).toEqual({ zone: zones[1], crit: true });
+    expect(strikeAt(92, zones)).toEqual({ zone: zones[1], crit: true });
+    expect(strikeAt(87, zones)).toEqual({ zone: zones[1], crit: false });
+    expect(strikeAt(100, zones)).toEqual({ zone: zones[1], crit: false });
   });
 
   it('crits across 0°', () => {
-    expect(strikeAt(3, zones)?.crit).toBe(true);
+    expect(strikeAt(359.5, zones)?.crit).toBe(true);
     expect(strikeAt(357, zones)?.crit).toBe(false);
-  });
-
-  it('widens the crit band with a bonus, up to the whole zone', () => {
-    expect(strikeAt(90, zones)?.crit).toBe(false);
-    expect(strikeAt(90, zones, 6)?.crit).toBe(true);
-    expect(strikeAt(80, zones, 100)?.crit).toBe(true);
   });
 });
 
 describe('critArc', () => {
-  it('sits at the clockwise end, widening with a bonus', () => {
-    expect(critArc(zones[1])).toEqual({ angle: 98, width: 4 });
-    expect(critArc(zones[1], 6)).toEqual({ angle: 95, width: 10 });
-    expect(critArc({ angle: 0, width: 10, critWidth: 2 })).toEqual({ angle: 4, width: 2 });
+  it('sits at the centre', () => {
+    expect(critArc(zones[1])).toEqual({ angle: 90, width: 4 });
+  });
+});
+
+describe('exponential', () => {
+  it('goes from 0 to 1, slow then steep', () => {
+    expect(exponential(0)).toBe(0);
+    expect(exponential(1)).toBeCloseTo(1);
+    expect(exponential(0.5)).toBeLessThan(0.25);
+    expect(exponential(0.9) - exponential(0.8)).toBeGreaterThan(exponential(0.2) - exponential(0.1));
   });
 });

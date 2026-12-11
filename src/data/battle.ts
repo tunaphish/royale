@@ -7,9 +7,15 @@
 import type { DuelRules, EnemyDef, LimbDef, LimbId, PlayerTuning, TechniqueDef } from '../model/battle/types';
 
 /**
+ * The battle's version. Bump the patch number with every change to the battle
+ * and add its notes to `docs/battle-changelog.md`.
+ */
+export const BATTLE_VERSION = '0.1.1';
+
+/**
  * Paced like the ATB prototype: stamina is the ATB gauge, three bars filling
  * one after another, a bar every 2.5s, starting empty. A tap costs a bar. Blocking pays for
- * blows with bars instead of HP (a bar per 10 damage) and drains a little while held.
+ * blows with bars instead of HP (a bar per 10 damage) and drains a quarter of a bar a second while held.
  * Paying more than there is goes below zero, exhausted: blows do double damage
  * and nothing can be done until the gauge climbs back, as the prototype's ATB debt.
  * Plain blows are weak on purpose: the damage is in the techniques.
@@ -30,12 +36,12 @@ export const PLAYER: PlayerTuning = {
 /** The player's HP, carried in and out of the royale. */
 export const PLAYER_HEALTH = PLAYER.health;
 
-/** The enemy's limbs on the ring, one at each diagonal. */
+/** The enemy's limbs on the ring, one at each diagonal, each with a small crit band at its centre. */
 export const LIMBS: Record<LimbId, LimbDef> = {
-  'right-arm': { name: 'right arm', angle: 45, width: 22, critWidth: 6 },
-  'right-leg': { name: 'right leg', angle: 135, width: 22, critWidth: 6 },
-  'left-leg': { name: 'left leg', angle: 225, width: 22, critWidth: 6 },
-  'left-arm': { name: 'left arm', angle: 315, width: 22, critWidth: 6 },
+  'right-arm': { name: 'right arm', angle: 45, width: 22, critWidth: 3 },
+  'right-leg': { name: 'right leg', angle: 135, width: 22, critWidth: 3 },
+  'left-leg': { name: 'left leg', angle: 225, width: 22, critWidth: 3 },
+  'left-arm': { name: 'left arm', angle: 315, width: 22, critWidth: 3 },
 };
 
 /**
@@ -44,11 +50,12 @@ export const LIMBS: Record<LimbId, LimbDef> = {
  */
 export const TECHNIQUES: TechniqueDef[] = [
   {
-    // offence: a heavy blow, which also clashes heavy attacks
+    // offence: a heavy blow, which also clashes heavy attacks. It builds exponentially over 2s (weak let go
+    // early, steep at the end), and the indicator speeds up the same way, so a big one is hard to aim
     name: 'Charge',
     limb: 'right-arm',
     cooldownMs: 6000,
-    effect: { kind: 'charge', chargeMs: 1200, damage: 10, maxDamage: 24, critBonus: 8 },
+    effect: { kind: 'charge', chargeMs: 2000, damage: 8, maxDamage: 40, critBonus: 10, maxIndicatorSpeed: 360 },
   },
   {
     // defence: the indicator spins faster; costs two bars, cancels any attack, and gives the bars back if it lands
@@ -69,12 +76,12 @@ export const TECHNIQUES: TechniqueDef[] = [
     effect: { kind: 'evade' },
   },
   {
-    // offence: crits only, hard; the indicator slows down to give the crit band a chance
-    name: 'Deathblow',
+    // offence: land it on a limb and the indicator slows; tap as fast as you can until it leaves the zone,
+    // every tap a free light hit. Good for breaking a technique
+    name: 'Flurry',
     limb: 'right-leg',
     cooldownMs: 8000,
-    indicatorSpeed: 80,
-    effect: { kind: 'deathblow', damage: 28 },
+    effect: { kind: 'flurry', damage: 3, critDamage: 6, indicatorSpeed: 30 },
   },
 ];
 
@@ -145,12 +152,17 @@ export const ENEMIES: Record<string, EnemyDef> = {
           attack: {
             name: 'Thousand Cuts',
             hits: [
-              { offset: 0, width: 20, windupMs: 2600, damage: 6 },
-              { offset: 100, width: 20, windupMs: 3100, damage: 6 },
-              { offset: 220, width: 20, windupMs: 3600, damage: 6 },
+              { offset: 0, width: 20, windupMs: 2600, damage: 8 },
+              { offset: 100, width: 20, windupMs: 3100, damage: 8 },
+              { offset: 220, width: 20, windupMs: 3600, damage: 8 },
             ],
           },
         },
+      },
+      {
+        // her defence: thorns, hurting the player while they hold the button (blocking or charging)
+        name: 'Bramble Skin', limb: 'right-leg', pose: 'thief-pose', startsAt: 26000, fillMs: 12000, breakDamage: 24, refillDelayMs: 10000,
+        effect: { kind: 'thorns', damagePerSecond: 6 },
       },
     ],
   },

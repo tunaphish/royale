@@ -5,7 +5,7 @@
  * the events it returns.
  */
 import { bringOnline, damageLimb, hasteOf, isWarded, newEnemyTechniques, nextToCast, readySignature, signatureCooldown, techniqueFill, thornsOf, type EnemyTechniqueState } from './enemy';
-import { critArc, inArc, strikeAt, wrapAngle, type Arc } from './ring';
+import { critArc, exponential, inArc, strikeAt, wrapAngle, type Arc } from './ring';
 import { refillStamina } from './vitals';
 import {
   LIMB_ORDER,
@@ -97,6 +97,8 @@ export type DuelEvent =
   | { kind: 'infused'; limb: LimbId }
   | { kind: 'slot-locked'; limb: LimbId }
   | { kind: 'shatter'; limb: LimbId; healed: number }
+  /** A flurry ended: the indicator left its zone, and the technique cools down. */
+  | { kind: 'flurry-end'; limb: LimbId }
   /** A technique took over the button. `switchedFrom` is the one it replaced, now on cooldown. */
   | { kind: 'commit'; limb: LimbId; name: string; switchedFrom: LimbId | null }
   /** The committed technique was tapped again: unselected, and on cooldown, as if it had been used. */
@@ -131,6 +133,11 @@ export class Duel {
   press: Press | null = null;
   /** The quadrant whose technique has taken over the action button. */
   committed: LimbId | null = null;
+  /**
+   * A flurry under way: `zone` is the limb it's hitting, `from` the technique's
+   * quadrant (it cools down when the flurry ends).
+   */
+  flurry: { zone: LimbId; from: LimbId } | null = null;
   /** The last tap paid for, so the gauge can show what it took. */
   payment: { id: number; from: number; to: number } | null = null;
   heldSlot: HeldSlot | null = null;
@@ -188,10 +195,22 @@ export class Duel {
     return effect?.kind === 'charge' ? Math.min(1, (this.clock - this.press.at) / effect.chargeMs) : 1;
   }
 
-  /** How fast the indicator goes now: a committed technique can change it (parry and evade speed it up, deathblow slows it). */
+  /**
+   * How fast the indicator goes now: a committed technique can change it
+   * (parry and evade speed it up), a charge speeds it up as it builds, and a
+   * flurry slows it down.
+   */
   get indicatorSpeed(): number {
+    const base = this.rules.player.indicatorSpeed;
+    if (this.flurry) {
+      const effect = this.technique(this.flurry.from)?.effect;
+      return effect?.kind === 'flurry' ? effect.indicatorSpeed : base;
+    }
+    const effect = this.committedEffect();
+    const charge = this.charge;
+    if (charge !== null && effect?.kind === 'charge') return base + (effect.maxIndicatorSpeed - base) * exponential(charge);
     const technique = this.committed && this.technique(this.committed);
-    return (technique && technique.indicatorSpeed) || this.rules.player.indicatorSpeed;
+    return (technique && technique.indicatorSpeed) || base;
   }
 
   /** Stamina below zero: blows land harder, and nothing can be done until it climbs back. */
@@ -223,7 +242,7 @@ export class Duel {
    * switched out (and goes on cooldown), unless it's mid-charge.
    */
   canCommit(limb: LimbId): boolean {
-    if (this.result || this.committed === limb || this.charge !== null) return false;
+    if (this.result || this.committed === limb || this.charge !== null || this.flurry) return false;
     return this.isFull(limb) && this.clock >= (this.slots[limb]?.cooldownUntil ?? 0);
   }
 
@@ -322,6 +341,7 @@ export class Duel {
     const seconds = ms / 1000;
     this.clock += ms;
     this.indicator = wrapAngle(this.indicator + this.indicatorSpeed * seconds);
+    this.updateFlurry(events);
 
     this.updatePress(seconds, events);
     this.updateStamina(seconds);
@@ -334,13 +354,24 @@ export class Duel {
     return events;
   }
 
+  /** A flurry ends when the indicator leaves its zone, and its technique cools down. */
+  private updateFlurry(events: DuelEvent[]): void {
+    const flurry = this.flurry;
+    if (!flurry || inArc(this.indicator, this.rules.limbs[flurry.zone])) return;
+    this.flurry = null;
+    const technique = this.technique(flurry.from);
+    const slot = this.slots[flurry.from];
+    if (technique && slot) slot.cooldownUntil = this.clock + technique.cooldownMs;
+    events.push({ kind: 'flurry-end', limb: flurry.from });
+  }
+
   private updatePress(seconds: number, events: DuelEvent[]): void {
     const press = this.press;
     if (!press) return;
     const { stamina } = this.rules.player;
 
     if (press.mode === 'pending' && this.clock - press.at >= this.rules.player.holdMs) {
-      if (this.committed) {
+      if (this.committed || this.flurry) {
         // a technique says what tap and hold do: one with no hold does nothing held (no blocking)
         press.mode = 'held';
       } else if (this.stamina > 0) {
@@ -463,8 +494,16 @@ export class Duel {
 
   private tap(angle: number): DuelEvent[] {
     const { player } = this.rules;
-    if (!this.canTap) return [{ kind: 'short' }];
     const events: DuelEvent[] = [];
+    // a flurry under way: taps in its zone hit again, free (no stamina, no mana)
+    const flurry = this.flurry;
+    const flurryEffect = flurry && this.technique(flurry.from)?.effect;
+    if (flurry && flurryEffect?.kind === 'flurry') {
+      if (!inArc(angle, this.rules.limbs[flurry.zone])) return [{ kind: 'miss' }];
+      this.strike(angle, flurryEffect.damage, flurryEffect.critDamage, false, events, false);
+      return events;
+    }
+    if (!this.canTap) return [{ kind: 'short' }];
     const cost = (this.committed && this.technique(this.committed)?.cost) ?? player.stamina.tapCost;
     this.spend(cost, events);
     const effect = this.committedEffect();
@@ -490,12 +529,16 @@ export class Duel {
       hit.answered = true;
       return [{ kind: 'evade', hit }];
     }
-    if (effect?.kind === 'deathblow') {
-      this.useCommitted();
-      // only a crit lands; anywhere else is a miss
-      const struck = strikeAt(angle, this.limbList);
-      if (!struck?.crit) return [{ kind: 'miss' }];
-      this.strike(angle, 0, effect.damage, false, events);
+    if (effect?.kind === 'flurry') {
+      const from = this.committed;
+      const zone = this.strike(angle, effect.damage, effect.critDamage, false, events);
+      // a miss (or a ward) uses it up; a hit starts the flurry, which cools down when it ends
+      if (!zone || !from) {
+        this.useCommitted();
+        return events;
+      }
+      this.committed = null;
+      this.flurry = { zone, from };
       return events;
     }
     if (effect?.kind === 'sweep') {
@@ -526,33 +569,36 @@ export class Duel {
       hit.answered = true;
       return [{ kind: 'clash', hit, mana: this.gainMana(this.clashMana()), heavy: true }];
     }
-    const damage = Math.round(effect.damage + (effect.maxDamage - effect.damage) * Math.min(1, built));
+    // exponential: weak if let go early, steep at the end
+    const damage = Math.round(effect.damage + (effect.maxDamage - effect.damage) * exponential(built));
     const events: DuelEvent[] = [];
     this.strike(angle, damage, damage + effect.critBonus, true, events);
     return events;
   }
 
-  private strike(angle: number, damage: number, critDamage: number, heavy: boolean, events: DuelEvent[]): void {
+  /** A blow at `angle`: the limb it landed on (null on a miss or a ward). `mana`: whether it earns any. */
+  private strike(angle: number, damage: number, critDamage: number, heavy: boolean, events: DuelEvent[], earnsMana = true): LimbId | null {
     const struck = strikeAt(angle, this.limbList);
     if (!struck) {
       events.push({ kind: 'miss' });
-      return;
+      return null;
     }
     const { zone, crit } = struck;
     const arc = crit ? critArc(zone) : zone;
     if (this.isWarded(zone.id)) {
       events.push({ kind: 'warded', limb: zone.id, arc });
-      return;
+      return null;
     }
     const dealt = crit ? critDamage : damage;
     const { mana } = this.rules.player;
-    const gained = this.gainMana(crit ? mana.crit : mana.hit);
+    const gained = earnsMana ? this.gainMana(crit ? mana.crit : mana.hit) : 0;
     const { techniques } = this.rules.enemy;
     const brokeAt = damageLimb(techniques, this.enemyTechniques, zone.id, dealt, this.clock);
     const broke = brokeAt >= 0 ? techniques[brokeAt].name : null;
     events.push({ kind: 'strike', limb: zone.id, crit, damage: dealt, arc, heavy, mana: gained, broke });
     if (broke) events.push({ kind: 'enemy-broken', limb: zone.id, name: broke });
     this.damageEnemy(dealt, events);
+    return zone.id;
   }
 
   private damageEnemy(damage: number, events: DuelEvent[]): void {
@@ -696,6 +742,7 @@ export class Duel {
     this.heldSlot = null;
     this.announced = null;
     this.casting = null;
+    this.flurry = null;
     this.hits = [];
     return [{ kind: 'end', result }];
   }

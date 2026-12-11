@@ -7,7 +7,7 @@ This replaces the ATB version of `scenes/battle/`. The royale keeps calling it t
 ## Proof of concept scope
 
 - One enemy (the thief) with a scripted escalation, and one fixed player loadout.
-- **Four techniques for the player; three for the thief, two for the beast.** No passives for now.
+- **Four techniques for the player; four for the thief, two for the beast.** No passives for now.
 - No ultimates (they were a test run).
 - All tuning in `data/battle.ts`; rules in plain modules under `model/battle/`.
 - `BattleData` (HP, ambush, flee, `returnTo`) keeps working, so the royale still runs.
@@ -24,7 +24,7 @@ This replaces the ATB version of `scenes/battle/`. The royale keeps calling it t
 | left leg | 225° |
 | left arm | 315° |
 
-Each zone has a crit band at its clockwise end, as now.
+Each zone has a small crit band (3°) at its **centre**.
 
 **One action button** sits at the bottom of the screen, as the prototype's activate button, with no text: its color says what it does (blue blocking, gold with a technique on it, red guard broken). **Stamina is the ATB gauge**, as the prototype had it: three bars under HP, filling one after another (2.5s a bar, after a 0.5s pause), lighting up when full, starting empty; what a tap paid flashes hollow.
 
@@ -81,9 +81,9 @@ Above the action button are the **technique slots**, one per quadrant (arms on t
 | Technique | Quadrant | Indicator | What it does | Cooldown |
 | --- | --- | --- | --- | --- |
 | **Parry** | left arm | 280°/s | Costs **2 bars**. Tap inside an attack's arc: cancels it **whatever its weight**, deals no damage, gives both bars back and clash mana. Outside any arc it's a miss, and the bars are spent. | 5s |
-| **Charge** | right arm | normal | Hold to charge (1.2s to full), let go to strike: a **heavy** blow of 10–24 (+8 on a crit). Heavy, so it clashes heavy attacks. | 6s |
+| **Charge** | right arm | speeds up | Hold to charge (2s to full), let go to strike: a **heavy** blow of 8–40 (+10 on a crit), building **exponentially** (weak if let go early, steep at the end). The indicator speeds up the same way, 120 to 360°/s, so a big one is hard to aim. Heavy, so it clashes heavy attacks. | 6s |
 | **Evade** | left leg | 200°/s | As the prototype's: tap inside an attack's arc and that blow misses, **whatever its weight**. **Costs no stamina.** No damage. Outside any arc it's a miss. | 3s |
-| **Deathblow** | right leg | 80°/s | Tap on a **crit band**: 28 damage. Anywhere else, even on a limb, is a miss. The slow indicator gives the crit band a chance. | 8s |
+| **Flurry** | right leg | slows to 30°/s | Tap a limb (a bar): 3 damage (6 on a crit), and the indicator slows. **Every tap while it's still in that zone hits again, free**: no stamina, no mana. It ends, and cools down, when the indicator leaves the zone. Every hit counts toward breaking that limb's technique. A miss or a ward uses it up. | 8s |
 
 The rules also keep **Sweep** (clears every attack on the ring), out of the demo.
 
@@ -115,13 +115,14 @@ The rules also keep **Sweep** (clears every attack on the ring), out of the demo
 
 ### The enemies (demo)
 
-**Thief** (120 HP): Needle Jab from the start, then three techniques:
+**Thief** (120 HP): Needle Jab from the start, then four techniques, one per limb:
 
 | Technique | Limb | Fills | Does | Breaks at |
 | --- | --- | --- | --- | --- |
-| **Thousand Cuts** | left leg | 5s in, over 10s | A signature: three quick 6-damage cuts around the ring, used whenever it's off its 8s cooldown. | 24 damage to the left leg |
+| **Thousand Cuts** | left leg | 5s in, over 10s | A signature: three quick 10-damage cuts around the ring, used whenever it's off its 8s cooldown. | 24 damage to the left leg |
 | **Iron Ward** | left arm | 10s in, over 10s | Wards the **right arm**: it takes no damage. | 24 damage to the left arm |
-| **Crescent Cleave** | right arm | 20s in, over 12s | Her signature: a **heavy** 30-damage blow, used whenever it's off its 10s cooldown. A tap can't clash it; Evade or Parry it (or Charge into it). Blocking it costs all three bars. | 30 damage to the right arm |
+| **Crescent Cleave** | right arm | 20s in, over 12s | Her signature: a **heavy** 30-damage blow, used whenever it's off its 10s cooldown. A tap can't clash it; Evade or Parry it (or Charge into it). Blocking it costs three bars: with less, you're exhausted. | 30 damage to the right arm |
+| **Bramble Skin** | right leg | 26s in, over 12s | Her defence: **thorns**, 6 damage a second while you hold the button (blocking or charging). | 24 damage to the right leg |
 
 The two work together: the cleave comes from the arm the ward protects, so breaking the cleave means breaking the ward first.
 
@@ -162,7 +163,7 @@ Kept in the rules but out of the demo: haste.
   - The store holds what the view shows, rounded each frame.
   - `Ring` draws the limbs, wards, hits (heavy ones thicker and darker) and a charge building.
 - **`battleValidate.ts`** checks the data at Boot.
-- **Desktop keys:** space is the action button, 1–4 the technique slots (Charge, Parry, Evade, Deathblow).
+- **Desktop keys:** space is the action button, 1–4 the technique slots (Charge, Parry, Evade, Flurry).
 
 ### Details settled while building
 

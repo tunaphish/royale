@@ -402,6 +402,7 @@ export class Battle extends Phaser.Scene {
         this.popup(event.name, 'technique');
         return;
       case 'uncommit':
+      case 'flurry-end':
         this.sound.play(SOUNDS.uncommit);
         return;
       case 'end':
@@ -513,7 +514,7 @@ export class Battle extends Phaser.Scene {
     if (duel.stunned) button = 'stunned';
     else if (duel.blocking) button = 'block';
     else if (duel.charge !== null) button = 'charge';
-    else if (technique) button = 'technique';
+    else if (technique || duel.flurry) button = 'technique';
     store.setButton(button, technique, duel.charge ?? 0);
 
     for (const technique of duel.rules.techniques) {
@@ -527,7 +528,8 @@ export class Battle extends Phaser.Scene {
         locked: Math.max(0, slot.lockedUntil - duel.clock) / player.mana.lockoutMs,
         cooldown: cooldownMs > 0 ? Math.max(0, slot.cooldownUntil - duel.clock) / cooldownMs : 0,
         shatter: duel.shatterProgress(limb),
-        committed: duel.committed === limb,
+        // a flurry under way keeps its technique lit until it ends
+        committed: duel.committed === limb || duel.flurry?.from === limb,
         ready: duel.canCommit(limb),
       });
     }

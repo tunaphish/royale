@@ -14,8 +14,7 @@ export type Weight = 'light' | 'heavy';
 
 /**
  * A limb's zone on the ring: hit anywhere in `width`, centered on `angle`;
- * crit in its last `critWidth` degrees clockwise, the end the indicator
- * reaches last, so holding out for a crit risks a miss.
+ * crit in the `critWidth` degrees at its centre.
  */
 export interface LimbDef {
   name: string;
@@ -89,14 +88,22 @@ export interface PlayerTuning {
  * next tap (or hold, for `charge`), costs what that would, then goes on cooldown.
  */
 export type ActiveEffect =
-  /** Hold to charge (up to `chargeMs`), let go to strike where the indicator is: a heavy blow, from `damage` to `maxDamage`. */
-  | { kind: 'charge'; chargeMs: number; damage: number; maxDamage: number; critBonus: number }
+  /**
+   * Hold to charge (up to `chargeMs`), let go to strike where the indicator
+   * is: a heavy blow from `damage` to `maxDamage`, building exponentially. The
+   * indicator speeds up the same way, to `maxIndicatorSpeed`.
+   */
+  | { kind: 'charge'; chargeMs: number; damage: number; maxDamage: number; critBonus: number; maxIndicatorSpeed: number }
   /** Tap inside an attack's arc: cancels it whatever its weight, dealing nothing. One that lands gives its stamina back. */
   | { kind: 'parry' }
   /** Tap inside an attack's arc: that blow misses the player, whatever its weight. Deals nothing, gives nothing. */
   | { kind: 'evade' }
-  /** Tap on a crit band: `damage`. Anywhere else on a limb is a miss. */
-  | { kind: 'deathblow'; damage: number }
+  /**
+   * Tap a limb: a light blow, and the indicator slows to `indicatorSpeed`.
+   * Every tap while it's still in that limb's zone hits it again, free (no
+   * stamina, no mana). It ends, and cools down, when the indicator leaves.
+   */
+  | { kind: 'flurry'; damage: number; critDamage: number; indicatorSpeed: number }
   /** Tap: every attack on the ring is cancelled, each counting as a clash. */
   | { kind: 'sweep' };
 
