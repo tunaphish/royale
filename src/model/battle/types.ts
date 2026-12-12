@@ -21,132 +21,142 @@ export interface LimbDef {
 }
 
 /**
- * Stamina: the ATB gauge, in bars. A tap costs a bar; blocking pays for blows
- * with it. Paying more than there is goes below zero: exhausted.
+ * Stamina: the ATB gauge, in bars. A plain tap costs a bar; blows blocked and
+ * clashes' spill cost stamina by their damage. Paying more than there is goes
+ * below zero: exhausted.
  */
 export interface StaminaTuning {
   /** Bars in the gauge. */
   max: number;
   /** What a fight starts with, in bars. */
   start: number;
-  /** What a tap costs. Below zero (exhausted), a tap does nothing. */
+  /** What a plain tap (the base action's) costs. */
   tapCost: number;
-  /** Refill per second, after `pauseMs` since it was last spent. Not while blocking. */
+  /** Refill per second, after `pauseMs` since it was last spent. Not while guarding. */
   regenPerSecond: number;
   pauseMs: number;
-  /**
-   * A blow blocked costs this much stamina per point of its damage, instead
-   * of HP, into debt if need be. A clash's spill costs the same.
-   */
-  blockPerDamage: number;
-  /** Blows that land while exhausted (stamina below zero) do this many times their damage. */
+  /** What a point of damage costs in stamina: blocked (times the guard's `cost`), or spilled from a clash. */
+  perDamage: number;
+  /** Exhausted (below zero): blows that land do this many times their damage. */
   exhaustedDamage: number;
 }
 
 /**
- * Enabling techniques: a timer fills, and when it's full the player can
- * enable one technique; it starts over then. Unlocks don't stack. Good plays
- * push the timer forward, so playing well gets techniques sooner.
+ * The Skill timer: it fills, and when it's full the player can enable a
+ * technique; it starts over then. Unlocks don't stack.
  */
-export interface UnlockTuning {
-  /** How long the timer takes to fill on its own. */
-  unlockMs: number;
-  /** How far good plays push it forward, in ms. A parry or evade that lands counts as `answer`. */
+export interface SkillTuning {
+  /** How long it takes to fill on its own. */
+  fillMs: number;
+  /**
+   * How far each good play pushes it forward, in ms: every blow that lands
+   * (a crit instead of a hit), every clash, every attack answered, every
+   * enemy technique broken. Free follow-ups and counters count too.
+   */
   bonus: { hit: number; crit: number; clash: number; answer: number; broke: number };
-  /** Blocking costs progress: ms taken off per second held, and per blow blocked. */
-  blockDrain: { perSecond: number; perBlow: number };
-  /** Holding an enabled technique this long shatters it. */
-  shatterMs: number;
+  /** Guarding (when the guard drains Skill) pauses it, and takes ms off per second held and per blow blocked. */
+  guardDrain: { perSecond: number; perBlow: number };
 }
 
 /** Everything about the player's side that isn't a technique. */
 export interface PlayerTuning {
   health: number;
-  stamina: StaminaTuning;
-  unlock: UnlockTuning;
-  /** HP a shatter heals, up to the most. */
-  shatterHeal: number;
-  /** A tap's damage on a limb, and on its crit band. */
-  damage: number;
-  critDamage: number;
-  /**
-   * A clash: a blow into an attack's arc cancels it, and what's left of it,
-   * its damage less `clashFactor` × the blow's damage, spills over as
-   * stamina (as a blocked blow costs). A plain tap's factor; a technique can have its own.
-   */
-  clashFactor: number;
-  /**
-   * The crit zone at the centre of every enemy hit's arc, in degrees (at most
-   * the whole arc). A defensive tap there is a crit: a clash spills nothing,
-   * an evade gives its stamina back.
-   */
-  attackCritWidth: number;
-  /** A press held this long is a hold (block, charge), not a tap. */
-  holdMs: number;
   /** How fast the indicator goes round, degrees per second. */
   indicatorSpeed: number;
+  /** A press held this long is a hold, not a tap. */
+  holdMs: number;
+  /** The base action: what the button does with no technique committed. Each tap costs `stamina.tapCost`. */
+  action: ActionDef;
+  stamina: StaminaTuning;
+  skill: SkillTuning;
+  /** The crit zone at the centre of every enemy hit's arc, in degrees (at most the whole arc). */
+  attackCritWidth: number;
+  /** Holding an enabled technique's slot `holdMs` shatters it: it heals `heal` HP (up to the most) and is disabled. */
+  shatter: { holdMs: number; heal: number };
 }
 
 /**
- * What a technique does once committed: it takes over the action button's
- * next tap (or hold, for `charge`). It's paid for when it's committed.
+ * A blow: on a limb, it deals damage (and counts toward breaking the limb's
+ * technique); into an attack's arc, it clashes.
  */
-export type ActiveEffect =
+export interface BlowDef {
+  damage: number;
+  critDamage: number;
   /**
-   * Hold to charge (up to `chargeMs`), let go to strike where the indicator
-   * is: a big blow from `damage` to `maxDamage`, building exponentially. The
-   * indicator speeds up the same way, to `maxIndicatorSpeed`.
+   * Into an attack's arc, a clash: the attack is cancelled, and its damage
+   * less `clashFactor` × the blow's spills over as stamina (none in the
+   * attack's crit zone). 0: the blow passes through arcs, to the limbs.
    */
-  | { kind: 'charge'; chargeMs: number; damage: number; maxDamage: number; critBonus: number; maxIndicatorSpeed: number }
-  /** Tap inside an attack's arc: cancels it outright, however hard it hits, dealing nothing. One that lands gives its stamina back. */
-  | { kind: 'parry' }
-  /** Tap inside an attack's arc: that blow misses the player, however hard it hits. Deals nothing, gives nothing. */
-  | { kind: 'evade' }
+  clashFactor: number;
+  /** Counts this many times its damage toward breaking a limb's technique (1 if left out). */
+  breakMultiplier?: number;
+  /** Lands only on a crit band; anywhere else it misses. */
+  critOnly?: boolean;
+}
+
+/** What a tap does. */
+export type TapDef =
+  | { kind: 'blow'; blow: BlowDef }
   /**
-   * Tap a limb: a light blow, and the indicator slows to `indicatorSpeed`.
-   * Every tap while it's still in that limb's zone hits it again, free (no
-   * stamina). It ends, and cools down, when the indicator leaves.
+   * An answer: tapped inside an attack's arc, it cancels that attack (`all`:
+   * every attack on the ring), however hard it hits, dealing nothing. Its cost
+   * comes back `always`, on a `crit` (in the attack's crit zone), or `never`.
+   * `look` is only how it's shown.
    */
-  | { kind: 'flurry'; damage: number; critDamage: number; indicatorSpeed: number }
-  /** Tap on a crit band: `damage`. Anywhere else, even on a limb, is a miss. */
-  | { kind: 'deathblow'; damage: number }
+  | { kind: 'answer'; all: boolean; refund: 'always' | 'crit' | 'never'; look: 'parry' | 'evade' | 'sweep' };
+
+/** What a hold does, for as long as it's held. */
+export type HoldDef =
   /**
-   * Gives `taps` free taps (paid for once, on commit). Each lands where the
-   * indicator is: a light blow on a limb, or a clash at `clashFactor` in an
-   * attack's arc. Unselected when they're used up.
+   * A guard: blows that land cost stamina (`cost` × `stamina.perDamage` a
+   * point) instead of HP, and it pauses the ATB refill. `drainsSkill`: the
+   * Skill timer pauses and drains too. `counter`: every blow blocked strikes
+   * back at the limb nearest it, for its damage.
    */
-  | { kind: 'triple'; taps: number; damage: number; critDamage: number; clashFactor: number }
+  | { kind: 'guard'; cost: number; drainsSkill: boolean; counter: boolean }
   /**
-   * Tap a limb: a light blow (`damage`, `critDamage` on a crit) that counts
-   * `breakMultiplier` times toward breaking the limb's technique.
+   * A charge: let go, a blow where the indicator is, from `damage` to
+   * `maxDamage`, building exponentially over `chargeMs`; the indicator speeds
+   * up the same way, to `maxIndicatorSpeed`.
    */
-  | { kind: 'sunder'; damage: number; critDamage: number; breakMultiplier: number }
-  /**
-   * Hold: shield. Like a block, but a blow blocked costs `perDamage` stamina
-   * per point of its damage (cheaper than a block), and the Skill timer isn't
-   * drained. Ends when let go.
-   */
-  | { kind: 'shield'; perDamage: number }
-  /**
-   * Hold: block as usual, and every blow blocked strikes back at the enemy
-   * limb nearest it, for that blow's damage. Ends when let go.
-   */
-  | { kind: 'riposte' }
-  /** Tap: every attack on the ring is cancelled, each counting as a clash. */
-  | { kind: 'sweep' };
+  | { kind: 'charge'; chargeMs: number; damage: number; maxDamage: number; critBonus: number; clashFactor: number; maxIndicatorSpeed: number };
 
 /**
- * A player technique: one slot on a limb's quadrant. Once it's enabled, a tap
- * on it commits it to the action button, paying its `cost`; it stays enabled.
+ * What the button does: a tap, a hold, or both. With only a hold, it starts
+ * the moment the button goes down; with a tap, a press held `holdMs` is a
+ * hold (and does nothing if there's none).
  */
-export interface TechniqueDef {
+export interface ActionDef {
   name: string;
-  limb: LimbId;
-  effect: ActiveEffect;
-  /** Spins the indicator at this speed (degrees a second) while it's committed. */
+  tap?: TapDef;
+  hold?: HoldDef;
+  /** The indicator's speed while it's on the button, degrees a second (the player's if left out). */
   indicatorSpeed?: number;
-  /** What its tap costs, in bars; a plain tap's if left out. A parry that lands gives it back. */
-  cost?: number;
+}
+
+/** How long a committed technique lasts on the button. */
+export type UsesDef =
+  /** One tap, or one hold (until let go). */
+  | { kind: 'once' }
+  /** This many taps. */
+  | { kind: 'taps'; count: number }
+  /**
+   * Its first blow must land on a limb; then every tap while the indicator is
+   * still in that limb's zone is the same blow again, free, at `indicatorSpeed`.
+   * It ends when the indicator leaves.
+   */
+  | { kind: 'zone'; indicatorSpeed: number };
+
+/**
+ * A player technique: an action on a limb's quadrant. Enabled with a Skill
+ * unlock; committing it pays `cost` and puts it on the button (its tap and
+ * hold replace the base action's) for its `uses`. It stays enabled.
+ */
+export interface TechniqueDef extends ActionDef {
+  limb: LimbId;
+  /** Paid on commit, in bars; using it costs nothing more. */
+  cost: number;
+  uses: UsesDef;
 }
 
 /** One blow of an enemy attack: an arc on the ring, with a countdown, landing `windupMs` after it appears. */

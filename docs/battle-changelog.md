@@ -2,6 +2,15 @@
 
 Patch notes for the battle (`docs/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.2.0 (2026-12-12)
+
+A restructuring, ahead of technique tiers: the rules play the same, except for the Skill rule below.
+
+**Changed**
+- **One shape for every action:** the base action (tap: strike or clash; hold: block) and every technique are defined the same way, as a tap (a blow or an answer), a hold (a guard or a charge), an indicator speed, and, for a technique, a cost and its uses (once, a number of taps, or a zone).
+- **Skill:** every blow that lands, clash, answer and break pushes the timer, free follow-ups (Flurry) and counters (Riposte) included; Sweep counts as an answer.
+- **Tuning** grouped by part of the fight (`stamina`, `skill`, `shatter`, the base `action`); the enemy's side has its own module.
+
 ## 0.1.12 (2026-12-12)
 
 **Added**

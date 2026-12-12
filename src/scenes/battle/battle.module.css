@@ -335,7 +335,7 @@
   transform-origin: bottom !important;
 }
 
-/* an unlock ready: the techniques that can be enabled pulse */
+/* a Skill unlock ready: the techniques that can be enabled pulse */
 .slotEnableable {
   color: var(--paper-offwhite);
   border-color: #c58cff;
@@ -347,9 +347,9 @@
   to { box-shadow: 0 0 12px rgba(197, 140, 255, 0.9); }
 }
 
-/* the timer to the next technique the player can enable */
-.unlock { background: #8f7bff; }
-.unlockReady { background: #c58cff; box-shadow: 0 0 6px rgba(197, 140, 255, 0.8); }
+/* the Skill timer: full, a technique can be enabled */
+.skill { background: #8f7bff; }
+.skillReady { background: #c58cff; box-shadow: 0 0 6px rgba(197, 140, 255, 0.8); }
 
 .slotTaps {
   position: relative;
@@ -417,7 +417,7 @@
   touch-action: none;
 }
 
-/* blocking: blue, as the prototype's */
-.mode-block { border-color: #4ea8de; box-shadow: 0 0 10px rgba(78, 168, 222, 0.8); }
+/* guarding: blue, as the prototype's block */
+.mode-guard { border-color: #4ea8de; box-shadow: 0 0 10px rgba(78, 168, 222, 0.8); }
 .mode-charge { border-color: #ffd25e; }
 .mode-technique { border-color: #ffd25e; box-shadow: 0 0 10px rgba(255, 210, 94, 0.8); }

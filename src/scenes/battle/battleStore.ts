@@ -1,5 +1,8 @@
 import { makeAutoObservable } from 'mobx';
 import type { LimbId } from '../../model/battle/types';
+import type { ButtonMode, SlotView } from '../../model/battle/duel';
+
+export type { ButtonMode, SlotView } from '../../model/battle/duel';
 
 /** A countdown box beside one incoming hit on the ring. */
 export interface HitMarker {
@@ -30,22 +33,6 @@ export interface Popup {
 
 export type BattleResult = 'won' | 'lost' | 'fled' | null;
 
-/** A technique slot as the view shows it. Fractions are 0 to 1, in steps so they don't re-render every frame. */
-export interface SlotView {
-  /** Enabled: it can be committed. */
-  enabled: boolean;
-  /** Not enabled, and the unlock timer allows enabling it now. */
-  enableable: boolean;
-  /** How far a hold has gone toward shattering it. */
-  shatter: number;
-  /** Its active has taken over the action button. */
-  committed: boolean;
-  /** Free taps left on it while it's committed (Triple Strike); 0 for one without them. */
-  taps: number;
-  /** Its active could be committed now. */
-  ready: boolean;
-}
-
 /** An enemy technique as the view shows it, beside its limb on the ring. */
 export interface EnemyTechniqueView {
   name: string;
@@ -67,9 +54,6 @@ export interface Payment {
 
 /** What's announced at the top of the stage: an attack, or a technique being cast. */
 export type AnnounceKind = 'attack' | 'technique';
-
-/** What the action button does now. */
-export type ButtonMode = 'strike' | 'block' | 'charge' | 'technique';
 
 const STEPS = 60;
 const step = (fraction: number): number => Math.round(Math.min(1, Math.max(0, fraction)) * STEPS) / STEPS;
@@ -104,12 +88,10 @@ export class BattleStore {
   /** The last stamina paid, so the gauge can show what it took. */
   payment: Payment | null = null;
   button: ButtonMode = 'strike';
-  /** The committed active's name, while it has the button. */
-  technique: string | null = null;
   /** How far a charge has built, 0 to 1. */
   charge = 0;
-  /** The unlock timer, 0 to 1: full, a technique can be enabled. */
-  unlock = 0;
+  /** The Skill timer, 0 to 1: full, a technique can be enabled. */
+  skill = 0;
   /** The technique slots, by limb. */
   slots: Partial<Record<LimbId, SlotView>> = {};
   enemyTechniques: EnemyTechniqueView[] = [];
@@ -154,14 +136,13 @@ export class BattleStore {
     if (payment?.id !== this.payment?.id) this.payment = payment;
   }
 
-  setButton(button: ButtonMode, technique: string | null, charge: number): void {
+  setButton(button: ButtonMode, charge: number): void {
     this.button = button;
-    this.technique = technique;
     this.charge = step(charge);
   }
 
-  setUnlock(unlock: number): void {
-    this.unlock = step(unlock);
+  setSkill(skill: number): void {
+    this.skill = step(skill);
   }
 
   /** Sets a slot, rounded; only when something shown changed. */
@@ -238,7 +219,6 @@ export class BattleStore {
   reset(): void {
     this.clock = 0;
     this.button = 'strike';
-    this.technique = null;
     this.charge = 0;
     this.slots = {};
     this.payment = null;

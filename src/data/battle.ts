@@ -8,41 +8,43 @@ import type { DuelRules, EnemyDef, LimbDef, LimbId, PlayerTuning, TechniqueDef }
 
 /**
  * The battle's version. Bump the patch number with every change to the battle
- * and add its notes to `docs/battle-changelog.md`.
+ * (the minor for a restructuring) and add its notes to `docs/battle-changelog.md`.
  */
-export const BATTLE_VERSION = '0.1.12';
+export const BATTLE_VERSION = '0.2.0';
 
 /** The patch notes, rendered on GitHub; the main menu links to them. */
 export const PATCH_NOTES_URL = 'https://github.com/tunaphish/royale/blob/main/docs/battle-changelog.md';
 
 /**
- * Paced like the ATB prototype: stamina is the ATB gauge, three bars filling
- * one after another, a bar every 2.5s, starting empty. A tap costs a bar. Blocking pays for
- * blows with bars instead of HP (a bar per 10 damage) and drains a quarter of a bar a second while held.
- * Paying more than there is goes below zero, exhausted: blows do double damage
- * and nothing can be done until the gauge climbs back, as the prototype's ATB debt.
- * Plain blows are weak on purpose: the damage is in the techniques.
+ * The player's side. The core: one button whose base action taps to strike
+ * or clash and holds to guard; the ATB gauge (3 bars, a bar every 2.5s,
+ * starting empty; into debt is exhausted: blows hit twice as hard, nothing
+ * new starts); the Skill timer (enables techniques; good plays push it,
+ * guarding drains it); shattering a technique to heal. A couple of big blows
+ * from dying: the damage, and the heals, are in the techniques.
  */
 export const PLAYER: PlayerTuning = {
   health: 60,
-  stamina: { max: 3, start: 0, tapCost: 1, regenPerSecond: 0.4, pauseMs: 500, blockPerDamage: 0.1, exhaustedDamage: 2 },
-  // a technique can be enabled every 25s on time alone; good plays push the timer forward (in ms),
-  // so at an average pace it's about every 19s, and playing well gets them sooner
-  unlock: { unlockMs: 25000, bonus: { hit: 1000, crit: 2500, clash: 2500, answer: 3000, broke: 4000 },
-    // blocking costs progress: half a second off the timer for each second held, and a second per blow blocked
-    blockDrain: { perSecond: 500, perBlow: 1000 },
-    shatterMs: 500,
-  },
-  shatterHeal: 20,
-  damage: 4,
-  critDamage: 8,
-  // a plain tap's clash: it cancels an attack, and what's left of it after its own damage spills over as stamina
-  clashFactor: 1,
-  // the crit zone at the centre of every enemy hit, 3° like a limb's crit band: a clash there spills
-  // nothing, an evade there gives its bar back
-  attackCritWidth: 3,
-  holdMs: 150,
   indicatorSpeed: 120,
+  holdMs: 150,
+  // the base action: a tap is a light blow on a limb, or a clash in an attack's arc; a hold is a block
+  action: {
+    name: 'Strike',
+    tap: { kind: 'blow', blow: { damage: 4, critDamage: 8, clashFactor: 1 } },
+    // a blow blocked costs a bar per 10 damage instead of HP; the Skill timer pauses and drains
+    hold: { kind: 'guard', cost: 1, drainsSkill: true, counter: false },
+  },
+  stamina: { max: 3, start: 0, tapCost: 1, regenPerSecond: 0.4, pauseMs: 500, perDamage: 0.1, exhaustedDamage: 2 },
+  skill: {
+    // a technique every 25s on time alone; good plays push it (in ms), so about every 19s at an average pace
+    fillMs: 25000,
+    bonus: { hit: 1000, crit: 2500, clash: 2500, answer: 3000, broke: 4000 },
+    // guarding costs progress: half a second off a second held, and a second per blow blocked
+    guardDrain: { perSecond: 500, perBlow: 1000 },
+  },
+  // the crit zone at the centre of every enemy hit, 3° like a limb's crit band: a clash there spills nothing
+  attackCritWidth: 3,
+  shatter: { holdMs: 500, heal: 20 },
 };
 
 /** The player's HP, carried in and out of the royale. */
@@ -57,40 +59,45 @@ export const LIMBS: Record<LimbId, LimbDef> = {
 };
 
 /**
- * The player's loadout, one technique a quadrant. Enabled (when the unlock
- * timer allows), a tap on its slot commits it to the action button; used, it
- * cools down, still enabled.
+ * The player's loadout, one technique a quadrant. Each is an action, in the
+ * base action's shape: committed, its tap and hold replace the base action's
+ * (anything it leaves out does nothing) for its uses. Committing pays `cost`.
  */
 export const TECHNIQUES: TechniqueDef[] = [
   {
-    // offence: a big blow (and so a big clash). It builds exponentially over 2s (weak let go
-    // early, steep at the end), and the indicator speeds up the same way, so a big one is hard to aim
+    // offence: a big blow (and so a big clash), building exponentially over 2s (weak let go early, steep
+    // at the end), the indicator speeding up the same way, so a big one is hard to aim
     name: 'Charge',
     limb: 'right-arm',
-    effect: { kind: 'charge', chargeMs: 2000, damage: 8, maxDamage: 40, critBonus: 10, maxIndicatorSpeed: 360 },
+    cost: 1,
+    uses: { kind: 'once' },
+    hold: { kind: 'charge', chargeMs: 2000, damage: 8, maxDamage: 40, critBonus: 10, clashFactor: 1, maxIndicatorSpeed: 360 },
   },
   {
-    // defence: hold to shield. Like a block, but a blow costs half the stamina (a bar per 20 damage),
-    // and the Skill timer keeps filling. Ends when let go
+    // defence: a block at half the stamina (a bar per 20 damage), and the Skill timer keeps filling
     name: 'Shield',
     limb: 'left-arm',
     cost: 1,
-    effect: { kind: 'shield', perDamage: 0.05 },
+    uses: { kind: 'once' },
+    hold: { kind: 'guard', cost: 0.5, drainsSkill: false, counter: false },
   },
   {
-    // defence, as the prototype's evade: the indicator spins faster; one blow misses, however hard it hits.
-    // A flat bar, where blocking costs a bar per 10 damage: the answer to big blows
+    // defence, as the prototype's evade: the indicator spins faster; one blow cancelled, however hard it hits.
+    // A flat bar, where blocking costs a bar per 10 damage: the answer to big blows. A crit gives the bar back
     name: 'Evade',
     limb: 'left-leg',
+    cost: 1,
+    uses: { kind: 'once' },
     indicatorSpeed: 200,
-    effect: { kind: 'evade' },
+    tap: { kind: 'answer', all: false, refund: 'crit', look: 'evade' },
   },
   {
-    // three free taps for a bar, anywhere: each a light blow on a limb, or a clash at three times its damage
-    // in an attack's arc (it meets other blows easily). Unselected when the three are spent
+    // three taps for a bar, anywhere: each a light blow on a limb, or a clash at three times its damage
     name: 'Triple Strike',
     limb: 'right-leg',
-    effect: { kind: 'triple', taps: 3, damage: 3, critDamage: 6, clashFactor: 3 },
+    cost: 1,
+    uses: { kind: 'taps', count: 3 },
+    tap: { kind: 'blow', blow: { damage: 3, critDamage: 6, clashFactor: 3 } },
   },
 ];
 
@@ -101,47 +108,54 @@ export const TECHNIQUES: TechniqueDef[] = [
  */
 export const STORED_TECHNIQUES: TechniqueDef[] = [
   {
-    // the technique breaker: a light blow that counts triple toward breaking the limb's technique.
-    // Weak for HP, strong for undoing her escalation
+    // the technique breaker: a light blow that counts triple toward breaking the limb's technique
     name: 'Sunder',
     limb: 'right-leg',
-    effect: { kind: 'sunder', damage: 4, critDamage: 8, breakMultiplier: 3 },
+    cost: 1,
+    uses: { kind: 'once' },
+    tap: { kind: 'blow', blow: { damage: 4, critDamage: 8, clashFactor: 0, breakMultiplier: 3 } },
   },
   {
-    // defence: the indicator spins faster; costs two bars, cancels any attack, and gives the bars back if it lands
+    // defence: the indicator spins faster; cancels any attack, and a parry that lands gives its 2 bars back
     name: 'Parry',
     limb: 'left-arm',
-    indicatorSpeed: 280,
     cost: 2,
-    effect: { kind: 'parry' },
+    uses: { kind: 'once' },
+    indicatorSpeed: 280,
+    tap: { kind: 'answer', all: false, refund: 'always', look: 'parry' },
   },
   {
-    // offence: land it on a limb and the indicator slows; tap as fast as you can until it leaves the zone,
-    // every tap a free light hit. Good for breaking a technique
+    // land it on a limb and the indicator slows; every tap until it leaves the zone hits again, free
     name: 'Flurry',
     limb: 'right-leg',
-    effect: { kind: 'flurry', damage: 3, critDamage: 6, indicatorSpeed: 30 },
+    cost: 1,
+    uses: { kind: 'zone', indicatorSpeed: 30 },
+    tap: { kind: 'blow', blow: { damage: 3, critDamage: 6, clashFactor: 0 } },
   },
   {
-    // offence: crits only, hard; the indicator slows down to give the crit band a chance
+    // crits only, hard; the indicator slows down to give the crit band a chance
     name: 'Deathblow',
     limb: 'right-leg',
+    cost: 1,
+    uses: { kind: 'once' },
     indicatorSpeed: 80,
-    effect: { kind: 'deathblow', damage: 28 },
+    tap: { kind: 'blow', blow: { damage: 0, critDamage: 28, clashFactor: 0, critOnly: true } },
   },
   {
-    // defence: clears every attack on the ring
+    // clears every attack on the ring
     name: 'Sweep',
     limb: 'left-leg',
     cost: 2,
-    effect: { kind: 'sweep' },
+    uses: { kind: 'once' },
+    tap: { kind: 'answer', all: true, refund: 'never', look: 'sweep' },
   },
   {
-    // a counter: hold to block, and every blow blocked strikes back at the limb nearest it for its damage.
-    // Strong against her big blows, if you read them and hold your nerve
+    // a block that strikes back at the limb nearest each blow blocked, for its damage
     name: 'Riposte',
     limb: 'right-leg',
-    effect: { kind: 'riposte' },
+    cost: 1,
+    uses: { kind: 'once' },
+    hold: { kind: 'guard', cost: 1, drainsSkill: true, counter: true },
   },
 ];
 
@@ -239,12 +253,12 @@ export const duelRules = (enemy: EnemyDef): DuelRules => ({ player: PLAYER, limb
 /**
  * What a landed blow looks like: an FX from `data/fx.ts` played where it hit,
  * a freeze-frame, and the enemy shaking (`shakePx` at its strongest, fading
- * out over `shakeMs`). `heavy` is a charged blow.
+ * out over `shakeMs`). `charged` is a charge's blow.
  */
 export const STRIKE_JUICE = {
   hit: { fx: 'strike-spark', hitStopMs: 45, shakePx: 6, shakeMs: 220 },
   crit: { fx: 'crit-burst', hitStopMs: 120, shakePx: 14, shakeMs: 380 },
-  heavy: { fx: 'crit-burst', hitStopMs: 160, shakePx: 18, shakeMs: 420 },
+  charged: { fx: 'crit-burst', hitStopMs: 160, shakePx: 18, shakeMs: 420 },
 };
 
 /** What getting hit looks and sounds like: an FX where the blow lands, a freeze-frame, a sound. */
@@ -276,15 +290,15 @@ export const SOUNDS = {
   miss: 'menu-exit',
   /** A tap or hold without the stamina for it. */
   short: 'stamina-depleted',
-  /** Starting to block (or riposte, or shield), and starting a charge. */
-  block: 'block',
+  /** Raising a guard (a block, a shield), and starting a charge. */
+  guard: 'block',
   charge: 'scan',
   /** A blow on a warded limb. */
   warded: 'block',
   /** A technique enabled. */
   enabled: 'charged',
-  /** The unlock timer full: a technique can be enabled. */
-  unlockReady: 'resurrect',
+  /** The Skill timer full: a technique can be enabled. */
+  skillReady: 'resurrect',
   /** A technique taking over the action button, and being unselected. */
   commit: 'action-ready',
   uncommit: 'menu-exit',

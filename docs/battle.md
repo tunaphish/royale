@@ -55,7 +55,7 @@ Each zone has a small crit band (3°) at its **centre**.
 
 Above the action button are the **technique slots**, one per quadrant (arms on top, legs below).
 
-- **Techniques start disabled. A timer enables them, one at a time:** the **Skill** bar under HP fills over 25s on its own, and **good plays push it forward**: a hit +1s, a crit +2.5s, a clash +2.5s, a parry or evade that lands +3s, breaking an enemy technique +4s (a flurry's free hits don't count). At an average pace that's about one every 19s, level with the enemy; playing well gets them sooner. When it's full, the techniques that can be enabled pulse, and a tap on one enables it. The timer then starts over. Unlocks don't stack: a full timer waits.
+- **Techniques start disabled. A timer enables them, one at a time:** the **Skill** bar under HP fills over 25s on its own, and **good plays push it forward**: a hit +1s, a crit +2.5s, a clash +2.5s, an answer (a parry, an evade, a sweep) +3s, breaking an enemy technique +4s. Every blow counts, free follow-ups and counters included. At an average pace that's about one every 19s, level with the enemy; playing well gets them sooner. When it's full, the techniques that can be enabled pulse, and a tap on one enables it. The timer then starts over. Unlocks don't stack: a full timer waits.
 - **Once enabled**, it's ready to use:
   1. Tap the slot to **commit**: the action button's next tap (or hold, for Charge) is the technique. **Committing pays its cost in ATB bars, there and then** (into debt if need be, as the prototype's ATB did); using it costs nothing more. Nothing can be committed while exhausted, but one already committed still goes off.
   2. There's no timeout. Tap the committed technique's slot again to **unselect** it, or tap another ready one to **switch** to it. Either way the one given up is just dropped, with nothing refunded.
@@ -144,24 +144,43 @@ Kept in the rules but out of the demo: haste.
 
 ## How it's built
 
+**One shape for every action.** The base action and every technique are `ActionDef`s (`model/battle/types.ts`):
+- **A tap:** a **blow** (`damage`, `critDamage`, `clashFactor` (0 passes through arcs), `breakMultiplier`, `critOnly`) or an **answer** (cancel one attack or `all`; `refund` its cost `always`, on a `crit`, or `never`; `look` is only presentation).
+- **A hold:** a **guard** (`cost` × the stamina per damage, `drainsSkill`, `counter`) or a **charge**.
+- **An optional `indicatorSpeed`.**
+- **Rules for a press:** with only a hold, it starts the moment the button goes down; with a tap, a press held `holdMs` is the hold, or nothing if there's no hold.
+
+The base action is `PLAYER.action` (tap: a blow that clashes; hold: a block). A technique is an action plus a `limb`, a `cost` (paid on commit) and `uses`:
+- **`once`:** one tap or one hold.
+- **`taps`:** a number of taps.
+- **`zone`:** the first blow must land on a limb; then free taps while the indicator stays in that zone.
+
+Committed, a technique's tap and hold replace the base action's, and anything it leaves out does nothing. Every technique, stored or equipped, is built from these parts. A technique tier would be data that changes these fields.
+
+**One rule each:**
+- **Skill:** every blow that lands (crit instead of hit), clash, answer and break pushes the Skill timer, free follow-ups and counters included.
+- **Crits on attacks:** a clash in the crit zone spills nothing; an answer refunds on a crit if it says `crit`.
+- **Exhaustion:** the base action can't start (tap or guard), and nothing can be committed; whatever is already on the button still works; a guard drops when a blow leaves you exhausted (a technique's is spent).
+
+**Where things are:**
 - **`data/battle.ts`** holds the tuning:
-  - `PLAYER`: health, stamina, the unlock timer and the shatter's heal.
+  - `PLAYER`: health, indicator speed, the base `action`, `stamina`, `skill`, `attackCritWidth`, `shatter`.
   - `LIMBS`.
-  - `TECHNIQUES`: the loadout.
-  - `ENEMIES`: each with its `techniques` script (poses included) and `castMs`.
+  - `TECHNIQUES`, the loadout, and `STORED_TECHNIQUES`.
+  - `ENEMIES`.
   - The juice and `SOUNDS`.
 
   Every field is documented in `model/battle/types.ts`.
 - **`model/battle/`** holds the rules, as plain modules tested in `tst/model/battle/`:
   - `ring`: where a tap lands.
-  - `vitals`: stamina (refilling, and the gauge's segments).
-  - `enemy`: technique filling, casting, wards, breaking, the attack pool, haste and thorns.
-  - `duel`: the whole fight. `Duel` takes input (`pressButton`, `releaseButton`, `pressSlot`, `releaseSlot`, `flee`) and time (`tick`), and returns `DuelEvent`s.
+  - `vitals`: stamina refilling, and the gauge's segments.
+  - `enemy`: the enemy's side (`Enemy`): its rotation and signature attacks, rounds and rests, the technique timer and cast queue, wards, thorns, haste, breaking.
+  - `duel`: the player's side and the fight (`Duel`). It takes input (`pressButton`, `releaseButton`, `pressSlot`, `releaseSlot`, `flee`) and time (`tick`), and returns `DuelEvent`s. It also says how the screen looks (`slotView`, `buttonMode`, `loadout`).
 - **`scenes/battle/`**:
-  - `Battle` judges where the indicator was at each pointer event, feeds the duel, and plays its events (juice, sounds, popups, the announcements, poses and countdowns).
+  - `Battle` judges where the indicator was at each pointer event, feeds the duel, plays its events (juice, sounds, popups, the announcements, poses and countdowns), and copies what the duel says into the store.
   - The store holds what the view shows, rounded each frame.
-  - `Ring` draws the limbs, wards, hits (big ones thicker and darker) and a charge building.
-- **`battleValidate.ts`** checks the data at Boot.
+  - `Ring` draws the limbs, wards, hits (big ones thicker and darker, crit zones gold) and a charge building.
+- **`battleValidate.ts`** checks the data at Boot, every technique's parts included.
 - **Desktop keys:** space is the action button, 1–4 the technique slots, in the loadout's order (Charge, Shield, Evade, Triple Strike).
 
 ### Design decisions

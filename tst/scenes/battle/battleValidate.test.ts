@@ -59,8 +59,8 @@ describe('checkBattleData', () => {
   });
 
   it('catches a shatter quicker than a tap', () => {
-    expect(problemsWith((c) => (c.player.unlock.shatterMs = 100))).toEqual([
-      expect.stringContaining('PLAYER.unlock.shatterMs: must be longer than holdMs'),
+    expect(problemsWith((c) => (c.player.shatter.holdMs = 100))).toEqual([
+      expect.stringContaining('PLAYER.shatter.holdMs: must be longer than holdMs'),
     ]);
   });
 
@@ -84,6 +84,20 @@ describe('checkBattleData', () => {
       expect.stringContaining('STORED_TECHNIQUES "Sunder".cost'),
       'STORED_TECHNIQUES "Charge": is in TECHNIQUES too',
     ]);
+  });
+
+  it('catches an action that does nothing, and uses that need a tap it lacks', () => {
+    const problems = problemsWith((c) => {
+      c.techniques[0] = { name: 'Nothing', limb: 'right-arm', cost: 1, uses: { kind: 'taps', count: 2 } };
+    });
+    expect(problems).toEqual([
+      'TECHNIQUES "Nothing": does nothing: it needs a tap, a hold, or both',
+      'TECHNIQUES "Nothing".uses: "taps" counts taps, but it has no tap',
+    ]);
+  });
+
+  it('catches a base action without both a tap and a hold', () => {
+    expect(problemsWith((c) => delete c.player.action.hold)).toEqual(['PLAYER.action: the base action needs both a tap and a hold']);
   });
 
   it('catches a pose with no still', () => {

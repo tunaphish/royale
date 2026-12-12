@@ -6,7 +6,6 @@ import story from '../story/story.module.css';
 import styles from './battle.module.css';
 import { StageView } from '../story/StoryViews';
 import type { Battle } from './Battle';
-import { TECHNIQUES } from '../../data/battle';
 import { LIMB_ORDER, type TechniqueDef } from '../../model/battle/types';
 import { gaugeSegments } from '../../model/battle/vitals';
 import { Choice, ChoiceList } from '../ui/Choices';
@@ -121,7 +120,7 @@ const MarkerView = observer(({ marker, battle }: { marker: HitMarker; battle: Ba
 
 /** HP, and the timer to the next technique the player can enable. */
 const PlayerBars = observer(({ battle }: { battle: Battle }): React.JSX.Element => {
-  const { health, maxHealth, hurtCount, healCount, unlock } = battle.store;
+  const { health, maxHealth, hurtCount, healCount, skill } = battle.store;
   const percent = (n: number) => `${maxHealth ? Math.min(100, (n / maxHealth) * 100) : 0}%`;
   return (
     <div className={styles.bars}>
@@ -139,7 +138,7 @@ const PlayerBars = observer(({ battle }: { battle: Battle }): React.JSX.Element 
       <div className={styles.bar}>
         <span className={styles.barLabel}>Skill</span>
         <span className={styles.barTrack}>
-          <span className={`${styles.unlock} ${unlock >= 1 ? styles.unlockReady : ''}`} style={{ width: `${unlock * 100}%` }} />
+          <span className={`${styles.skill} ${skill >= 1 ? styles.skillReady : ''}`} style={{ width: `${skill * 100}%` }} />
         </span>
         <span className={styles.barValue} />
       </div>
@@ -166,7 +165,7 @@ const Controls = observer(({ battle }: { battle: Battle }): React.JSX.Element =>
   <>
     <div className={styles.slots}>
       {/* in quadrant order: arms on top, legs below */}
-      {LIMB_ORDER.map((limb) => TECHNIQUES.find((t) => t.limb === limb)).map((technique, i) =>
+      {LIMB_ORDER.map((limb) => battle.duel.technique(limb)).map((technique, i) =>
         technique ? <SlotButton key={technique.limb} battle={battle} technique={technique} /> : <div key={i} />,
       )}
     </div>
@@ -180,7 +179,7 @@ const Controls = observer(({ battle }: { battle: Battle }): React.JSX.Element =>
 ));
 
 /**
- * A technique's slot. Dark until it's enabled; with an unlock ready, the ones
+ * A technique's slot. Dark until it's enabled; with a Skill unlock ready, the ones
  * that can be enabled pulse: tap one to enable it. Enabled, it's lit, and
  * glows while it's ready: tap it to commit it to the action button. Holding
  * it shatters it (the background cracks white).
@@ -225,7 +224,7 @@ const SlotButton = observer((props: { battle: Battle; technique: TechniqueDef })
  * the prototype had it: one segment per bar, filling in turn and lighting up
  * when full; below zero (exhausted), the debt shows red from the left and
  * drains as it refills; what the last tap (or blocked blow) paid flashes
- * hollow. Its border says what it does (blue blocking, gold with a technique
+ * hollow. Its border says what it does (blue guarding, gold with a technique
  * on it).
  */
 const ActionButton = observer(({ battle }: { battle: Battle }): React.JSX.Element => {
@@ -296,7 +295,7 @@ const useKeyboard = (battle: Battle): void => {
   React.useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.repeat) return;
-      const technique = TECHNIQUES[Number(e.key) - 1];
+      const technique = battle.duel.loadout[Number(e.key) - 1];
       if (technique) battle.pressSlot(technique.limb);
       if (e.code === 'Space') {
         e.preventDefault();
@@ -304,7 +303,7 @@ const useKeyboard = (battle: Battle): void => {
       }
     };
     const onKeyUp = (e: KeyboardEvent) => {
-      if (TECHNIQUES[Number(e.key) - 1]) battle.releaseSlot();
+      if (battle.duel.loadout[Number(e.key) - 1]) battle.releaseSlot();
       if (e.code === 'Space') battle.releaseButton(e.timeStamp);
     };
     window.addEventListener('keydown', onKeyDown);

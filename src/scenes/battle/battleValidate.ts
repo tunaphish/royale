@@ -1,5 +1,5 @@
 import * as battle from '../../data/battle';
-import type { EnemyAttackDef, EnemyDef, LimbDef, LimbId, PlayerTuning, TechniqueDef } from '../../model/battle/types';
+import type { ActionDef, EnemyAttackDef, EnemyDef, LimbDef, LimbId, PlayerTuning, TechniqueDef } from '../../model/battle/types';
 import { LIMB_ORDER } from '../../model/battle/types';
 import { angleBetween } from '../../model/battle/ring';
 
@@ -82,33 +82,53 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
   const limb = (where: string, id: string) => {
     if (!limbs.has(id)) fail(where, `no limb "${id}" (limbs: ${LIMB_ORDER.join(', ')})`);
   };
+  /** An action's tap and hold: in range, and at least one of them. */
+  const action = (where: string, def: ActionDef) => {
+    if (!def.tap && !def.hold) fail(where, 'does nothing: it needs a tap, a hold, or both');
+    if (def.indicatorSpeed !== undefined) positive(`${where}.indicatorSpeed`, def.indicatorSpeed);
+    if (def.tap?.kind === 'blow') {
+      const { blow } = def.tap;
+      notNegative(`${where}.tap.blow.damage`, blow.damage);
+      notNegative(`${where}.tap.blow.critDamage`, blow.critDamage);
+      notNegative(`${where}.tap.blow.clashFactor`, blow.clashFactor);
+      if (blow.breakMultiplier !== undefined && !(blow.breakMultiplier >= 1)) fail(`${where}.tap.blow.breakMultiplier`, `must be at least 1 (is ${blow.breakMultiplier})`);
+    }
+    if (def.hold?.kind === 'guard') notNegative(`${where}.hold.cost`, def.hold.cost);
+    if (def.hold?.kind === 'charge') {
+      const charge = def.hold;
+      positive(`${where}.hold.chargeMs`, charge.chargeMs);
+      notNegative(`${where}.hold.damage`, charge.damage);
+      if (charge.maxDamage < charge.damage) fail(`${where}.hold.maxDamage`, `${charge.maxDamage} is less than damage ${charge.damage}`);
+      notNegative(`${where}.hold.critBonus`, charge.critBonus);
+      notNegative(`${where}.hold.clashFactor`, charge.clashFactor);
+      positive(`${where}.hold.maxIndicatorSpeed`, charge.maxIndicatorSpeed);
+    }
+  };
 
   // the player
   const { player } = content;
   positive('PLAYER.health', player.health);
-  const { stamina } = player;
+  positive('PLAYER.indicatorSpeed', player.indicatorSpeed);
+  positive('PLAYER.holdMs', player.holdMs);
+  const { stamina, skill, shatter } = player;
   positive('PLAYER.stamina.max', stamina.max);
   if (!(stamina.start >= 0 && stamina.start <= stamina.max)) fail('PLAYER.stamina.start', `must be 0 to max (is ${stamina.start})`);
   positive('PLAYER.stamina.tapCost', stamina.tapCost);
   if (stamina.tapCost > stamina.max) fail('PLAYER.stamina.tapCost', `${stamina.tapCost} is more than max ${stamina.max}, so the player can never tap`);
   positive('PLAYER.stamina.regenPerSecond', stamina.regenPerSecond);
   notNegative('PLAYER.stamina.pauseMs', stamina.pauseMs);
-  const { unlock } = player;
-  positive('PLAYER.unlock.unlockMs', unlock.unlockMs);
-  for (const [key, value] of Object.entries(unlock.bonus)) notNegative(`PLAYER.unlock.bonus.${key}`, value);
-  notNegative('PLAYER.unlock.blockDrain.perSecond', unlock.blockDrain.perSecond);
-  notNegative('PLAYER.unlock.blockDrain.perBlow', unlock.blockDrain.perBlow);
-  notNegative('PLAYER.clashFactor', player.clashFactor);
-  notNegative('PLAYER.attackCritWidth', player.attackCritWidth);
-  positive('PLAYER.unlock.shatterMs', unlock.shatterMs);
-  if (!(unlock.shatterMs > player.holdMs)) fail('PLAYER.unlock.shatterMs', `must be longer than holdMs (${player.holdMs}), or tapping a technique would shatter it`);
-  notNegative('PLAYER.shatterHeal', player.shatterHeal);
-  notNegative('PLAYER.damage', player.damage);
-  notNegative('PLAYER.critDamage', player.critDamage);
-  notNegative('PLAYER.stamina.blockPerDamage', stamina.blockPerDamage);
+  notNegative('PLAYER.stamina.perDamage', stamina.perDamage);
   if (!(stamina.exhaustedDamage >= 1)) fail('PLAYER.stamina.exhaustedDamage', `must be at least 1 (is ${stamina.exhaustedDamage})`);
-  positive('PLAYER.holdMs', player.holdMs);
-  positive('PLAYER.indicatorSpeed', player.indicatorSpeed);
+  positive('PLAYER.skill.fillMs', skill.fillMs);
+  for (const [key, value] of Object.entries(skill.bonus)) notNegative(`PLAYER.skill.bonus.${key}`, value);
+  notNegative('PLAYER.skill.guardDrain.perSecond', skill.guardDrain.perSecond);
+  notNegative('PLAYER.skill.guardDrain.perBlow', skill.guardDrain.perBlow);
+  notNegative('PLAYER.attackCritWidth', player.attackCritWidth);
+  positive('PLAYER.shatter.holdMs', shatter.holdMs);
+  if (!(shatter.holdMs > player.holdMs)) fail('PLAYER.shatter.holdMs', `must be longer than holdMs (${player.holdMs}), or tapping a technique would shatter it`);
+  notNegative('PLAYER.shatter.heal', shatter.heal);
+  action('PLAYER.action', player.action);
+  if (!player.action.tap || !player.action.hold) fail('PLAYER.action', 'the base action needs both a tap and a hold');
 
   // limbs
   const limbEntries = Object.entries(content.limbs);
@@ -127,34 +147,15 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
   const technique = (list: string, def: TechniqueDef) => {
     const where = `${list} "${def.name}"`;
     limb(`${where}.limb`, def.limb);
-    if (def.indicatorSpeed !== undefined) positive(`${where}.indicatorSpeed`, def.indicatorSpeed);
-    if (def.cost !== undefined) notNegative(`${where}.cost`, def.cost);
-    const effect = def.effect;
-    if (effect.kind === 'charge') {
-      positive(`${where}.chargeMs`, effect.chargeMs);
-      notNegative(`${where}.damage`, effect.damage);
-      if (effect.maxDamage < effect.damage) fail(`${where}.maxDamage`, `${effect.maxDamage} is less than damage ${effect.damage}`);
-      notNegative(`${where}.critBonus`, effect.critBonus);
-      positive(`${where}.maxIndicatorSpeed`, effect.maxIndicatorSpeed);
+    notNegative(`${where}.cost`, def.cost);
+    action(where, def);
+    const { uses } = def;
+    if (uses.kind === 'taps' && !(Number.isInteger(uses.count) && uses.count >= 1)) fail(`${where}.uses.count`, `must be a whole number, at least 1 (is ${uses.count})`);
+    if (uses.kind === 'zone') {
+      positive(`${where}.uses.indicatorSpeed`, uses.indicatorSpeed);
+      if (def.tap?.kind !== 'blow') fail(`${where}.uses`, 'a zone needs a blow to tap');
     }
-    if (effect.kind === 'flurry') {
-      notNegative(`${where}.damage`, effect.damage);
-      notNegative(`${where}.critDamage`, effect.critDamage);
-      positive(`${where}.indicatorSpeed`, effect.indicatorSpeed);
-    }
-    if (effect.kind === 'sunder') {
-      notNegative(`${where}.damage`, effect.damage);
-      notNegative(`${where}.critDamage`, effect.critDamage);
-      if (!(effect.breakMultiplier >= 1)) fail(`${where}.breakMultiplier`, `must be at least 1 (is ${effect.breakMultiplier})`);
-    }
-    if (effect.kind === 'deathblow') notNegative(`${where}.damage`, effect.damage);
-    if (effect.kind === 'triple') {
-      if (!(Number.isInteger(effect.taps) && effect.taps >= 1)) fail(`${where}.taps`, `must be a whole number, at least 1 (is ${effect.taps})`);
-      notNegative(`${where}.damage`, effect.damage);
-      notNegative(`${where}.critDamage`, effect.critDamage);
-      notNegative(`${where}.clashFactor`, effect.clashFactor);
-    }
-    if (effect.kind === 'shield') notNegative(`${where}.perDamage`, effect.perDamage);
+    if (uses.kind !== 'once' && !def.tap) fail(`${where}.uses`, `"${uses.kind}" counts taps, but it has no tap`);
   };
   const loadout = new Set<string>();
   for (const def of content.techniques) {
