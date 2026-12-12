@@ -17,6 +17,9 @@ const changed = (change: (content: BattleContent) => void): BattleContent => {
   return content;
 };
 
+/** One of the thief's techniques, by name. */
+const byName = (c: BattleContent, name: string) => c.enemies.thief.techniques.find((t) => t.name === name)!;
+
 const problemsWith = (change: (content: BattleContent) => void): string[] => checkBattleData(changed(change), ASSETS);
 
 describe('checkBattleData', () => {
@@ -55,30 +58,43 @@ describe('checkBattleData', () => {
     expect(problems).toEqual(['LIMBS.right-arm: overlaps "left-arm"']);
   });
 
-  it('catches a slot that costs more than the pool holds', () => {
-    expect(problemsWith((c) => (c.player.mana.max = 4))).toEqual(['PLAYER.mana.slotCost: 6 is more than the pool\'s max 4']);
+  it('catches a shatter quicker than a tap', () => {
+    expect(problemsWith((c) => (c.player.unlock.shatterMs = 100))).toEqual([
+      expect.stringContaining('PLAYER.unlock.shatterMs: must be longer than holdMs'),
+    ]);
   });
 
   it('catches two techniques on one limb, for the player and the enemy', () => {
     const problems = problemsWith((c) => {
       c.techniques[1].limb = c.techniques[0].limb;
-      c.enemies.thief.techniques[1].limb = 'left-arm';
+      byName(c, 'Crescent Cleave').limb = 'left-arm';
     });
     expect(problems).toEqual([
-      'TECHNIQUES "Parry".limb: "right-arm" already has a technique; one per quadrant',
+      'TECHNIQUES "Shield".limb: "right-arm" already has a technique; one per quadrant',
       'ENEMIES.thief technique "Crescent Cleave".limb: "left-arm" already has a technique; one per limb',
     ]);
   });
 
+  it('checks stored techniques too, and catches one that is also equipped', () => {
+    const problems = problemsWith((c) => {
+      c.stored[0].cost = -1;
+      c.stored.push(c.techniques[0]);
+    });
+    expect(problems).toEqual([
+      expect.stringContaining('STORED_TECHNIQUES "Sunder".cost'),
+      'STORED_TECHNIQUES "Charge": is in TECHNIQUES too',
+    ]);
+  });
+
   it('catches a pose with no still', () => {
-    expect(problemsWith((c) => (c.enemies.thief.techniques[0].pose = 'nope'))).toEqual([
+    expect(problemsWith((c) => (byName(c, 'Iron Ward').pose = 'nope'))).toEqual([
       'ENEMIES.thief technique "Iron Ward".pose: no still "stills/nope" in src/assets/images',
     ]);
   });
 
   it('catches a ward on its own limb, or on no limb', () => {
     const problems = problemsWith((c) => {
-      c.enemies.thief.techniques[0].effect = { kind: 'ward', limbs: ['left-arm', 'nope' as never] };
+      byName(c, 'Iron Ward').effect = { kind: 'ward', limbs: ['left-arm', 'nope' as never] };
     });
     expect(problems).toEqual([
       'ENEMIES.thief technique "Iron Ward".limbs: wards its own limb, so it could never be broken',

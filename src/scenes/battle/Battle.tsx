@@ -5,6 +5,7 @@ import type { FxSystem, SceneLight } from '../../fx/FxSystem';
 import { Stage } from '../../stage/Stage';
 import {
   ATTACK_COLOR,
+  BIG_HIT,
   CAST_JUICE,
   DEFEND_JUICE,
   ENEMIES,
@@ -44,7 +45,7 @@ export type BattleData = {
   dressAs?: string;
   /** The player's HP going in; full if left out. */
   hp?: number | string;
-  /** `you`: the player ambushed them and starts with mana. `them`: they attack from the first moment. */
+  /** `you`: the player ambushed them and starts with an unlock ready. `them`: they attack from the first moment. */
   ambush?: 'you' | 'them';
   /** Shows a Flee button. */
   fleeable?: boolean | string;
@@ -92,7 +93,7 @@ interface Juice {
 /**
  * The escalating duel (`docs/battle.md`): 1v1 in real time. One action
  * button (tap to strike or clash where the indicator is, hold to block),
- * technique slots infused with mana, and an enemy who casts techniques on a
+ * technique slots enabled on a timer, and an enemy who casts techniques on a
  * script. The rules are `model/battle/duel.ts`; this scene
  * feeds it input and time, draws the ring, and plays what it reports.
  */
@@ -168,7 +169,7 @@ export class Battle extends Phaser.Scene {
     this.store.reset();
     this.store.setEnemy(this.enemy.name, this.duel.enemyHealth, this.enemy.health);
     this.store.setEnemyTechniques(
-      this.enemy.techniques.map((def) => ({ name: def.name, limb: def.limb, fill: 0, online: false, cooldown: 0, x: 0, y: 0 })),
+      this.enemy.techniques.map((def) => ({ name: def.name, icon: def.icon, limb: def.limb, online: false, x: 0, y: 0 })),
     );
     this.sync();
 
@@ -237,12 +238,12 @@ export class Battle extends Phaser.Scene {
     this.play(this.duel.releaseButton(this.indicatorAt(timeStamp)));
   }
 
-  /** A technique slot went down: holding infuses it, or shatters it if it's full. */
+  /** A technique slot went down: holding an enabled one shatters it. */
   pressSlot(limb: LimbId): void {
     this.play(this.duel.pressSlot(limb));
   }
 
-  /** The held slot was let go: a quick tap on an infused technique commits it to the button. */
+  /** The held slot was let go: a quick tap enables a technique (with an unlock ready), or commits an enabled one to the button. */
   releaseSlot(): void {
     this.play(this.duel.releaseSlot());
   }
@@ -320,18 +321,14 @@ export class Battle extends Phaser.Scene {
         this.sound.play(SOUNDS.miss);
         return;
       case 'clash':
-        this.answer(event.hit, event.heavy ? DEFEND_JUICE.parry : DEFEND_JUICE.clash, CLASH_FLASH, 'CLASH', 'clash');
-        return;
-      case 'too-heavy':
-        this.ring.flash(event.hit.angle, event.hit.width, HURT_FLASH, this.duel.clock);
-        this.sound.play(SOUNDS.tooHeavy);
-        this.popup('too heavy', 'miss', this.ring.placeAt(event.hit.angle, -POPUP_INSET));
+        // what the blow didn't cover spills over as stamina
+        this.answer(event.hit, event.spill > 0 ? DEFEND_JUICE.clash : DEFEND_JUICE.parry, event.crit ? CRIT_FLASH : CLASH_FLASH, event.crit ? 'CRIT CLASH!' : 'CLASH', event.crit ? 'crit' : 'clash');
         return;
       case 'parry':
         this.answer(event.hit, DEFEND_JUICE.parry, CLASH_FLASH, 'PARRY', 'parry');
         return;
       case 'evade':
-        this.answer(event.hit, DEFEND_JUICE.evade, EVADE_FLASH, 'EVADE', 'avoid');
+        this.answer(event.hit, DEFEND_JUICE.evade, event.crit ? CRIT_FLASH : EVADE_FLASH, event.crit ? 'CRIT EVADE!' : 'EVADE', 'avoid');
         return;
       case 'sweep':
         for (const hit of event.hits) this.ring.flash(hit.angle, hit.width, CLASH_FLASH, this.duel.clock);
@@ -342,11 +339,13 @@ export class Battle extends Phaser.Scene {
         // blocked, it cost stamina instead; exhausted, it hit twice as hard
         this.takeHit(event.hit, event.blocked, event.blocked ? 'blocked' : `-${event.damage}${event.exhausted ? ' ×2' : ''}`);
         return;
-      case 'exhausted':
+      case 'shield':
+        this.sound.play(SOUNDS.block);
         return;
-      case 'guard-break':
-        this.popup('guard break', 'hurt');
-        this.sound.play(SOUNDS.short);
+      case 'riposte':
+        this.sound.play(SOUNDS.block);
+        return;
+      case 'exhausted':
         return;
       case 'short':
         this.sound.play(SOUNDS.short);
@@ -386,11 +385,11 @@ export class Battle extends Phaser.Scene {
         this.sound.play(SOUNDS.enemyBroken);
         this.popup(`${event.name} broken!`, 'broken', this.ring.placeAt(LIMBS[event.limb].angle, BADGE_BEYOND));
         return;
-      case 'infused':
-        this.sound.play(SOUNDS.infused);
+      case 'enabled':
+        this.sound.play(SOUNDS.enabled);
         return;
-      case 'slot-locked':
-        this.sound.play(SOUNDS.short);
+      case 'unlock-ready':
+        this.sound.play(SOUNDS.unlockReady);
         return;
       case 'shatter':
         this.juice(SHATTER_JUICE, PLAYER_SPOT);
@@ -479,7 +478,7 @@ export class Battle extends Phaser.Scene {
 
   private addMarker(hit: IncomingHit): void {
     const place = this.ring.placeAt(hit.angle, MARKER_BEYOND);
-    const heavy = hit.weight === 'heavy';
+    const heavy = hit.damage >= BIG_HIT;
     this.store.addMarker({
       id: hit.id,
       name: hit.name,
@@ -507,12 +506,11 @@ export class Battle extends Phaser.Scene {
     store.setHealth(duel.health, player.health);
     store.setEnemy(this.enemy.name, duel.enemyHealth);
     store.setStamina(duel.stamina, player.stamina.max, player.stamina.tapCost, duel.payment);
-    store.setMana(duel.mana, player.mana.max);
+    store.setUnlock(duel.unlockProgress);
 
     const technique = duel.committed ? (duel.technique(duel.committed)?.name ?? null) : null;
     let button: ButtonMode = 'strike';
-    if (duel.stunned) button = 'stunned';
-    else if (duel.blocking) button = 'block';
+    if (duel.blocking) button = 'block';
     else if (duel.charge !== null) button = 'charge';
     else if (technique || duel.flurry) button = 'technique';
     store.setButton(button, technique, duel.charge ?? 0);
@@ -521,15 +519,13 @@ export class Battle extends Phaser.Scene {
       const { limb } = technique;
       const slot = duel.slots[limb];
       if (!slot) continue;
-      const { cooldownMs } = technique;
       store.setSlot(limb, {
-        fill: slot.mana / player.mana.slotCost,
-        full: duel.isFull(limb),
-        locked: Math.max(0, slot.lockedUntil - duel.clock) / player.mana.lockoutMs,
-        cooldown: cooldownMs > 0 ? Math.max(0, slot.cooldownUntil - duel.clock) / cooldownMs : 0,
+        enabled: slot.enabled,
+        enableable: duel.canEnable(limb),
         shatter: duel.shatterProgress(limb),
         // a flurry under way keeps its technique lit until it ends
         committed: duel.committed === limb || duel.flurry?.from === limb,
+        taps: duel.committed === limb ? duel.tapsLeft : 0,
         ready: duel.canCommit(limb),
       });
     }
@@ -538,9 +534,7 @@ export class Battle extends Phaser.Scene {
     if (this.ring.radius > 0) this.enemy.techniques.forEach((def, i) => {
       const at = this.ring.placeAt(LIMBS[def.limb].angle, BADGE_BEYOND);
       store.setEnemyTechnique(i, {
-        fill: duel.enemyTechniqueFill(i),
         online: duel.enemyTechniques[i].online,
-        cooldown: duel.enemySignatureCooldown(i),
         x: Math.round(at.x * 1000) / 1000,
         y: Math.round(at.y * 1000) / 1000,
       });

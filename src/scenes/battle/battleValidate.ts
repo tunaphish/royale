@@ -26,6 +26,8 @@ export interface BattleContent {
   player: PlayerTuning;
   limbs: Record<LimbId, LimbDef>;
   techniques: TechniqueDef[];
+  /** Out of the loadout, kept to swap back in. */
+  stored: TechniqueDef[];
   enemies: Record<string, EnemyDef>;
   juice: Record<string, Juice>;
   /** One-off sound keys the battle plays, by name. */
@@ -37,6 +39,7 @@ export const BATTLE_CONTENT: BattleContent = {
   player: battle.PLAYER,
   limbs: battle.LIMBS,
   techniques: battle.TECHNIQUES,
+  stored: battle.STORED_TECHNIQUES,
   enemies: battle.ENEMIES,
   juice: {
     ...Object.fromEntries(Object.entries(battle.STRIKE_JUICE).map(([k, v]) => [`STRIKE_JUICE.${k}`, v])),
@@ -83,31 +86,29 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
   // the player
   const { player } = content;
   positive('PLAYER.health', player.health);
-  const { stamina, mana } = player;
+  const { stamina } = player;
   positive('PLAYER.stamina.max', stamina.max);
   if (!(stamina.start >= 0 && stamina.start <= stamina.max)) fail('PLAYER.stamina.start', `must be 0 to max (is ${stamina.start})`);
   positive('PLAYER.stamina.tapCost', stamina.tapCost);
   if (stamina.tapCost > stamina.max) fail('PLAYER.stamina.tapCost', `${stamina.tapCost} is more than max ${stamina.max}, so the player can never tap`);
   positive('PLAYER.stamina.regenPerSecond', stamina.regenPerSecond);
   notNegative('PLAYER.stamina.pauseMs', stamina.pauseMs);
-  positive('PLAYER.stamina.holdPerSecond', stamina.holdPerSecond);
-  positive('PLAYER.mana.max', mana.max);
-  for (const key of ['hit', 'crit', 'clash'] as const) notNegative(`PLAYER.mana.${key}`, mana[key]);
-  positive('PLAYER.mana.slotCost', mana.slotCost);
-  if (mana.slotCost > mana.max) fail('PLAYER.mana.slotCost', `${mana.slotCost} is more than the pool's max ${mana.max}`);
-  positive('PLAYER.mana.infusePerSecond', mana.infusePerSecond);
-  positive('PLAYER.mana.shatterMs', mana.shatterMs);
-  notNegative('PLAYER.mana.lockoutMs', mana.lockoutMs);
-  if (!(mana.shatterMs > player.holdMs)) fail('PLAYER.mana.shatterMs', `must be longer than holdMs (${player.holdMs}), or tapping an active would shatter it`);
+  const { unlock } = player;
+  positive('PLAYER.unlock.unlockMs', unlock.unlockMs);
+  for (const [key, value] of Object.entries(unlock.bonus)) notNegative(`PLAYER.unlock.bonus.${key}`, value);
+  notNegative('PLAYER.unlock.blockDrain.perSecond', unlock.blockDrain.perSecond);
+  notNegative('PLAYER.unlock.blockDrain.perBlow', unlock.blockDrain.perBlow);
+  notNegative('PLAYER.clashFactor', player.clashFactor);
+  notNegative('PLAYER.attackCritWidth', player.attackCritWidth);
+  positive('PLAYER.unlock.shatterMs', unlock.shatterMs);
+  if (!(unlock.shatterMs > player.holdMs)) fail('PLAYER.unlock.shatterMs', `must be longer than holdMs (${player.holdMs}), or tapping a technique would shatter it`);
   notNegative('PLAYER.shatterHeal', player.shatterHeal);
   notNegative('PLAYER.damage', player.damage);
   notNegative('PLAYER.critDamage', player.critDamage);
   notNegative('PLAYER.stamina.blockPerDamage', stamina.blockPerDamage);
   if (!(stamina.exhaustedDamage >= 1)) fail('PLAYER.stamina.exhaustedDamage', `must be at least 1 (is ${stamina.exhaustedDamage})`);
-  notNegative('PLAYER.guardBreakMs', player.guardBreakMs);
   positive('PLAYER.holdMs', player.holdMs);
   positive('PLAYER.indicatorSpeed', player.indicatorSpeed);
-  notNegative('PLAYER.ambushMana', player.ambushMana);
 
   // limbs
   const limbEntries = Object.entries(content.limbs);
@@ -122,29 +123,49 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
     }
   });
 
-  // the player's techniques
-  const loadout = new Set<string>();
-  for (const technique of content.techniques) {
-    const where = `TECHNIQUES "${technique.name}"`;
-    limb(`${where}.limb`, technique.limb);
-    if (loadout.has(technique.limb)) fail(`${where}.limb`, `"${technique.limb}" already has a technique; one per quadrant`);
-    loadout.add(technique.limb);
-    notNegative(`${where}.cooldownMs`, technique.cooldownMs);
-    if (technique.indicatorSpeed !== undefined) positive(`${where}.indicatorSpeed`, technique.indicatorSpeed);
-    if (technique.cost !== undefined) notNegative(`${where}.cost`, technique.cost);
-    const effect = technique.effect;
+  // the player's techniques: the loadout, one per quadrant, and the stored ones, checked just the same
+  const technique = (list: string, def: TechniqueDef) => {
+    const where = `${list} "${def.name}"`;
+    limb(`${where}.limb`, def.limb);
+    if (def.indicatorSpeed !== undefined) positive(`${where}.indicatorSpeed`, def.indicatorSpeed);
+    if (def.cost !== undefined) notNegative(`${where}.cost`, def.cost);
+    const effect = def.effect;
     if (effect.kind === 'charge') {
       positive(`${where}.chargeMs`, effect.chargeMs);
       notNegative(`${where}.damage`, effect.damage);
       if (effect.maxDamage < effect.damage) fail(`${where}.maxDamage`, `${effect.maxDamage} is less than damage ${effect.damage}`);
       notNegative(`${where}.critBonus`, effect.critBonus);
+      positive(`${where}.maxIndicatorSpeed`, effect.maxIndicatorSpeed);
     }
-    if (effect.kind === 'charge') positive(`${where}.maxIndicatorSpeed`, effect.maxIndicatorSpeed);
     if (effect.kind === 'flurry') {
       notNegative(`${where}.damage`, effect.damage);
       notNegative(`${where}.critDamage`, effect.critDamage);
       positive(`${where}.indicatorSpeed`, effect.indicatorSpeed);
     }
+    if (effect.kind === 'sunder') {
+      notNegative(`${where}.damage`, effect.damage);
+      notNegative(`${where}.critDamage`, effect.critDamage);
+      if (!(effect.breakMultiplier >= 1)) fail(`${where}.breakMultiplier`, `must be at least 1 (is ${effect.breakMultiplier})`);
+    }
+    if (effect.kind === 'deathblow') notNegative(`${where}.damage`, effect.damage);
+    if (effect.kind === 'triple') {
+      if (!(Number.isInteger(effect.taps) && effect.taps >= 1)) fail(`${where}.taps`, `must be a whole number, at least 1 (is ${effect.taps})`);
+      notNegative(`${where}.damage`, effect.damage);
+      notNegative(`${where}.critDamage`, effect.critDamage);
+      notNegative(`${where}.clashFactor`, effect.clashFactor);
+    }
+    if (effect.kind === 'shield') notNegative(`${where}.perDamage`, effect.perDamage);
+  };
+  const loadout = new Set<string>();
+  for (const def of content.techniques) {
+    technique('TECHNIQUES', def);
+    if (loadout.has(def.limb)) fail(`TECHNIQUES "${def.name}".limb`, `"${def.limb}" already has a technique; one per quadrant`);
+    loadout.add(def.limb);
+  }
+  const names = new Set(content.techniques.map((def) => def.name));
+  for (const def of content.stored) {
+    technique('STORED_TECHNIQUES', def);
+    if (names.has(def.name)) fail(`STORED_TECHNIQUES "${def.name}"`, 'is in TECHNIQUES too');
   }
 
   // juice
@@ -184,6 +205,7 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
     if (enemy.attacks.length === 0) fail(`${where}.attacks`, 'needs at least one attack');
     for (const def of enemy.attacks) attack(`${where} "${def.name}"`, def);
     positive(`${where}.castMs`, enemy.castMs);
+    positive(`${where}.techniqueMs`, enemy.techniqueMs);
 
     const used = new Set<string>();
     for (const technique of enemy.techniques) {
@@ -192,10 +214,8 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
       if (used.has(technique.limb)) fail(`${t}.limb`, `"${technique.limb}" already has a technique; one per limb`);
       used.add(technique.limb);
       if (technique.pose !== undefined && !images.has(`stills/${technique.pose}`)) fail(`${t}.pose`, `no still "stills/${technique.pose}" in src/assets/images`);
-      notNegative(`${t}.startsAt`, technique.startsAt);
-      positive(`${t}.fillMs`, technique.fillMs);
+      if (!technique.icon) fail(`${t}.icon`, 'needs an icon');
       positive(`${t}.breakDamage`, technique.breakDamage);
-      notNegative(`${t}.refillDelayMs`, technique.refillDelayMs);
       const effect = technique.effect;
       if (effect.kind === 'ward') {
         if (effect.limbs.length === 0) fail(`${t}.limbs`, 'wards no limbs');

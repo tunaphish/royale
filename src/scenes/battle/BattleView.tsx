@@ -16,7 +16,7 @@ import type { EnemyTechniqueView, HitMarker, Payment } from './battleStore';
  * The battle screen, laid out like every story screen (Dialogue, School): the
  * stage on top (enemy and ring, drawn by Phaser) with the enemy's health, its
  * techniques, its attack and the hits' countdowns over it; the message box
- * below with the player's health and mana, the technique slots, and the one
+ * below with the player's health and skill timer, the technique slots, and the one
  * action button at the bottom, in reach of a thumb.
  */
 export const BattleView = observer(({ battle }: { battle: Battle }): React.JSX.Element => {
@@ -88,18 +88,15 @@ const StageOverlay = observer(({ battle }: { battle: Battle }): React.JSX.Elemen
 });
 
 /**
- * An enemy technique beside its limb: its name, filling as it comes; lit while
- * online. A signature attack darkens when used, draining until she can use it again.
+ * An enemy technique beside its limb, as its icon, while it's online: no fill
+ * or cooldown shown. Its name is announced when it's cast.
  */
 const EnemyTechniqueBadge = observer(({ technique }: { technique: EnemyTechniqueView }): React.JSX.Element | null => {
-  const { name, fill, online, cooldown, x, y } = technique;
-  // nothing to show until it starts filling, so the fight opens bare
-  if (fill <= 0) return null;
+  const { name, icon, online, x, y } = technique;
+  if (!online) return null;
   return (
-    <div className={`${styles.badge} ${online ? styles.badgeOnline : ''}`} style={{ left: `${x * 100}%`, top: `${y * 100}%` }}>
-      <div className={styles.badgeFill} style={{ transform: `scaleX(${fill})` }} />
-      {cooldown > 0 && <div className={styles.badgeCooldown} style={{ transform: `scaleX(${cooldown})` }} />}
-      <span className={styles.badgeName}>{name}</span>
+    <div className={styles.badge} style={{ left: `${x * 100}%`, top: `${y * 100}%` }} title={name} aria-label={name}>
+      {icon}
     </div>
   );
 });
@@ -122,9 +119,9 @@ const MarkerView = observer(({ marker, battle }: { marker: HitMarker; battle: Ba
   );
 });
 
-/** HP, the ATB gauge and the mana pool. */
+/** HP, and the timer to the next technique the player can enable. */
 const PlayerBars = observer(({ battle }: { battle: Battle }): React.JSX.Element => {
-  const { health, maxHealth, hurtCount, healCount, mana, manaMax } = battle.store;
+  const { health, maxHealth, hurtCount, healCount, unlock } = battle.store;
   const percent = (n: number) => `${maxHealth ? Math.min(100, (n / maxHealth) * 100) : 0}%`;
   return (
     <div className={styles.bars}>
@@ -138,15 +135,13 @@ const PlayerBars = observer(({ battle }: { battle: Battle }): React.JSX.Element 
           <span className={styles.barValue}>{health}</span>
         </div>
       </div>
-      <AtbGauge battle={battle} />
+      {/* full: tap a technique to enable it */}
       <div className={styles.bar}>
-        <span className={styles.barLabel}>Mana</span>
-        <span className={styles.manaPips}>
-          {Array.from({ length: manaMax }, (_, i) => (
-            <span key={i} className={`${styles.manaPip} ${i < mana ? styles.manaFull : ''}`} />
-          ))}
+        <span className={styles.barLabel}>Skill</span>
+        <span className={styles.barTrack}>
+          <span className={`${styles.unlock} ${unlock >= 1 ? styles.unlockReady : ''}`} style={{ width: `${unlock * 100}%` }} />
         </span>
-        <span className={styles.barValue}>{mana}</span>
+        <span className={styles.barValue} />
       </div>
     </div>
   );
@@ -185,9 +180,10 @@ const Controls = observer(({ battle }: { battle: Battle }): React.JSX.Element =>
 ));
 
 /**
- * A technique's slot. Its background is its mana, filling while it's held;
- * once full, it glows while it's ready: tap it to commit it to the action
- * button. Holding it again shatters it (the background cracks white).
+ * A technique's slot. Dark until it's enabled; with an unlock ready, the ones
+ * that can be enabled pulse: tap one to enable it. Enabled, it's lit, and
+ * glows while it's ready: tap it to commit it to the action button. Holding
+ * it shatters it (the background cracks white).
  */
 const SlotButton = observer((props: { battle: Battle; technique: TechniqueDef }): React.JSX.Element => {
   const { battle, technique } = props;
@@ -195,10 +191,10 @@ const SlotButton = observer((props: { battle: Battle; technique: TechniqueDef })
   const slot = battle.store.slot(limb);
   const classes = [
     styles.slot,
-    slot.full ? styles.slotFull : '',
+    slot.enabled ? styles.slotFull : '',
+    slot.enableable ? styles.slotEnableable : '',
     slot.ready ? styles.slotReady : '',
     slot.committed ? styles.slotCommitted : '',
-    slot.locked > 0 ? styles.slotLocked : '',
   ].join(' ');
 
   const onPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
@@ -214,21 +210,26 @@ const SlotButton = observer((props: { battle: Battle; technique: TechniqueDef })
       onPointerCancel={() => battle.releaseSlot()}
       onContextMenu={(e) => e.preventDefault()}
     >
-      <span className={styles.slotFill} style={{ transform: `scaleX(${slot.fill})` }} />
-      {slot.cooldown > 0 && <span className={styles.slotCooldown} style={{ transform: `scaleX(${slot.cooldown})` }} />}
-      {slot.locked > 0 && <span className={styles.slotLock} style={{ transform: `scaleX(${slot.locked})` }} />}
+      {slot.enabled && <span className={styles.slotFill} />}
+
       {slot.shatter > 0 && <span className={styles.slotShatter} style={{ transform: `scaleY(${slot.shatter})` }} />}
       <span className={styles.slotName}>{technique.name}</span>
+      {/* free taps left on it, while it's committed */}
+      {slot.taps > 0 && <span className={styles.slotTaps}>({slot.taps})</span>}
     </button>
   );
 });
 
 /**
- * The one action button, with no text: its color says what it does (blue
- * blocking, gold with a technique on it, red guard broken).
+ * The one action button, with no text. Its background is the ATB gauge, as
+ * the prototype had it: one segment per bar, filling in turn and lighting up
+ * when full; below zero (exhausted), the debt shows red from the left and
+ * drains as it refills; what the last tap (or blocked blow) paid flashes
+ * hollow. Its border says what it does (blue blocking, gold with a technique
+ * on it).
  */
 const ActionButton = observer(({ battle }: { battle: Battle }): React.JSX.Element => {
-  const { button } = battle.store;
+  const { button, stamina, staminaMax, payment } = battle.store;
 
   const onPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
     // keep getting this pointer's events even if the thumb slides off, so a block always ends
@@ -243,21 +244,7 @@ const ActionButton = observer(({ battle }: { battle: Battle }): React.JSX.Elemen
       onPointerUp={(e) => battle.releaseButton(e.timeStamp)}
       onPointerCancel={(e) => battle.releaseButton(e.timeStamp)}
       onContextMenu={(e) => e.preventDefault()}
-    />
-  );
-});
-
-/**
- * The ATB gauge, as the prototype had it: one segment per bar, filling in turn
- * and lighting up when full. Below zero (exhausted), the debt shows red from
- * the left and drains as it refills. What the last tap (or blocked blow) paid
- * flashes hollow over the bars it took.
- */
-const AtbGauge = observer(({ battle }: { battle: Battle }): React.JSX.Element => {
-  const { stamina, staminaMax, payment } = battle.store;
-  return (
-    <div className={styles.bar}>
-      <span className={styles.barLabel}>ATB</span>
+    >
       <span className={styles.atb}>
         {gaugeSegments(stamina, staminaMax).map(({ fill, debt }, i) => (
           <span key={i} className={`${styles.atbSegment} ${fill >= 1 ? styles.atbFull : ''}`}>
@@ -267,8 +254,7 @@ const AtbGauge = observer(({ battle }: { battle: Battle }): React.JSX.Element =>
           </span>
         ))}
       </span>
-      <span className={styles.barValue}>{stamina < 0 ? stamina.toFixed(1) : Math.floor(stamina)}</span>
-    </div>
+    </button>
   );
 });
 

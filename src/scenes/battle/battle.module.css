@@ -235,65 +235,22 @@
   100% { background: transparent; transform: scale(1); }
 }
 
-/* the mana pool: a pip per point */
-.manaPips {
-  flex: 1;
-  display: flex;
-  gap: 3px;
-}
-
-.manaPip {
-  flex: 1;
-  height: 8px;
-  background: #333;
-}
-
-.manaFull {
-  background: #8f7bff;
-  box-shadow: 0 0 5px rgba(143, 123, 255, 0.7);
-}
-
-/* an enemy technique beside its limb on the ring */
+/* an enemy technique beside its limb on the ring, as its icon, while it's online */
 .badge {
   position: absolute;
   transform: translate(-50%, -50%);
-  padding: 2px 6px;
-  border: 1px solid var(--dust-gray);
-  background: rgba(28, 28, 28, 0.75);
-  color: var(--dust-gray);
-  font-size: 12px;
-  white-space: nowrap;
-  overflow: hidden;
-  pointer-events: none;
-}
-
-.badgeFill {
-  position: absolute;
-  inset: 0;
-  background: #8f3bd0;
-  opacity: 0.35;
-  transform-origin: left;
-}
-
-.badgeOnline {
-  color: var(--paper-offwhite);
-  border-color: #c58cff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 2px solid #c58cff;
+  border-radius: 50%;
+  background: rgba(40, 10, 60, 0.85);
   box-shadow: 0 0 8px rgba(197, 140, 255, 0.8);
-}
-
-.badgeOnline .badgeFill {
-  opacity: 0.6;
-}
-
-.badgeCooldown {
-  position: absolute;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.65);
-  transform-origin: left;
-}
-
-.badgeName {
-  position: relative;
+  font-size: 16px;
+  line-height: 1;
+  pointer-events: none;
 }
 
 .markerHeavy {
@@ -346,16 +303,15 @@
   -webkit-user-select: none;
 }
 
-.slot > span:not(.slotName) {
+.slot > span:not(.slotName):not(.slotTaps) {
   position: absolute;
   inset: 0;
   transform-origin: left;
   pointer-events: none;
 }
 
-/* mana in the slot: purple, lighter once full */
-.slotFill { background: #4c3d99; }
-.slotFull .slotFill { background: #6f5ce0; }
+/* enabled: lit purple */
+.slotFill { background: #6f5ce0; }
 .slotFull { color: var(--paper-offwhite); border-color: #8f7bff; }
 
 /* a technique whose active is ready to commit glows */
@@ -371,12 +327,7 @@
 
 .slotCommitted .slotFill { background: #ffd25e; }
 
-/* its active cooling down: dark, draining */
-.slotCooldown { background: rgba(0, 0, 0, 0.6); }
 
-/* a shattered slot, locked: grey stripes, draining */
-.slotLock { background: repeating-linear-gradient(135deg, #3a3a3a 0 5px, #2a2a2a 5px 10px); }
-.slotLocked { color: #666; }
 
 /* holding a full slot: white cracks rising from the bottom until it shatters */
 .slotShatter {
@@ -384,21 +335,44 @@
   transform-origin: bottom !important;
 }
 
+/* an unlock ready: the techniques that can be enabled pulse */
+.slotEnableable {
+  color: var(--paper-offwhite);
+  border-color: #c58cff;
+  animation: enableable 1s ease-in-out infinite alternate;
+}
+
+@keyframes enableable {
+  from { box-shadow: 0 0 2px rgba(197, 140, 255, 0.3); }
+  to { box-shadow: 0 0 12px rgba(197, 140, 255, 0.9); }
+}
+
+/* the timer to the next technique the player can enable */
+.unlock { background: #8f7bff; }
+.unlockReady { background: #c58cff; box-shadow: 0 0 6px rgba(197, 140, 255, 0.8); }
+
+.slotTaps {
+  position: relative;
+  margin-left: 8px;
+  letter-spacing: 2px;
+}
+
 .slotName {
   position: relative;
 }
 
-/* the ATB gauge, as the prototype had it: a segment per bar, side by side */
+/* the ATB gauge, the action button's background: a segment per bar, side by side, the button's full height */
 .atb {
-  flex: 1;
+  position: absolute;
+  inset: 4px;
   display: flex;
   gap: 4px;
+  pointer-events: none;
 }
 
 .atbSegment {
   position: relative;
   flex: 1;
-  height: 8px;
   background: #333;
 }
 
@@ -431,26 +405,19 @@
   100% { opacity: 0; background: transparent; }
 }
 
-/* the action button, as the prototype's activate button */
+/* the action button: the ATB gauge is its background; its border says what it does. At the very bottom */
 .activate {
+  position: relative;
   min-height: 64px;
-  margin-top: 8px;
+  margin-top: auto;
   font-family: inherit;
-  font-size: 24px;
-  color: var(--ink-black);
-  background: var(--paper-offwhite);
-  border: none;
+  background: #1c1c1c;
+  border: 2px solid var(--paper-offwhite);
   cursor: pointer;
   touch-action: none;
 }
 
 /* blocking: blue, as the prototype's */
-.mode-block { background: #4ea8de; }
-.mode-charge { background: #ffd25e; }
-.mode-technique { background: #ffd25e; box-shadow: 0 0 10px rgba(255, 210, 94, 0.8); }
-/* guard broken */
-.mode-stunned {
-  color: #e8505b;
-  background: transparent;
-  border: 2px solid #e8505b;
-}
+.mode-block { border-color: #4ea8de; box-shadow: 0 0 10px rgba(78, 168, 222, 0.8); }
+.mode-charge { border-color: #ffd25e; }
+.mode-technique { border-color: #ffd25e; box-shadow: 0 0 10px rgba(255, 210, 94, 0.8); }

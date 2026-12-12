@@ -1,4 +1,5 @@
 .container {
+  position: relative;
   height: 100%;
   display: flex;
   flex-direction: column;
@@ -42,6 +43,27 @@
 .item:disabled {
   opacity: 0.35;
   cursor: default;
+}
+
+/* the version and a link to the patch notes, in the top right corner */
+.version {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  font-size: 14px;
+  color: var(--dust-gray);
+}
+
+.patchNotes {
+  color: inherit;
+}
+
+.patchNotes:hover {
+  color: yellow;
 }
 
 /* the settings, in place of the items, on a panel so they read over the art */

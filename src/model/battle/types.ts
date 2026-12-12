@@ -9,9 +9,6 @@ export type LimbId = 'left-arm' | 'right-arm' | 'left-leg' | 'right-leg';
 /** The quadrants in reading order: top left, top right, bottom left, bottom right. */
 export const LIMB_ORDER: readonly LimbId[] = ['left-arm', 'right-arm', 'left-leg', 'right-leg'];
 
-/** A blow's or an attack's weight. A blow only clashes attacks of its weight or lighter. */
-export type Weight = 'light' | 'heavy';
-
 /**
  * A limb's zone on the ring: hit anywhere in `width`, centered on `angle`;
  * crit in the `critWidth` degrees at its centre.
@@ -34,88 +31,118 @@ export interface StaminaTuning {
   start: number;
   /** What a tap costs. Below zero (exhausted), a tap does nothing. */
   tapCost: number;
-  /** Refill per second, after `pauseMs` since it was last spent. Not while held. */
+  /** Refill per second, after `pauseMs` since it was last spent. Not while blocking. */
   regenPerSecond: number;
   pauseMs: number;
-  /** Drain per second while blocking or charging. */
-  holdPerSecond: number;
-  /** A blow that lands while blocking costs this much stamina per point of its damage, instead of HP, into debt if need be. */
+  /**
+   * A blow blocked costs this much stamina per point of its damage, instead
+   * of HP, into debt if need be. A clash's spill costs the same.
+   */
   blockPerDamage: number;
   /** Blows that land while exhausted (stamina below zero) do this many times their damage. */
   exhaustedDamage: number;
 }
 
-/** Mana: earned by blows that connect, spent on infusing technique slots. */
-export interface ManaTuning {
-  /** The pool's size. */
-  max: number;
-  /** Given by a blow that hits, crits, or clashes (parries and sweeps count as clashes). */
-  hit: number;
-  crit: number;
-  clash: number;
-  /** What a slot takes to fill. */
-  slotCost: number;
-  /** Poured from the pool per second while a slot is held. */
-  infusePerSecond: number;
-  /** Holding a full slot this long shatters it. */
+/**
+ * Enabling techniques: a timer fills, and when it's full the player can
+ * enable one technique; it starts over then. Unlocks don't stack. Good plays
+ * push the timer forward, so playing well gets techniques sooner.
+ */
+export interface UnlockTuning {
+  /** How long the timer takes to fill on its own. */
+  unlockMs: number;
+  /** How far good plays push it forward, in ms. A parry or evade that lands counts as `answer`. */
+  bonus: { hit: number; crit: number; clash: number; answer: number; broke: number };
+  /** Blocking costs progress: ms taken off per second held, and per blow blocked. */
+  blockDrain: { perSecond: number; perBlow: number };
+  /** Holding an enabled technique this long shatters it. */
   shatterMs: number;
-  /** A shattered slot can't be infused again for this long. */
-  lockoutMs: number;
 }
 
 /** Everything about the player's side that isn't a technique. */
 export interface PlayerTuning {
   health: number;
   stamina: StaminaTuning;
-  mana: ManaTuning;
+  unlock: UnlockTuning;
   /** HP a shatter heals, up to the most. */
   shatterHeal: number;
   /** A tap's damage on a limb, and on its crit band. */
   damage: number;
   critDamage: number;
-  /** Running out of stamina while blocking leaves the player unable to act this long. */
-  guardBreakMs: number;
+  /**
+   * A clash: a blow into an attack's arc cancels it, and what's left of it,
+   * its damage less `clashFactor` × the blow's damage, spills over as
+   * stamina (as a blocked blow costs). A plain tap's factor; a technique can have its own.
+   */
+  clashFactor: number;
+  /**
+   * The crit zone at the centre of every enemy hit's arc, in degrees (at most
+   * the whole arc). A defensive tap there is a crit: a clash spills nothing,
+   * an evade gives its stamina back.
+   */
+  attackCritWidth: number;
   /** A press held this long is a hold (block, charge), not a tap. */
   holdMs: number;
   /** How fast the indicator goes round, degrees per second. */
   indicatorSpeed: number;
-  /** Ambushing the enemy starts the pool with this much. */
-  ambushMana: number;
 }
 
 /**
  * What a technique does once committed: it takes over the action button's
- * next tap (or hold, for `charge`), costs what that would, then goes on cooldown.
+ * next tap (or hold, for `charge`). It's paid for when it's committed.
  */
 export type ActiveEffect =
   /**
    * Hold to charge (up to `chargeMs`), let go to strike where the indicator
-   * is: a heavy blow from `damage` to `maxDamage`, building exponentially. The
+   * is: a big blow from `damage` to `maxDamage`, building exponentially. The
    * indicator speeds up the same way, to `maxIndicatorSpeed`.
    */
   | { kind: 'charge'; chargeMs: number; damage: number; maxDamage: number; critBonus: number; maxIndicatorSpeed: number }
-  /** Tap inside an attack's arc: cancels it whatever its weight, dealing nothing. One that lands gives its stamina back. */
+  /** Tap inside an attack's arc: cancels it outright, however hard it hits, dealing nothing. One that lands gives its stamina back. */
   | { kind: 'parry' }
-  /** Tap inside an attack's arc: that blow misses the player, whatever its weight. Deals nothing, gives nothing. */
+  /** Tap inside an attack's arc: that blow misses the player, however hard it hits. Deals nothing, gives nothing. */
   | { kind: 'evade' }
   /**
    * Tap a limb: a light blow, and the indicator slows to `indicatorSpeed`.
    * Every tap while it's still in that limb's zone hits it again, free (no
-   * stamina, no mana). It ends, and cools down, when the indicator leaves.
+   * stamina). It ends, and cools down, when the indicator leaves.
    */
   | { kind: 'flurry'; damage: number; critDamage: number; indicatorSpeed: number }
+  /** Tap on a crit band: `damage`. Anywhere else, even on a limb, is a miss. */
+  | { kind: 'deathblow'; damage: number }
+  /**
+   * Gives `taps` free taps (paid for once, on commit). Each lands where the
+   * indicator is: a light blow on a limb, or a clash at `clashFactor` in an
+   * attack's arc. Unselected when they're used up.
+   */
+  | { kind: 'triple'; taps: number; damage: number; critDamage: number; clashFactor: number }
+  /**
+   * Tap a limb: a light blow (`damage`, `critDamage` on a crit) that counts
+   * `breakMultiplier` times toward breaking the limb's technique.
+   */
+  | { kind: 'sunder'; damage: number; critDamage: number; breakMultiplier: number }
+  /**
+   * Hold: shield. Like a block, but a blow blocked costs `perDamage` stamina
+   * per point of its damage (cheaper than a block), and the Skill timer isn't
+   * drained. Ends when let go.
+   */
+  | { kind: 'shield'; perDamage: number }
+  /**
+   * Hold: block as usual, and every blow blocked strikes back at the enemy
+   * limb nearest it, for that blow's damage. Ends when let go.
+   */
+  | { kind: 'riposte' }
   /** Tap: every attack on the ring is cancelled, each counting as a clash. */
   | { kind: 'sweep' };
 
 /**
- * A player technique: one slot on a limb's quadrant. Once it's infused, a tap
- * on it commits it to the action button; used, it goes on cooldown, still infused.
+ * A player technique: one slot on a limb's quadrant. Once it's enabled, a tap
+ * on it commits it to the action button, paying its `cost`; it stays enabled.
  */
 export interface TechniqueDef {
   name: string;
   limb: LimbId;
   effect: ActiveEffect;
-  cooldownMs: number;
   /** Spins the indicator at this speed (degrees a second) while it's committed. */
   indicatorSpeed?: number;
   /** What its tap costs, in bars; a plain tap's if left out. A parry that lands gives it back. */
@@ -131,8 +158,6 @@ export interface HitDef {
   width: number;
   windupMs: number;
   damage: number;
-  /** Light if left out. A light tap can't clash a heavy hit. */
-  weight?: Weight;
 }
 
 /** A named enemy attack, announced at the top of the stage. Its hits can be on the ring at once. */
@@ -153,21 +178,20 @@ export type EnemyEffect =
   | { kind: 'haste'; multiplier: number };
 
 /**
- * An enemy technique, on a limb. It starts filling at `startsAt`; `fillMs`
- * later it's full, and the enemy casts it as soon as the ring is clear
- * (announced, in its `pose`), coming online when the cast ends. Once online,
- * `breakDamage` dealt to its limb breaks it: it goes offline and fills again
- * from empty after `refillDelayMs`.
+ * An enemy technique, on a limb. Each time the enemy's timer
+ * (`EnemyDef.techniqueMs`) fills, it casts the next technique in its script
+ * once the ring is clear (announced, in its `pose`), coming online when the
+ * cast ends. Once online, `breakDamage` dealt to its limb breaks it: it goes
+ * offline, to the back of the queue.
  */
 export interface EnemyTechniqueDef {
   name: string;
   limb: LimbId;
+  /** Shown beside its limb on the ring while it's online, in place of its name. */
+  icon: string;
   /** A still (`images/stills/`) the enemy strikes while casting it; the plain art if left out. */
   pose?: string;
-  startsAt: number;
-  fillMs: number;
   breakDamage: number;
-  refillDelayMs: number;
   effect: EnemyEffect;
 }
 
@@ -182,6 +206,8 @@ export interface EnemyDef {
   attacks: EnemyAttackDef[];
   /** Its escalation, in the order it's scripted. At most one per limb. */
   techniques: EnemyTechniqueDef[];
+  /** How often it gets to cast its next technique: a simple timer, about the player's at an average pace. */
+  techniqueMs: number;
   /** How long casting a technique takes: its announcement and pose. */
   castMs: number;
   /**

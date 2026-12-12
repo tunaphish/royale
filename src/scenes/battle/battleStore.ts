@@ -32,17 +32,16 @@ export type BattleResult = 'won' | 'lost' | 'fled' | null;
 
 /** A technique slot as the view shows it. Fractions are 0 to 1, in steps so they don't re-render every frame. */
 export interface SlotView {
-  /** How full of mana. */
-  fill: number;
-  full: boolean;
-  /** Time left locked after a shatter, as a fraction of the lockout. */
-  locked: number;
-  /** Time left on its active's cooldown, as a fraction of it. */
-  cooldown: number;
+  /** Enabled: it can be committed. */
+  enabled: boolean;
+  /** Not enabled, and the unlock timer allows enabling it now. */
+  enableable: boolean;
   /** How far a hold has gone toward shattering it. */
   shatter: number;
   /** Its active has taken over the action button. */
   committed: boolean;
+  /** Free taps left on it while it's committed (Triple Strike); 0 for one without them. */
+  taps: number;
   /** Its active could be committed now. */
   ready: boolean;
 }
@@ -51,10 +50,8 @@ export interface SlotView {
 export interface EnemyTechniqueView {
   name: string;
   limb: LimbId;
-  fill: number;
+  icon: string;
   online: boolean;
-  /** A signature attack's time left on cooldown, as a fraction of it: draining until she can use it again. */
-  cooldown: number;
   /** Where it sits, as fractions of the stage. */
   x: number;
   y: number;
@@ -72,15 +69,15 @@ export interface Payment {
 export type AnnounceKind = 'attack' | 'technique';
 
 /** What the action button does now. */
-export type ButtonMode = 'strike' | 'block' | 'charge' | 'stunned' | 'technique';
+export type ButtonMode = 'strike' | 'block' | 'charge' | 'technique';
 
 const STEPS = 60;
 const step = (fraction: number): number => Math.round(Math.min(1, Math.max(0, fraction)) * STEPS) / STEPS;
 
-const emptySlot = (): SlotView => ({ fill: 0, full: false, locked: 0, cooldown: 0, shatter: 0, committed: false, ready: false });
+const emptySlot = (): SlotView => ({ enabled: false, enableable: false, shatter: 0, committed: false, taps: 0, ready: false });
 
 const sameSlot = (a: SlotView, b: SlotView): boolean =>
-  a.fill === b.fill && a.full === b.full && a.locked === b.locked && a.cooldown === b.cooldown && a.shatter === b.shatter && a.committed === b.committed && a.ready === b.ready;
+  a.enabled === b.enabled && a.enableable === b.enableable && a.shatter === b.shatter && a.committed === b.committed && a.taps === b.taps && a.ready === b.ready;
 
 /**
  * The battle's state that the view shows. The duel (`model/battle/duel.ts`)
@@ -111,8 +108,8 @@ export class BattleStore {
   technique: string | null = null;
   /** How far a charge has built, 0 to 1. */
   charge = 0;
-  mana = 0;
-  manaMax = 0;
+  /** The unlock timer, 0 to 1: full, a technique can be enabled. */
+  unlock = 0;
   /** The technique slots, by limb. */
   slots: Partial<Record<LimbId, SlotView>> = {};
   enemyTechniques: EnemyTechniqueView[] = [];
@@ -163,14 +160,13 @@ export class BattleStore {
     this.charge = step(charge);
   }
 
-  setMana(mana: number, max: number): void {
-    this.mana = Math.floor(mana);
-    this.manaMax = max;
+  setUnlock(unlock: number): void {
+    this.unlock = step(unlock);
   }
 
   /** Sets a slot, rounded; only when something shown changed. */
   setSlot(key: LimbId, view: SlotView): void {
-    const rounded: SlotView = { ...view, fill: step(view.fill), locked: step(view.locked), cooldown: step(view.cooldown), shatter: step(view.shatter) };
+    const rounded: SlotView = { ...view, shatter: step(view.shatter) };
     const current = this.slots[key];
     if (current && sameSlot(current, rounded)) return;
     this.slots[key] = rounded;
@@ -184,14 +180,10 @@ export class BattleStore {
     this.enemyTechniques = views;
   }
 
-  /** Updates one enemy technique's fill, cooldown and place, rounded; only what changed. */
-  setEnemyTechnique(i: number, next: Omit<EnemyTechniqueView, 'name' | 'limb'>): void {
+  /** Updates whether one enemy technique is online, and where its icon sits; only what changed. */
+  setEnemyTechnique(i: number, next: Pick<EnemyTechniqueView, 'online' | 'x' | 'y'>): void {
     const view = this.enemyTechniques[i];
     if (!view) return;
-    const fill = step(next.fill);
-    const cooldown = step(next.cooldown);
-    if (view.fill !== fill) view.fill = fill;
-    if (view.cooldown !== cooldown) view.cooldown = cooldown;
     if (view.online !== next.online) view.online = next.online;
     if (view.x !== next.x) view.x = next.x;
     if (view.y !== next.y) view.y = next.y;

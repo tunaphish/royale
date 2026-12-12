@@ -118,7 +118,7 @@ type RunState = {
 	- With nothing set, it plays as it does now, so `?scene=Battle` and the main menu's button still work.
 - **`dressAs`:** a student's name and art on the prototype enemy (`ENEMIES.thief` for now).
 - **`ambush`:**
-	- `'you'`: the mana pool starts with `PLAYER.ambushMana`;
+	- `'you'`: the fight starts with an unlock ready (a technique can be enabled at once);
 	- `'them'`: the opening wait is 0.
 - **`fleeable`:** adds a Flee button.
 - **`returnTo`:** when the fight ends (won, lost or fled), Continue does `scene.start('Royale', { fight: { outcome, hp, lastBlow } })` instead of Restart/Leave. Battle already tracks the size of each blow.

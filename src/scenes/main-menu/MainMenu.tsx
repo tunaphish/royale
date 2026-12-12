@@ -8,6 +8,7 @@ import ReactOverlay from '../../plugins/ReactOverlay';
 import GameSession from '../../plugins/GameSession';
 import { SettingsPanel } from '../ui/SettingsPanel';
 import type { Settings } from '../../state/saves';
+import { BATTLE_VERSION, PATCH_NOTES_URL } from '../../data/battle';
 
 const sceneConfig: Phaser.Types.Scenes.SettingsConfig = {
   active: false,
@@ -133,6 +134,11 @@ const MainMenuView = observer(({ menu }: { menu: MainMenu }) => {
         if (definition.opacity === 0 && leaving) menu.leave();
       }}
     >
+      {/* which build this is, and what changed: the patch notes open in a new tab */}
+      <div className={styles.version}>
+        <span>v{BATTLE_VERSION}</span>
+        <a className={styles.patchNotes} href={PATCH_NOTES_URL} target="_blank" rel="noopener noreferrer">patch notes</a>
+      </div>
       <h1 className={styles.title}>royale</h1>
       {menu.showingSettings.get() ? (
         <div className={styles.settings}>

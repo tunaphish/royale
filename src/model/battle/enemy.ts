@@ -1,12 +1,11 @@
 /**
- * The enemy's escalation: its techniques fill on a script, come online, can be
- * broken by damage to their limb, and fill again after a delay.
+ * The enemy's escalation: a simple timer, and each time it fills the enemy
+ * casts the next technique in its script (once the ring is clear). A
+ * technique broken by damage to its limb goes offline, to the back of the queue.
  */
 import type { EnemyDef, EnemyTechniqueDef, LimbId } from './types';
 
 export interface EnemyTechniqueState {
-  /** When it started (or will start) filling, in battle time. */
-  fillingFrom: number;
   online: boolean;
   /** Damage dealt to its limb since it came online; `breakDamage` breaks it. */
   damage: number;
@@ -17,17 +16,10 @@ export interface EnemyTechniqueState {
 }
 
 export const newEnemyTechniques = (defs: readonly EnemyTechniqueDef[]): EnemyTechniqueState[] =>
-  defs.map((def) => ({ fillingFrom: def.startsAt, online: false, damage: 0, broken: 0, readyAt: 0 }));
+  defs.map(() => ({ online: false, damage: 0, broken: 0, readyAt: 0 }));
 
-/** How full a technique is, 0 to 1, at `clock`. */
-export const techniqueFill = (def: EnemyTechniqueDef, state: EnemyTechniqueState, clock: number): number => {
-  if (state.online) return 1;
-  return Math.min(1, Math.max(0, (clock - state.fillingFrom) / def.fillMs));
-};
-
-/** The first technique that has filled but isn't online: the next to cast. -1 if none. */
-export const nextToCast = (defs: readonly EnemyTechniqueDef[], states: readonly EnemyTechniqueState[], clock: number): number =>
-  defs.findIndex((def, i) => !states[i].online && techniqueFill(def, states[i], clock) >= 1);
+/** The techniques waiting to be cast, by index, next first: the script's order to start with. */
+export const newCastQueue = (defs: readonly EnemyTechniqueDef[]): number[] => defs.map((_, i) => i);
 
 /** A cast ends: the technique is online. */
 export const bringOnline = (states: EnemyTechniqueState[], i: number): void => {
@@ -43,14 +35,16 @@ export const isWarded = (defs: readonly EnemyTechniqueDef[], states: readonly En
 
 /**
  * Damage dealt to a limb, counted toward breaking its technique if that's
- * online. Returns the index of the technique it broke, or -1.
+ * online (a sunder counts it several times over: pass that as `damage`). A
+ * broken technique goes offline and to the back of `queue`. Returns the index
+ * of the technique it broke, or -1.
  */
 export const damageLimb = (
   defs: readonly EnemyTechniqueDef[],
   states: EnemyTechniqueState[],
+  queue: number[],
   limb: LimbId,
   damage: number,
-  clock: number,
 ): number => {
   const i = defs.findIndex((def) => def.limb === limb);
   if (i < 0 || !states[i].online) return -1;
@@ -60,7 +54,7 @@ export const damageLimb = (
   state.online = false;
   state.damage = 0;
   state.broken += 1;
-  state.fillingFrom = clock + defs[i].refillDelayMs;
+  queue.push(i);
   return i;
 };
 

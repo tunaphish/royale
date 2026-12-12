@@ -1,14 +1,16 @@
 import * as Phaser from 'phaser';
 import { DEPTH } from '../../fx/types';
-import { ATTACK_COLOR, HEAVY_ATTACK_COLOR, LIMBS } from '../../data/battle';
+import { ATTACK_COLOR, BIG_HIT, HEAVY_ATTACK_COLOR, LIMBS } from '../../data/battle';
 import type { Arc } from '../../model/battle/ring';
-import { LIMB_ORDER, type LimbId, type Weight } from '../../model/battle/types';
+import { LIMB_ORDER, type LimbId } from '../../model/battle/types';
 
 /** An incoming hit as the ring draws it. */
 export interface RingHit {
   angle: number;
   width: number;
-  weight: Weight;
+  damage: number;
+  /** Its crit zone's width, at the centre of its arc, drawn brighter. */
+  critWidth: number;
   answered: boolean;
   landed: boolean;
 }
@@ -21,6 +23,8 @@ export interface LimbLook {
 
 const ZONE_COLOR = 0xfdfcfa;
 const CRIT_COLOR = 0xf2b134;
+/** An enemy hit's crit zone: a pale gold band down the middle of its arc. */
+const ATTACK_CRIT_COLOR = 0xffe9a8;
 /** A warded limb: dimmed, with a blue band over it. */
 const WARD_COLOR = 0x4ea8de;
 const TRACK_COLOR = 0xfdfcfa;
@@ -155,12 +159,19 @@ export class Ring {
       const start = toRadians(hit.angle - hit.width / 2);
       const end = toRadians(hit.angle + hit.width / 2);
       // on the ring itself, see-through so the zones under it still show; its box tells when it lands.
-      // heavy ones are thicker and darker: a plain tap won't clash them
-      const heavy = hit.weight === 'heavy';
+      // big ones are thicker and darker: they cost more to clash or block
+      const heavy = hit.damage >= BIG_HIT;
       g.lineStyle(heavy ? 26 : 16, heavy ? HEAVY_ATTACK_COLOR : ATTACK_COLOR, heavy ? 0.6 : 0.4);
       g.beginPath();
       g.arc(this.x, this.y, this.radius, start, end);
       g.strokePath();
+      // its crit zone, at the centre: a defensive tap there is a crit
+      if (hit.critWidth > 0) {
+        g.lineStyle(heavy ? 10 : 6, ATTACK_CRIT_COLOR, 0.9);
+        g.beginPath();
+        g.arc(this.x, this.y, this.radius, toRadians(hit.angle - hit.critWidth / 2), toRadians(hit.angle + hit.critWidth / 2));
+        g.strokePath();
+      }
     }
 
     // the indicator: a line across the ring and a dot on it
@@ -199,7 +210,7 @@ export class Ring {
         g.strokePath();
         continue;
       }
-      // the crit band, at the zone's clockwise end
+      // the crit band, at the zone's centre
       const crit = this.look?.crit[id];
       if (!crit) continue;
       g.lineStyle(8, CRIT_COLOR, 1);
