@@ -66,7 +66,9 @@ describe('GameState school helpers', () => {
     expect(state.inventory).toEqual({});
 
     state.loseSlots([3, 4]);
-    state.loseSlots([4]);
+    state.loseSlots([4], 'injury');
     expect(state.calendar.lostSlots).toEqual([3, 4]);
+    // the first reason a slot was lost for stays
+    expect(state.calendar.lostWhy).toEqual({ 3: 'away', 4: 'away' });
   });
 });

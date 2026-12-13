@@ -11,11 +11,12 @@ export const newGameState = (): GameStateData => ({
   stats: {},
   flags: {},
   students: {},
-  calendar: { time: 0, lostSlots: [], seed: newSeed(), place: ON_MAP },
+  calendar: { time: 0, lostSlots: [], lostWhy: {}, seed: newSeed(), place: ON_MAP },
   stars: [],
   history: [],
   intel: [],
   inventory: {},
+  knowledge: [],
   royale: null,
 });
 

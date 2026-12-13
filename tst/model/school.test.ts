@@ -47,6 +47,7 @@ const DATA: SchoolData = {
     grudge: { scene: 'thief-1', star: 'thief-1' },
   },
   briefing: 'briefing',
+  lostDays: { away: 'lost' },
 };
 
 const fresh = () => new GameState(newGameState());

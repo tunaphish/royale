@@ -1,194 +1,48 @@
 import { seededRoll } from '../random';
-import { dispositionBand } from '../disposition';
-import { studentIntel } from '../conditions';
-import { generateMap, neighbours, stepToward } from './map';
-import { goodNodes, safeNodes, shrunk, siteStatus, zoneDamage, zoneSchedule } from './zones';
-import type { Enemy, FightOutcome, MeetOption, RunContext, RunEvent, RunState } from './types';
+import { darkOrder, exitsFrom, lastBellRung, litPassages, nextDark, placeDark } from './arena';
+import { alive, castPlace, fall, fallAtBell, pickArrival } from './director';
+import type { Dealt, Enemy, FightOutcome, RunContext, RunEvent, RunState, StoryletDef, Thread } from './types';
 
 /**
- * A royale run's rules. Turn-based: the player picks an action, it resolves,
- * then the world takes as many ticks as it cost (other students move and
- * fight, zones advance, zone damage lands). Every function mutates the
- * run in place and returns what happened, for the message box. Every roll is
- * seeded by the run's seed and tick, so a reload plays out the same.
+ * A royale run's rules on the Old Campus (`docs/royale-arena.md`). Time is
+ * beats: going through a passage or playing a storylet takes one, then the
+ * world moves (bells ring, wings go dark, the dark wears at the player). Every
+ * function mutates the run in place and returns what happened, for the
+ * message box. Every roll is seeded by the run's seed and beat, so a reload
+ * plays out the same.
  */
-
-/** The world's off-screen half: what a tick does without the player. */
 
 const between = (roll: number, [min, max]: [number, number]): number => min + Math.floor(roll * (max - min + 1));
 
 const rollOf = (run: RunState) => (...keys: (string | number)[]): number =>
-  seededRoll(run.seed, 'royale', run.week, run.tick, ...keys);
+  seededRoll(run.seed, 'royale', run.week, run.beat, ...keys);
 
-const alive = (run: RunState): string[] => Object.keys(run.students).filter((id) => !run.students[id].out).sort();
+export { alive };
 
 export const studentsLeft = (run: RunState): number => alive(run).length;
 
 export const isOver = (run: RunState): boolean => !!run.you.out || studentsLeft(run) === 0;
 
-const fall = (run: RunState, student: string, by: string): void => {
-  run.students[student].out = { tick: run.tick, by };
-  run.fallen.push(student);
-  run.parted = run.parted.filter((id) => id !== student);
+/** The storylet a dealt key points at. */
+export const storyletOf = (dealt: Dealt): { place: string; storylet: string } => {
+  const at = dealt.indexOf(':');
+  return { place: dealt.slice(0, at), storylet: dealt.slice(at + 1) };
 };
 
 const youFall = (run: RunState, by: string, events: RunEvent[]): void => {
-  run.you.out = { tick: run.tick, by };
+  run.you.out = { beat: run.beat, by };
   run.you.hp = 0;
   run.fallen.push('you');
   run.pending = null;
   events.push({ kind: 'out', by });
 };
 
-/** Two students on one node, off screen: a roll weighted by HP picks the winner, who loses some HP. */
-const simFight = (run: RunState, ctx: RunContext, a: string, b: string): void => {
-  const roll = rollOf(run);
-  const sa = run.students[a];
-  const sb = run.students[b];
-  const aWins = roll('fight', a, b) < sa.hp / (sa.hp + sb.hp);
-  const [winner, loser] = aWins ? [a, b] : [b, a];
-  fall(run, loser, winner);
-  const w = run.students[winner];
-  w.hp = Math.max(1, w.hp - between(roll('loss', winner), ctx.data.tuning.sim.winnerLoss));
-};
-
-/** One tick of the world. The player's own encounters are checked by the caller. */
-export const worldTick = (run: RunState, ctx: RunContext, events: RunEvent[]): void => {
-  const { tuning } = ctx.data;
-  run.tick += 1;
-  const roll = rollOf(run);
-
-  // students move: toward safety if they're outside it (or their rest site is marked), else wander or stay
-  const good = goodNodes(run, tuning);
-  for (const id of alive(run)) {
-    const student = run.students[id];
-    let to = student.node;
-    if (!good.has(student.node)) {
-      to = stepToward(run.map, student.node, good, roll('step', id));
-    } else if (roll('wander', id) < tuning.sim.wander) {
-      const options = neighbours(run.map, student.node).filter((next) => good.has(next));
-      if (options.length > 0) to = options[Math.floor(roll('where', id) * options.length)];
-    }
-    if (to !== student.node) {
-      student.node = to;
-      student.hidden = false;
-      run.parted = run.parted.filter((other) => other !== id);
-    } else {
-      student.hidden = roll('hide', id) < tuning.sim.hide;
-    }
-  }
-
-  // students sharing a node fight, unless the player's there to meet them
-  const byNode = new Map<string, string[]>();
-  for (const id of alive(run)) {
-    const { node } = run.students[id];
-    if (!run.you.out && node === run.you.node) continue;
-    byNode.set(node, [...(byNode.get(node) ?? []), id]);
-  }
-  for (const ids of byNode.values()) {
-    while (ids.length > 1) {
-      simFight(run, ctx, ids[0], ids[1]);
-      ids.splice(run.students[ids[0]].out ? 0 : 1, 1);
-    }
-  }
-
-  // zone damage, outside every safe zone
-  const safe = safeNodes(run, tuning);
-  const damage = zoneDamage(run, tuning);
-  for (const id of alive(run)) {
-    const student = run.students[id];
-    if (safe.has(student.node)) continue;
-    student.hp -= damage;
-    if (student.hp <= 0) fall(run, id, 'zone');
-  }
-  if (!run.you.out && !safe.has(run.you.node)) {
-    run.you.hp = Math.max(0, run.you.hp - damage);
-    events.push({ kind: 'zoneDamage', hp: damage });
-    if (run.you.hp === 0) youFall(run, 'zone', events);
-  }
-
-  // rest sites marked and going out; each one out tells who has fallen since the last
-  for (const zone of run.zones) {
-    if (zone.markedAt === run.tick) events.push({ kind: 'marked', site: zone.site });
-    if (zone.outAt === run.tick) {
-      events.push({ kind: 'siteOut', site: zone.site });
-      if (!run.you.out) run.notices.push({ site: zone.site, fallen: run.fallen.slice(run.noticed).filter((id) => id !== 'you') });
-      run.noticed = run.fallen.length;
-    }
-  }
-  if (run.zones.length > 0 && run.zones.every((zone) => run.tick >= zone.outAt)) run.finalKnown = true;
-  if (run.tick === tuning.zones.shrinkAt) events.push({ kind: 'shrunk' });
-};
-
-/** The player's half. */
-
-export type NewRunOptions = {
-  seed: number;
-  week: number;
-  playerHp: number;
-};
-
-/** A new run: the map, the zones' schedule, everyone's spawn, and what the week's intel reveals. */
-export const newRun = (ctx: RunContext, { seed, week, playerHp }: NewRunOptions): RunState => {
-  const { data, state } = ctx;
-  const runSeed = Math.floor(seededRoll(seed, 'royale-seed', week) * 0x7fffffff);
-  const map = generateMap(runSeed, data.tuning, Object.keys(data.fauna), Object.keys(data.events));
-  const schedule = zoneSchedule(map, runSeed, data.tuning);
-
-  // spawns: random quiet nodes (no rest site, fauna or event), nobody sharing
-  const spawns = Object.values(map.nodes)
-    .filter((node) => node.kind === 'empty' || node.kind === 'cache')
-    .map((node) => ({ id: node.id, roll: seededRoll(runSeed, 'spawn', node.id) }))
-    .sort((a, b) => a.roll - b.roll)
-    .map(({ id }) => id);
-  const students = Object.fromEntries(data.students.map((id, i) => [id, {
-    node: spawns[(i + 1) % spawns.length],
-    hp: data.tuning.studentHp,
-    hidden: false,
-  }]));
-
-  const run: RunState = {
-    seed: runSeed,
-    week,
-    tick: 0,
-    map,
-    ...schedule,
-    finalKnown: state.knowsIntel('match-rules'),
-    you: { node: spawns[0], hp: playerHp, maxHp: playerHp, hidden: false },
-    students,
-    fallen: [],
-    known: { [spawns[0]]: true },
-    seen: { tick: 0, nodes: [], students: data.students.filter((id) => state.knowsIntel(studentIntel('deck', id))) },
-    emptied: {},
-    investigated: {},
-    parted: [],
-    done: [],
-    loot: { potions: 0, relics: [], rewards: [] },
-    bets: [],
-    fled: 0,
-    injured: false,
-    history: [],
-    goldStart: state.gold,
-    notices: [],
-    noticed: 0,
-    pending: null,
-  };
-  // an old map of the arena: about half the nodes' contents
-  if (state.knowsIntel('match-biome')) {
-    for (const id of Object.keys(map.nodes)) {
-      if (seededRoll(runSeed, 'intel', id) < 0.5) run.known[id] = true;
-    }
-  }
-  return run;
-};
-
-/** Whether the player can see a student now: on their node, or on a node scouted (or a student spotted) this tick. */
-export const canSee = (run: RunState, student: string): boolean => {
-  const s = run.students[student];
-  if (!s || s.out) return false;
-  if (s.node === run.you.node) return !s.hidden || !!run.pending;
-  if (run.seen.tick !== run.tick) return false;
-  return run.seen.students.includes(student) || (run.seen.nodes.includes(s.node) && !s.hidden);
+/** Once the player is out, the rest of the match plays out at once: the weakest fall first. */
+const afterOut = (run: RunState): void => {
+  if (!run.you.out) return;
+  const left = alive(run).sort((a, b) => run.students[a].hp - run.students[b].hp);
+  while (left.length > 1) fall(run, left.shift()!, left[left.length - 1]);
+  run.notices = [];
 };
 
 const record = (run: RunState, ctx: RunContext, student: string, event: string): void => {
@@ -196,307 +50,242 @@ const record = (run: RunState, ctx: RunContext, student: string, event: string):
   ctx.state.addHistory(student, event);
 };
 
-/** Spends ticks; stops early if the player falls. */
-const spend = (run: RunState, ctx: RunContext, ticks: number, events: RunEvent[]): void => {
-  for (let i = 0; i < ticks && !isOver(run); i++) worldTick(run, ctx, events);
+export type NewRunOptions = {
+  /** The game's seed: the week's lights come from it and the week, the rest from the run's own seed. */
+  seed: number;
+  week: number;
+  playerHp: number;
 };
 
-/** The options drawn for a student met on the map. Hostile students always fight. *To revisit: disposition, history and goals should decide.* */
-const meetingOptions = (run: RunState, ctx: RunContext, student: string): MeetOption[] => {
-  if (dispositionBand(ctx.state.disposition(student)) === 'hostile') return ['fight'];
-  const encounter = ctx.data.encounters[student] ?? {};
-  const pool: MeetOption[] = [];
-  if (!run.done.includes(`talk:${student}`)) pool.push('talk');
-  if (encounter.tent && !run.done.includes(`tent:${student}`)) pool.push('tent');
-  if (!run.bets.includes(student)) pool.push('bet');
-  const roll = rollOf(run);
-  const drawn = pool
-    .map((option) => ({ option, roll: roll('option', student, option) }))
+/** A new run: this week's lights, the final place and the order wings go dark, where the player starts, and what each place holds. */
+export const newRun = (ctx: RunContext, { seed, week, playerHp }: NewRunOptions): RunState => {
+  const { data, state } = ctx;
+  const { arena, storylets, tuning } = data;
+  const runSeed = Math.floor(seededRoll(seed, 'royale-seed', week) * 0x7fffffff);
+  const roll = (...keys: (string | number)[]) => seededRoll(runSeed, ...keys);
+  const places = Object.keys(arena.places);
+  const finalPlace = places[Math.floor(roll('final') * places.length)];
+  const order = darkOrder(arena.places[finalPlace].wing, runSeed);
+  // start away from the first wing to go dark, and not at the final place
+  const starts = places.filter((p) => p !== finalPlace && arena.places[p].wing !== order[0]);
+  const start = starts[Math.floor(roll('start') * starts.length)];
+
+  // what each place holds: its signature storylets, then situations at a few places, then the pool
+  const dealt: Record<string, string[]> = Object.fromEntries(places.map((p) => [p, [] as string[]]));
+  const byKind = (kind: StoryletDef['kind']) => Object.keys(storylets).filter((id) => storylets[id].kind === kind);
+  for (const id of byKind('signature')) for (const p of storylets[id].places ?? []) dealt[p]?.push(id);
+  const situations = byKind('situation')
+    .map((id) => ({ id, roll: roll('situation', id) }))
     .sort((a, b) => a.roll - b.roll)
-    .slice(0, 1 + Math.floor(roll('options', student) * 2))
-    .map(({ option }) => option);
-  const options: MeetOption[] = ['fight', ...drawn];
-  // in the final zone there's nowhere to go
-  if (!shrunk(run, ctx.data.tuning)) options.push('leave');
-  return options;
-};
-
-/** Students on the player's node now, who haven't been left alone. */
-const visitors = (run: RunState, ctx: RunContext): string[] => {
-  const ignoreParted = shrunk(run, ctx.data.tuning);
-  return alive(run).filter((id) => run.students[id].node === run.you.node && (ignoreParted || !run.parted.includes(id)));
-};
-
-/** After the world moved: a student who walked in. A hidden player can ambush them, until only the final zone is left. */
-const checkVisitors = (run: RunState, ctx: RunContext): void => {
-  if (isOver(run) || run.pending) return;
-  const [student] = visitors(run, ctx);
-  if (!student) return;
-  if (run.you.hidden && !shrunk(run, ctx.data.tuning)) {
-    run.pending = { kind: 'passing', student };
-    return;
+    .slice(0, tuning.situations);
+  const free = places
+    .filter((p) => p !== finalPlace)
+    .map((p) => ({ p, roll: roll('free', p) }))
+    .sort((a, b) => a.roll - b.roll)
+    .map(({ p }) => p);
+  const withSituation = new Set<string>();
+  for (const { id } of situations) {
+    const allowed = storylets[id].places;
+    const p = free.find((place) => !withSituation.has(place) && (!allowed || allowed.includes(place)));
+    if (!p) continue;
+    withSituation.add(p);
+    dealt[p].push(id);
   }
-  run.you.hidden = false;
-  run.pending = { kind: 'meeting', student, options: meetingOptions(run, ctx, student) };
-};
-
-/** Arriving at a node: whoever's there (a hidden student ambushes a fast mover), else what the node holds. */
-const arrive = (run: RunState, ctx: RunContext, careful: boolean): void => {
-  if (isOver(run)) return;
-  const here = visitors(run, ctx);
-  const hiding = careful ? undefined : here.find((id) => run.students[id].hidden);
-  if (hiding) {
-    run.students[hiding].hidden = false;
-    run.pending = { kind: 'fight', enemy: { kind: 'student', student: hiding }, ambush: 'them' };
-    return;
+  for (const p of places) {
+    if (withSituation.has(p) || roll('pool', p) >= tuning.poolChance) continue;
+    const pool = byKind('pool').filter((id) => !storylets[id].places || storylets[id].places!.includes(p));
+    const id = pool[Math.floor(roll('pool-pick', p) * pool.length)];
+    if (id) dealt[p].push(id);
   }
-  if (here.length > 0) {
-    run.students[here[0]].hidden = false;
-    run.pending = { kind: 'meeting', student: here[0], options: meetingOptions(run, ctx, here[0]) };
-    return;
-  }
-  const node = run.map.nodes[run.you.node];
-  if (run.emptied[node.id]) return;
-  if (node.kind === 'fauna' && node.fauna) run.pending = { kind: 'fight', enemy: { kind: 'fauna', fauna: node.fauna } };
-  if (node.kind === 'event' && node.event) {
-    run.pending = { kind: 'scene', scene: 'event', event: node.event, story: ctx.data.events[node.event].story };
-  }
-};
 
-/** After the player's turn: once they're out, the rest of the match plays out at once. */
-const afterAction = (run: RunState, ctx: RunContext): void => {
-  if (!run.you.out) return;
-  const ignored: RunEvent[] = [];
-  for (let guard = 0; guard < 300 && studentsLeft(run) > 1; guard++) worldTick(run, ctx, ignored);
-  // still standing after all that: the weakest fall first
-  const left = alive(run).sort((a, b) => run.students[a].hp - run.students[b].hp);
-  while (left.length > 1) fall(run, left.shift()!, 'zone');
-  run.notices = [];
-};
-
-export type RunAction =
-  | { kind: 'move'; to: string; careful?: boolean }
-  | { kind: 'stay' }
-  | { kind: 'investigate' }
-  | { kind: 'hide' }
-  | { kind: 'scout' }
-  | { kind: 'rest' }
-  | { kind: 'potion' }
-  | { kind: 'buy' };
-
-/** Whether the player's at a rest site that hasn't gone out. */
-export const atRestSite = (run: RunState): boolean =>
-  run.map.nodes[run.you.node].kind === 'rest' && siteStatus(run, run.you.node) !== 'out';
-
-/** Whether an action can be taken now. */
-export const canAct = (run: RunState, ctx: RunContext, action: RunAction): boolean => {
-  if (isOver(run) || run.pending || run.notices.length > 0) return false;
-  switch (action.kind) {
-    case 'move':
-      return neighbours(run.map, run.you.node).includes(action.to);
-    case 'rest':
-      return atRestSite(run) && run.you.hp < run.you.maxHp;
-    case 'potion':
-      return run.loot.potions > 0 && run.you.hp < run.you.maxHp;
-    case 'buy':
-      return atRestSite(run) && ctx.state.gold >= ctx.data.tuning.potion.price;
-    default:
-      return true;
-  }
-};
-
-/** Ticks an action costs. */
-export const actionTicks = (action: RunAction): number => {
-  if (action.kind === 'move') return action.careful ? 2 : 1;
-  if (action.kind === 'potion' || action.kind === 'buy') return 0;
-  return 1;
-};
-
-/** Takes an action on the map: applies it, lets the world tick, and checks who turned up. */
-export const act = (run: RunState, ctx: RunContext, action: RunAction): RunEvent[] => {
-  if (!canAct(run, ctx, action)) return [];
-  const { tuning } = ctx.data;
-  const events: RunEvent[] = [];
-  const roll = rollOf(run);
-  const heal = (amount: number) => {
-    const before = run.you.hp;
-    run.you.hp = Math.min(run.you.maxHp, run.you.hp + amount);
-    return run.you.hp - before;
+  const run: RunState = {
+    seed: runSeed,
+    week,
+    beat: 0,
+    lit: litPassages(arena, seed, week, tuning.litShare),
+    order,
+    bells: 0,
+    finalPlace,
+    you: { place: start, hp: playerHp, maxHp: playerHp },
+    students: Object.fromEntries(data.students.map((id) => [id, { hp: tuning.studentHp }])),
+    fallen: [],
+    threads: {},
+    dealt,
+    cast: {},
+    played: [],
+    met: [],
+    visited: [start],
+    loot: { potions: 0, relics: [], rewards: [] },
+    bets: [],
+    fled: 0,
+    injured: false,
+    history: [],
+    goldStart: state.gold,
+    introduced: false,
+    // the match opens with what goes dark first
+    notices: [{ bell: 0, fallen: [], next: order[0] }],
+    noticed: 0,
+    lastFight: null,
+    pending: null,
   };
+  castPlace(run, ctx, start);
+  return run;
+};
 
-  switch (action.kind) {
-    case 'move': {
-      run.you.node = action.to;
-      run.you.hidden = false;
-      run.parted = [];
-      run.known[action.to] = true;
-      events.push({ kind: 'moved', to: action.to, careful: !!action.careful });
-      spend(run, ctx, actionTicks(action), events);
-      arrive(run, ctx, !!action.careful);
-      afterAction(run, ctx);
-      return events;
+/** The last fight: whoever is strongest is waiting at the final place; anyone else left fell on the way. */
+const startFinal = (run: RunState, events: RunEvent[]): void => {
+  if (run.pending || isOver(run) || run.you.place !== run.finalPlace || !lastBellRung(run)) return;
+  const left = alive(run).sort((a, b) => run.students[b].hp - run.students[a].hp || a.localeCompare(b));
+  const [strongest, ...rest] = left;
+  if (!strongest) return;
+  for (const student of rest) fall(run, student, strongest);
+  run.pending = { kind: 'storylet', dealt: `${run.finalPlace}:final`, student: strongest };
+  events.push({ kind: 'final', student: strongest });
+};
+
+/** The world's beat after the player's: a bell if it's time, then the dark's toll on the player. */
+const worldBeat = (run: RunState, ctx: RunContext, events: RunEvent[]): void => {
+  const { tuning, arena } = ctx.data;
+  run.beat += 1;
+  if (run.beat % tuning.bellEvery === 0 && run.bells < run.order.length) {
+    run.bells += 1;
+    fallAtBell(run, ctx);
+    run.notices.push({ bell: run.bells, fallen: run.fallen.slice(run.noticed).filter((id) => id !== 'you'), next: nextDark(run) });
+    run.noticed = run.fallen.length;
+    events.push({ kind: 'bell', bell: run.bells });
+  }
+  if (!run.you.out && placeDark(run, arena, run.you.place)) {
+    run.you.hp = Math.max(0, run.you.hp - tuning.dark.beat);
+    events.push({ kind: 'darkToll', hp: tuning.dark.beat });
+    if (run.you.hp === 0) youFall(run, 'dark', events);
+  }
+};
+
+/** Arriving at a place: who's in its situations, maybe something out of the dark, maybe the final. */
+const arrive = (run: RunState, ctx: RunContext, events: RunEvent[]): void => {
+  if (isOver(run)) return;
+  const place = run.you.place;
+  if (!run.visited.includes(place)) run.visited.push(place);
+  castPlace(run, ctx, place);
+  if (lastBellRung(run) && place === run.finalPlace) {
+    startFinal(run, events);
+    return;
+  }
+  if (!run.pending && placeDark(run, ctx.data.arena, place) && rollOf(run)('beast', place) < ctx.data.tuning.dark.beast) {
+    const faunas = Object.keys(ctx.data.fauna);
+    const fauna = faunas[Math.floor(rollOf(run)('which-beast') * faunas.length)];
+    if (fauna) {
+      run.pending = { kind: 'fight', enemy: { kind: 'fauna', fauna }, ambush: 'them' };
+      events.push({ kind: 'ambushed' });
     }
-    case 'potion':
-      run.loot.potions -= 1;
-      events.push({ kind: 'potion', hp: heal(tuning.potion.heal) });
-      return events;
-    case 'buy':
-      ctx.state.addGold(-tuning.potion.price);
-      run.loot.potions += 1;
-      events.push({ kind: 'bought' });
-      return events;
-    case 'stay':
-      run.you.hidden = false;
-      events.push({ kind: 'stayed' });
-      break;
-    case 'hide':
-      run.you.hidden = true;
-      events.push({ kind: 'hid' });
-      break;
-    case 'rest':
-      run.you.hidden = false;
-      events.push({ kind: 'rested', hp: heal(Math.round(run.you.maxHp * tuning.rest)) });
-      break;
-    case 'investigate':
-      run.you.hidden = false;
-      events.push(investigate(run, ctx, roll));
-      break;
-    case 'scout':
-      run.you.hidden = false;
-      break;
   }
-  spend(run, ctx, actionTicks(action), events);
-  if (action.kind === 'scout' && !isOver(run)) {
-    const nodes = neighbours(run.map, run.you.node);
-    for (const node of nodes) run.known[node] = true;
-    run.seen = { tick: run.tick, nodes, students: [] };
-    events.push({ kind: 'scouted', students: alive(run).filter((id) => canSee(run, id) && run.students[id].node !== run.you.node) });
-  }
-  checkVisitors(run, ctx);
-  afterAction(run, ctx);
-  return events;
 };
 
-/** Looks around the node for loot. Caches are rich once; every try on a node halves the odds. */
-const investigate = (run: RunState, ctx: RunContext, roll: ReturnType<typeof rollOf>): RunEvent => {
-  const { tuning, rewards } = ctx.data;
-  const node = run.map.nodes[run.you.node];
-  const tries = run.investigated[node.id] ?? 0;
-  run.investigated[node.id] = tries + 1;
-  const cache = node.kind === 'cache' && !run.emptied[node.id];
-  const odds = (cache ? tuning.investigate.cacheOdds : tuning.investigate.odds) / 2 ** tries;
-  if (roll('investigate') >= odds) return { kind: 'nothing' };
+/** Whether the player can act on the map: nothing pending, no bell to read, still in it. */
+export const canAct = (run: RunState): boolean => !isOver(run) && !run.pending && run.notices.length === 0;
 
-  if (cache) {
-    run.emptied[node.id] = true;
-    const gold = between(roll('cache-gold'), tuning.investigate.cacheGold);
-    ctx.state.addGold(gold);
-    const potion = roll('cache-potion') < 0.5;
-    if (potion) run.loot.potions += 1;
-    return { kind: 'found', gold, potion };
-  }
-  const what = roll('what');
-  if (what < 0.6) {
-    const gold = between(roll('gold'), tuning.investigate.gold);
-    ctx.state.addGold(gold);
-    return { kind: 'found', gold };
-  }
-  if (what < 0.9) {
-    run.loot.potions += 1;
-    return { kind: 'found', potion: true };
-  }
-  const reward = pickKey(Object.keys(rewards), roll('reward'));
-  if (!reward) return { kind: 'nothing' };
-  run.loot.rewards.push(reward);
-  return { kind: 'found', reward };
-};
-
-const pickKey = (keys: string[], roll: number): string | undefined => keys[Math.floor(roll * keys.length)];
-
-/** Picks an option for the student being met. */
-export const chooseMeeting = (run: RunState, ctx: RunContext, option: MeetOption): RunEvent[] => {
-  const pending = run.pending;
-  if (pending?.kind !== 'meeting' || !pending.options.includes(option)) return [];
-  const { student } = pending;
+/** Goes through a passage: the dark's toll if it's dark, a beat, then whatever's there. */
+export const go = (run: RunState, ctx: RunContext, passageId: string): RunEvent[] => {
+  if (!canAct(run)) return [];
+  const exit = exitsFrom(run, ctx.data, ctx.state, run.you.place).find((e) => e.passage.id === passageId);
+  if (!exit) return [];
   const events: RunEvent[] = [];
-  switch (option) {
-    case 'fight':
-      run.pending = { kind: 'fight', enemy: { kind: 'student', student } };
-      return events;
-    case 'leave':
-      run.pending = null;
-      run.parted.push(student);
-      events.push({ kind: 'left', student });
-      checkVisitors(run, ctx);
-      return events;
-    case 'talk':
-    case 'tent': {
-      run.done.push(`${option}:${student}`);
-      const story = ctx.data.encounters[student]?.[option];
-      if (story) {
-        run.pending = { kind: 'scene', scene: option, story, student };
-        return events;
-      }
-      // no scene of their own: a stock line, and they warm to you a little
-      run.pending = null;
-      ctx.state.addDisposition(student, 1);
-      record(run, ctx, student, option === 'talk' ? 'talked' : 'tent');
-      events.push({ kind: 'talked', student });
-      break;
-    }
-    case 'bet':
-      run.pending = null;
-      run.bets.push(student);
-      record(run, ctx, student, 'bet');
-      events.push({ kind: 'bet', student });
-      break;
+  run.you.place = exit.to;
+  events.push({ kind: 'moved', to: exit.to, dark: exit.dark });
+  if (exit.dark) {
+    const toll = ctx.data.tuning.dark.passage;
+    run.you.hp = Math.max(0, run.you.hp - toll);
+    events.push({ kind: 'darkToll', hp: toll });
+    if (run.you.hp === 0) youFall(run, 'dark', events);
   }
-  run.parted.push(student);
-  spend(run, ctx, 1, events);
-  checkVisitors(run, ctx);
-  afterAction(run, ctx);
+  if (!run.you.out) worldBeat(run, ctx, events);
+  arrive(run, ctx, events);
+  afterOut(run);
   return events;
 };
 
-/** Hidden, a student walked in: ambush them (you start with an unlock ready), or let them pass. */
-export const choosePassing = (run: RunState, ctx: RunContext, ambush: boolean): RunEvent[] => {
-  const pending = run.pending;
-  if (pending?.kind !== 'passing') return [];
-  if (ambush) {
-    run.you.hidden = false;
-    run.pending = { kind: 'fight', enemy: { kind: 'student', student: pending.student }, ambush: 'you' };
-    return [];
-  }
-  run.pending = null;
-  run.parted.push(pending.student);
-  return [{ kind: 'passed', student: pending.student }];
+/** The storylets that can be played here now: dealt here, not played, known if they need knowing, with a student if they need one. */
+export const available = (run: RunState, ctx: RunContext, place = run.you.place): Dealt[] =>
+  (run.dealt[place] ?? [])
+    .map((id) => `${place}:${id}`)
+    .filter((dealt) => {
+      const def = ctx.data.storylets[storyletOf(dealt).storylet];
+      if (!def || run.played.includes(dealt)) return false;
+      if (def.knows && !ctx.state.knows(def.knows)) return false;
+      if ((def.kind === 'situation' || def.kind === 'payoff') && !run.cast[dealt]) return false;
+      return true;
+    });
+
+/** One of the storylets here, picked at random (seeded): the one that plays as the player arrives. */
+export const pickStorylet = (run: RunState, ctx: RunContext): Dealt | undefined => {
+  const here = available(run, ctx);
+  return here[Math.floor(rollOf(run)('pick', run.you.place) * here.length)];
 };
 
-/** After a story (a talk, a tent, a node's event): what it does, then a tick. */
-export const finishScene = (run: RunState, ctx: RunContext): RunEvent[] => {
+/** The intro (being brought in) has played: the player is in the arena. */
+export const introduce = (run: RunState): void => {
+  run.introduced = true;
+};
+
+/** Starts a storylet here: it's pending until its story ends (`finishStorylet`). A bell still to be heard doesn't stop it. */
+export const play = (run: RunState, ctx: RunContext, dealt: Dealt): boolean => {
+  if (isOver(run) || run.pending || !available(run, ctx).includes(dealt)) return false;
+  const student = run.cast[dealt];
+  run.played.push(dealt);
+  if (student && !run.met.includes(student)) run.met.push(student);
+  run.pending = { kind: 'storylet', dealt, student };
+  return true;
+};
+
+/** What a story answered through ink: a fight to start when it ends. */
+export type StoryAnswer = { fight: string; ambush?: 'you' | 'them' };
+
+const enemyOf = (ctx: RunContext, who: string): Enemy | null => {
+  if (who in ctx.data.fauna) return { kind: 'fauna', fauna: who };
+  if (ctx.data.students.includes(who)) return { kind: 'student', student: who };
+  return null;
+};
+
+/**
+ * After a storylet's story: a fight it asked for (`fight(who)` in ink), or a
+ * beat. An `after` knot, played once a fight it started was over, takes no beat.
+ */
+export const finishStorylet = (run: RunState, ctx: RunContext, answer?: StoryAnswer): RunEvent[] => {
   const pending = run.pending;
-  if (pending?.kind !== 'scene') return [];
+  if (pending?.kind !== 'storylet') return [];
   const events: RunEvent[] = [];
   run.pending = null;
-  if (pending.scene === 'event' && pending.event) {
-    const event = ctx.data.events[pending.event];
-    run.emptied[run.you.node] = true;
-    // an event can hurt, but never finish the player off
-    if (event.hp) run.you.hp = Math.max(1, Math.min(run.you.maxHp, run.you.hp + event.hp));
-    if (event.gold) ctx.state.addGold(event.gold);
-    if (event.potions) run.loot.potions = Math.max(0, run.loot.potions + event.potions);
-    events.push({ kind: 'event', hp: event.hp, gold: event.gold, potions: event.potions });
-  } else if (pending.student) {
-    record(run, ctx, pending.student, pending.scene === 'talk' ? 'talked' : 'tent');
-    run.parted.push(pending.student);
+  // the final is always a fight, whatever its story said
+  const final = ctx.data.storylets[storyletOf(pending.dealt).storylet]?.kind === 'final';
+  if (final && !answer && pending.student) answer = { fight: pending.student };
+  const enemy = answer && enemyOf(ctx, answer.fight);
+  const standing = enemy?.kind !== 'student' || !run.students[enemy.student]?.out;
+  if (enemy && standing && !run.you.out) {
+    // caught off guard by someone walking in, the player doesn't strike first
+    const ambush = answer!.ambush ?? (pending.offGuard === 'you' ? 'them' : undefined);
+    run.pending = { kind: 'fight', enemy, ambush, from: { dealt: pending.dealt, student: pending.student } };
+    return events;
   }
-  spend(run, ctx, 1, events);
-  checkVisitors(run, ctx);
-  afterAction(run, ctx);
+  if (!pending.after) worldBeat(run, ctx, events);
+  // a bell may have left the player at the final place
+  if (lastBellRung(run) && run.you.place === run.finalPlace) startFinal(run, events);
+  else if (!pending.after) walkIn(run, ctx);
+  afterOut(run);
   return events;
 };
 
-/** What a fight in Battle came to: the player's HP, loot, fleeing, or the end of their royale. */
+/** After a beat at a place, a student may walk in on the player: an arrival, pending like any storylet. */
+const walkIn = (run: RunState, ctx: RunContext): void => {
+  if (isOver(run) || run.pending) return;
+  const arrival = Object.keys(ctx.data.storylets).find((id) => ctx.data.storylets[id].kind === 'arrival');
+  const student = arrival && pickArrival(run, ctx);
+  if (!student) return;
+  if (!run.met.includes(student)) run.met.push(student);
+  const offGuard = rollOf(run)('off-guard', student) < 0.5 ? 'you' : 'them';
+  run.pending = { kind: 'storylet', dealt: `${run.you.place}:${arrival}`, student, offGuard };
+};
+
+/** What a fight in Battle came to: the player's HP, loot, fleeing, or the end of their royale. Then the storylet's `after` knot, if it started it. */
 export const resolveFight = (run: RunState, ctx: RunContext, fight: FightOutcome): RunEvent[] => {
   const pending = run.pending;
   if (pending?.kind !== 'fight') return [];
@@ -505,37 +294,30 @@ export const resolveFight = (run: RunState, ctx: RunContext, fight: FightOutcome
   const events: RunEvent[] = [];
   const roll = rollOf(run);
   run.pending = null;
+  run.lastFight = fight.outcome;
   run.you.hp = Math.max(0, Math.min(run.you.maxHp, Math.round(fight.hp)));
   const student = enemy.kind === 'student' ? enemy.student : undefined;
 
   if (fight.outcome === 'lost' || run.you.hp === 0) {
     run.injured = fight.lastBlow >= tuning.injury.lastBlow || (!!student && roll('injury') < tuning.injury.chance);
     if (student) record(run, ctx, student, 'beat-you');
-    youFall(run, enemyName(enemy), events);
-    afterAction(run, ctx);
+    youFall(run, enemy.kind === 'student' ? enemy.student : enemy.fauna, events);
+    afterOut(run);
     return events;
   }
 
   if (fight.outcome === 'fled') {
     const gold = Math.floor(ctx.state.gold * tuning.flee.goldShare);
     ctx.state.addGold(-gold);
-    const hp = Math.min(run.you.hp - 1, Math.ceil(run.you.maxHp * tuning.flee.hpShare));
-    run.you.hp -= Math.max(0, hp);
+    const hp = Math.max(0, Math.min(run.you.hp - 1, Math.ceil(run.you.maxHp * tuning.flee.hpShare)));
+    run.you.hp -= hp;
     run.fled += 1;
-    if (student) {
-      record(run, ctx, student, 'fled');
-      run.parted.push(student);
-    }
-    const options = neighbours(run.map, run.you.node);
-    const to = options[Math.floor(roll('flee') * options.length)];
-    if (to) {
-      run.you.node = to;
-      run.known[to] = true;
-      run.parted = [];
-    }
-    events.push({ kind: 'fled', gold, hp: Math.max(0, hp) });
+    if (student) record(run, ctx, student, 'fled');
+    const exits = exitsFrom(run, ctx.data, ctx.state, run.you.place);
+    const to = exits[Math.floor(roll('flee') * exits.length)]?.to;
+    if (to) run.you.place = to;
+    events.push({ kind: 'fled', gold, hp });
   } else if (enemy.kind === 'fauna') {
-    run.emptied[run.you.node] = true;
     const def = fauna[enemy.fauna];
     const gold = between(roll('fauna-gold'), def.gold);
     ctx.state.addGold(gold);
@@ -544,10 +326,9 @@ export const resolveFight = (run: RunState, ctx: RunContext, fight: FightOutcome
     events.push({ kind: 'beatFauna', gold, reward });
   } else {
     fall(run, enemy.student, 'you');
-    const gold = between(roll('loot-gold'), tuning.sim.gold);
+    const gold = between(roll('loot-gold'), tuning.studentGold);
     ctx.state.addGold(gold);
-    const unowned = Object.keys(relics).filter((id) => !run.loot.relics.includes(id));
-    const relic = pickKey(unowned, roll('relic'));
+    const relic = pickKey(Object.keys(relics).filter((id) => !run.loot.relics.includes(id)), roll('relic'));
     if (relic) run.loot.relics.push(relic);
     const reward = pickKey(Object.keys(rewards), roll('reward'));
     if (reward) run.loot.rewards.push(reward);
@@ -555,16 +336,70 @@ export const resolveFight = (run: RunState, ctx: RunContext, fight: FightOutcome
     ctx.state.addDisposition(enemy.student, tuning.beatDisposition);
     events.push({ kind: 'beatStudent', student: enemy.student, gold, relic, reward });
   }
-  spend(run, ctx, 1, events);
-  checkVisitors(run, ctx);
-  afterAction(run, ctx);
+  worldBeat(run, ctx, events);
+  // the storylet that started it carries on, unless fleeing took the player away
+  if (pending.from && fight.outcome === 'won' && !isOver(run)) {
+    run.pending = { kind: 'storylet', dealt: pending.from.dealt, student: pending.from.student, after: true };
+  } else if (fight.outcome === 'fled') {
+    arrive(run, ctx, events);
+  }
+  if (!run.pending && lastBellRung(run) && run.you.place === run.finalPlace) startFinal(run, events);
+  afterOut(run);
   return events;
 };
 
-/** Who an enemy is, for `out.by`: the student, or the fauna's ID. */
-const enemyName = (enemy: Enemy): string => (enemy.kind === 'student' ? enemy.student : enemy.fauna);
+const pickKey = (keys: string[], roll: number): string | undefined => keys[Math.floor(roll * keys.length)];
 
-/** Takes the oldest notice off the queue, once the player has read it. */
-export const dismissNotice = (run: RunState): void => {
-  run.notices.shift();
+/** Drinks a potion, on the map. Takes no beat. */
+export const drinkPotion = (run: RunState, ctx: RunContext): RunEvent[] => {
+  if (!canAct(run) || run.loot.potions === 0 || run.you.hp >= run.you.maxHp) return [];
+  run.loot.potions -= 1;
+  const before = run.you.hp;
+  run.you.hp = Math.min(run.you.maxHp, run.you.hp + ctx.data.tuning.potion.heal);
+  return [{ kind: 'potion', hp: run.you.hp - before }];
 };
+
+/** Takes the oldest bell off the queue, once the player has read it. The final may be waiting. */
+export const dismissNotice = (run: RunState): RunEvent[] => {
+  run.notices.shift();
+  const events: RunEvent[] = [];
+  if (run.notices.length === 0) startFinal(run, events);
+  return events;
+};
+
+// What ink does to the run (`story/inkBindings.ts`), through the scene.
+
+/** Opens, replaces or (with `''`) closes a student's thread. */
+export const setThread = (run: RunState, student: string, kind: Thread | ''): void => {
+  if (!(student in run.students)) return;
+  if (kind === '') delete run.threads[student];
+  else run.threads[student] = { kind, beat: run.beat };
+};
+
+/** Heals or hurts the player. A storylet can hurt, but never finish them off. */
+export const addHp = (run: RunState, amount: number): void => {
+  run.you.hp = Math.max(1, Math.min(run.you.maxHp, run.you.hp + amount));
+};
+
+/** Gives loot: `potion`, a relic or the new reward, by ID. Unknown IDs do nothing. */
+export const addLoot = (run: RunState, ctx: RunContext, id: string): void => {
+  if (id === 'potion') run.loot.potions += 1;
+  else if (id in ctx.data.relics && !run.loot.relics.includes(id)) run.loot.relics.push(id);
+  else if (id in ctx.data.rewards) run.loot.rewards.push(id);
+};
+
+/** The boiler room's switch: the wing due to go dark next holds on one bell longer (it swaps with the one after). Not the final wing. */
+export const keepLit = (run: RunState): boolean => {
+  const next = run.bells;
+  if (next + 1 >= run.order.length - 1) return false;
+  [run.order[next], run.order[next + 1]] = [run.order[next + 1], run.order[next]];
+  const notice = run.notices.find((n) => n.bell === run.bells);
+  if (notice) notice.next = nextDark(run);
+  return true;
+};
+
+/** Records something with a student, from ink (`add_history`), so the results list it. */
+export const recordHistory = (run: RunState, student: string, event: string): void => {
+  run.history.push({ student, event });
+};
+

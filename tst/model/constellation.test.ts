@@ -18,6 +18,7 @@ const DATA: SchoolData = {
   },
   events: {},
   briefing: '',
+  lostDays: { away: '' },
 };
 
 describe('requiredStars', () => {

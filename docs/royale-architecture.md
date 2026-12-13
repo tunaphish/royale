@@ -1,5 +1,7 @@
 # Royale Loop — Architecture Plan (vertical slice)
 
+> **Superseded** by [royale-arena.md](royale-arena.md): the royale now runs on the hand-made Old Campus. This doc describes the earlier generated-map slice.
+
 How [royale.md](royale.md) fits into the code. It follows the repo's patterns: rules in pure modules under `src/model/`, content in `src/data/`, scene + store + view, plain data in saves.
 
 ## Overview

@@ -251,7 +251,7 @@ choices can matter beyond one story:
 | `~ learn_intel("match-rules")` | Learns something about Friday (`"deck:knight"` for the knight's deck) |
 | `has_intel("match-rules")` | true once it's learned |
 | `intel_known()` | Everything known about Friday, as words (`""` if nothing); for the briefing |
-| `~ lose_days(1)` | The next day is lost (a detention, an injury); say so in the story |
+| `~ lose_days(1)` | The next day is lost (a detention, an injury); say so in the story. Each lost day still plays: its card, then `lost-away.ink` (`lost-injury.ink` for the royale's injury), from its `again` knot after the first |
 | `gold()` | The player's gold |
 | `~ add_item("sweet-bun", 1)` | Gives an item (a negative amount takes it) |
 | `price("sweet-bun")` | What an item costs |
@@ -392,22 +392,89 @@ This is a convention, not a rule: break it when a scene calls for it (open
 on the character mid-sentence, stay in the dark longer, skip the cue). Only
 the fades to and from the school are automatic.
 
-## Royale scenes
+## Royale storylets
 
-Friday's royale plays short, casual scenes, like hangouts:
+Friday's royale is fought on the Old Campus (`docs/royale-arena.md`): twelve
+places, each holding a few **storylets** that the player picks from. Every
+storylet is a story, `royale-<id>.ink`, listed in `STORYLETS`
+(`src/data/royale/storylets.ts`), which only says where it can turn up:
 
-- **Talk** and **tent** scenes, when the player meets a student on the map
-  (`royale-talk-<student>`, `royale-tent-<student>`). List them per student
-  in `ENCOUNTERS` (`src/data/royale/content.ts`). A student without a talk
-  scene gets a stock line; one without a tent scene has no tent to visit.
-  They can shift disposition with `~ add_disposition("thief", 1)`.
-- **Events** on the map's event nodes (`royale-event-<id>`), listed in
-  `EVENTS` there. What an event does to HP, gold and potions is in that data,
-  not in ink; the story only tells it.
+- **Signature** storylets are always at their place (the chapel's rest, the
+  bell tower's lookout).
+- **Pool** storylets are dealt to places each run (searching, a beast's den).
+- **Situations** are dealt to a few places each run, with a student in them,
+  picked when the player arrives. `bands` says which students fit.
+- **Payoffs** take a situation's place once a **thread** with a student is old
+  enough: `thread` says which.
+- **The final** is the last fight, at the last lit place.
 
-Like school scenes, the map fades to black before the scene and back after,
-and the stage starts empty: open it yourself (`#bg`, `#light`, `#fade in`)
-and end in black (`#fade out`).
+- **Arrivals** aren't dealt anywhere: after a storylet's beat, a student may
+  walk in on the player wherever they are (`royale-arrival`). `off_guard()`
+  says who was caught: `"you"` if they found the player, `"them"` if the player
+  saw them first. A fight started while the player is caught is their ambush.
+
+Everything a storylet does is in its ink, as in school scenes. Each place
+plays the same way: the stage lights up on it (lit, or dark with only a
+lantern) and `royale-arrive` says a line about it; one of its storylets plays
+at once; then, on the same stage, the bells (`royale-bell`) and anyone walking
+in; then the player picks what's left, or leaves. So a storylet doesn't fade
+in or out, and doesn't use `#place`: it plays on the place as it is.
+
+- **The student** is on stage when the storylet starts. A storylet that
+  brings them on itself, at the right line, says `enters: true` in its data
+  and uses `#enter them` (any student, fading in), like `royale-lying-in-wait`.
+- **Gold and loot** show as rewards, as in school scenes: `add_gold` pops up
+  the gold, `add_loot` a banner, each with the reward sound.
+
+- **The student** is `them` (their key, like `"thief"`). Speak as them with
+  `{them}: Get me down!`, name them in narration with `{name_of(them)}`, and
+  pass them to functions: `~ add_disposition(them, 1)`.
+- **Threads** are what the player and a student did to each other this run:
+  `owes-you`, `grudge`, `ally` or `wary`. `~ set_thread(them, "owes-you")` opens
+  one (the newest replaces the last; `""` closes it), `thread(them)` reads it.
+  A payoff opens with the thread it answers, and decides in ink whether they
+  help or betray (`band(them)`). What should last past the royale goes in the
+  history: `~ add_history(them, "spared")`.
+- **Fights** start when the story ends: `~ start_fight(them)`, or
+  `~ start_ambush(them)` when the player strikes first. Creatures by key:
+  `~ start_fight("beast")`. If the player wins, the story's `after` knot plays,
+  if it has one (`=== after ===`, opening with `#fade in` again);
+  `fight_result()` says how it went.
+- **HP and loot:** `hp()`, `~ add_hp(-5)` (a storylet never takes the last
+  point), `~ add_loot("potion")` (or a relic or reward ID), `~ add_gold(10)`.
+- **Knowledge** of the Old Campus is kept across weeks: `~ learn("drain")`,
+  `knows("drain")`. Secret passages appear once their key is known
+  (`ARENA` in `src/data/royale/arena.ts`), and choices can depend on it:
+  `* { here() == "footbridge" && knows("rotten-planks") } [Lure them onto the planks]`.
+- **Where and when:** `here()` is the place's ID, `in_dark()` whether it's dark, `beat()` the time,
+  `alive(them)` whether a student is still standing, `standing()` who is, as words.
+- `~ keep_lit()` holds back the wing due to go dark next by one bell (the
+  boiler room's switches).
+
+The bell's story reads the bell being heard: `bell_number()` (0 for the
+opening), `bell_fallen(0)`, `bell_fallen(1)`… (names, `""` past the last),
+`bell_next()` (`"river wing"`, `"final"`, or `""` at the last bell) and
+`final_place()`.
+
+Two more stories frame the run:
+
+- **`royale-intro`** plays once, before the first place, with the stage
+  still black: being brought in blindfolded and cuffed, not knowing where.
+  The first place lights up when it ends. The first time is told in full
+  (it ends with `~ learn("the-drop")`); later weeks play its shorter `again`.
+- **`royale-results`** tells what the run came to once it's over, one thing
+  to a line, in words (the box never shows numbers). It reads
+  `royale_result("placement")`, `"size"`, `"winner"` (a name, `""` if it's
+  the player), `"elo"` (the change), `"gold"` (made this run), `"injured"`
+  and `"loot"` (what was found, as words); `result_event(0)` and
+  `result_with(0)`, `(1)`… for what happened with whom (`""` past the last).
+  `~ show_gold()` right before a line shows the gold made as the gold pop-up,
+  with its sound, as rewards show everywhere else. Then the box offers the
+  next week.
+
+Boot checks that every secret passage and `knows` is learned by some story,
+that every payoff's thread is opened by one, and that a storylet with
+`enters` has `#enter them`.
 
 ## Example
 

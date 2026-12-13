@@ -206,6 +206,7 @@ export const checkSchoolData = (
   }
 
   story('the Friday briefing', data.briefing);
+  for (const [why, key] of Object.entries(data.lostDays)) story(`a day lost (${why})`, key);
 
   // items stories give or take must exist
   for (const [key, source] of Object.entries(stories)) {

@@ -1,5 +1,7 @@
 # Royale Loop — Feature Doc (vertical slice)
 
+> **Superseded** by [royale-arena.md](royale-arena.md): the royale now runs on the hand-made Old Campus. This doc describes the earlier generated-map slice.
+
 Friday's royale: one run on a generated map, played in turns, ending when one student is left. It replaces the stub (`model/royaleStub.ts`) and connects the school week to the battle prototype.
 
 This doc covers the **vertical slice**. Numbers are starting points for tuning, not decisions.

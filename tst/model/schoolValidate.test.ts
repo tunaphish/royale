@@ -17,6 +17,7 @@ const STORIES = {
   'greet-rena': '',
   'place-cafeteria': '',
   briefing: '',
+  lost: '',
 };
 
 const valid = (): SchoolData => ({
@@ -40,6 +41,7 @@ const valid = (): SchoolData => ({
     grudge: { scene: 'grudge', star: 'grudge' },
   },
   briefing: 'briefing',
+  lostDays: { away: 'lost' },
 });
 
 describe('checkSchoolData', () => {

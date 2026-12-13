@@ -55,7 +55,7 @@ export const resultOf = (run: RunState, tuning: Tuning, goldNow: number): Royale
 export interface RoyaleResultState {
   readonly calendar: { readonly time: number };
   addElo(amount: number): void;
-  loseSlots(times: number[]): void;
+  loseSlots(times: number[], why?: string): void;
   clearIntel(): void;
 }
 
@@ -69,7 +69,7 @@ export const applyRoyaleResult = (state: RoyaleResultState, result: RoyaleResult
   if (result.injured) {
     const start = nextWeekStart(state.calendar.time);
     const count = Math.min(tuning.injury.slots, SLOTS_PER_WEEK - 1);
-    state.loseSlots(Array.from({ length: count }, (_, i) => start + i));
+    state.loseSlots(Array.from({ length: count }, (_, i) => start + i), 'injury');
   }
   state.clearIntel();
 };

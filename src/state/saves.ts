@@ -20,7 +20,7 @@ export const localStorageStorage: SaveStorage = {
 };
 
 /** Bump this whenever GameStateData changes shape, and add a migration below. */
-export const SAVE_VERSION = 9;
+export const SAVE_VERSION = 12;
 
 /**
  * Upgrades a save from version N to N + 1. To change the save format:
@@ -42,7 +42,7 @@ const MIGRATIONS: Record<number, (state: any) => any> = {
         { disposition: clampDisposition(value), moods: [] },
       ]),
     ),
-    calendar: { time: 0, lostSlots: [], seed: newSeed() },
+    calendar: { time: 0, lostSlots: [], lostWhy: {}, seed: newSeed() },
     stars: [],
     history: [],
     intel: [],
@@ -82,6 +82,12 @@ const MIGRATIONS: Record<number, (state: any) => any> = {
     if (state.history) next.history = (state.history as { time: number }[]).map((entry) => ({ ...entry, time: day(entry.time) }));
     return next;
   },
+  // v10 moved the royale to the Old Campus: arena knowledge, kept across weeks; a run in progress on the old map restarts
+  9: (state) => ({ ...state, knowledge: [], royale: null }),
+  // v11 kept why each lost slot was lost, so it plays its own story; older ones play the plain one
+  10: (state) => (state.calendar ? { ...state, calendar: { ...state.calendar, lostWhy: {} } } : state),
+  // v12 gave the royale an intro; a run already under way has had it
+  11: (state) => (state.royale ? { ...state, royale: { ...(state.royale as object), introduced: true } } : state),
 };
 
 export type SaveFile = { version: number; savedAt: number; state: GameStateData };

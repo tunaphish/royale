@@ -1,4 +1,5 @@
 import type { Story } from 'inkjs/engine/Story';
+import { characterName } from '../../data/characters';
 import { SCHOOL } from '../../data/school';
 import { INTEL } from '../../data/school/intel';
 import { dispositionBand } from '../../model/disposition';
@@ -15,6 +16,51 @@ export type InkHooks = {
   onRankUp?: (student: string) => void;
   /** An answer from the shared endings in game.ink: `hang_out()` or `go_here()`. */
   onAnswer?: (answer: InkAnswer) => void;
+  /** The royale's functions, while a royale storylet plays. Without it they read as nothing and do nothing. */
+  royale?: RoyaleInk;
+};
+
+/** What ink reads and does in a royale run (`scenes/royale/Royale.tsx` gives it). */
+export type RoyaleInk = {
+  thread(student: string): string;
+  setThread(student: string, kind: string): void;
+  hp(): number;
+  addHp(amount: number): void;
+  addLoot(id: string): void;
+  alive(student: string): boolean;
+  /** Who's still standing, as words. */
+  standing(): string;
+  beat(): number;
+  here(): string;
+  /** A fight once the story ends: a student or a creature; `ambush` if the player strikes first. */
+  fight(enemy: string, ambush: boolean): void;
+  fightResult(): string;
+  keepLit(): void;
+  /** Whether the player's place is dark. */
+  inDark(): boolean;
+  /** In an arrival: who was caught off guard, `you` or `them`. */
+  offGuard(): string;
+  /** The bell being heard: its number (0 for the opening), the i-th student to fall since the last one ("" past the end), what goes dark next. */
+  bellNumber(): number;
+  bellFallen(i: number): string;
+  /** The wing that goes dark at the next bell ("river wing"), `final` if all but the final place, "" if nothing. */
+  bellNext(): string;
+  /** The final place's name, once the last bell has rung ("" before). */
+  finalPlace(): string;
+  /** Something with a student was added to the history (`add_history`), for the run's results. */
+  recorded(student: string, event: string): void;
+  /**
+   * Once the run is over, what it came to (`royale-results`): `placement` (1 is
+   * the winner), `size` (everyone, the player included), `winner` (their name,
+   * "" if it's the player), `elo` (the change), `gold` (made this run),
+   * `injured`, `loot` (what was found, as words, "" for nothing). 0 or "" before.
+   */
+  result(key: string): string | number | boolean;
+  /** The i-th thing that happened with a student this run (`beaten`, `aided`…; "" past the end), and who with, by name. */
+  resultEvent(i: number): string;
+  resultWith(i: number): string;
+  /** The gold pop-up for the gold made this run, with its sound. */
+  showGold(): void;
 };
 
 /** The answers ink gives School from `ask_to_hang_out` and `ask_to_go_here`. */
@@ -104,6 +150,7 @@ export const bindGameFunctions = (story: Story, state: GameState, hooks: InkHook
 
   story.BindExternalFunction('add_history', (student: string, event: string) => {
     applyEffects(state, [{ kind: 'history', student, event }]);
+    hooks.royale?.recorded(student, event);
   }, false);
 
   story.BindExternalFunction('band', (student: string) => dispositionBand(state.disposition(student)), true);
@@ -144,4 +191,36 @@ export const bindGameFunctions = (story: Story, state: GameState, hooks: InkHook
     (student: string, event: string) => state.hasHistory(student, event),
     true,
   );
+
+  bindRoyaleFunctions(story, state, hooks.royale);
+};
+
+/** The royale's functions (game.ink, "The royale"). Arena knowledge is the game's; the rest is the run's, through `royale`. */
+const bindRoyaleFunctions = (story: Story, state: GameState, royale: RoyaleInk | undefined): void => {
+  story.BindExternalFunction('name_of', (who: string) => characterName(who), true);
+  story.BindExternalFunction('knows', (key: string) => state.knows(key), true);
+  story.BindExternalFunction('learn', (key: string) => state.learn(key), false);
+  story.BindExternalFunction('thread', (student: string) => royale?.thread(student) ?? '', true);
+  story.BindExternalFunction('set_thread', (student: string, kind: string) => royale?.setThread(student, kind), false);
+  story.BindExternalFunction('hp', () => royale?.hp() ?? 0, true);
+  story.BindExternalFunction('add_hp', (amount: number) => royale?.addHp(amount), false);
+  story.BindExternalFunction('add_loot', (id: string) => royale?.addLoot(id), false);
+  story.BindExternalFunction('alive', (student: string) => royale?.alive(student) ?? false, true);
+  story.BindExternalFunction('standing', () => royale?.standing() ?? '', true);
+  story.BindExternalFunction('beat', () => royale?.beat() ?? 0, true);
+  story.BindExternalFunction('here', () => royale?.here() ?? '', true);
+  story.BindExternalFunction('start_fight', (enemy: string) => royale?.fight(enemy, false), false);
+  story.BindExternalFunction('start_ambush', (enemy: string) => royale?.fight(enemy, true), false);
+  story.BindExternalFunction('fight_result', () => royale?.fightResult() ?? '', true);
+  story.BindExternalFunction('keep_lit', () => royale?.keepLit(), false);
+  story.BindExternalFunction('in_dark', () => royale?.inDark() ?? false, true);
+  story.BindExternalFunction('off_guard', () => royale?.offGuard() ?? '', true);
+  story.BindExternalFunction('bell_number', () => royale?.bellNumber() ?? 0, true);
+  story.BindExternalFunction('bell_fallen', (i: number) => royale?.bellFallen(i) ?? '', true);
+  story.BindExternalFunction('bell_next', () => royale?.bellNext() ?? '', true);
+  story.BindExternalFunction('final_place', () => royale?.finalPlace() ?? '', true);
+  story.BindExternalFunction('royale_result', (key: string) => royale?.result(key) ?? 0, true);
+  story.BindExternalFunction('result_event', (i: number) => royale?.resultEvent(i) ?? '', true);
+  story.BindExternalFunction('result_with', (i: number) => royale?.resultWith(i) ?? '', true);
+  story.BindExternalFunction('show_gold', () => royale?.showGold(), false);
 };

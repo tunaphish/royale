@@ -185,6 +185,12 @@ export type SchoolData = {
   /** The story Thursday night plays: what the player knows about Friday, then off to the royale. */
   briefing: string;
   /**
+   * The story a lost slot plays, by why it was lost (`injury` from the royale,
+   * `away` from `lose_days`). Every lost day plays its card and then this story,
+   * one by one; a reason without one plays `away`'s.
+   */
+  lostDays: { away: string } & Record<string, string>;
+  /**
    * The song each kind of scene starts with, in the black before it opens,
    * unless the scene names its own (`music`). Keys in audio/music. Scenes of
    * a kind left out start silent.
@@ -395,7 +401,7 @@ export interface EffectState extends ConditionState {
   addItem(item: string, amount: number): void;
   setFlag(name: string, value: boolean): void;
   learnIntel(intel: string): void;
-  loseSlots(times: number[]): void;
+  loseSlots(times: number[], why?: string): void;
   lightStar(star: string): void;
   addHistory(student: string, event: string): void;
   addBond(student: string, amount: number): void;

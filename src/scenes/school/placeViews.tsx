@@ -1,11 +1,12 @@
 import * as React from 'react';
 import { observer } from 'mobx-react-lite';
-import { AnimatePresence, motion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import styles from './school.module.css';
 import { SCHOOL } from '../../data/school';
 import { SCHOOL_TEXT as T } from '../../data/school/text';
 import { studentName } from '../../model/schoolText';
 import { Choice, ChoiceList } from '../ui/Choices';
+import { RewardView } from '../ui/RewardView';
 import { Face, Lines, type Props } from './viewParts';
 
 /**
@@ -120,60 +121,7 @@ export const Here = observer(({ school }: Props) => {
   );
 });
 
-/**
- * Rewards over the stage: the gold pop-up in the top-left corner, and the
- * stat banner. While the menu is open, the corner shows the player's gold in
- * the same box (the pop-up takes its place when gold changes).
- */
-export const RewardOverlay = observer(({ school }: Props) => {
-  const { goldPop, banners } = school.rewards.store;
-  const banner = banners[0];
-  const showGold = !goldPop && school.store.menu !== null && !school.store.menuLocked;
-  return (
-    <>
-      <AnimatePresence>
-        {showGold && (
-          <motion.div
-            key="gold"
-            className={styles.goldPop}
-            initial={{ opacity: 0, y: -12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -12 }}
-            transition={{ duration: 0.25 }}
-          >
-            <span className={styles.goldPopAmount}>{school.state.gold}g</span>
-          </motion.div>
-        )}
-      </AnimatePresence>
-      <AnimatePresence>
-        {goldPop && (
-          <motion.div
-            key={goldPop.id}
-            className={styles.goldPop}
-            initial={{ opacity: 0, y: -12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -12 }}
-            transition={{ duration: 0.25 }}
-          >
-            <span className={styles.goldPopAmount}>{goldPop.amount >= 0 ? '+' : ''}{goldPop.amount}g</span>
-            <span className={styles.goldPopTotal}>{goldPop.total}g</span>
-          </motion.div>
-        )}
-      </AnimatePresence>
-      <AnimatePresence>
-        {banner && (
-          <motion.div
-            key={banner.id}
-            className={styles.banner}
-            initial={{ opacity: 0, x: '-110%' }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: '40%' }}
-            transition={{ duration: 0.3, ease: 'easeOut' }}
-          >
-            <span className={styles.bannerText}>{banner.text}</span>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </>
-  );
-});
+/** Rewards over the stage. While the menu is open, the corner shows the player's gold (the pop-up takes its place when gold changes). */
+export const RewardOverlay = observer(({ school }: Props) => (
+  <RewardView rewards={school.rewards.store} gold={school.store.menu !== null && !school.store.menuLocked ? school.state.gold : null} />
+));

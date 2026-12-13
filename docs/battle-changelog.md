@@ -2,6 +2,14 @@
 
 Patch notes for the battle (`docs/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.2.4 (2026-12-13)
+
+Where a fight happens; it plays the same.
+
+**Changed**
+- **A fight can take a place** (`BattleData.place`, `dark`): its background, foreground, mood and lights, as `#place` shows them, instead of the enemy's own background and the dim test mood. The royale fights where the player met them.
+- **A royale student with a fight of their own plays it** (the knight); anyone else is still the thief, dressed as them.
+
 ## 0.2.3 (2026-12-12)
 
 More restructuring; it plays the same.

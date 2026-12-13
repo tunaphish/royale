@@ -405,6 +405,12 @@ export class School extends Phaser.Scene {
       const { day } = this.now;
       await this.showCard({ title: DAY_NAMES[day], text: SCHOOL_TEXT.day.untilRoyale(daysUntilRoyale(this.state.calendar.time)) });
     }
+    // a lost slot plays itself out: its story, then on to the next, with nothing else happening
+    if (this.state.calendar.lostSlots.includes(this.state.calendar.time)) {
+      await this.playLost();
+      await this.nextSlot();
+      return;
+    }
     let check = events;
     let happened = false;
     for (let next = this.happening(check); next; next = this.happening(check)) {
@@ -477,9 +483,28 @@ export class School extends Phaser.Scene {
     this.session.save();
   }
 
-  /** After the player's action: the next slot that isn't lost, or Friday's briefing when the week is over. */
+  /**
+   * A lost slot (an injury, a detention): the story for why it was lost
+   * (`SchoolData.lostDays`), from `again` if the slot before was lost the same
+   * way. It opens from black and ends in black, like a scene.
+   */
+  private async playLost(): Promise<void> {
+    const { time, lostSlots, lostWhy } = this.state.calendar;
+    const why = lostWhy[time] ?? 'away';
+    const story = SCHOOL.lostDays[why] ?? SCHOOL.lostDays.away;
+    const again = lostSlots.includes(time - 1) && (lostWhy[time - 1] ?? 'away') === why;
+    this.store.setScreen({ kind: 'scene', event: true });
+    this.pauseMusic();
+    this.clearStage();
+    await this.player.play(story, { knot: again ? 'again' : undefined });
+    await this.player.fade('out', SCENE_FADE_MS);
+    this.player.reset();
+    this.session.save();
+  }
+
+  /** The next slot, lost or not (a lost one plays itself out), or Friday's briefing when the week is over. */
   private async nextSlot(): Promise<void> {
-    const next = advance(this.state.calendar.time, this.state.calendar.lostSlots);
+    const next = advance(this.state.calendar.time, []);
     if (next.royale) {
       this.store.setScreen({ kind: 'friday', friday: { stage: 'briefing' } });
       this.resumeMusic();

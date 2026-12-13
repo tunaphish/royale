@@ -1,84 +1,58 @@
 import * as React from 'react';
 import { observer } from 'mobx-react-lite';
 import styles from './royale.module.css';
-import { imageUrl } from '../../assets/manifest';
-import { ROYALE } from '../../data/royale';
-import { neighbours } from '../../model/royale/map';
-import { nodeName } from '../../model/royale/narrate';
-import { canSee } from '../../model/royale/run';
-import { safeNodes, siteStatus } from '../../model/royale/zones';
-import type { MapNode, RunState } from '../../model/royale/types';
+import type { TravelView } from '../../model/royale/view';
 import type { Props } from './RoyaleView';
 
-/** The map's drawing box: wide, like the stage. Rows run left to right. */
-const W = 160;
-const H = 90;
+/** The map's drawing box: square, like the stage on a phone. The top is left for the status. */
+const W = 100;
+const H = 72;
 const PAD = 8;
-const R = 3.2;
+const TOP = 6;
+const R = 2.4;
 
-/** Where a node is drawn: its row across, its column down. */
-const place = (node: MapNode) => ({
-  x: PAD + node.y * (W - 2 * PAD),
-  y: PAD + Math.min(1, Math.max(0, (node.x - 0.15) / 0.7)) * (H - 2 * PAD),
-});
-
-/** The symbol on a node, once its contents are known. */
-const glyph = (run: RunState, node: MapNode): string => {
-  if (node.kind !== 'rest' && !run.known[node.id]) return '?';
-  // nothing there: no symbol (this font draws · as a heart)
-  if (run.emptied[node.id] && node.kind !== 'rest') return '';
-  return { fauna: '☠', cache: '◆', event: '!', rest: '⌂', empty: '' }[node.kind];
-};
+const spot = ([x, y]: [number, number]) => ({ x: PAD + x * (W - 2 * PAD), y: TOP + y * (H - TOP - PAD - 4) });
 
 /**
- * The run's map, over the stage: links, safe zones, rest sites (marked ones
- * flash, dark ones crossed out), what the player knows of each node, students
- * they can see, and themselves. Linked nodes can be tapped to move there.
+ * The Old Campus, in the travel menu, as the view model has it
+ * (`TravelView.map`): places and the passages between them (lit, dark, or
+ * secret ones the player knows), dark wings, the wing going dark at the next
+ * bell, the final place once the last bell has rung, and the player. Places
+ * one passage away can be tapped to go there.
  */
-export const MapView = observer(({ royale }: Props) => {
-  const { run, store } = royale;
-  const nodes = Object.values(run.map.nodes);
-  const safe = safeNodes(run, ROYALE.tuning);
-  const linked = new Set(neighbours(run.map, run.you.node));
-  const seen = Object.keys(run.students).filter((id) => canSee(run, id));
+export const MapView = observer(({ royale, map }: Props & { map: TravelView['map'] }) => {
+  const canPick = royale.store.canPick;
   return (
     <svg className={styles.map} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet">
-      {run.map.links.map(([a, b]) => {
-        const p = place(run.map.nodes[a]);
-        const q = place(run.map.nodes[b]);
-        const near = (a === run.you.node && linked.has(b)) || (b === run.you.node && linked.has(a));
-        return <line key={`${a}-${b}`} x1={p.x} y1={p.y} x2={q.x} y2={q.y} className={near ? styles.linkNear : styles.link} />;
+      {map.passages.map((passage) => {
+        const p = spot(passage.from);
+        const q = spot(passage.to);
+        const classes = [
+          styles.link,
+          passage.dark ? styles.linkDark : '',
+          passage.secret ? styles.linkSecret : '',
+          passage.near ? styles.linkNear : '',
+        ].join(' ');
+        return <line key={passage.id} x1={p.x} y1={p.y} x2={q.x} y2={q.y} className={classes} />;
       })}
-      {nodes.map((node) => {
-        const { x, y } = place(node);
-        const status = node.kind === 'rest' ? siteStatus(run, node.id) : null;
-        const here = node.id === run.you.node;
-        const canGo = linked.has(node.id) && royale.canAct({ kind: 'move', to: node.id });
+      {map.places.map((place) => {
+        const { x, y } = spot(place.at);
+        const way = place.passage;
+        const canGo = !!way && canPick;
         const classes = [
           styles.node,
-          safe.has(node.id) ? styles.safe : styles.unsafe,
-          status === 'marked' ? styles.marked : '',
-          status === 'out' ? styles.out : '',
-          node.id === run.final && run.finalKnown ? styles.final : '',
+          place.dark ? styles.dark : styles.lit,
+          place.goingDark ? styles.goingDark : '',
+          place.final ? styles.final : '',
           canGo ? styles.canGo : '',
-          store.selected === node.id ? styles.selected : '',
         ].join(' ');
         return (
-          <g key={node.id} onClick={canGo ? () => royale.select(node.id) : undefined}>
-            <title>{nodeName(run, node.id)}</title>
+          <g key={place.id} onClick={canGo ? () => royale.go(way) : undefined} className={canGo ? styles.tappable : undefined}>
             <circle cx={x} cy={y} r={R} className={classes} />
-            <text x={x} y={y} className={styles.glyph}>{glyph(run, node)}</text>
-            {status === 'out' && <path d={`M${x - R} ${y - R}L${x + R} ${y + R}M${x + R} ${y - R}L${x - R} ${y + R}`} className={styles.cross} />}
-            {here && <circle cx={x} cy={y} r={R + 1.6} className={styles.you} />}
+            {place.here && <circle cx={x} cy={y} r={R + 1.4} className={styles.you} />}
+            <text x={x} y={y + R + 3.2} className={`${styles.placeName} ${place.visited ? '' : styles.unvisited}`}>{place.name}</text>
           </g>
         );
-      })}
-      {seen.map((id, i) => {
-        const { x, y } = place(run.map.nodes[run.students[id].node]);
-        const art = imageUrl(`characters/${id}`);
-        return art
-          ? <image key={id} href={art} x={x + 1 + i * 0.5} y={y - 9} width={6} height={8} preserveAspectRatio="xMidYMin slice" className={styles.face} />
-          : <text key={id} x={x + 4} y={y - 4} className={styles.faceName}>{royale.name(id)}</text>;
       })}
     </svg>
   );

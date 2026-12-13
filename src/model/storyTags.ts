@@ -96,7 +96,7 @@ export type TagResult =
 
 const USAGE: Record<string, string> = {
   bg: '#bg <background|none>',
-  enter: '#enter <character> [emotion], or #enter none',
+  enter: '#enter <character> [emotion], #enter them (a royale storylet\'s student), or #enter none',
   foreground: '#foreground <key|none> [backlit]',
   still: '#still <key|none>',
   fx: '#fx <id> [ms|infinite] [at <character> [face|chest|feet] | at <spot> | at <x> <y>], #fx <id> stop, or #fx stop',
@@ -147,6 +147,8 @@ export function parseTag(tag: string, assets: TagAssets): TagResult {
       if (character === 'none') {
         return emotion ? problem('nothing can follow "none"') : { command: { kind: 'enter', portrait: null } };
       }
+      // a royale storylet's student, whoever they are this run
+      if (character === 'them') return { command: { kind: 'enter', portrait: { character, emotion } } };
       const file = `${character}${emotion ? `-${emotion}` : ''}`;
       if (!assets.image(`characters/${file}`)) return problem(`no image "${file}" in images/characters`);
       return { command: { kind: 'enter', portrait: { character, emotion } } };
@@ -231,7 +233,7 @@ export function parseTag(tag: string, assets: TagAssets): TagResult {
 
     case 'place': {
       if (!count(1)) return problem('needs a place');
-      if (!assets.place(args[0])) return problem(`no place "${args[0]}" in data/school/locations.ts`);
+      if (!assets.place(args[0])) return problem(`no place "${args[0]}" in data/school/locations.ts or data/royale/arena.ts`);
       return { command: { kind: 'place', location: args[0] } };
     }
 

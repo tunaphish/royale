@@ -6,7 +6,7 @@ export class FakeState implements RunGameState {
   gold = 0;
   dispositions: Record<string, number> = {};
   history: { student: string; event: string }[] = [];
-  intel: string[] = [];
+  knowledge: string[] = [];
 
   addGold(amount: number): void {
     this.gold = Math.max(0, this.gold + amount);
@@ -24,16 +24,10 @@ export class FakeState implements RunGameState {
     this.history.push({ student, event });
   }
 
-  knowsIntel(intel: string): boolean {
-    return this.intel.includes(intel);
+  knows(key: string): boolean {
+    return this.knowledge.includes(key);
   }
 }
 
 /** A run's context with its own copy of the data, so a test can change the tuning without touching other tests. */
 export const context = (data: RoyaleData = ROYALE): RunContext & { state: FakeState } => ({ data: structuredClone(data), state: new FakeState() });
-
-/** Off-screen students stay put and never hide, so a test can place them and know where they'll be. */
-export const keepStill = (ctx: RunContext): void => {
-  ctx.data.tuning.sim.wander = 0;
-  ctx.data.tuning.sim.hide = 0;
-};

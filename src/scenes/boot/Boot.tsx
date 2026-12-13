@@ -9,6 +9,7 @@ import { checkFxData } from '../../fx/validate';
 import { checkSchoolData } from '../../model/schoolValidate';
 import { BATTLE_CONTENT, checkBattleData } from '../battle/battleValidate';
 import { FX } from '../../data/fx';
+import { LIGHTING } from '../../data/lighting';
 import { renderBlip, voiceSoundKey } from '../../model/blip';
 import { VOICES } from '../../data/characters';
 import { SCHOOL } from '../../data/school';
@@ -196,8 +197,15 @@ export class Boot extends Phaser.Scene {
     if (battleProblems.length > 0) {
       throw new Error(`[Boot] battle data has ${battleProblems.length} problem(s):\n${battleProblems.join('\n')}`);
     }
-    // And the royale's: stories, fights and students it points at.
-    const royaleProblems = checkRoyaleData(ROYALE, { stories: Object.keys(INK_STORIES), enemies: Object.keys(ENEMIES), characters: Object.keys(CHARACTERS) });
+    // And the royale's: the arena, stories, fights and students it points at.
+    const royaleProblems = checkRoyaleData(ROYALE, {
+      stories: INK_STORIES,
+      enemies: Object.keys(ENEMIES),
+      characters: Object.keys(CHARACTERS),
+      images: Object.keys(IMAGES),
+      moods: Object.keys(LIGHTING),
+      fx: Object.keys(FX),
+    });
     if (royaleProblems.length > 0) {
       throw new Error(`[Boot] royale data has ${royaleProblems.length} problem(s):\n${royaleProblems.join('\n')}`);
     }

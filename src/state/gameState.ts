@@ -18,6 +18,8 @@ export type CalendarState = {
   time: number;
   /** Slots taken away by events or injuries, as times. */
   lostSlots: number[];
+  /** Why a lost slot was lost (`injury`, `away`), by its time: picks the story it plays (`SchoolData.lostDays`). */
+  lostWhy: Record<number, string>;
   /** Fixed for the whole game, so random rolls (events, hangouts) come out the same after a reload. */
   seed: number;
   /** The location the player is at, or `ON_MAP` (every slot starts on the campus map). */
@@ -44,6 +46,8 @@ export type GameStateData = {
   intel: string[];
   /** Items the player carries (gifts), by ID, with how many. */
   inventory: Record<string, number>;
+  /** What the player has learned about the Old Campus (secret passages, mechanisms), kept across weeks, unlike intel. */
+  knowledge: string[];
   /** Friday's royale while it's being played, saved after every action; null the rest of the week. */
   royale: RunState | null;
 };
@@ -60,6 +64,7 @@ export class GameState {
   history: HistoryEntry[];
   intel: string[];
   inventory: Record<string, number>;
+  knowledge: string[];
   royale: RunState | null;
 
   constructor(data: GameStateData) {
@@ -73,6 +78,7 @@ export class GameState {
     this.history = data.history;
     this.intel = data.intel;
     this.inventory = data.inventory;
+    this.knowledge = data.knowledge;
     this.royale = data.royale;
     makeAutoObservable(this);
   }
@@ -90,6 +96,7 @@ export class GameState {
       history: this.history,
       intel: this.intel,
       inventory: this.inventory,
+      knowledge: this.knowledge,
       royale: this.royale,
     });
   }
@@ -168,6 +175,15 @@ export class GameState {
     this.intel = [];
   }
 
+  /** Arena knowledge: kept across weeks. */
+  knows(key: string): boolean {
+    return this.knowledge.includes(key);
+  }
+
+  learn(key: string): void {
+    if (!this.knows(key)) this.knowledge.push(key);
+  }
+
   addElo(amount: number): void {
     this.elo += amount;
   }
@@ -196,9 +212,12 @@ export class GameState {
     this.calendar.place = place;
   }
 
-  loseSlots(times: number[]): void {
+  /** Loses slots, for a reason (`injury`; `away` by default) that picks the story each plays. */
+  loseSlots(times: number[], why = 'away'): void {
     for (const time of times) {
-      if (!this.calendar.lostSlots.includes(time)) this.calendar.lostSlots.push(time);
+      if (this.calendar.lostSlots.includes(time)) continue;
+      this.calendar.lostSlots.push(time);
+      this.calendar.lostWhy[time] = why;
     }
   }
 

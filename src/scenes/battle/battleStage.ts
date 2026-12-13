@@ -62,10 +62,12 @@ export class BattleStage {
     private readonly enemy: EnemyDef,
     /** Dressed as someone else: the enemy's poses are its own art, so they're skipped. */
     private readonly dressedAs: boolean,
+    /** The mood it's fought in: the place's, or dim. */
+    mood: string,
   ) {
     this.ring = new Ring(scene);
-    // TEST: dim, with a light that follows the indicator
-    this.fx.setMood('dim', { fade: 0 });
+    // a light that follows the indicator, in the place's mood
+    this.fx.setMood(mood, { fade: 0 });
     this.indicatorLight = this.fx.addLight({ x: 0, y: 0, color: '#ffe8c0', intensity: 1.6, radius: 360, height: 0.2 });
     this.voicebox = new Voicebox(scene);
     this.voicebox.voice = resolveVoice(enemy.character);

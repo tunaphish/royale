@@ -17,6 +17,7 @@ export const SCHOOL: SchoolData = {
   stars: STARS,
   events: EVENTS,
   briefing: 'friday-briefing',
+  lostDays: { away: 'lost-away', injury: 'lost-injury' },
   // what each kind of scene plays in the black before it opens (`star`: a hangout or event that lights a star); a scene's own `music`, or its story's `#music`, replaces it
   music: {
     activity: 'upgrade',

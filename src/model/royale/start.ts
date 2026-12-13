@@ -10,10 +10,9 @@ export interface StartRunState extends RunGameState {
 }
 
 /**
- * A new run for the game's current week: seeded by the game's seed and the
- * week (so the same week always gets the same royale), with what the week's
- * intel reveals. School starts one on Friday; Royale starts one if it's
- * opened without (dev).
+ * A new run for the game's current week, seeded by the game's seed and the
+ * week, so the same week always gets the same royale (and the same lights).
+ * School starts one on Friday; Royale starts one if it's opened without (dev).
  */
 export const startRun = (state: StartRunState, data: RoyaleData = ROYALE, playerHp = PLAYER_HEALTH): RunState =>
   newRun({ data, state }, { seed: state.calendar.seed, week: weekOf(state.calendar.time), playerHp });

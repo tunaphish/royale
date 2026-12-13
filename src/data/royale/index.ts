@@ -1,14 +1,17 @@
 import type { RoyaleData } from '../../model/royale/types';
-import { ENCOUNTERS, EVENTS, FAUNA, RELICS, REWARDS } from './content';
+import { ARENA } from './arena';
+import { FAUNA, RELICS, REWARDS, STUDENTS } from './content';
+import { STORYLETS } from './storylets';
 import { TUNING } from './tuning';
 
 /** Everything the royale is made of. Checked at startup by `checkRoyaleData`. */
 export const ROYALE: RoyaleData = {
   tuning: TUNING,
+  stories: { intro: 'royale-intro', arrive: 'royale-arrive', bell: 'royale-bell', results: 'royale-results' },
+  arena: ARENA,
+  storylets: STORYLETS,
   fauna: FAUNA,
   relics: RELICS,
   rewards: REWARDS,
-  events: EVENTS,
-  encounters: ENCOUNTERS,
-  students: Object.keys(ENCOUNTERS),
+  students: STUDENTS,
 };

@@ -7,7 +7,8 @@ import { ENEMIES, HIT_STOP_MS, duelRules } from '../../data/battle';
 import { Duel, type DuelEvent } from '../../model/battle/duel';
 import type { EnemyDef, LimbId } from '../../model/battle/types';
 import { BattleViewModel } from '../../model/battle/view';
-import { LETTER_MS } from '../story/StoryPlayer';
+import { LETTER_MS, placeLook } from '../story/StoryPlayer';
+import { DARK_LOOK } from '../../data/royale/arena';
 import { characterName } from '../../data/characters';
 import { BattleStore } from './battleStore';
 import { BattleStage } from './battleStage';
@@ -35,6 +36,10 @@ export type BattleData = {
   ambush?: 'you' | 'them';
   /** Shows a Flee button. */
   fleeable?: boolean | string;
+  /** A place to fight in (a school location or a royale place, as `#place` takes it), instead of the enemy's own background. */
+  place?: string;
+  /** With `place`: it's dark there (a royale place the lamps have left). */
+  dark?: boolean | string;
   /** The scene to go back to when the fight ends, handed a `{ fight: FightOutcome }`. */
   returnTo?: string;
 };
@@ -123,7 +128,10 @@ export class Battle extends Phaser.Scene {
 
   create(): void {
     this.stage = new Stage(this, this.fx);
-    this.stage.setBackground(this.enemy.background);
+    const look = this.setup.place ? placeLook(this.setup.place) : undefined;
+    const dark = look && (this.setup.dark === true || this.setup.dark === 'true');
+    this.stage.setBackground(look?.background ?? this.enemy.background);
+    this.stage.setForeground(look?.foreground ?? null);
     this.stage.setPortrait({ character: this.enemy.character });
     this.cameras.main.fadeIn(FADE_MS);
 
@@ -142,7 +150,9 @@ export class Battle extends Phaser.Scene {
       this.enemy.techniques.map((def) => ({ name: def.name, icon: def.icon, limb: def.limb, online: false, stacks: 0, x: 0, y: 0 })),
     );
     this.view = new BattleViewModel(this.duel, LETTER_MS);
-    this.battleStage = new BattleStage(this, this.fx, this.stage, this.store, this.enemy, !!this.setup.dressAs);
+    this.battleStage = new BattleStage(this, this.fx, this.stage, this.store, this.enemy, !!this.setup.dressAs, (dark ? DARK_LOOK.mood : look?.mood) ?? 'dim');
+    // the place's own lights, as the story stage shows them (they stop with the scene)
+    for (const id of (dark ? DARK_LOOK.fx : look?.fx) ?? []) this.fx.play(id, { duration: 'infinite' });
     this.sync();
 
     // music and the voicebox's blips are the sounds made with sound.add, so they must go when the scene does

@@ -11,6 +11,7 @@ const DATA: SchoolData = {
   stars: { 'rena-1': { student: 'rena', name: 'First words', hint: '' } },
   events: {},
   briefing: '',
+  lostDays: { away: '' },
 };
 const INTEL = { deck: "{student}'s deck", rules: 'The rules' };
 

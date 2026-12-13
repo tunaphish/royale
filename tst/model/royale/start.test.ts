@@ -17,13 +17,13 @@ describe('startRun', () => {
     state.addGold(40);
     const run = startRun(state);
     expect(run.week).toBe(2);
-    expect(run.tick).toBe(0);
+    expect(run.beat).toBe(0);
     expect(run.you.hp).toBe(PLAYER_HEALTH);
     expect(run.goldStart).toBe(40);
   });
 
-  it('gives the same week the same royale, and another week another', () => {
+  it('gives the same week the same royale, and another week other lights', () => {
     expect(startRun(thursday(1))).toEqual(startRun(thursday(1)));
-    expect(startRun(thursday(2)).map).not.toEqual(startRun(thursday(1)).map);
+    expect(startRun(thursday(2)).lit).not.toEqual(startRun(thursday(1)).lit);
   });
 });

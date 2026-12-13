@@ -1,64 +1,114 @@
+import type { DispositionBand } from '../disposition';
+
 /**
  * The royale's shapes: its content (`RoyaleData`, from `data/royale/`) and a
  * run in progress (`RunState`), which is plain data and lives in the save.
+ * The arena is the Old Campus (`docs/royale-arena.md`): hand-made places
+ * joined by passages, lit or dark.
  */
 
-/** What a node holds. Rest sites are the safe zones; the rest are rolled from `nodeShares`. */
-export type NodeKind = 'fauna' | 'cache' | 'event' | 'rest' | 'empty';
+/** The arena's four wings. Each goes dark at a bell, in a seeded order. */
+export const WINGS = ['north', 'west', 'river', 'centre'] as const;
+export type Wing = (typeof WINGS)[number];
 
-export type MapNode = {
-  id: string;
-  row: number;
-  col: number;
-  /** Where it's drawn, as fractions of the map's box. */
-  x: number;
-  y: number;
-  kind: NodeKind;
-  /** Fauna nodes: which creature (`RoyaleData.fauna`). */
-  fauna?: string;
-  /** Event nodes: which event (`RoyaleData.events`). */
-  event?: string;
+/** How a place looks on the stage: as a school location does, for `#place` too. */
+export type PlaceLook = {
+  /** A file in images/backgrounds/, as `#bg` takes it. */
+  background: string;
+  /** A mood from data/lighting.ts, while the place is lit. */
+  mood?: string;
+  /** Light FX from data/fx.ts that play while the place is lit. */
+  fx?: string[];
+  /** An image over the place, as `#foreground` takes it. */
+  foreground?: string;
+  /** Sounds that loop while a storylet plays there. */
+  ambience?: { sound: string; volume: number }[];
 };
 
-/** Generated once per run and stored with it, so a data change can't reshuffle a run in progress. */
-export type RoyaleMap = {
-  nodes: Record<string, MapNode>;
-  /** Links between nodes; moves go both ways. */
-  links: [string, string][];
+export type ArenaPlace = {
+  name: string;
+  wing: Wing;
+  /** Where it's drawn on the arena map, as fractions of the map's box. */
+  map: [number, number];
+  look: PlaceLook;
+};
+
+/** A way between two places. Secret ones show only once the player knows them, and are always dark. */
+export type Passage = {
+  id: string;
+  between: [string, string];
+  /** A knowledge key (`GameState.knowledge`): hidden until it's known. */
+  secret?: string;
+};
+
+export type Arena = {
+  places: Record<string, ArenaPlace>;
+  passages: Passage[];
+};
+
+/** A student's thread with the player, for the run: what they did to each other. */
+export const THREADS = ['owes-you', 'grudge', 'ally', 'wary'] as const;
+export type Thread = (typeof THREADS)[number];
+
+/**
+ * - `signature`: always at its place, once a run (the chapel's rest, the bell tower's lookout).
+ * - `pool`: dealt to places each run (searching, a beast's den).
+ * - `situation`: dealt to places each run, with a student in it, drawn when the player arrives.
+ * - `payoff`: replaces a situation when a thread with a student is ready.
+ * - `final`: the last fight, at the final place.
+ */
+/**
+ * `arrival` isn't dealt to a place: it's a student walking in on the player
+ * after a beat (`pickArrival`), wherever they are.
+ */
+export type StoryletKind = 'signature' | 'pool' | 'situation' | 'payoff' | 'final' | 'arrival';
+
+export type StoryletDef = {
+  kind: StoryletKind;
+  /** Its story (`assets/scripts/stories`). Situations get `them` set to the student. */
+  story: string;
+  /** The story brings the student on stage itself (`#enter them`), instead of them being there from the start. */
+  enters?: boolean;
+  /** Signature: its place. Pool and situations: where they can be dealt; anywhere if left out. */
+  places?: string[];
+  /** Situations: the bands a student must be in to fit. Any, if left out. */
+  bands?: DispositionBand[];
+  /** Payoffs: the thread they need. */
+  thread?: Thread;
+  /** Shown only once the player knows this. */
+  knows?: string;
 };
 
 export type Tuning = {
-  /** Rows of nodes, top to bottom. */
-  rows: number;
-  /** Nodes in a row, picked from this range. */
-  perRow: [number, number];
-  /** Odds a row's neighbouring nodes are linked too. */
-  rowLinkChance: number;
-  /** Odds a node gets a second link down. */
-  extraLinkChance: number;
-  restSites: number;
-  /** How the nodes that aren't rest sites are shared out. */
-  nodeShares: Record<'fauna' | 'cache' | 'event' | 'empty', number>;
   /** Everyone's HP at the start; the player's is the battle's `PLAYER_HEALTH`. */
   studentHp: number;
-  zones: {
-    /** The tick the first rest site is marked. */
-    firstMark: number;
-    /** Ticks between marks. */
-    every: number;
-    /** Ticks from being marked to going out. */
-    warning: number;
-    /** The tick the final zone shrinks to its rest site alone. */
-    shrinkAt: number;
-    /** Damage per tick outside the safe zone, plus `perSiteOut` for each rest site gone. */
-    damage: number;
-    perSiteOut: number;
+  /** Share of the passages lit each week. */
+  litShare: number;
+  /** The chance a student walks in on the player after a storylet's beat. */
+  arrival: number;
+  /** Beats between bells. There are as many bells as wings. */
+  bellEvery: number;
+  /** Students still standing after each bell, off-screen falls included. */
+  standing: number[];
+  dark: {
+    /** HP lost at the end of each beat spent in a dark place. */
+    beat: number;
+    /** HP lost crossing a dark passage. */
+    passage: number;
+    /** Odds something comes at the player out of the dark, arriving at a dark place. */
+    beast: number;
   };
-  /** Healing at a rest site, as a share of max HP. */
-  rest: number;
-  potion: { heal: number; price: number };
-  /** The first try on a node; each repeat halves the odds. */
-  investigate: { odds: number; cacheOdds: number; gold: [number, number]; cacheGold: [number, number] };
+  /** Pool storylets dealt to each place without a situation: odds of one. */
+  poolChance: number;
+  /** Places dealt a situation each run. */
+  situations: number;
+  /** A thread's payoff can't come sooner than this many beats after it opened. */
+  payoffAfter: number;
+  potion: { heal: number };
+  /** HP an off-screen winner loses. */
+  winnerLoss: [number, number];
+  /** Gold a beaten student carries. */
+  studentGold: [number, number];
   flee: { elo: number; goldShare: number; hpShare: number };
   /** ELO for each place, 1st first. Its length is the royale's size. */
   placementElo: number[];
@@ -66,17 +116,6 @@ export type Tuning = {
   bet: number;
   /** Losing to a student: injured if the last blow was this big, or on this roll (the winner's choice, for now). */
   injury: { lastBlow: number; chance: number; slots: number };
-  /** Off-screen students. */
-  sim: {
-    /** Odds a student in the safe zone wanders off to a linked node. */
-    wander: number;
-    /** Odds a student who stays hides. */
-    hide: number;
-    /** HP the winner of an off-screen fight loses. */
-    winnerLoss: [number, number];
-    /** Gold a beaten student carries. */
-    gold: [number, number];
-  };
   /** Disposition change from beating a student. */
   beatDisposition: number;
 };
@@ -91,53 +130,42 @@ export type FaunaDef = {
 
 export type LootDef = { name: string };
 
-/** A node event: a story, then what it does. */
-export type EventDef = {
-  story: string;
-  hp?: number;
-  gold?: number;
-  potions?: number;
-};
-
-/** A student's royale scenes, by story key. Without `talk` they get a stock line; without `tent` there's no tent to visit. */
-export type EncounterDef = { talk?: string; tent?: string };
-
 export type RoyaleData = {
   tuning: Tuning;
+  /** The stories every place plays: arriving (a line for where the player is) and a bell. */
+  stories: { intro: string; arrive: string; bell: string; results: string };
+  arena: Arena;
+  storylets: Record<string, StoryletDef>;
   fauna: Record<string, FaunaDef>;
   relics: Record<string, LootDef>;
   /** The reward that will replace cards. Picked up and listed; does nothing yet. */
   rewards: Record<string, LootDef>;
-  events: Record<string, EventDef>;
-  encounters: Record<string, EncounterDef>;
   /** Who takes part, besides the player. */
   students: string[];
 };
 
-/** A student in the run. The player is `RunState.you`. */
+/** A student in the run. They have no place in the PoC: the director puts them in situations. */
 export type RunStudent = {
-  node: string;
   hp: number;
-  hidden: boolean;
   /** Set when they're out. */
-  out?: { tick: number; by: 'you' | 'zone' | string };
+  out?: { beat: number; by: string };
 };
-
-/** What can be done with a student met on the map. `leave` is added unless they're Hostile. */
-export type MeetOption = 'fight' | 'talk' | 'tent' | 'bet' | 'leave';
 
 export type Enemy = { kind: 'fauna'; fauna: string } | { kind: 'student'; student: string };
 
+/** A storylet at a place this run: `<place>:<storylet>`. */
+export type Dealt = string;
+
 /** Something waiting on the player before the map comes back. */
 export type Pending =
-  /** Met a student: the options drawn for them. */
-  | { kind: 'meeting'; student: string; options: MeetOption[] }
-  /** You're hidden and a student walked in: ambush them, or let them pass. */
-  | { kind: 'passing'; student: string }
-  /** A fight in Battle; reloading starts it over. */
-  | { kind: 'fight'; enemy: Enemy; ambush?: 'you' | 'them' }
-  /** A story: a talk or tent with a student, or a node's event. */
-  | { kind: 'scene'; story: string; student?: string; scene: 'talk' | 'tent' | 'event'; event?: string };
+  /** A storylet playing, or about to: from the top, or its `after` knot once a fight it started is over. */
+  | {
+    kind: 'storylet'; dealt: Dealt; student?: string; after?: boolean;
+    /** An arrival: who was caught off guard, the player (`you`) or the student (`them`). */
+    offGuard?: 'you' | 'them';
+  }
+  /** A fight in Battle; reloading starts it over. `from` is the storylet that started it, whose `after` knot plays next. */
+  | { kind: 'fight'; enemy: Enemy; ambush?: 'you' | 'them'; from?: { dealt: Dealt; student?: string } };
 
 /** What a fight in Battle came to. */
 export type FightOutcome = {
@@ -151,33 +179,37 @@ export type FightOutcome = {
 /** Something that happened with a student, for history and the results. */
 export type RunHistory = { student: string; event: string };
 
+/** A bell: who fell since the last, and what goes dark at the next (a wing, or everything but the final place). */
+export type Notice = { bell: number; fallen: string[]; next: Wing | 'final' | null };
+
 export type RunState = {
   seed: number;
   week: number;
-  tick: number;
-  map: RoyaleMap;
-  /** Rest sites in the order they go out (all but the final one), with when. */
-  zones: { site: string; markedAt: number; outAt: number }[];
-  /** The last rest site, the final zone. */
-  final: string;
-  /** Known from intel (`match-rules`), or once it's the only one left. */
-  finalKnown: boolean;
-  you: { node: string; hp: number; maxHp: number; hidden: boolean; out?: { tick: number; by: string } };
+  beat: number;
+  /** Passages lit this week. */
+  lit: string[];
+  /** Wings in the order they go dark; the last is the final place's, and goes dark around it at the last bell. */
+  order: Wing[];
+  /** Bells rung so far. */
+  bells: number;
+  /** Where the last of it happens: shown once the last bell has rung. */
+  finalPlace: string;
+  you: { place: string; hp: number; maxHp: number; out?: { beat: number; by: string } };
   students: Record<string, RunStudent>;
   /** Everyone out, in the order they fell: the player is `you`. */
   fallen: string[];
-  /** Nodes whose contents the player knows (visited, scouted, intel). */
-  known: Record<string, true>;
-  /** Nodes scouted, and students spotted, this tick: who's there shows. */
-  seen: { tick: number; nodes: string[]; students: string[] };
-  /** Fauna beaten, caches and events used up. */
-  emptied: Record<string, true>;
-  /** Investigate tries per node. */
-  investigated: Record<string, number>;
-  /** Students the player left alone where they are; met again once either moves. */
-  parted: string[];
-  /** Talks and tents already had this run, as `talk:<student>`. */
-  done: string[];
+  /** Threads with students, and the beat each opened. */
+  threads: Record<string, { kind: Thread; beat: number }>;
+  /** Storylets at each place this run, by storylet ID. */
+  dealt: Record<string, string[]>;
+  /** Who is in each situation or payoff, once the player has arrived where it is. */
+  cast: Record<Dealt, string>;
+  /** Storylets played this run. */
+  played: Dealt[];
+  /** Students met in a situation this run. */
+  met: string[];
+  /** Places visited this run. */
+  visited: string[];
   loot: { potions: number; relics: string[]; rewards: string[] };
   bets: string[];
   fled: number;
@@ -186,10 +218,14 @@ export type RunState = {
   history: RunHistory[];
   /** Gold when the run started, to show what it came to. */
   goldStart: number;
-  /** Notices waiting to be shown: who fell since the last one, as a rest site goes out. */
-  notices: { site: string; fallen: string[] }[];
-  /** How much of `fallen` notices have already told. */
+  /** The royale's intro (being brought in) has played: it plays once, before the first place. */
+  introduced: boolean;
+  /** Bells waiting to be shown. */
+  notices: Notice[];
+  /** How much of `fallen` bells have already told. */
   noticed: number;
+  /** How the last fight went, for `fight_result()` in a storylet's `after` knot. */
+  lastFight: FightOutcome['outcome'] | null;
   pending: Pending | null;
 };
 
@@ -200,32 +236,21 @@ export interface RunGameState {
   disposition(student: string): number;
   addDisposition(student: string, amount: number): void;
   addHistory(student: string, event: string): void;
-  knowsIntel(intel: string): boolean;
+  /** Arena knowledge, kept across weeks. */
+  knows(key: string): boolean;
 }
 
 export type RunContext = { data: RoyaleData; state: RunGameState };
 
-/** What an action did, for the message box. Never shows numbers but HP and gold. */
+/** What happened, for the message box. Never shows numbers but HP and gold. */
 export type RunEvent =
-  | { kind: 'moved'; to: string; careful: boolean }
-  | { kind: 'stayed' }
-  | { kind: 'hid' }
-  | { kind: 'scouted'; students: string[] }
-  | { kind: 'found'; gold?: number; potion?: boolean; relic?: string; reward?: string }
-  | { kind: 'nothing' }
-  | { kind: 'rested'; hp: number }
+  | { kind: 'moved'; to: string; dark: boolean }
+  | { kind: 'darkToll'; hp: number }
+  | { kind: 'bell'; bell: number }
   | { kind: 'potion'; hp: number }
-  | { kind: 'bought' }
-  | { kind: 'zoneDamage'; hp: number }
-  | { kind: 'marked'; site: string }
-  | { kind: 'siteOut'; site: string }
-  | { kind: 'shrunk' }
   | { kind: 'beatFauna'; gold: number; reward?: string }
   | { kind: 'beatStudent'; student: string; gold: number; relic?: string; reward?: string }
   | { kind: 'fled'; gold: number; hp: number }
-  | { kind: 'bet'; student: string }
-  | { kind: 'passed'; student: string }
-  | { kind: 'left'; student: string }
-  | { kind: 'talked'; student: string }
-  | { kind: 'event'; hp?: number; gold?: number; potions?: number }
+  | { kind: 'ambushed' }
+  | { kind: 'final'; student: string }
   | { kind: 'out'; by: string };

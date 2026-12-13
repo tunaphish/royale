@@ -12,8 +12,8 @@ const finished = () => {
   const run = newRun(ctx, { seed: 2, week: 1, playerHp: 100 });
   // rena, then the player, then witch, knight and mage fall; the thief wins
   run.fallen = ['rena', 'you', 'witch', 'knight', 'mage'];
-  for (const id of ['rena', 'witch', 'knight', 'mage']) run.students[id].out = { tick: 1, by: 'zone' };
-  run.you.out = { tick: 1, by: 'thief' };
+  for (const id of ['rena', 'witch', 'knight', 'mage']) run.students[id].out = { beat: 1, by: 'dark' };
+  run.you.out = { beat: 1, by: 'thief' };
   return { ctx, run };
 };
 
@@ -50,7 +50,9 @@ describe('applyRoyaleResult', () => {
     expect(state.elo).toBe(1000 + result.elo);
     expect(state.intel).toEqual([]);
     expect(state.calendar.lostSlots).toEqual([6, 7]);
-    // the weekend is skipped: the next playable day is Monday
+    // lost to the injury, so each plays the infirmary's story at school
+    expect(state.calendar.lostWhy).toEqual({ 6: 'injury', 7: 'injury' });
+    // the weekend is lost: the next playable day is Monday
     expect(advance(state.calendar.time, state.calendar.lostSlots).time).toBe(SLOTS_PER_WEEK + TUNING.injury.slots);
   });
 });

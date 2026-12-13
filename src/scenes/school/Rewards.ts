@@ -95,6 +95,17 @@ export class Rewards {
     }
   }
 
+  /** A banner of the royale's (loot picked up), with the reward sound. */
+  announce(text: string): void {
+    this.scene.sound.play(REWARD_SOUND);
+    this.showBanner(text, false);
+  }
+
+  /** The gold pop-up for gold that came some other way than ink (a fight's loot), with the reward sound. */
+  showGoldChange(amount: number, total: number): void {
+    this.show({ kind: 'gold', amount, total });
+  }
+
   /**
    * Rising notes around a character's head, or the middle of the stage if
    * they aren't on it. A little below `face`: portraits fill the stage, so
