@@ -2,6 +2,26 @@
 
 Patch notes for the battle (`docs/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.2.3 (2026-12-12)
+
+More restructuring; it plays the same.
+
+**Changed**
+- **How the duel looks is a pure, tested module** (`model/battle/view.ts`): countdown and badge places, the announcement, the limbs' look. The scene only copies it to the store.
+- **Fewer allocations per frame:** crit bands worked out once, the limbs' look changed in place (the ring redraws on a version number), countdowns rebuilt only when the hits change.
+- **The enemy's shake runs on Phaser's clock:** it plays through hit-stops like popups and stops when the game does.
+- **Every word is in `BATTLE_TEXT`** (`data/battleText.ts`). Popups use `x2` and `-` (the font draws `×` as a heart and has no `−`).
+- **The HUD reads only the store:** the loadout is put there when a fight starts.
+
+## 0.2.2 (2026-12-12)
+
+A restructuring of how the battle is shown; it plays the same.
+
+**Changed**
+- **Popups are drawn in Phaser** (`BattleStage`), on top of the stage and unlit. Same words, colours and motions.
+- **The scene only orchestrates:** `BattleStage` draws the ring, FX, shakes, sounds, the pose and popups; the store holds state only; countdowns and the announcement are worked out from the duel each frame.
+- **Data split:** how it looks (`data/battleLook.ts`) apart from what it is (`data/battle.ts`); hit-stop lengths are timing (`HIT_STOP_MS`).
+
 ## 0.2.1 (2026-12-12)
 
 **Added**

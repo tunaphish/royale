@@ -6,10 +6,14 @@ import story from '../story/story.module.css';
 import styles from './battle.module.css';
 import { StageView } from '../story/StoryViews';
 import type { Battle } from './Battle';
-import { LIMB_ORDER, type TechniqueDef } from '../../model/battle/types';
+import { LIMB_ORDER } from '../../model/battle/types';
 import { gaugeSegments } from '../../model/battle/vitals';
 import { Choice, ChoiceList } from '../ui/Choices';
-import type { EnemyTechniqueView, HitMarker, Payment } from './battleStore';
+import type { EnemyTechniqueView, HitMarker, LoadoutSlot, Payment } from './battleStore';
+import { ATTACK_COLOR, HEAVY_ATTACK_COLOR } from '../../data/battleLook';
+import { BATTLE_TEXT } from '../../data/battleText';
+
+const cssColor = (color: number): string => `#${color.toString(16).padStart(6, '0')}`;
 
 /**
  * The battle screen, laid out like every story screen (Dialogue, School): the
@@ -37,9 +41,9 @@ export const BattleView = observer(({ battle }: { battle: Battle }): React.JSX.E
   );
 });
 
-/** What's drawn over the stage: the enemy's health and techniques, its attack, the hits' countdowns, popups. */
+/** What's drawn over the stage: the enemy's health and techniques, its attack, the hits' countdowns. (Popups are drawn in Phaser, by `BattleStage`.) */
 const StageOverlay = observer(({ battle }: { battle: Battle }): React.JSX.Element => {
-  const { enemyName, enemyHealth, enemyMaxHealth, enemyAction, enemyActionKind, announceRevealed, markers, popups, enemyTechniques } = battle.store;
+  const { enemyName, enemyHealth, enemyMaxHealth, enemyAction, enemyActionKind, announceRevealed, markers, enemyTechniques } = battle.store;
   return (
     <>
       <div className={styles.enemyBar}>
@@ -69,19 +73,6 @@ const StageOverlay = observer(({ battle }: { battle: Battle }): React.JSX.Elemen
       {markers.map((marker) => (
         <MarkerView key={marker.id} marker={marker} battle={battle} />
       ))}
-      <div className={styles.popups}>
-        {popups.filter((popup) => popup.x === undefined).map((popup) => (
-          <div key={popup.id} className={`${styles.popup} ${styles[popup.kind]}`}>
-            {popup.text}
-          </div>
-        ))}
-      </div>
-      {popups.filter((popup) => popup.x !== undefined).map((popup) => (
-        // the outer box places it, the inner one animates
-        <div key={popup.id} className={styles.popupAt} style={{ left: `${popup.x! * 100}%`, top: `${popup.y! * 100}%` }}>
-          <div className={`${styles.popup} ${styles[popup.kind]}`}>{popup.text}</div>
-        </div>
-      ))}
     </>
   );
 });
@@ -108,13 +99,15 @@ const EnemyTechniqueBadge = observer(({ technique }: { technique: EnemyTechnique
 const MarkerView = observer(({ marker, battle }: { marker: HitMarker; battle: Battle }): React.JSX.Element => {
   const { clock } = battle.store;
   const left = Math.min(1, Math.max(0, (marker.landsAt - clock) / (marker.landsAt - marker.shownAt)));
+  // matching its arc on the ring: big ones darker
+  const color = cssColor(marker.big ? HEAVY_ATTACK_COLOR : ATTACK_COLOR);
   return (
     <div
-      className={`${styles.marker} ${marker.heavy ? styles.markerHeavy : ''}`}
-      style={{ left: `${marker.x * 100}%`, top: `${marker.y * 100}%`, borderColor: marker.color }}
+      className={`${styles.marker} ${marker.big ? styles.markerHeavy : ''}`}
+      style={{ left: `${marker.x * 100}%`, top: `${marker.y * 100}%`, borderColor: color }}
     >
-      <div className={styles.markerFill} style={{ backgroundColor: marker.color, transform: `scaleX(${left})` }} />
-      <span className={styles.markerName}>{marker.heavy ? `${marker.name} ◆` : marker.name}</span>
+      <div className={styles.markerFill} style={{ backgroundColor: color, transform: `scaleX(${left})` }} />
+      <span className={styles.markerName}>{marker.big ? BATTLE_TEXT.hud.bigHit(marker.name) : marker.name}</span>
     </div>
   );
 });
@@ -128,7 +121,7 @@ const PlayerBars = observer(({ battle }: { battle: Battle }): React.JSX.Element 
       {/* a new key on each hurt or heal replays its animation */}
       <div key={`${hurtCount}-${healCount}`} className={healCount > 0 && hurtCount === 0 ? styles.healBar : hurtCount > 0 ? styles.hurtBar : undefined}>
         <div className={styles.bar}>
-          <span className={styles.barLabel}>HP</span>
+          <span className={styles.barLabel}>{BATTLE_TEXT.hud.hp}</span>
           <span className={styles.barTrack}>
             <span className={styles.health} style={{ width: percent(health) }} />
           </span>
@@ -137,7 +130,7 @@ const PlayerBars = observer(({ battle }: { battle: Battle }): React.JSX.Element 
       </div>
       {/* full: tap a technique to enable it */}
       <div className={styles.bar}>
-        <span className={styles.barLabel}>Skill</span>
+        <span className={styles.barLabel}>{BATTLE_TEXT.hud.skill}</span>
         <span className={styles.barTrack}>
           <span className={`${styles.skill} ${skill >= 1 ? styles.skillReady : ''}`} style={{ width: `${skill * 100}%` }} />
         </span>
@@ -166,13 +159,13 @@ const Controls = observer(({ battle }: { battle: Battle }): React.JSX.Element =>
   <>
     <div className={styles.slots}>
       {/* in quadrant order: arms on top, legs below */}
-      {LIMB_ORDER.map((limb) => battle.duel.technique(limb)).map((technique, i) =>
+      {LIMB_ORDER.map((limb) => battle.store.technique(limb)).map((technique, i) =>
         technique ? <SlotButton key={technique.limb} battle={battle} technique={technique} /> : <div key={i} />,
       )}
     </div>
     {battle.fleeable && (
       <ChoiceList>
-        <Choice onPick={() => battle.flee()} onHover={() => battle.hover()} note="(costs gold, HP and ELO)">Flee</Choice>
+        <Choice onPick={() => battle.flee()} onHover={() => battle.hover()} note={BATTLE_TEXT.flee.note}>{BATTLE_TEXT.flee.label}</Choice>
       </ChoiceList>
     )}
     <ActionButton battle={battle} />
@@ -185,7 +178,7 @@ const Controls = observer(({ battle }: { battle: Battle }): React.JSX.Element =>
  * glows while it's ready: tap it to commit it to the action button. Holding
  * it shatters it (the background cracks white).
  */
-const SlotButton = observer((props: { battle: Battle; technique: TechniqueDef }): React.JSX.Element => {
+const SlotButton = observer((props: { battle: Battle; technique: LoadoutSlot }): React.JSX.Element => {
   const { battle, technique } = props;
   const { limb } = technique;
   const slot = battle.store.slot(limb);
@@ -215,7 +208,7 @@ const SlotButton = observer((props: { battle: Battle; technique: TechniqueDef })
       {slot.shatter > 0 && <span className={styles.slotShatter} style={{ transform: `scaleY(${slot.shatter})` }} />}
       <span className={styles.slotName}>{technique.name}</span>
       {/* free taps left on it, while it's committed */}
-      {slot.taps > 0 && <span className={styles.slotTaps}>({slot.taps})</span>}
+      {slot.taps > 0 && <span className={styles.slotTaps}>{BATTLE_TEXT.hud.taps(slot.taps)}</span>}
     </button>
   );
 });
@@ -272,19 +265,16 @@ const PaidGhost = ({ payment, segment }: { payment: Payment; segment: number }):
   );
 };
 
-/** The fight's outcome, as lines in the message box like School's results. */
-const RESULT_LINES = { won: 'You won.', lost: 'You lost.', fled: 'You got away.' };
-
 const ResultView = observer(({ battle }: { battle: Battle }): React.JSX.Element => (
   <>
-    <div className={styles.lines}>{battle.store.result ? RESULT_LINES[battle.store.result] : ''}</div>
+    <div className={styles.lines}>{battle.store.result ? BATTLE_TEXT.result[battle.store.result] : ''}</div>
     <ChoiceList>
       {battle.returnTo ? (
-        <Choice onHover={() => battle.hover()} onPick={() => battle.goBack()}>Continue</Choice>
+        <Choice onHover={() => battle.hover()} onPick={() => battle.goBack()}>{BATTLE_TEXT.after.continue}</Choice>
       ) : (
         <>
-          <Choice onHover={() => battle.hover()} onPick={() => battle.restart()}>Fight again</Choice>
-          <Choice onHover={() => battle.hover()} onPick={() => battle.leave()}>Main menu</Choice>
+          <Choice onHover={() => battle.hover()} onPick={() => battle.restart()}>{BATTLE_TEXT.after.again}</Choice>
+          <Choice onHover={() => battle.hover()} onPick={() => battle.leave()}>{BATTLE_TEXT.after.menu}</Choice>
         </>
       )}
     </ChoiceList>
@@ -296,7 +286,7 @@ const useKeyboard = (battle: Battle): void => {
   React.useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.repeat) return;
-      const technique = battle.duel.loadout[Number(e.key) - 1];
+      const technique = battle.store.loadout[Number(e.key) - 1];
       if (technique) battle.pressSlot(technique.limb);
       if (e.code === 'Space') {
         e.preventDefault();
@@ -304,7 +294,7 @@ const useKeyboard = (battle: Battle): void => {
       }
     };
     const onKeyUp = (e: KeyboardEvent) => {
-      if (battle.duel.loadout[Number(e.key) - 1]) battle.releaseSlot();
+      if (battle.store.loadout[Number(e.key) - 1]) battle.releaseSlot();
       if (e.code === 'Space') battle.releaseButton(e.timeStamp);
     };
     window.addEventListener('keydown', onKeyDown);

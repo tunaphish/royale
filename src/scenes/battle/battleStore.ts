@@ -1,34 +1,16 @@
 import { makeAutoObservable } from 'mobx';
 import type { LimbId } from '../../model/battle/types';
 import type { ButtonMode, SlotView } from '../../model/battle/duel';
+import type { AnnounceKind, BadgeView, HitMarker, LimbLook } from '../../model/battle/view';
+import type { RingHit } from './Ring';
 
 export type { ButtonMode, SlotView } from '../../model/battle/duel';
+export type { AnnounceKind, HitMarker } from '../../model/battle/view';
 
-/** A countdown box beside one incoming hit on the ring. */
-export interface HitMarker {
-  id: number;
+/** A technique in the player's loadout, as its slot shows it. */
+export interface LoadoutSlot {
+  limb: LimbId;
   name: string;
-  /** CSS color, matching its arc. */
-  color: string;
-  heavy: boolean;
-  /** Where it sits, as fractions of the stage. */
-  x: number;
-  y: number;
-  /** When it appeared and when its hit lands, in battle time (`BattleStore.clock`). */
-  shownAt: number;
-  landsAt: number;
-}
-
-export type PopupKind = 'hit' | 'crit' | 'miss' | 'avoid' | 'parry' | 'hurt' | 'block' | 'clash' | 'technique' | 'broken' | 'heal';
-
-/** Short text over the stage: "crit 20", "evaded", "-12". */
-export interface Popup {
-  id: number;
-  text: string;
-  kind: PopupKind;
-  /** Where it appears, as fractions of the stage; low in the middle if left out. */
-  x?: number;
-  y?: number;
 }
 
 export type BattleResult = 'won' | 'lost' | 'fled' | null;
@@ -54,9 +36,6 @@ export interface Payment {
   to: number;
 }
 
-/** What's announced at the top of the stage: an attack, a technique being cast, or a stance taken (shown while it's up). */
-export type AnnounceKind = 'attack' | 'technique' | 'stance';
-
 const STEPS = 60;
 const step = (fraction: number): number => Math.round(Math.min(1, Math.max(0, fraction)) * STEPS) / STEPS;
 
@@ -66,14 +45,23 @@ const sameSlot = (a: SlotView, b: SlotView): boolean =>
   a.enabled === b.enabled && a.enableable === b.enableable && a.shatter === b.shatter && a.committed === b.committed && a.taps === b.taps && a.ready === b.ready;
 
 /**
- * The battle's state that the view shows. The duel (`model/battle/duel.ts`)
- * owns the rules; the scene copies what's shown here each frame, rounded, so
- * views only re-render when what they show changes.
+ * The battle's state, and only state: the scene writes it every frame from
+ * the duel (`model/battle/duel.ts`); `BattleView` (React) and `BattleStage`
+ * (Phaser) read it, dumbly. Moments (a crit, a clash, a cast) aren't stored:
+ * the scene hands them to `BattleStage` as the duel's events.
+ *
+ * What React shows is observable, rounded so it re-renders only on change.
+ * What only the stage draws each frame (the indicator, the hits on the ring,
+ * the guard, the limbs' look) is plain, read in the stage's update.
+ *
+ * One exception to "state only": `hurtCount` and `healCount` count moments,
+ * so the HP bar can replay its shake or glow by keying on them (React has no
+ * other way to restart a CSS animation).
  */
 export class BattleStore {
   /**
-   * Battle time in ms, set by the scene each frame. It stops during hit-stops
-   * and while the game is paused, so countdowns drawn from it match when hits land.
+   * Battle time in ms. It stops during hit-stops and while the game is
+   * paused, so countdowns drawn from it match when hits land.
    */
   clock = 0;
   health = 0;
@@ -94,26 +82,41 @@ export class BattleStore {
   charge = 0;
   /** The Skill timer, 0 to 1: full, a technique can be enabled. */
   skill = 0;
+  /** The player's techniques, in loadout order (the keys 1–4); set once a fight. */
+  loadout: LoadoutSlot[] = [];
   /** The technique slots, by limb. */
   slots: Partial<Record<LimbId, SlotView>> = {};
   enemyTechniques: EnemyTechniqueView[] = [];
-  /** The enemy's attack being announced at the top of the stage until its hits appear, or its technique while it's cast. */
+  /** The enemy's attack being announced at the top of the stage until its hits appear, its technique while it's cast, or its stance while it's up. */
   enemyAction: string | null = null;
   enemyActionKind: AnnounceKind = 'attack';
   /** How many letters of `enemyAction` have typed out. */
   announceRevealed = 0;
+  /** A countdown for each hit on the ring that's still coming. */
   markers: HitMarker[] = [];
-  popups: Popup[] = [];
   result: BattleResult = null;
-  /** Counts blows that hurt the player, so the HP bar can replay its shake on each. */
+  /** Blows that have hurt the player so far, so the HP bar can replay its shake on each. */
   hurtCount = 0;
-  /** Counts shatters, so the HP bar can replay its glow. */
+  /** Shatters so far, so the HP bar can replay its glow. */
   healCount = 0;
   /** Fading out to leave. */
   leaving = false;
 
+  // ---- drawn by the stage every frame: plain, not observed
+
+  /** The indicator's angle on the ring. */
+  indicator = 0;
+  /** The hits on the ring. */
+  ringHits: readonly RingHit[] = [];
+  /** A guard is up. */
+  guarding = false;
+  /** How far a charge has built, unrounded, or null when not charging. */
+  charging: number | null = null;
+  /** How the enemy's limbs look: crit bands, wards, armor, a stance. */
+  look: LimbLook | null = null;
+
   constructor() {
-    makeAutoObservable(this);
+    makeAutoObservable(this, { indicator: false, ringHits: false, guarding: false, charging: false, look: false });
   }
 
   setClock(clock: number): void {
@@ -159,12 +162,21 @@ export class BattleStore {
     return this.slots[key] ?? emptySlot();
   }
 
+  setLoadout(loadout: LoadoutSlot[]): void {
+    this.loadout = loadout;
+  }
+
+  /** The loadout's technique on a limb, if any. */
+  technique(limb: LimbId): LoadoutSlot | undefined {
+    return this.loadout.find((slot) => slot.limb === limb);
+  }
+
   setEnemyTechniques(views: EnemyTechniqueView[]): void {
     this.enemyTechniques = views;
   }
 
-  /** Updates whether one enemy technique is online, and where its icon sits; only what changed. */
-  setEnemyTechnique(i: number, next: Pick<EnemyTechniqueView, 'online' | 'stacks' | 'x' | 'y'>): void {
+  /** Updates whether one enemy technique is online, its stacks, and where its icon sits; only what changed. */
+  setEnemyTechnique(i: number, next: BadgeView): void {
     const view = this.enemyTechniques[i];
     if (!view) return;
     if (view.online !== next.online) view.online = next.online;
@@ -173,34 +185,26 @@ export class BattleStore {
     if (view.y !== next.y) view.y = next.y;
   }
 
-  setEnemyAction(name: string | null, kind: AnnounceKind = 'attack'): void {
-    this.enemyAction = name;
-    this.enemyActionKind = kind;
-    this.announceRevealed = 0;
+  /** The announcement at the top, and how much of it has typed out; only what changed. */
+  setAnnouncement(name: string | null, kind: AnnounceKind, revealed: number): void {
+    if (this.enemyAction !== name) this.enemyAction = name;
+    if (this.enemyActionKind !== kind) this.enemyActionKind = kind;
+    if (this.announceRevealed !== revealed) this.announceRevealed = revealed;
   }
 
-  setAnnounceRevealed(revealed: number): void {
-    this.announceRevealed = revealed;
+  /** The countdowns, replaced only when the hits they count down to (or where they sit) change. */
+  setMarkers(markers: HitMarker[]): void {
+    const same = markers.length === this.markers.length && markers.every((m, i) => m.id === this.markers[i].id && m.x === this.markers[i].x && m.y === this.markers[i].y);
+    if (!same) this.markers = markers;
   }
 
-  addMarker(marker: HitMarker): void {
-    this.markers.push(marker);
-  }
-
-  removeMarker(id: number): void {
-    this.markers = this.markers.filter((marker) => marker.id !== id);
-  }
-
-  clearMarkers(): void {
-    this.markers = [];
-  }
-
-  addPopup(popup: Popup): void {
-    this.popups.push(popup);
-  }
-
-  removePopup(id: number): void {
-    this.popups = this.popups.filter((popup) => popup.id !== id);
+  /** What the stage draws each frame. */
+  setRing(indicator: number, hits: readonly RingHit[], guarding: boolean, charging: number | null, look: LimbLook): void {
+    this.indicator = indicator;
+    this.ringHits = hits;
+    this.guarding = guarding;
+    this.charging = charging;
+    this.look = look;
   }
 
   setResult(result: BattleResult): void {
@@ -224,16 +228,21 @@ export class BattleStore {
     this.button = 'strike';
     this.charge = 0;
     this.slots = {};
+    this.loadout = [];
     this.payment = null;
     this.enemyTechniques = [];
     this.enemyAction = null;
     this.enemyActionKind = 'attack';
     this.announceRevealed = 0;
     this.markers = [];
-    this.popups = [];
     this.result = null;
     this.leaving = false;
     this.hurtCount = 0;
     this.healCount = 0;
+    this.indicator = 0;
+    this.ringHits = [];
+    this.guarding = false;
+    this.charging = null;
+    this.look = null;
   }
 }

@@ -10,7 +10,7 @@ import type { DuelRules, EnemyDef, LimbDef, LimbId, PlayerTuning, TechniqueDef }
  * The battle's version. Bump the patch number with every change to the battle
  * (the minor for a restructuring) and add its notes to `docs/battle-changelog.md`.
  */
-export const BATTLE_VERSION = '0.2.1';
+export const BATTLE_VERSION = '0.2.3';
 
 /** The patch notes, rendered on GitHub; the main menu links to them. */
 export const PATCH_NOTES_URL = 'https://github.com/tunaphish/royale/blob/main/docs/battle-changelog.md';
@@ -304,71 +304,22 @@ export const ENEMIES: Record<string, EnemyDef> = {
 export const duelRules = (enemy: EnemyDef): DuelRules => ({ player: PLAYER, limbs: LIMBS, techniques: TECHNIQUES, enemy });
 
 /**
- * What a landed blow looks like: an FX from `data/fx.ts` played where it hit,
- * a freeze-frame, and the enemy shaking (`shakePx` at its strongest, fading
- * out over `shakeMs`). `charged` is a charge's blow.
+ * Hit-stop: how long the battle freezes, in ms, when each kind of moment
+ * happens. Timing, not a look: the indicator stops, so the next tap is
+ * judged where the player saw it. The scene applies it; `battleLook.ts` says
+ * how each moment looks.
  */
-export const STRIKE_JUICE = {
-  hit: { fx: 'strike-spark', hitStopMs: 45, shakePx: 6, shakeMs: 220 },
-  crit: { fx: 'crit-burst', hitStopMs: 120, shakePx: 14, shakeMs: 380 },
-  charged: { fx: 'crit-burst', hitStopMs: 160, shakePx: 18, shakeMs: 420 },
+export const HIT_STOP_MS = {
+  hit: 45,
+  crit: 120,
+  charged: 160,
+  clash: 70,
+  /** A clash that spills nothing (a crit, or a big enough blow), and a parry. */
+  cleanClash: 110,
+  evade: 30,
+  sweep: 140,
+  hurt: 80,
+  blocked: 40,
+  shatter: 90,
+  cast: 120,
 };
-
-/** What getting hit looks and sounds like: an FX where the blow lands, a freeze-frame, a sound. */
-export const HURT_JUICE = {
-  hurt: { fx: 'player-hurt', hitStopMs: 80, sound: 'debuff' },
-  blocked: { fx: 'guard-hit', hitStopMs: 40, sound: 'block' },
-};
-
-/**
- * What answering a blow looks like: the arc flashes, an FX where it would have
- * landed, a freeze-frame, a sound. A clash, parry and sweep also shake the enemy.
- */
-export const DEFEND_JUICE = {
-  clash: { fx: 'parry-clash', hitStopMs: 70, sound: 'block', shakePx: 6, shakeMs: 200 },
-  parry: { fx: 'parry-clash', hitStopMs: 110, sound: 'block', shakePx: 10, shakeMs: 300 },
-  evade: { fx: 'evade-dash', hitStopMs: 30, sound: 'window-advance' },
-  sweep: { fx: 'parry-clash', hitStopMs: 140, sound: 'bomb', shakePx: 12, shakeMs: 350 },
-};
-
-/** What shattering a slot looks like: an FX on the player's side (low in the stage), a freeze-frame, a sound. */
-export const SHATTER_JUICE = { fx: 'heal-burst', hitStopMs: 90, sound: 'vow-broken' };
-
-/** A cast ending, the enemy's technique online: an FX on its limb, a freeze-frame. */
-export const CAST_JUICE = { fx: 'rank-up', hitStopMs: 120 };
-
-/** One-off sounds, by what plays them. */
-export const SOUNDS = {
-  /** A blow that found nothing. */
-  miss: 'menu-exit',
-  /** A tap or hold without the stamina for it. */
-  short: 'stamina-depleted',
-  /** Raising a guard (a block, a shield), and starting a charge. */
-  guard: 'block',
-  charge: 'scan',
-  /** A blow on a warded limb. */
-  warded: 'block',
-  /** A technique enabled. */
-  enabled: 'charged',
-  /** The Skill timer full: a technique can be enabled. */
-  skillReady: 'resurrect',
-  /** A technique taking over the action button, and being unselected. */
-  commit: 'action-ready',
-  uncommit: 'menu-exit',
-  /** The enemy starting to cast a technique, and the technique coming online. */
-  enemyCast: 'smirk',
-  enemyOnline: 'magic',
-  /** An enemy technique broken. */
-  enemyBroken: 'vow-stopped',
-  /** Holding the button into thorns. */
-  thorns: 'slime-noise',
-  /** The enemy taking a stance, and parrying a blow in it. */
-  stance: 'smirk',
-  parried: 'block',
-};
-
-/** Enemy hits' color, on the ring and their countdown boxes; big ones (`BIG_HIT` damage or more) are darker and thicker. */
-export const ATTACK_COLOR = 0xe8505b;
-/** A hit this hard or harder is drawn big: thicker, darker, its countdown marked. Only a look: what it costs is its damage. */
-export const BIG_HIT = 20;
-export const HEAVY_ATTACK_COLOR = 0xa01830;

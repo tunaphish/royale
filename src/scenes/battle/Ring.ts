@@ -1,8 +1,9 @@
 import * as Phaser from 'phaser';
 import { DEPTH } from '../../fx/types';
-import { ATTACK_COLOR, BIG_HIT, HEAVY_ATTACK_COLOR, LIMBS } from '../../data/battle';
-import type { Arc } from '../../model/battle/ring';
-import { LIMB_ORDER, type LimbId } from '../../model/battle/types';
+import { LIMBS } from '../../data/battle';
+import { ATTACK_COLOR, BIG_HIT, HEAVY_ATTACK_COLOR } from '../../data/battleLook';
+import { ringGeometry, ringPlace, ringRadians as toRadians, type LimbLook } from '../../model/battle/view';
+import { LIMB_ORDER } from '../../model/battle/types';
 
 /** An incoming hit as the ring draws it. */
 export interface RingHit {
@@ -13,14 +14,6 @@ export interface RingHit {
   critWidth: number;
   answered: boolean;
   landed: boolean;
-}
-
-/** How the limbs look now: each one's crit band, whether it's warded or armored, and whether a stance is up. */
-export interface LimbLook {
-  crit: Record<LimbId, Arc>;
-  warded: Record<LimbId, boolean>;
-  armored: Record<LimbId, boolean>;
-  stance: boolean;
 }
 
 const ZONE_COLOR = 0xfdfcfa;
@@ -55,9 +48,6 @@ interface Flash {
   at: number;
 }
 
-/** Ring angles (degrees, clockwise from the top) to Phaser's (radians, clockwise from the right). */
-const toRadians = (angle: number): number => Phaser.Math.DegToRad(angle - 90);
-
 /**
  * The ring around the enemy, drawn in stage coordinates on top of the stage:
  * the body zones (redrawn only when the stage changes size), and the incoming
@@ -72,8 +62,8 @@ export class Ring {
   private zones: Phaser.GameObjects.Graphics;
   private live: Phaser.GameObjects.Graphics;
   private laidOutFor = { width: 0, height: 0 };
-  /** The limbs' look the zones were last drawn with, as a key, to redraw only when it changes. */
-  private lookKey = '';
+  /** The version of the limbs' look the zones were last drawn with, to redraw only when it changes. */
+  private lookVersion = -1;
   private look: LimbLook | null = null;
   private flashes: Flash[] = Array.from({ length: FLASH_SLOTS }, () => ({ angle: 0, width: 0, color: 0, at: -Infinity }));
   private nextFlash = 0;
@@ -87,17 +77,14 @@ export class Ring {
   layout(width: number, height: number): void {
     if (width === this.laidOutFor.width && height === this.laidOutFor.height) return;
     this.laidOutFor = { width, height };
-    this.x = width / 2;
-    this.y = height * 0.48;
-    this.radius = Math.min(width, height) * 0.36;
+    ({ x: this.x, y: this.y, radius: this.radius } = ringGeometry(width, height));
     this.drawZones();
   }
 
-  /** Redraws the limbs if their look changed (a crit passive filled, a ward came up or went down). */
+  /** Redraws the limbs if their look changed (a ward or armor came up or went down, a stance). */
   setLook(look: LimbLook): void {
-    const key = `${look.stance}|` + LIMB_ORDER.map((id) => `${look.crit[id].angle},${look.crit[id].width},${look.warded[id]},${look.armored[id]}`).join('|');
-    if (key === this.lookKey) return;
-    this.lookKey = key;
+    if (look === this.look && look.version === this.lookVersion) return;
+    this.lookVersion = look.version;
     this.look = look;
     this.drawZones();
   }
@@ -107,10 +94,7 @@ export class Ring {
    * as fractions of the stage (for React views over it).
    */
   placeAt(angle: number, beyond: number): { x: number; y: number } {
-    const a = toRadians(angle);
-    const r = this.radius + beyond;
-    const { width, height } = this.laidOutFor;
-    return { x: (this.x + Math.cos(a) * r) / width, y: (this.y + Math.sin(a) * r) / height };
+    return ringPlace(angle, beyond, this.laidOutFor.width, this.laidOutFor.height);
   }
 
   /** Lights up a stretch of the ring (a struck zone), fading over `FLASH_MS` of battle time. */

@@ -100,6 +100,10 @@ describe('checkBattleData', () => {
     expect(problemsWith((c) => delete c.player.action.hold)).toEqual(['PLAYER.action: the base action needs both a tap and a hold']);
   });
 
+  it('catches a negative hit-stop', () => {
+    expect(problemsWith((c) => (c.hitStop.crit = -1))).toEqual(['HIT_STOP_MS.crit: can\'t be negative (is -1)']);
+  });
+
   it('catches a pose with no still', () => {
     expect(problemsWith((c) => (byName(c, 'Iron Ward').pose = 'nope'))).toEqual([
       'ENEMIES.thief technique "Iron Ward".pose: no still "stills/nope" in src/assets/images',

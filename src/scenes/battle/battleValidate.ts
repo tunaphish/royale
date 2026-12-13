@@ -1,4 +1,5 @@
 import * as battle from '../../data/battle';
+import * as look from '../../data/battleLook';
 import type { ActionDef, EnemyAttackDef, EnemyDef, LimbDef, LimbId, PlayerTuning, TechniqueDef } from '../../model/battle/types';
 import { LIMB_ORDER } from '../../model/battle/types';
 import { angleBetween } from '../../model/battle/ring';
@@ -12,14 +13,7 @@ export interface BattleAssets {
   images: string[];
 }
 
-/** A juice entry: an FX and maybe a sound, a freeze-frame, maybe a shake. */
-interface Juice {
-  fx: string;
-  sound?: string;
-  hitStopMs: number;
-  shakePx?: number;
-  shakeMs?: number;
-}
+type Juice = look.Juice;
 
 /** Everything in `data/battle.ts` that can be wrong in ways TypeScript doesn't catch. */
 export interface BattleContent {
@@ -30,6 +24,8 @@ export interface BattleContent {
   stored: TechniqueDef[];
   enemies: Record<string, EnemyDef>;
   juice: Record<string, Juice>;
+  /** How long each moment freezes the battle, in ms. */
+  hitStop: Record<string, number>;
   /** One-off sound keys the battle plays, by name. */
   sounds: Record<string, string>;
 }
@@ -42,13 +38,14 @@ export const BATTLE_CONTENT: BattleContent = {
   stored: battle.STORED_TECHNIQUES,
   enemies: battle.ENEMIES,
   juice: {
-    ...Object.fromEntries(Object.entries(battle.STRIKE_JUICE).map(([k, v]) => [`STRIKE_JUICE.${k}`, v])),
-    ...Object.fromEntries(Object.entries(battle.HURT_JUICE).map(([k, v]) => [`HURT_JUICE.${k}`, v])),
-    ...Object.fromEntries(Object.entries(battle.DEFEND_JUICE).map(([k, v]) => [`DEFEND_JUICE.${k}`, v])),
-    SHATTER_JUICE: battle.SHATTER_JUICE,
-    CAST_JUICE: battle.CAST_JUICE,
+    ...Object.fromEntries(Object.entries(look.STRIKE_JUICE).map(([k, v]) => [`STRIKE_JUICE.${k}`, v])),
+    ...Object.fromEntries(Object.entries(look.HURT_JUICE).map(([k, v]) => [`HURT_JUICE.${k}`, v])),
+    ...Object.fromEntries(Object.entries(look.DEFEND_JUICE).map(([k, v]) => [`DEFEND_JUICE.${k}`, v])),
+    SHATTER_JUICE: look.SHATTER_JUICE,
+    CAST_JUICE: look.CAST_JUICE,
   },
-  sounds: Object.fromEntries(Object.entries(battle.SOUNDS).map(([k, v]) => [`SOUNDS.${k}`, v])),
+  hitStop: battle.HIT_STOP_MS,
+  sounds: Object.fromEntries(Object.entries(look.SOUNDS).map(([k, v]) => [`SOUNDS.${k}`, v])),
 };
 
 /**
@@ -173,11 +170,11 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
   for (const [name, juice] of Object.entries(content.juice)) {
     if (!fx.has(juice.fx)) fail(`${name}.fx`, `no FX "${juice.fx}" in data/fx.ts`);
     if (juice.sound !== undefined) sound(`${name}.sound`, juice.sound);
-    notNegative(`${name}.hitStopMs`, juice.hitStopMs);
     if (juice.shakePx !== undefined) notNegative(`${name}.shakePx`, juice.shakePx);
     if (juice.shakeMs !== undefined) positive(`${name}.shakeMs`, juice.shakeMs);
   }
   for (const [name, key] of Object.entries(content.sounds)) sound(name, key);
+  for (const [name, ms] of Object.entries(content.hitStop)) notNegative(`HIT_STOP_MS.${name}`, ms);
 
   // enemies
   const attack = (where: string, def: EnemyAttackDef) => {

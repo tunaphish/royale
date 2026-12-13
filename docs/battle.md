@@ -177,23 +177,28 @@ Committed, a technique's tap and hold replace the base action's, and anything it
 - **Exhaustion:** the base action can't start (tap or guard), and nothing can be committed; whatever is already on the button still works; a guard drops when a blow leaves you exhausted (a technique's is spent).
 
 **Where things are:**
-- **`data/battle.ts`** holds the tuning:
-  - `PLAYER`: health, indicator speed, the base `action`, `stamina`, `skill`, `attackCritWidth`, `shatter`.
-  - `LIMBS`.
-  - `TECHNIQUES`, the loadout, and `STORED_TECHNIQUES`.
-  - `ENEMIES`.
-  - The juice and `SOUNDS`.
-
-  Every field is documented in `model/battle/types.ts`.
+- **`data/battle.ts`** holds what the game is: `PLAYER` (health, indicator speed, the base `action`, `stamina`, `skill`, `attackCritWidth`, `shatter`), `LIMBS`, `TECHNIQUES` (the loadout) and `STORED_TECHNIQUES`, `ENEMIES`, and `HIT_STOP_MS` (how long each kind of moment freezes the battle: timing, not a look). Every field is documented in `model/battle/types.ts`.
+- **`data/battleLook.ts`** holds how it looks and sounds: the juice of each moment (FX, sound, shake), one-off `SOUNDS`, colours, ring flashes, and popup styles.
+- **`data/battleText.ts`** holds every word on screen (`BATTLE_TEXT`), popups included. The font draws `·` and `×` as hearts and has no `−`.
 - **`model/battle/`** holds the rules, as plain modules tested in `tst/model/battle/`:
   - `ring`: where a tap lands.
   - `vitals`: stamina refilling, and the gauge's segments.
-  - `enemy`: the enemy's side (`Enemy`): its rotation, signature attacks and stances, rounds and rests, the technique timer and cast queue (`scriptOrder`: stages), wards, armor, thorns, haste, momentum, breaking.
-  - `duel`: the player's side and the fight (`Duel`). It takes input (`pressButton`, `releaseButton`, `pressSlot`, `releaseSlot`, `flee`) and time (`tick`), and returns `DuelEvent`s. It also says how the screen looks (`slotView`, `buttonMode`, `loadout`).
-- **`scenes/battle/`**:
-  - `Battle` judges where the indicator was at each pointer event, feeds the duel, plays its events (juice, sounds, popups, the announcements, poses and countdowns), and copies what the duel says into the store.
-  - The store holds what the view shows, rounded each frame.
-  - `Ring` draws the limbs, wards, hits (big ones thicker and darker, crit zones gold) and a charge building.
+  - `enemy`: the enemy's side (`Enemy`).
+  - `duel`: the player's side and the fight (`Duel`). It takes input and time and returns `DuelEvent`s, and says how the screen looks (`slotView`, `buttonMode`, `loadout`).
+  - `view`: how the duel looks, worked out from it (`BattleViewModel`): the ring's geometry, where countdowns and badges sit, which announcement shows and how much has typed, the limbs' look. It keeps its objects and changes them in place, so a frame where nothing changed allocates nothing.
+- **`scenes/battle/`**, one job each:
+  - **`Battle`** (the scene) orchestrates. It judges where the indicator was at each pointer event and feeds the duel input and time, holding still through hit-stops. It hands the duel's events (moments) to the stage, copies the duel's state and its view model to the store every frame, and handles the fight's start and end.
+  - **`battleStore`** holds state only. React's part is observable and rounded; the ring's per-frame values are plain. Moments aren't stored.
+  - **`battleStage`** (`BattleStage`) is all the Phaser presentation, and it's dumb. Each frame it draws what the store says: the ring (`Ring`), the indicator's light, the enemy's shake, the announcement's voice blips. It plays the moments it's handed: FX, flashes, sounds, the enemy's pose, and **popups, drawn in Phaser**. It decides only how things look, and writes nothing back.
+  - **`BattleView`** (React) is the HUD, and it's dumb too: it reads the store (never the duel).
+
+**Clocks:** a hit-stop freezes the duel, so everything drawn from battle time (the ring, its flashes, the countdowns, the announcement) holds still. Impact feedback (popups, the enemy's shake, FX) plays through it, on Phaser's clock, which stops when the game does. The hit-stop's end is on `performance.now()`, the clock pointer events use, so a tap during one is judged where the ring froze.
+
+```
+pointer/keys → Battle (scene) ⇄ Duel + Enemy (rules)
+Battle → state each frame (Duel + BattleViewModel) → BattleStore → BattleView (React) · BattleStage (Phaser)
+Battle → moments (events) → BattleStage
+```
 - **`battleValidate.ts`** checks the data at Boot, every technique's parts included.
 - **Desktop keys:** space is the action button, 1–4 the technique slots, in the loadout's order (Charge, Shield, Evade, Triple Strike).
 
