@@ -1,0 +1,54 @@
+/* the menu's button, in the screen's bottom-right corner, under the thumb */
+.menuButton {
+  position: absolute;
+  bottom: 12px;
+  right: 12px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 4px 12px;
+  font-family: inherit;
+  font-size: 16px;
+  color: var(--paper-offwhite);
+  background: color-mix(in srgb, var(--ink-black) 60%, transparent);
+  border: 1px solid var(--dust-gray);
+  cursor: pointer;
+}
+
+.menuButton:hover,
+.menuButton.active {
+  border-color: yellow;
+  color: yellow;
+}
+
+.when {
+  font-size: 15px;
+}
+
+.icon {
+  font-size: 20px;
+  line-height: 1;
+}
+
+/* the tabs along the top of the box */
+.tabs {
+  display: flex;
+  border-bottom: 1px solid var(--dust-gray);
+}
+
+.tab {
+  flex: 1;
+  padding: 8px 2px;
+  font-size: 15px;
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--dust-gray) !important;
+}
+
+.activeTab {
+  color: yellow !important;
+  border-bottom-color: yellow;
+}

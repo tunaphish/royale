@@ -1,9 +1,13 @@
 import * as Phaser from 'phaser';
 import * as React from 'react';
-import { motion } from 'framer-motion';
+import { observer } from 'mobx-react-lite';
 import styles from './dialoguelist.module.css';
 import ReactOverlay from '../../plugins/ReactOverlay';
 import { STORY_KEYS } from '../../assets/manifest';
+import { MENU_TEXT } from '../../data/menuText';
+import { SceneExit } from '../common/sceneExit';
+import { Choice, ChoiceList } from '../ui/Choices';
+import { SceneFade } from '../ui/SceneFade';
 
 const sceneConfig: Phaser.Types.Scenes.SettingsConfig = {
   active: false,
@@ -11,68 +15,56 @@ const sceneConfig: Phaser.Types.Scenes.SettingsConfig = {
   key: 'DialogueList',
 };
 
-/** Not a story key: going back to the main menu. */
-const BACK = '<main menu>';
-
 /**
- * List of ink stories in the game, and the way back to the main menu. Each one plays from the top.
+ * List of ink stories in the game, and the way back to the main menu. Each one
+ * plays from the top. Its items are the game's choices (`ChoiceList`).
  */
 export class DialogueList extends Phaser.Scene {
-  private reactOverlay: ReactOverlay;
+  reactOverlay: ReactOverlay;
+  /** Leaving for another scene: the one fade everywhere. */
+  exit: SceneExit;
 
   constructor() {
     super(sceneConfig);
   }
 
-  public create(): void {
-    const Ui = () => {
-      /** A story's key, or BACK for the main menu. */
-      const [selection, setSelection] = React.useState<string | null>(null);
+  init(): void {
+    this.exit = new SceneExit(this);
+  }
 
-      const onAnimationComplete = (definition: { opacity: number }) => {
-        if (definition.opacity !== 0 || !selection) return;
-        if (selection === BACK) this.scene.start('MainMenu');
-        else this.scene.start('Dialogue', { storyKey: selection });
-      };
+  create(): void {
+    this.exit.fadeIn();
+    this.reactOverlay.create(<DialogueListView list={this} />, this);
+  }
 
-      const onClickStory = (storyKey: string) => {
-        if (selection) return;
-        this.sound.play('choice-select');
-        setSelection(storyKey);
-      };
+  /** Plays a story from the top. */
+  play(storyKey: string): void {
+    if (this.exit.leaving) return;
+    this.sound.play('choice-select');
+    this.exit.to('Dialogue', { storyKey });
+  }
 
-      const onHoverStory = () => {
-        this.sound.play('choice-hover');
-      };
-
-      return (
-        <motion.div
-          className={styles.container}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: selection ? 0 : 1 }}
-          transition={{ duration: 1 }}
-          onAnimationComplete={onAnimationComplete}
-        >
-          <h1 className={styles.title}>stories</h1>
-          <div className={styles.list}>
-            {STORY_KEYS.map((storyKey) => (
-              <div
-                key={storyKey}
-                className={styles.scriptButton}
-                onClick={() => onClickStory(storyKey)}
-                onMouseEnter={onHoverStory}
-              >
-                - {storyKey}
-              </div>
-            ))}
-          </div>
-          <div className={`${styles.scriptButton} ${styles.back}`} onClick={() => onClickStory(BACK)} onMouseEnter={onHoverStory}>
-            main menu
-          </div>
-        </motion.div>
-      );
-    };
-
-    this.reactOverlay.create(<Ui />, this);
+  back(): void {
+    if (this.exit.leaving) return;
+    this.sound.play('menu-exit');
+    this.exit.to('MainMenu');
   }
 }
+
+const DialogueListView = observer(({ list }: { list: DialogueList }) => (
+  <SceneFade leaving={list.exit.leaving} className={styles.container}>
+    <h1 className={styles.title}>{MENU_TEXT.stories.title}</h1>
+    <div className={styles.list}>
+      <ChoiceList>
+        {STORY_KEYS.map((storyKey) => (
+          <Choice key={storyKey} onPick={() => list.play(storyKey)}>{storyKey}</Choice>
+        ))}
+      </ChoiceList>
+    </div>
+    <div className={styles.back}>
+      <ChoiceList>
+        <Choice onPick={() => list.back()}>{MENU_TEXT.stories.back}</Choice>
+      </ChoiceList>
+    </div>
+  </SceneFade>
+));

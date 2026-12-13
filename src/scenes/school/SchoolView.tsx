@@ -1,5 +1,6 @@
 import * as React from 'react';
-import { motion } from 'framer-motion';
+import { MenuButton as GameMenuButton } from '../ui/GameMenu';
+import { SceneFade } from '../ui/SceneFade';
 import { observer } from 'mobx-react-lite';
 import story from '../story/story.module.css';
 import styles from './school.module.css';
@@ -19,7 +20,7 @@ export const SchoolView = observer(({ school }: Props): React.JSX.Element => {
   const { store } = school;
   const { screen } = store;
   return (
-    <motion.div className={`${story.container} ${styles.screen}`} initial={{ opacity: 0 }} animate={{ opacity: store.leaving ? 0 : 1 }} transition={{ duration: 0.5 }}>
+    <SceneFade leaving={school.exit.leaving} className={`${story.container} ${styles.screen}`}>
       <StageView player={school.player}>
         {screen.kind === 'map' && !store.menu && <CampusMap school={school} />}
         {store.menu === 'constellation' && !store.inStory && <ConstellationSky school={school} />}
@@ -32,21 +33,19 @@ export const SchoolView = observer(({ school }: Props): React.JSX.Element => {
       </div>
       {!store.menuLocked && <MenuButton school={school} />}
       <CardView player={school.player} />
-    </motion.div>
+    </SceneFade>
   );
 });
 
 /** Opens and closes the menu (tap it again to close); shows the day, the one thing worth a glance. */
-const MenuButton = observer(({ school }: Props) => {
-  const { now } = school;
-  const open = school.store.menu !== null;
-  return (
-    <button className={`${styles.menuButton} ${open ? styles.active : ''}`} onClick={() => school.toggleMenu()} aria-label={open ? SCHOOL_TEXT.menu.close : SCHOOL_TEXT.menu.open}>
-      <span className={styles.menuWhen}>{DAY_NAMES[now.day].slice(0, 3)}</span>
-      <span className={styles.menuIcon}>{open ? '✕' : '☰'}</span>
-    </button>
-  );
-});
+const MenuButton = observer(({ school }: Props) => (
+  <GameMenuButton
+    open={school.store.menu !== null}
+    when={DAY_NAMES[school.now.day].slice(0, 3)}
+    onToggle={() => school.toggleMenu()}
+    labels={SCHOOL_TEXT.menu}
+  />
+));
 
 /**
  * What the message box shows: a story while one is in it (a scene, a

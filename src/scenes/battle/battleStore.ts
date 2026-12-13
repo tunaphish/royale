@@ -99,8 +99,6 @@ export class BattleStore {
   hurtCount = 0;
   /** Shatters so far, so the HP bar can replay its glow. */
   healCount = 0;
-  /** Fading out to leave. */
-  leaving = false;
 
   // ---- drawn by the stage every frame: plain, not observed
 
@@ -219,10 +217,6 @@ export class BattleStore {
     this.healCount += 1;
   }
 
-  setLeaving(leaving: boolean): void {
-    this.leaving = leaving;
-  }
-
   reset(): void {
     this.clock = 0;
     this.button = 'strike';
@@ -236,7 +230,6 @@ export class BattleStore {
     this.announceRevealed = 0;
     this.markers = [];
     this.result = null;
-    this.leaving = false;
     this.hurtCount = 0;
     this.healCount = 0;
     this.indicator = 0;

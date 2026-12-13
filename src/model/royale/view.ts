@@ -5,7 +5,7 @@ import { available, isOver, storyletOf, studentsLeft } from './run';
 import type { RunContext, RunState } from './types';
 
 /**
- * How the royale looks in the box and the travel menu, worked out from the
+ * How the royale looks in the box and its menu (the Run and Bag tabs), worked out from the
  * run, with every word filled in: the scene copies it into the store and the
  * views only show it (like `model/battle/view.ts` for Battle).
  */
@@ -13,10 +13,10 @@ import type { RunContext, RunState } from './types';
 /** Something to pick: its ID (a dealt storylet, a passage), its words, and a grey note. */
 export type ChoiceView = { id: string; label: string; note?: string };
 
-/** A passage on the travel menu's map; points are fractions of the map. */
+/** A passage on the Run tab's map; points are fractions of the map. */
 export type MapPassage = { id: string; from: [number, number]; to: [number, number]; dark: boolean; secret: boolean; near: boolean };
 
-/** A place on the travel menu's map. `passage` is the way there from here, if it's one passage away. */
+/** A place on the Run tab's map. `passage` is the way there from here, if it's one passage away. */
 export type MapPlace = {
   id: string;
   name: string;
@@ -29,23 +29,30 @@ export type MapPlace = {
   passage?: string;
 };
 
-/** The travel menu: the map, the run's status, the player's things, the ways out. */
-export type TravelView = {
+/** A way out of here: the place it goes to (its ID), its name, and whether its passage is dark or secret. */
+export type ExitView = ChoiceView & { passage: string; dark: boolean; secret: boolean };
+
+/** The menu's Run tab: the map, how the player is, the bell, the ways out. */
+export type RunTabView = {
   map: { passages: MapPassage[]; places: MapPlace[] };
   hp: number;
   maxHp: number;
-  /** Gold, students left, the beat. */
+  /** Students left, the beat. */
   status: string;
   /** When the next bell rings and what goes dark, until the last. */
   bell: string | null;
   allDark: boolean;
   inDark: boolean;
+  exits: ExitView[];
+};
+
+/** The menu's Bag tab: potions (one can be drunk), relics and finds. */
+export type BagView = {
   potions: string;
   relics: string | null;
   finds: string | null;
   /** A potion would do something. */
   canDrink: boolean;
-  exits: ChoiceView[];
 };
 
 /** The end, once its story has told it: the way on. */
@@ -54,23 +61,23 @@ export type ResultsView = { next: string };
 export type RoyaleViewModel = {
   /** The storylets left here, to pick. */
   here: ChoiceView[];
-  travel: TravelView;
-  /** The line for a fight waiting: who, and who struck first. */
-  fight: string | null;
+  run: RunTabView;
+  bag: BagView;
+  /** On the menu button: when the next bell rings. */
+  menuWhen: string;
   results: ResultsView | null;
 };
 
-/** What the run is shown with that the run doesn't hold: names, and the game's gold and ELO. */
+/** What the run is shown with that the run doesn't hold: names. */
 export type ViewInput = {
   name: (student: string) => string;
-  gold: number;
-  elo: number;
 };
 
 export const royaleView = (run: RunState, ctx: RunContext, input: ViewInput): RoyaleViewModel => ({
   here: hereChoices(run, ctx, input),
-  travel: travelView(run, ctx, input),
-  fight: fightLine(run, ctx, input),
+  run: runTabView(run, ctx),
+  bag: bagView(run, ctx),
+  menuWhen: menuWhen(run, ctx),
   results: resultsView(run),
 });
 
@@ -82,19 +89,35 @@ export const hereChoices = (run: RunState, ctx: RunContext, { name }: Pick<ViewI
     return { id: dealt, label: T.storylets[storylet]?.(student ? name(student) : '') ?? storylet };
   });
 
-export const travelView = (run: RunState, ctx: RunContext, { gold }: Pick<ViewInput, 'gold'>): TravelView => {
+const beatsToBell = (run: RunState, ctx: RunContext): number => ctx.data.tuning.bellEvery - (run.beat % ctx.data.tuning.bellEvery);
+
+/** The menu button's glance: beats to the next bell, or that the last has rung. */
+export const menuWhen = (run: RunState, ctx: RunContext): string =>
+  nextDark(run) ? T.menu.when(beatsToBell(run, ctx)) : T.menu.lastBell;
+
+export const bagView = (run: RunState, ctx: RunContext): BagView => {
   const { data } = ctx;
-  const { arena, tuning } = data;
   const { you, loot } = run;
+  const relics = loot.relics.map((id) => data.relics[id]?.name ?? id);
+  const finds = loot.rewards.map((id) => data.rewards[id]?.name ?? id);
+  return {
+    potions: T.hud.potions(loot.potions),
+    relics: relics.length > 0 ? T.travel.relics(relics) : null,
+    finds: finds.length > 0 ? T.travel.rewards(finds) : null,
+    canDrink: loot.potions > 0 && you.hp < you.maxHp,
+  };
+};
+
+export const runTabView = (run: RunState, ctx: RunContext): RunTabView => {
+  const { data } = ctx;
+  const { arena } = data;
+  const { you } = run;
   const exits = exitsFrom(run, data, ctx.state, you.place);
   const ways = new Map(exits.map((exit) => [exit.to, exit.passage.id]));
   const near = new Set(exits.map((exit) => exit.passage.id));
   const next = nextDark(run);
   const goingDark = next === 'final' ? run.order[run.order.length - 1] : next;
   const final = lastBellRung(run);
-  const relics = loot.relics.map((id) => data.relics[id]?.name ?? id);
-  const finds = loot.rewards.map((id) => data.rewards[id]?.name ?? id);
-  const beatsToBell = tuning.bellEvery - (run.beat % tuning.bellEvery);
   return {
     map: {
       passages: arena.passages
@@ -124,31 +147,19 @@ export const travelView = (run: RunState, ctx: RunContext, { gold }: Pick<ViewIn
     },
     hp: you.hp,
     maxHp: you.maxHp,
-    status: [`${gold}g`, T.hud.left(studentsLeft(run) + (you.out ? 0 : 1)), T.hud.beat(run.beat)].join('  |  '),
-    bell: next ? `${T.hud.nextBell(beatsToBell)}: ${T.hud.goingDark(T.wings[goingDark!])}` : null,
+    status: [T.hud.left(studentsLeft(run) + (you.out ? 0 : 1)), T.hud.beat(run.beat)].join('  |  '),
+    bell: next ? `${T.hud.nextBell(beatsToBell(run, ctx))}: ${T.hud.goingDark(T.wings[goingDark!])}` : null,
     allDark: final,
     inDark: placeDark(run, arena, you.place),
-    potions: T.hud.potions(loot.potions),
-    relics: relics.length > 0 ? T.travel.relics(relics) : null,
-    finds: finds.length > 0 ? T.travel.rewards(finds) : null,
-    canDrink: loot.potions > 0 && you.hp < you.maxHp,
     exits: exits.map(({ passage, to, dark }) => ({
-      id: passage.id,
+      id: to,
+      passage: passage.id,
       label: placeName(data, to),
       note: [passage.secret ? T.actions.secret : '', dark ? T.actions.dark : ''].filter(Boolean).join(' ') || undefined,
+      dark,
+      secret: !!passage.secret,
     })),
   };
-};
-
-/** A fight waiting: who, and who struck first. */
-export const fightLine = (run: RunState, ctx: RunContext, { name }: Pick<ViewInput, 'name'>): string | null => {
-  const { pending } = run;
-  if (pending?.kind !== 'fight') return null;
-  const { enemy, ambush } = pending;
-  if (enemy.kind === 'fauna') return T.fight.fauna(name(ctx.data.fauna[enemy.fauna].enemy));
-  if (ambush === 'them') return T.fight.ambushedBy(name(enemy.student));
-  if (ambush === 'you') return T.fight.ambushing(name(enemy.student));
-  return T.fight.student(name(enemy.student));
 };
 
 /** The end, once the run is over: the way on to next week. What it came to is told in its story (`royale-results`), in words. */

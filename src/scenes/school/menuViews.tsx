@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { Lines } from '../ui/Lines';
 import { observer } from 'mobx-react-lite';
 import styles from './school.module.css';
 import { SCHOOL } from '../../data/school';
@@ -10,10 +11,9 @@ import { dispositionBand, DISPOSITION_MAX, DISPOSITION_MIN } from '../../model/d
 import { nextBond, starStatus, studentAround } from '../../model/school';
 import { BAND_NAMES, intelName, studentName } from '../../model/schoolText';
 import { MAX_RANK, pointsToNextRank, RANK_POINTS, rankOf, SOCIAL_STATS, SOCIAL_STAT_NAMES } from '../../model/socialStats';
-import { Choice, ChoiceList } from '../ui/Choices';
-import { SettingsPanel } from '../ui/SettingsPanel';
+import { MenuTabs, SettingsTab } from '../ui/GameMenu';
 import { MENU_TABS, type MenuTab } from './schoolStore';
-import { Lines, type Props } from './viewParts';
+import type { Props } from './viewParts';
 
 /** The menu's tabs (status, bag, intel, stars, students, settings), and the constellation drawn over the stage. */
 
@@ -81,19 +81,13 @@ const TAB_NAMES: Record<MenuTab, string> = T.menu.tabs;
 /** The menu in the message box: its tabs along the top and the open one. The menu button closes it. */
 export const Menu = observer(({ school, tab }: Props & { tab: MenuTab }) => (
   <>
-    <div className={styles.tabs} role="tablist">
-      {MENU_TABS.map((id) => (
-        <button key={id} role="tab" aria-selected={id === tab} className={`${styles.tab} ${id === tab ? styles.activeTab : ''}`} onClick={() => school.openMenu(id)}>
-          {TAB_NAMES[id]}
-        </button>
-      ))}
-    </div>
+    <MenuTabs tabs={MENU_TABS} names={TAB_NAMES} current={tab} onPick={(id) => school.openMenu(id)} />
     {tab === 'status' && <StatusPanel school={school} />}
     {tab === 'bag' && <BagPanel school={school} />}
     {tab === 'intel' && <IntelPanel school={school} />}
     {tab === 'constellation' && <StarDetails school={school} />}
     {tab === 'students' && <StudentProfile school={school} />}
-    {tab === 'settings' && <SettingsTab school={school} />}
+    {tab === 'settings' && <SchoolSettings school={school} />}
   </>
 ));
 
@@ -216,10 +210,6 @@ const Profile = observer(({ school, student }: Props & { student: string }) => {
 });
 
 /** The shared settings panel, and the way out to the main menu. */
-const SettingsTab = observer(({ school }: Props) => (
-  <SettingsPanel settings={school.session.settings} onChange={(changes) => school.updateSettings(changes)}>
-    <ChoiceList>
-      <Choice onHover={() => school.hover()} onPick={() => school.quitToMenu()}>{T.menu.quit}</Choice>
-    </ChoiceList>
-  </SettingsPanel>
+const SchoolSettings = observer(({ school }: Props) => (
+  <SettingsTab settings={school.session.settings} onChange={(changes) => school.updateSettings(changes)} quit={T.menu.quit} onQuit={() => school.quitToMenu()} />
 ));

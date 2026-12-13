@@ -55,6 +55,8 @@
 //   bell_fallen(0)                 -> the first student to fall since the last bell, by name ("" when there are no more)
 //   bell_next()                    -> what goes dark at the next bell ("river wing"), "final" for all but one place, "" for nothing
 //   final_place()                  -> the last lit place's name, once the last bell has rung
+// A place picked on the menu's map (royale-way):
+//   way_to()                       -> its name; way_dark() -> whether the way there is dark; way_secret() -> whether it's a secret way
 // Once the run is over (royale-results):
 //   royale_result("placement")     -> 1 for the winner; also "size" (everyone, you included), "winner" (a name, "" if you),
 //                                     "elo" (the change), "gold" (made this run), "injured" (true/false), "loot" (what you found, "" for nothing)
@@ -120,6 +122,9 @@ EXTERNAL royale_result(key)
 EXTERNAL result_event(i)
 EXTERNAL result_with(i)
 EXTERNAL show_gold()
+EXTERNAL way_to()
+EXTERNAL way_dark()
+EXTERNAL way_secret()
 
 // The student in a royale situation (their key, "thief"), set by the game before it plays.
 VAR them = ""
@@ -297,6 +302,15 @@ VAR them = ""
 
 === function show_gold() ===
 ~ return
+
+=== function way_to() ===
+~ return "the chapel"
+
+=== function way_dark() ===
+~ return false
+
+=== function way_secret() ===
+~ return false
 
 // Going up to a student: their greeting story ends here, unless they won't hang out.
 === ask_to_hang_out ===

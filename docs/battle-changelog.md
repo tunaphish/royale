@@ -2,6 +2,15 @@
 
 Patch notes for the battle (`docs/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.2.5 (2026-12-13)
+
+How a fight ends is told like the rest of the game; it plays the same.
+
+**Changed**
+- **The result is a story** (`battle-result.ink`, a knot for won, lost and fled), typed out in the box with voices, instead of a plain line; the way on shows once it's told. `BATTLE_TEXT.result` is gone.
+- **Battle has a story player** like every story scene: it owns what's on the stage, so the CRT setting now applies in fights too.
+- **Shared pieces:** the HP bars are the game's `HpBar`, the song is a `SceneSong`, leaving is the one 500ms fade (`SceneExit`), and hovering a choice plays its sound by itself.
+
 ## 0.2.4 (2026-12-13)
 
 Where a fight happens; it plays the same.

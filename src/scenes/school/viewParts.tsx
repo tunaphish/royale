@@ -9,12 +9,6 @@ import { BAND_NAMES, studentName } from '../../model/schoolText';
 /** Every School view takes the scene. */
 export type Props = { school: School };
 
-/** Lines of text in the box, styled like a story's. Choices are `ui/Choices`. */
-export const Lines = ({ lines, dim }: { lines: string[]; dim?: boolean }) => (
-  <div className={`${styles.lines} ${dim ? styles.dimLines : ''}`}>
-    {lines.map((line, i) => <div key={i}>{line}</div>)}
-  </div>
-);
 
 
 /** A student's face, ringed in the color of how they feel about the player. */

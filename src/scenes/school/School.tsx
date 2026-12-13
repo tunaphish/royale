@@ -1,5 +1,6 @@
 import * as Phaser from 'phaser';
 import * as React from 'react';
+import { SceneExit } from '../common/sceneExit';
 import { compareStructural, reaction } from 'mobx';
 import ReactOverlay from '../../plugins/ReactOverlay';
 import GameSession from '../../plugins/GameSession';
@@ -18,7 +19,7 @@ import { stageFor, type StageLook } from '../../model/schoolStage';
 import { afterStep, lostStory, nextSlotStep, slotAfter, startSlotProgress, type DayEvents } from '../../model/schoolFlow';
 import type { InkAnswer } from '../story/inkBindings';
 import { StoryPlayer } from '../story/StoryPlayer';
-import { Rewards } from './Rewards';
+import { Rewards } from '../ui/Rewards';
 import { SchoolStage } from './schoolStage';
 import { SchoolStore, type MenuTab } from './schoolStore';
 import type { Settings } from '../../state/saves';
@@ -73,6 +74,8 @@ export class School extends Phaser.Scene {
   session: GameSession;
   fx: FxSystem;
   store: SchoolStore;
+  /** Leaving for another scene: the one fade everywhere. */
+  exit: SceneExit;
   player: StoryPlayer;
   /** The Phaser side: the place, its lights, who's on it, the school's song, rewards. */
   stage: SchoolStage;
@@ -87,6 +90,7 @@ export class School extends Phaser.Scene {
   }
 
   init(): void {
+    this.exit = new SceneExit(this);
     this.store = new SchoolStore();
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.session.save());
   }
@@ -210,9 +214,6 @@ export class School extends Phaser.Scene {
     this.store.setScreen({ kind: 'here' });
   }
 
-  hover(): void {
-    this.sound.play('choice-hover');
-  }
 
   pick(option: SchoolOption): void {
     if (this.store.busy) return;
@@ -265,12 +266,10 @@ export class School extends Phaser.Scene {
 
   /** After Friday's briefing: the royale starts, saved, and its scene takes over. */
   private toRoyale(): void {
-    if (this.store.leaving) return;
+    if (this.exit.leaving) return;
     this.state.setRoyale(startRun(this.state));
     this.session.save();
-    this.cameras.main.fadeOut(FADE_MS);
-    this.store.setLeaving(true);
-    this.time.delayedCall(FADE_MS, () => this.scene.start('Royale'));
+    this.exit.to('Royale');
   }
 
   /** Opens the menu on the tab it was last left on, or closes it. */
@@ -294,11 +293,9 @@ export class School extends Phaser.Scene {
 
   /** Saves (on shutdown) and fades out to the main menu. */
   quitToMenu(): void {
-    if (this.store.inStory || this.store.leaving) return;
+    if (this.store.inStory || this.exit.leaving) return;
     this.sound.play('menu-exit');
-    this.cameras.main.fadeOut(FADE_MS);
-    this.store.setLeaving(true);
-    this.time.delayedCall(FADE_MS, () => this.scene.start('MainMenu'));
+    this.exit.to('MainMenu');
   }
 
   /** Changes and saves settings, and applies the FX ones to this scene straight away. */

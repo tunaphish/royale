@@ -133,7 +133,8 @@ export type LootDef = { name: string };
 export type RoyaleData = {
   tuning: Tuning;
   /** The stories every place plays: arriving (a line for where the player is) and a bell. */
-  stories: { intro: string; arrive: string; bell: string; results: string };
+  /** The run's own stories: being brought in, arriving, a bell, the news (what happened, a fight about to start), a picked way, the results. */
+  stories: { intro: string; arrive: string; bell: string; news: string; way: string; results: string };
   arena: Arena;
   storylets: Record<string, StoryletDef>;
   fauna: Record<string, FaunaDef>;

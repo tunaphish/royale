@@ -1,10 +1,12 @@
 import * as React from 'react';
+import { HpBar } from '../ui/HpBar';
+import { SceneFade } from '../ui/SceneFade';
 import { AnimatePresence, motion } from 'framer-motion';
 import { observer } from 'mobx-react-lite';
 
 import story from '../story/story.module.css';
 import styles from './battle.module.css';
-import { StageView } from '../story/StoryViews';
+import { StageView, StoryBox } from '../story/StoryViews';
 import type { Battle } from './Battle';
 import { LIMB_ORDER } from '../../model/battle/types';
 import { gaugeSegments } from '../../model/battle/vitals';
@@ -23,12 +25,12 @@ const cssColor = (color: number): string => `#${color.toString(16).padStart(6, '
  * action button at the bottom, in reach of a thumb.
  */
 export const BattleView = observer(({ battle }: { battle: Battle }): React.JSX.Element => {
-  const { result, leaving } = battle.store;
+  const { result } = battle.store;
   useKeyboard(battle);
 
   return (
-    <motion.div className={story.container} initial={{ opacity: 0 }} animate={{ opacity: leaving ? 0 : 1 }} transition={{ duration: 0.5 }}>
-      <StageView player={battle}>
+    <SceneFade leaving={battle.exit.leaving} className={story.container}>
+      <StageView player={battle.player}>
         <StageOverlay battle={battle} />
       </StageView>
       <div className={`${story.menu} ${styles.box}`}>
@@ -37,7 +39,7 @@ export const BattleView = observer(({ battle }: { battle: Battle }): React.JSX.E
           {result ? <ResultView battle={battle} /> : <Controls battle={battle} />}
         </div>
       </div>
-    </motion.div>
+    </SceneFade>
   );
 });
 
@@ -47,7 +49,7 @@ const StageOverlay = observer(({ battle }: { battle: Battle }): React.JSX.Elemen
   return (
     <>
       <div className={styles.enemyBar}>
-        <Bar label={enemyName} value={enemyHealth} max={enemyMaxHealth} />
+        <HpBar label={enemyName} value={enemyHealth} max={enemyMaxHealth} />
       </div>
       {enemyTechniques.map((technique, i) => (
         <EnemyTechniqueBadge key={i} technique={technique} />
@@ -115,18 +117,11 @@ const MarkerView = observer(({ marker, battle }: { marker: HitMarker; battle: Ba
 /** HP, and the timer to the next technique the player can enable. */
 const PlayerBars = observer(({ battle }: { battle: Battle }): React.JSX.Element => {
   const { health, maxHealth, hurtCount, healCount, skill } = battle.store;
-  const percent = (n: number) => `${maxHealth ? Math.min(100, (n / maxHealth) * 100) : 0}%`;
   return (
     <div className={styles.bars}>
       {/* a new key on each hurt or heal replays its animation */}
       <div key={`${hurtCount}-${healCount}`} className={healCount > 0 && hurtCount === 0 ? styles.healBar : hurtCount > 0 ? styles.hurtBar : undefined}>
-        <div className={styles.bar}>
-          <span className={styles.barLabel}>{BATTLE_TEXT.hud.hp}</span>
-          <span className={styles.barTrack}>
-            <span className={styles.health} style={{ width: percent(health) }} />
-          </span>
-          <span className={styles.barValue}>{health}</span>
-        </div>
+        <HpBar label={BATTLE_TEXT.hud.hp} value={health} max={maxHealth} />
       </div>
       {/* full: tap a technique to enable it */}
       <div className={styles.bar}>
@@ -140,20 +135,6 @@ const PlayerBars = observer(({ battle }: { battle: Battle }): React.JSX.Element 
   );
 });
 
-/** A labelled bar, like School's stat bars. */
-const Bar = (props: { label: string; value: number; max: number }) => {
-  const { label, value, max } = props;
-  return (
-    <div className={styles.bar}>
-      <span className={styles.barLabel}>{label}</span>
-      <span className={styles.barTrack}>
-        <span className={styles.health} style={{ width: `${max ? Math.min(100, (value / max) * 100) : 0}%` }} />
-      </span>
-      <span className={styles.barValue}>{value}</span>
-    </div>
-  );
-};
-
 /** The technique slots, flee, and the action button. */
 const Controls = observer(({ battle }: { battle: Battle }): React.JSX.Element => (
   <>
@@ -165,7 +146,7 @@ const Controls = observer(({ battle }: { battle: Battle }): React.JSX.Element =>
     </div>
     {battle.fleeable && (
       <ChoiceList>
-        <Choice onPick={() => battle.flee()} onHover={() => battle.hover()} note={BATTLE_TEXT.flee.note}>{BATTLE_TEXT.flee.label}</Choice>
+        <Choice onPick={() => battle.flee()} note={BATTLE_TEXT.flee.note}>{BATTLE_TEXT.flee.label}</Choice>
       </ChoiceList>
     )}
     <ActionButton battle={battle} />
@@ -265,21 +246,20 @@ const PaidGhost = ({ payment, segment }: { payment: Payment; segment: number }):
   );
 };
 
-const ResultView = observer(({ battle }: { battle: Battle }): React.JSX.Element => (
+const ResultView = observer(({ battle }: { battle: Battle }): React.JSX.Element => (battle.player.playing ? <StoryBox player={battle.player} /> : (
   <>
-    <div className={styles.lines}>{battle.store.result ? BATTLE_TEXT.result[battle.store.result] : ''}</div>
     <ChoiceList>
       {battle.returnTo ? (
-        <Choice onHover={() => battle.hover()} onPick={() => battle.goBack()}>{BATTLE_TEXT.after.continue}</Choice>
+        <Choice onPick={() => battle.goBack()}>{BATTLE_TEXT.after.continue}</Choice>
       ) : (
         <>
-          <Choice onHover={() => battle.hover()} onPick={() => battle.restart()}>{BATTLE_TEXT.after.again}</Choice>
-          <Choice onHover={() => battle.hover()} onPick={() => battle.leave()}>{BATTLE_TEXT.after.menu}</Choice>
+          <Choice onPick={() => battle.restart()}>{BATTLE_TEXT.after.again}</Choice>
+          <Choice onPick={() => battle.leave()}>{BATTLE_TEXT.after.menu}</Choice>
         </>
       )}
     </ChoiceList>
   </>
-));
+)));
 
 /** Desktop testing: space is the action button, 1–4 the technique slots in the loadout's order. */
 const useKeyboard = (battle: Battle): void => {

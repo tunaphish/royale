@@ -1,5 +1,6 @@
 import * as React from 'react';
 import styles from './choices.module.css';
+import { playUiSound } from './uiSound';
 
 /**
  * The one look for every choice in the game: dialogue choices, where to go,
@@ -21,6 +22,7 @@ type ChoiceProps = {
   highlight?: boolean;
   /** Shown but can't be picked: a closed place. */
   disabled?: boolean;
+  /** More to do on hover; the hover sound plays by itself. */
   onHover?: () => void;
 };
 
@@ -30,7 +32,10 @@ export const Choice = ({ onPick, children, note, aside, highlight, disabled, onH
     className={[styles.choice, highlight ? styles.highlight : ''].join(' ')}
     disabled={disabled}
     onClick={onPick}
-    onMouseEnter={disabled ? undefined : onHover}
+    onMouseEnter={disabled ? undefined : () => {
+      playUiSound('choice-hover');
+      onHover?.();
+    }}
   >
     <span className={styles.marker} aria-hidden>›</span>
     <span className={styles.label}>

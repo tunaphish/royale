@@ -1,0 +1,72 @@
+/* a map drawn over the stage: art in a 100×100 box, places on it as buttons */
+.map {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #2b2a22;
+}
+
+.world {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 50%;
+}
+
+.art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.spot {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 0;
+  background: none;
+  border: none;
+  color: var(--paper-offwhite);
+}
+
+.marker {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--paper-offwhite);
+  border: 2px solid var(--ink-black);
+}
+
+.label {
+  font-size: 13px;
+  padding: 1px 5px;
+  background: color-mix(in srgb, var(--ink-black) 70%, transparent);
+  white-space: nowrap;
+}
+
+.aside {
+  display: flex;
+  gap: 2px;
+}
+
+.picked .marker {
+  background: yellow;
+  box-shadow: 0 0 0 4px color-mix(in srgb, yellow 40%, transparent);
+  animation: map-pulse 1.2s ease-in-out infinite;
+}
+
+.picked .label {
+  color: yellow;
+}
+
+.closed {
+  opacity: 0.4;
+  cursor: default !important;
+}
+
+@keyframes map-pulse {
+  50% { box-shadow: 0 0 0 9px color-mix(in srgb, yellow 0%, transparent); }
+}

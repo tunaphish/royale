@@ -2,6 +2,7 @@ import * as Phaser from "phaser";
 import { Plugins } from "phaser";
 import * as React from 'react';
 import { createRoot, Root } from "react-dom/client";
+import { setUiSounds } from "../scenes/ui/uiSound";
 
 export default class ReactOverlay extends Plugins.BasePlugin {
   private root: Root;
@@ -20,6 +21,10 @@ export default class ReactOverlay extends Plugins.BasePlugin {
       );
     }
 
+    // the interface's own sounds (a choice hovered) play through the game's sound manager
+    setUiSounds((key) => {
+      if (this.game.cache.audio.exists(key)) this.game.sound.play(key);
+    });
     this.root = createRoot(container);
     this.root.render(<></>);
   }

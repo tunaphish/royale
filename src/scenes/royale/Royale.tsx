@@ -1,5 +1,6 @@
 import * as Phaser from 'phaser';
 import * as React from 'react';
+import { SceneExit } from '../common/sceneExit';
 import { runInAction } from 'mobx';
 import ReactOverlay from '../../plugins/ReactOverlay';
 import GameSession from '../../plugins/GameSession';
@@ -8,25 +9,26 @@ import { Stage } from '../../stage/Stage';
 import { ROYALE } from '../../data/royale';
 import { ENEMIES } from '../../data/battle';
 import { characterName } from '../../data/characters';
-import { ROYALE_TEXT as T } from '../../data/royale/text';
 import { ON_MAP } from '../../model/school';
 import { advance } from '../../model/calendar';
 import { startRun } from '../../model/royale/start';
-import { narrate } from '../../model/royale/narrate';
+import { AFTER_FIGHT, fightNews, newsOf, type News } from '../../model/royale/narrate';
 import { applyRoyaleResult, resultOf } from '../../model/royale/results';
 import { exitsFrom, placeDark, type Exit } from '../../model/royale/arena';
 import { fightSetup, nextStep, startProgress, type Progress } from '../../model/royale/flow';
-import { royaleView } from '../../model/royale/view';
+import { royaleView, type ExitView } from '../../model/royale/view';
 import {
   available, canAct, dismissNotice, drinkPotion, finishStorylet, go, introduce, isOver, pickStorylet, play, resolveFight, storyletOf, type StoryAnswer,
 } from '../../model/royale/run';
 import type { Dealt, FightOutcome, RunContext, RunEvent, RunState } from '../../model/royale/types';
 import type { BattleData } from '../battle/Battle';
 import { StoryPlayer, type PlayOptions } from '../story/StoryPlayer';
-import { Rewards } from '../school/Rewards';
+import { Rewards } from '../ui/Rewards';
 import { royaleInk, type RoyaleInkHost } from './royaleInk';
 import { RoyaleStage } from './royaleStage';
-import { RoyaleStore } from './royaleStore';
+import { RoyaleStore, type MenuTab } from './royaleStore';
+import type { InkAnswer } from '../story/inkBindings';
+import type { Settings } from '../../state/saves';
 import { RoyaleView } from './RoyaleView';
 
 const sceneConfig: Phaser.Types.Scenes.SettingsConfig = {
@@ -37,7 +39,6 @@ const sceneConfig: Phaser.Types.Scenes.SettingsConfig = {
 
 export type RoyaleData = { fight?: FightOutcome };
 
-const FADE_MS = 500;
 
 /**
  * Friday's royale on the Old Campus (`docs/royale-arena.md`), orchestrated,
@@ -59,6 +60,8 @@ export class Royale extends Phaser.Scene {
   session: GameSession;
   fx: FxSystem;
   store: RoyaleStore;
+  /** Leaving for another scene: the one fade everywhere. */
+  exit: SceneExit;
   player: StoryPlayer;
   rewards: Rewards;
 
@@ -69,14 +72,22 @@ export class Royale extends Phaser.Scene {
   private answer?: StoryAnswer;
   /** `settle` is running. */
   private settling = false;
+  /** What happened that the box hasn't told yet (`royale-news`), told as soon as nothing else is playing. */
+  private news: News[] = [];
+  /** The answers the story in the box gave (`go_here()`): cleared as each one starts. */
+  private answers = new Set<InkAnswer>();
+  /** Counts the lines about picked places, so one cut short (another place picked) is told from the next. */
+  private talks = 0;
 
   constructor() {
     super(sceneConfig);
   }
 
   init(): void {
-    this.store = new RoyaleStore();
+    this.exit = new SceneExit(this);
+    this.store = new RoyaleStore(this.exit);
     this.settling = false;
+    this.news = [];
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.session.save());
   }
 
@@ -91,6 +102,8 @@ export class Royale extends Phaser.Scene {
     this.player.onRewards = (changes) => this.rewards.showChanges(changes, this.state.gold);
     this.stage = new RoyaleStage(this, this.player, this.rewards);
     this.player.royale = royaleInk(this.inkHost);
+    // "Go here" on a picked place's line
+    this.player.onAnswer = (answer) => this.answers.add(answer);
     this.sync();
     this.reactOverlay.create(<RoyaleView royale={this} />, this);
 
@@ -100,7 +113,7 @@ export class Royale extends Phaser.Scene {
     if (fighting) {
       // back from Battle, or a reload before a fight: the place, at once, with whoever it was
       this.stage.showPlace(this.here, { dark: this.hereDark, onStage: this.onStage });
-      this.cameras.main.fadeIn(FADE_MS);
+      this.exit.fadeIn();
       if (back) {
         this.show(runInAction(() => resolveFight(this.run, this.ctx, data.fight!)));
         // whoever it was is out, or gone (fleeing moves the player, so they arrive again)
@@ -160,26 +173,65 @@ export class Royale extends Phaser.Scene {
   // #endregion
 
   // #region Called by the view
-  hover(): void {
+
+  /** Opens the menu on the tab it was last left on, or closes it. */
+  toggleMenu(): void {
+    this.openMenu(this.store.menu ? null : this.store.lastTab);
+  }
+
+  /** Opens the menu on a tab, or closes it with null. Only at the player's move. */
+  openMenu(tab: MenuTab | null): void {
+    if (!this.store.canPick || tab === this.store.menu) return;
+    this.sound.play(tab ? 'choice-select' : 'menu-exit');
+    this.store.setMenu(tab);
+  }
+
+  /** Leave: the menu opens on the Run tab, with the map and the ways out. */
+  leavePlace(): void {
+    if (!this.canAct) return;
+    this.openMenu('run');
+  }
+
+  /**
+   * On the map (or the Run tab's list): zooms to a place one passage away,
+   * whose line asks "Go here?"; null goes back to the whole map. Another place
+   * can be picked while one is asking: its line takes over.
+   */
+  pickPlace(place: string | null): void {
+    const { screen, picked } = this.store;
+    if (this.exit.leaving || !this.store.showingMap || place === picked) return;
+    if (place !== null && !this.wayTo(place)) return;
+    this.sound.play(place ? 'choice-select' : 'menu-exit');
+    if (!place) {
+      this.stopTalking();
+      this.store.setPicked(null);
+      if (screen === 'way') this.store.setScreen('here');
+      return;
+    }
+    this.store.setPicked(place);
+    this.store.setScreen('way');
+    void this.askGoHere(place);
+  }
+
+  /** Goes through a passage, and arrives there (for the console: `royale.scene('Royale').go('<passage>')`). */
+  go(passage: string): void {
+    if (!this.canAct) return;
+    this.travel(passage);
+  }
+
+  /** Changes and saves settings, and applies the FX ones to this scene straight away. */
+  updateSettings(changes: Partial<Settings>): void {
+    this.session.updateSettings(changes);
+    this.fx.quality = this.session.settings.fxQuality;
+    this.fx.reducedMotion = this.session.settings.reducedMotion;
     this.sound.play('choice-hover');
   }
 
-  /** Opens the travel menu (leaving), or closes it (staying). */
-  openTravel(open: boolean): void {
-    if (open && !this.canAct) return;
-    this.sound.play(open ? 'choice-select' : 'menu-exit');
-    this.store.setScreen(open ? 'travel' : 'here');
-  }
-
-  /** Goes through a passage (from the travel menu's list, or tapping a place on its map), and arrives there. */
-  go(passage: string): void {
-    if (!this.canAct) return;
-    const events = runInAction(() => go(this.run, this.ctx, passage));
-    if (events.length === 0) return;
-    this.sound.play('window-advance');
-    this.store.setLines([]);
-    this.show(events);
-    void this.settle();
+  /** Saves (on shutdown) and fades out to the main menu; the run picks up where it was on Continue. */
+  quitToMenu(): void {
+    if (this.exit.leaving) return;
+    this.sound.play('menu-exit');
+    this.exit.to('MainMenu');
   }
 
   /** Plays one of the storylets left here. */
@@ -188,23 +240,24 @@ export class Royale extends Phaser.Scene {
     if (!runInAction(() => play(this.run, this.ctx, dealt))) return;
     this.sound.play('choice-select');
     this.session.save();
-    this.store.setLines([]);
     void this.settle();
   }
 
-  /** Drinks a potion, in the travel menu. */
+  /** Drinks a potion, from the menu's Bag tab: the menu closes and the box says so. */
   drinkPotion(): void {
     if (!this.canAct) return;
     const events = runInAction(() => drinkPotion(this.run, this.ctx));
     if (events.length === 0) return;
     this.sound.play('hangout');
+    this.store.setMenu(null);
     this.show(events);
+    void this.settle();
   }
 
   /** Into Battle with the pending fight, at this place. It comes back to this scene with the outcome. */
   fight(): void {
     const setup = fightSetup(this.run, ROYALE, { dark: this.hereDark, hasFight: (student) => !!ENEMIES[student] });
-    if (!setup || this.store.leaving) return;
+    if (!setup || this.exit.leaving) return;
     this.sound.play('battle-start');
     const data: BattleData = { ...setup, returnTo: 'Royale' };
     this.leave('Battle', data);
@@ -212,7 +265,7 @@ export class Royale extends Phaser.Scene {
 
   /** After the results: they go into the game, and the next week starts at school. */
   finish(): void {
-    if (!isOver(this.run) || this.store.leaving) return;
+    if (!isOver(this.run) || this.exit.leaving) return;
     const result = resultOf(this.run, ROYALE.tuning, this.state.gold);
     this.sound.play('window-advance');
     runInAction(() => {
@@ -237,11 +290,16 @@ export class Royale extends Phaser.Scene {
     this.settling = true;
     this.store.setScreen('busy');
     try {
-      for (let guard = 0; guard < 50 && !this.store.leaving; guard++) {
+      for (let guard = 0; guard < 50 && !this.exit.leaving; guard++) {
         const step = nextStep(this.run, this.progress);
+        // what happened is told before anything else, once the player is somewhere
+        if (this.news.length > 0 && step !== 'intro' && step !== 'arrive') {
+          await this.tellNews();
+          continue;
+        }
         if (step === 'over' || step === 'wait') break;
         if (step === 'fight') {
-          this.stage.showPlace(this.here, { dark: this.hereDark, onStage: this.onStage });
+          await this.facefight();
           break;
         }
         if (step === 'intro') await this.intro();
@@ -253,7 +311,7 @@ export class Royale extends Phaser.Scene {
       }
     } finally {
       this.settling = false;
-      this.store.setScreen(isOver(this.run) ? 'results' : this.run.pending?.kind === 'fight' ? 'fight' : 'here');
+      this.store.setScreen(this.exit.leaving ? 'busy' : isOver(this.run) ? 'results' : 'here');
       this.sync();
     }
   }
@@ -267,7 +325,6 @@ export class Royale extends Phaser.Scene {
 
   /** The run is over: what it came to, one thing to a line, the gold made as the gold pop-up. */
   private async tellResults(): Promise<void> {
-    this.store.setLines([]);
     await this.playStory(ROYALE.stories.results);
     this.progress = { ...this.progress, resultsTold: true };
   }
@@ -307,7 +364,7 @@ export class Royale extends Phaser.Scene {
     this.answer = undefined;
     if (!this.run.pending) this.stage.setPortrait(null);
     this.show(events);
-    if (!playsAfter) this.store.setLines([T.events.afterFight, ...this.store.lines]);
+    if (!playsAfter) this.news.unshift(AFTER_FIGHT);
   }
 
   /** A story in the box, over the stage as it is; the place's look is put back after it (a story's end stops its ambience). */
@@ -318,19 +375,68 @@ export class Royale extends Phaser.Scene {
     this.stage.showPlace(this.here, { dark: this.hereDark });
   }
 
-  /** Saves, and shows what happened: gold and loot on the stage, lines in the box. */
+  /** Saves, and shows what happened: gold and loot on the stage at once; the news waits to be told (`settle`). */
   private show(events: RunEvent[]): void {
     this.session.save();
     this.stage.showEvents(events, this.state.gold);
-    // arriving says where the player is, and the bell has its own story; loot shows as rewards
-    const told = events.filter((e) => e.kind !== 'moved' && e.kind !== 'bell');
-    this.store.addLines(narrate(told, ROYALE, this.name, { loot: false }));
+    this.news.push(...newsOf(events));
     this.sync();
+  }
+
+  /** Tells what happened, one knot of the news story each. */
+  private async tellNews(): Promise<void> {
+    for (let news = this.news.shift(); news; news = this.news.shift()) {
+      await this.playStory(ROYALE.stories.news, { knot: news.knot, them: news.them ?? '' });
+    }
+  }
+
+  /** A fight waiting: whoever it is on the stage, the line that says who (ending on "Fight"), then into Battle. */
+  private async facefight(): Promise<void> {
+    this.stage.showPlace(this.here, { dark: this.hereDark, onStage: this.onStage });
+    const news = fightNews(this.run, ROYALE);
+    if (news) await this.playStory(ROYALE.stories.news, { knot: news.knot, them: news.them ?? '' });
+    this.fight();
+  }
+
+  /** Through a passage: the menu closes, and the player arrives there. */
+  private travel(passage: string): void {
+    const events = runInAction(() => go(this.run, this.ctx, passage));
+    if (events.length === 0) return;
+    this.sound.play('window-advance');
+    this.store.setMenu(null);
+    this.store.setPicked(null);
+    this.show(events);
+    void this.settle();
+  }
+
+  /** The way to a place one passage away, if there is one. */
+  private wayTo(place: string): ExitView | undefined {
+    return this.store.view?.run.exits.find((exit) => exit.id === place);
+  }
+
+  /** Plays a picked place's line; "Go here" goes there, anything else backs out to the whole map. */
+  private async askGoHere(place: string): Promise<void> {
+    this.stopTalking();
+    const talk = this.talks;
+    const answers = new Set<InkAnswer>();
+    this.answers = answers;
+    await this.player.play(ROYALE.stories.way);
+    if (talk !== this.talks) return;
+    const way = this.wayTo(place);
+    this.store.setPicked(null);
+    this.store.setScreen('here');
+    if (answers.has('go_here') && way) this.travel(way.passage);
+  }
+
+  /** Cuts short the picked place's line, if one is playing (`askGoHere` then does nothing). */
+  private stopTalking(): void {
+    this.talks++;
+    if (this.store.screen === 'way') this.player.stop();
   }
 
   /** Copies how the run looks (`royaleView`) to the store, for the views. */
   private sync(): void {
-    this.store.setView(royaleView(this.run, this.ctx, { name: this.name, gold: this.state.gold, elo: this.state.elo }));
+    this.store.setView(royaleView(this.run, this.ctx, { name: this.name }));
   }
 
   /** What the royale's ink reads and does (`royaleInk`), live from this scene. */
@@ -346,6 +452,7 @@ export class Royale extends Phaser.Scene {
         this.answer = answer;
       },
       result: () => (isOver(this.run) ? resultOf(this.run, ROYALE.tuning, this.state.gold) : null),
+      way: () => (this.store.picked ? this.wayTo(this.store.picked) ?? null : null),
       onGold: () => {
         const result = resultOf(this.run, ROYALE.tuning, this.state.gold);
         this.rewards.showGoldChange(result.gold, this.state.gold);
@@ -354,8 +461,6 @@ export class Royale extends Phaser.Scene {
   }
 
   private leave(scene: string, data: object): void {
-    this.store.setLeaving(true);
-    this.cameras.main.fadeOut(FADE_MS);
-    this.time.delayedCall(FADE_MS, () => this.scene.start(scene, data));
+    this.exit.to(scene, data);
   }
 }

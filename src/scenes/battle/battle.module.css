@@ -87,10 +87,6 @@
   padding: 0 10px 10px;
 }
 
-.lines {
-  padding: 10px 10px 0;
-  font-size: 22px;
-}
 
 .bars {
   display: flex;

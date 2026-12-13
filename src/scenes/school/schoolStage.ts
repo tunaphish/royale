@@ -1,11 +1,12 @@
-import * as Phaser from 'phaser';
+import type * as Phaser from 'phaser';
+import { SceneSong } from '../common/sceneSong';
 import type { FxSystem } from '../../fx/FxSystem';
 import type { FxHandle } from '../../fx/FxHandle';
 import { SCHOOL } from '../../data/school';
 import type { Change } from '../../model/school';
 import type { StageLook } from '../../model/schoolStage';
 import type { StoryPlayer } from '../story/StoryPlayer';
-import type { Rewards } from './Rewards';
+import type { Rewards } from '../ui/Rewards';
 
 /** The song that loops while the player gets around school. Cards and scenes pause it. */
 const SCHOOL_MUSIC = 'night-market';
@@ -20,7 +21,8 @@ const LIGHTING_FADE_MS = 500;
  * doesn't read the game state.
  */
 export class SchoolStage {
-  private music?: Phaser.Sound.BaseSound;
+  /** The school's song: it starts when the player first gets control, after the opening card or scene. */
+  private readonly song: SceneSong;
   /** The place the stage is lit for ('' for none) and the light FX it started. */
   private lit: { place: string; fx: FxHandle[] } | null = null;
 
@@ -31,7 +33,7 @@ export class SchoolStage {
     /** Read by the view: what's popping up (`RewardView`). */
     readonly rewards: Rewards,
   ) {
-    this.addMusic();
+    this.song = new SceneSong(scene, SCHOOL_MUSIC).pauseFor(player);
   }
 
   /** Puts a look on the stage and lights it. The scene runs it whenever the look changes, outside a story. */
@@ -69,13 +71,12 @@ export class SchoolStage {
    * A cut, not a fade: tweening a WebAudio sound's volume leaves it stuck partway.
    */
   pauseMusic(): void {
-    if (this.music?.isPlaying) this.music.pause();
+    this.song.pause();
   }
 
   /** Starts the school's song, or picks it back up, as the player gets control. */
   resumeMusic(): void {
-    if (this.music?.isPaused) this.music.resume();
-    else if (this.music && !this.music.isPlaying) this.music.play();
+    this.song.resume();
   }
 
   /**
@@ -93,26 +94,5 @@ export class SchoolStage {
       place,
       fx: (lighting?.fx ?? []).map((id) => this.fx.play(id, { duration: 'infinite' })),
     };
-  }
-
-  /** Adds the school's song, not playing: it starts when the player first gets control, after the opening card or scene. */
-  private addMusic(): void {
-    const { scene } = this;
-    if (!scene.cache.audio.exists(SCHOOL_MUSIC)) {
-      console.warn(`[school] no song loaded with key: ${SCHOOL_MUSIC}`);
-      return;
-    }
-    const music = scene.sound.add(SCHOOL_MUSIC, { loop: true });
-    this.music = music;
-    // a story's own song pauses it
-    this.player.onSong = () => {
-      if (music.isPlaying) music.pause();
-    };
-    // music is added, so it goes when the scene does
-    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-      music.stop();
-      music.destroy();
-      this.music = undefined;
-    });
   }
 }

@@ -1,0 +1,10 @@
+/* lines of text in the box outside a story, styled like a story's */
+.lines {
+  padding: 10px 10px 0;
+  font-size: 22px;
+}
+
+.dim {
+  color: var(--dust-gray);
+  font-size: 18px;
+}

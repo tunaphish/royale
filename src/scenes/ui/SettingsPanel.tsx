@@ -2,8 +2,11 @@ import * as React from 'react';
 import { observer } from 'mobx-react-lite';
 import type { Settings } from '../../state/saves';
 import styles from './settings.module.css';
+import { MENU_TEXT } from '../../data/menuText';
 
-const TEXT_SPEEDS = [{ name: 'Slow', value: 0.5 }, { name: 'Normal', value: 1 }, { name: 'Fast', value: 2 }];
+const T = MENU_TEXT.settings;
+
+const TEXT_SPEEDS = [{ name: T.speeds.slow, value: 0.5 }, { name: T.speeds.normal, value: 1 }, { name: T.speeds.fast, value: 2 }];
 
 type Props = {
   /** The session's settings (`session.settings`), observable. */
@@ -19,7 +22,7 @@ export const SettingsPanel = observer(({ settings, onChange, children }: Props):
   <>
     <div className={styles.settings}>
       <label className={styles.row}>
-        <span>Volume</span>
+        <span>{T.volume}</span>
         <input
           type="range" min={0} max={1} step={0.05} value={settings.volume}
           className={styles.slider}
@@ -27,22 +30,22 @@ export const SettingsPanel = observer(({ settings, onChange, children }: Props):
         />
         <span className={styles.note}>{Math.round(settings.volume * 100)}%</span>
       </label>
-      <SettingChoices label="Text speed" options={TEXT_SPEEDS} value={settings.textSpeed} onPick={(textSpeed) => onChange({ textSpeed })} />
+      <SettingChoices label={T.textSpeed} options={TEXT_SPEEDS} value={settings.textSpeed} onPick={(textSpeed) => onChange({ textSpeed })} />
       <SettingChoices
-        label="Effects"
-        options={[{ name: 'High', value: 'high' as const }, { name: 'Low', value: 'low' as const }]}
+        label={T.effects}
+        options={[{ name: T.high, value: 'high' as const }, { name: T.low, value: 'low' as const }]}
         value={settings.fxQuality}
         onPick={(fxQuality) => onChange({ fxQuality })}
       />
       <SettingChoices
-        label="Shake & flash"
-        options={[{ name: 'On', value: false }, { name: 'Off', value: true }]}
+        label={T.shake}
+        options={[{ name: T.on, value: false }, { name: T.off, value: true }]}
         value={settings.reducedMotion}
         onPick={(reducedMotion) => onChange({ reducedMotion })}
       />
       <SettingChoices
-        label="CRT screen"
-        options={[{ name: 'On', value: true }, { name: 'Off', value: false }]}
+        label={T.crt}
+        options={[{ name: T.on, value: true }, { name: T.off, value: false }]}
         value={settings.crt}
         onPick={(crt) => onChange({ crt })}
       />

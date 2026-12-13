@@ -7,7 +7,7 @@ import { TUNING } from './tuning';
 /** Everything the royale is made of. Checked at startup by `checkRoyaleData`. */
 export const ROYALE: RoyaleData = {
   tuning: TUNING,
-  stories: { intro: 'royale-intro', arrive: 'royale-arrive', bell: 'royale-bell', results: 'royale-results' },
+  stories: { intro: 'royale-intro', arrive: 'royale-arrive', bell: 'royale-bell', results: 'royale-results', news: 'royale-news', way: 'royale-way' },
   arena: ARENA,
   storylets: STORYLETS,
   fauna: FAUNA,

@@ -6,17 +6,6 @@
   margin-top: 24px;
 }
 
-.scriptButton {
-  font-size: 32px;
-  letter-spacing: 5px;
-  text-align: center;
-  margin: 10px;
-}
-
-.scriptButton:hover {
-  color: yellow;
-}
-
 /* the title and the way back stay put; the stories scroll between them */
 .container {
   height: 100%;
@@ -31,8 +20,6 @@
 }
 
 .back {
-  padding: 12px 0 20px;
-  margin: 0;
+  padding-bottom: 12px;
   border-top: 1px solid var(--dust-gray);
-  color: var(--dust-gray);
 }

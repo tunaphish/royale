@@ -1,4 +1,3 @@
-import type { DuelResult } from '../model/battle/duel';
 
 /**
  * Every word the battle puts on screen, popups included. Placeholder
@@ -19,7 +18,6 @@ export const BATTLE_TEXT = {
   flee: { label: 'Flee', note: '(costs gold, HP and ELO)' },
 
   /** The fight's outcome, as lines in the message box like School's results. */
-  result: { won: 'You won.', lost: 'You lost.', fled: 'You got away.' } satisfies Record<DuelResult, string>,
   after: { continue: 'Continue', again: 'Fight again', menu: 'Main menu' },
 
   /** Popups over the stage (`BattleStage`). */

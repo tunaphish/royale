@@ -52,7 +52,17 @@ export const ROYALE_TEXT = {
     got: (name: string) => `${name}!`,
   },
 
-  /** The travel menu: the map, the player's things, the ways out. */
+  /** The menu (the same as School's): its tabs, the glance on its button, the Run and Bag tabs. */
+  menu: {
+    open: 'Menu',
+    close: 'Close menu',
+    tabs: { run: 'Run', bag: 'Bag', settings: 'Settings' },
+    when: (beats: number) => `Bell in ${beats}`,
+    lastBell: 'Last lamp',
+    quit: 'Save and quit to the main menu',
+  },
+
+  /** The Run and Bag tabs: the ways out, the player's things. */
   travel: {
     title: 'Where to?',
     hint: 'Tap a place on the map, or pick one.',
@@ -73,31 +83,7 @@ export const ROYALE_TEXT = {
     continue: 'Continue',
   },
 
-  fight: {
-    fauna: (name: string) => `A ${name.toLowerCase()} comes at you.`,
-    student: (name: string) => `You square up to ${name}.`,
-    ambushedBy: (name: string) => `${name} comes at you!`,
-    ambushing: (name: string) => `You catch ${name} off guard.`,
-    start: 'Fight',
-  },
 
-  /** What happened, for the box. */
-  events: {
-    moved: (place: string) => `You make your way to ${place.charAt(0).toLowerCase()}${place.slice(1)}.`,
-    movedDark: (place: string) => `You feel your way through the dark to ${place.charAt(0).toLowerCase()}${place.slice(1)}.`,
-    darkToll: (hp: number) => `The dark gnaws at you: −${hp} HP.`,
-    bell: 'The bell tolls.',
-    potionDrunk: (hp: number) => `You drink a potion. +${hp} HP.`,
-    beatFauna: (gold: number) => `The beast falls. ${gold}g.`,
-    beatStudent: (name: string, gold: number) => `${name} is out. You take ${gold}g.`,
-    loot: (name: string) => `You take the ${name}.`,
-    fled: (gold: number, hp: number) => `You get away, dropping ${gold}g. −${hp} HP.`,
-    ambushed: 'Something moves in the dark.',
-    final: (name: string) => `Every light has gone out but this one. ${name} is here.`,
-    out: 'You are out of the royale.',
-    /** After a fight a storylet started, when it has no `after` knot. */
-    afterFight: 'You catch your breath.',
-  },
 
   bell: {
     opening: 'The lamps of the Old Campus flicker on. A voice carries over the grounds:',

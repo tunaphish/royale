@@ -1,9 +1,10 @@
-import * as Phaser from 'phaser';
+import type * as Phaser from 'phaser';
+import { SceneSong } from '../common/sceneSong';
 import { ROYALE } from '../../data/royale';
 import { ROYALE_TEXT as T } from '../../data/royale/text';
 import type { RunEvent } from '../../model/royale/types';
 import type { StoryPlayer } from '../story/StoryPlayer';
-import type { Rewards } from '../school/Rewards';
+import type { Rewards } from '../ui/Rewards';
 
 /** How long the stage takes to go to black, and back, when the player arrives somewhere. */
 const ARRIVE_FADE_MS = 800;
@@ -17,14 +18,15 @@ const ROYALE_MUSIC = 'palace';
  * Battle hands `BattleStage` the duel's; it doesn't touch the run.
  */
 export class RoyaleStage {
-  private music?: Phaser.Sound.BaseSound;
+  /** The royale's song, looping through the run; a story's own song pauses it. */
+  private readonly song: SceneSong;
 
   constructor(
-    private readonly scene: Phaser.Scene,
+    scene: Phaser.Scene,
     private readonly player: StoryPlayer,
     private readonly rewards: Rewards,
   ) {
-    this.startMusic();
+    this.song = new SceneSong(scene, ROYALE_MUSIC, { play: true }).pauseFor(player);
   }
 
   /** The place, lit or dark, and who's on it (a student or creature waiting to fight; `undefined` leaves the stage's as it is). */
@@ -65,27 +67,6 @@ export class RoyaleStage {
 
   /** The royale's song, if a story's song paused it. */
   resumeMusic(): void {
-    const { music } = this;
-    if (!music || music.isPlaying) return;
-    if (music.isPaused) music.resume();
-    else music.play();
-  }
-
-  private startMusic(): void {
-    const { scene } = this;
-    if (!scene.cache.audio.exists(ROYALE_MUSIC)) return;
-    const music = scene.sound.add(ROYALE_MUSIC, { loop: true });
-    this.music = music;
-    music.play();
-    // a story's own song pauses it
-    this.player.onSong = () => {
-      if (music.isPlaying) music.pause();
-    };
-    // music is added, so it goes when the scene does
-    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-      music.stop();
-      music.destroy();
-      this.music = undefined;
-    });
+    this.song.resume();
   }
 }

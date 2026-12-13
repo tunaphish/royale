@@ -7,6 +7,7 @@ import { addHp, addLoot, alive, keepLit, recordHistory, setThread, type StoryAns
 import { THREADS, type Notice, type RunContext, type RunState, type Thread } from '../../model/royale/types';
 import type { RoyaleResult } from '../../model/royale/results';
 import type { RoyaleInk } from '../story/inkBindings';
+import type { ExitView } from '../../model/royale/view';
 
 /** What the royale's ink needs from the scene, read live: the run as it is now, and what to do when ink gives loot or asks for a fight. */
 export interface RoyaleInkHost {
@@ -24,6 +25,8 @@ export interface RoyaleInkHost {
   result(): RoyaleResult | null;
   /** Ink asked for the gold pop-up (`show_gold`): the gold made this run. */
   onGold(): void;
+  /** The way to the place picked on the menu's map, while its line plays. */
+  way(): ExitView | null;
 }
 
 /** What ink reads and does in the run, while a storylet plays (`RoyaleInk`, bound in `story/inkBindings.ts`). Changes go through the rules, in MobX actions. */
@@ -90,5 +93,9 @@ export const royaleInk = (host: RoyaleInkHost): RoyaleInk => {
       return entry ? host.name(entry.student) : '';
     },
     showGold: () => host.onGold(),
+    // as it reads mid-sentence: "the chapel"
+    wayTo: () => (host.way()?.label ?? '').replace(/^The /, 'the '),
+    wayDark: () => host.way()?.dark ?? false,
+    waySecret: () => host.way()?.secret ?? false,
   };
 };

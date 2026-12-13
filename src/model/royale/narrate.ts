@@ -19,37 +19,55 @@ export const bellLines = (notice: Notice, run: RunState, data: RoyaleData, name:
   return lines;
 };
 
-/** What happened, as lines for the box. `name` gives a student's name. */
-export const narrate = (
-  events: RunEvent[], data: RoyaleData, name: (student: string) => string, { loot = true }: { loot?: boolean } = {},
-): string[] =>
-  events.flatMap((event): string[] => {
-    const E = T.events;
+/**
+ * Something the box tells after a rule ran, as a knot of the news story
+ * (`ROYALE.stories.news`, `royale-news.ink`) and who it's about (`them`).
+ * Every line is a story, so the wording is in ink.
+ */
+export type News = { knot: string; them?: string };
+
+/**
+ * What happened, as news. Arriving says where the player is and the bell has
+ * its own story, so those tell nothing here; gold and loot show as rewards.
+ */
+export const newsOf = (events: readonly RunEvent[]): News[] =>
+  events.flatMap((event): News[] => {
     switch (event.kind) {
       case 'moved':
-        return [event.dark ? E.movedDark(placeName(data, event.to)) : E.moved(placeName(data, event.to))];
-      case 'darkToll':
-        return [E.darkToll(event.hp)];
       case 'bell':
-        return [E.bell];
+        return [];
+      case 'darkToll':
+        return [{ knot: 'dark_toll' }];
       case 'potion':
-        return [E.potionDrunk(event.hp)];
+        return [{ knot: 'potion' }];
       case 'beatFauna':
-        return [E.beatFauna(event.gold), ...(loot && event.reward ? [E.loot(data.rewards[event.reward]?.name ?? event.reward)] : [])];
+        return [{ knot: 'beat_fauna' }];
       case 'beatStudent':
-        return [
-          E.beatStudent(name(event.student), event.gold),
-          ...(!loot ? [] : [event.relic && data.relics[event.relic]?.name, event.reward && data.rewards[event.reward]?.name]
-            .filter((item): item is string => !!item)
-            .map(E.loot)),
-        ];
+        return [{ knot: 'beat_student', them: event.student }];
       case 'fled':
-        return [E.fled(event.gold, event.hp)];
+        return [{ knot: 'fled' }];
       case 'ambushed':
-        return [E.ambushed];
+        return [{ knot: 'ambushed' }];
       case 'final':
-        return [E.final(name(event.student))];
+        return [{ knot: 'final', them: event.student }];
       case 'out':
-        return [E.out];
+        return [{ knot: 'out', them: event.by }];
     }
   });
+
+/** After a fight a storylet started, when the storylet has no `after` knot. */
+export const AFTER_FIGHT: News = { knot: 'after_fight' };
+
+/**
+ * A fight about to start, as news: who it's with (a creature's own character,
+ * or the student) and who struck first. Its knot ends on the choice that goes into Battle.
+ */
+export const fightNews = (run: RunState, data: RoyaleData): News | null => {
+  const { pending } = run;
+  if (pending?.kind !== 'fight') return null;
+  const { enemy, ambush } = pending;
+  if (enemy.kind === 'fauna') return { knot: 'fight_fauna', them: data.fauna[enemy.fauna].enemy };
+  if (ambush === 'them') return { knot: 'fight_ambushed', them: enemy.student };
+  if (ambush === 'you') return { knot: 'fight_ambushing', them: enemy.student };
+  return { knot: 'fight_student', them: enemy.student };
+};

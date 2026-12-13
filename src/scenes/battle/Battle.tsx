@@ -1,5 +1,10 @@
 import * as Phaser from 'phaser';
 import * as React from 'react';
+import { SceneExit } from '../common/sceneExit';
+import GameSession from '../../plugins/GameSession';
+import { StoryPlayer } from '../story/StoryPlayer';
+import { StoryStore } from '../story/storyStore';
+import { SceneSong } from '../common/sceneSong';
 import ReactOverlay from '../../plugins/ReactOverlay';
 import type { FxSystem } from '../../fx/FxSystem';
 import { Stage } from '../../stage/Stage';
@@ -13,6 +18,9 @@ import { characterName } from '../../data/characters';
 import { BattleStore } from './battleStore';
 import { BattleStage } from './battleStage';
 import { BattleView } from './BattleView';
+
+/** The story that tells how a fight ended: a knot for each result (`won`, `lost`, `fled`). */
+const RESULT_STORY = 'battle-result';
 
 const sceneConfig: Phaser.Types.Scenes.SettingsConfig = {
   active: false,
@@ -45,7 +53,6 @@ export type BattleData = {
 };
 
 /** How long the screen fades in and out, like School's. */
-const FADE_MS = 500;
 /** Furthest a tap is judged from the last frame, either way (a stalled frame shouldn't move the judgement far). */
 const MAX_TAP_OFFSET_MS = 100;
 
@@ -86,11 +93,16 @@ const hitStopFor = (event: DuelEvent): number => {
  */
 export class Battle extends Phaser.Scene {
   reactOverlay: ReactOverlay;
+  session: GameSession;
   fx: FxSystem;
   /** Made once and reset each fight. */
   readonly store = new BattleStore();
   /** The view reports the stage's box to it. */
   stage: Stage;
+  /** Tells how the fight ended in the box, as a story (`battle-result.ink`). */
+  player: StoryPlayer;
+  /** Leaving for another scene: the one fade everywhere. */
+  exit: SceneExit;
   duel: Duel;
 
   private battleStage: BattleStage;
@@ -113,6 +125,7 @@ export class Battle extends Phaser.Scene {
     if (!enemy) throw new Error(`[Battle] no enemy "${data.enemy}" in data/battle.ts`);
     this.enemy = data.dressAs ? { ...enemy, name: characterName(data.dressAs), character: data.dressAs } : enemy;
     this.setup = data;
+    this.exit = new SceneExit(this);
   }
 
   /** The scene the fight goes back to, if it was started from one (the royale). */
@@ -130,10 +143,13 @@ export class Battle extends Phaser.Scene {
     this.stage = new Stage(this, this.fx);
     const look = this.setup.place ? placeLook(this.setup.place) : undefined;
     const dark = look && (this.setup.dark === true || this.setup.dark === 'true');
-    this.stage.setBackground(look?.background ?? this.enemy.background);
-    this.stage.setForeground(look?.foreground ?? null);
-    this.stage.setPortrait({ character: this.enemy.character });
-    this.cameras.main.fadeIn(FADE_MS);
+    // the story player owns what's on the stage, as in every story scene; the battle's stage poses on top of it
+    const story = new StoryStore();
+    story.setBackground(look?.background ?? this.enemy.background);
+    story.setForeground(look?.foreground ?? null);
+    story.setPortrait({ character: this.enemy.character });
+    this.player = new StoryPlayer(this, this.stage, story);
+    this.exit.fadeIn();
 
     const hp = Number(this.setup.hp);
     this.duel = new Duel(duelRules(this.enemy), {
@@ -156,13 +172,8 @@ export class Battle extends Phaser.Scene {
     this.sync();
 
     // music and the voicebox's blips are the sounds made with sound.add, so they must go when the scene does
-    const music = this.sound.add(this.enemy.music, { loop: true });
-    music.play();
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-      music.stop();
-      music.destroy();
-      this.battleStage.destroy();
-    });
+    new SceneSong(this, this.enemy.music, { play: true });
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.battleStage.destroy());
 
     // a new key each fight: the overlay renders the same view for this same scene on a restart,
     // and without it React keeps the old view, which never hands the new Stage its box
@@ -200,9 +211,6 @@ export class Battle extends Phaser.Scene {
     this.handle(this.duel.releaseSlot());
   }
 
-  hover(): void {
-    this.sound.play('choice-hover');
-  }
 
   /** Runs from the fight, if this one allows it. */
   flee(): void {
@@ -215,12 +223,10 @@ export class Battle extends Phaser.Scene {
   goBack(): void {
     const { returnTo } = this.setup;
     const { result } = this.duel;
-    if (!returnTo || !result || this.store.leaving) return;
+    if (!returnTo || !result || this.exit.leaving) return;
     this.sound.play('choice-select');
-    this.store.setLeaving(true);
-    this.cameras.main.fadeOut(FADE_MS);
     const fight = { outcome: result, hp: Math.ceil(this.duel.health), lastBlow: this.duel.lastBlow };
-    this.time.delayedCall(FADE_MS, () => this.scene.start(returnTo, { fight }));
+    this.exit.to(returnTo, { fight });
   }
 
   restart(): void {
@@ -230,11 +236,9 @@ export class Battle extends Phaser.Scene {
 
   /** Fades out, like School, then goes back to the main menu. */
   leave(): void {
-    if (this.store.leaving) return;
+    if (this.exit.leaving) return;
     this.sound.play('choice-select');
-    this.store.setLeaving(true);
-    this.cameras.main.fadeOut(FADE_MS);
-    this.time.delayedCall(FADE_MS, () => this.scene.start('MainMenu'));
+    this.exit.to('MainMenu');
   }
 
   /** Where the indicator was at a pointer event's time, working from the last frame. */
@@ -259,7 +263,11 @@ export class Battle extends Phaser.Scene {
       hitStop = Math.max(hitStop, hitStopFor(event));
       if (event.kind === 'hurt' && !event.blocked) this.store.hurt();
       if (event.kind === 'shatter') this.store.healed();
-      if (event.kind === 'end') this.store.setResult(event.result);
+      if (event.kind === 'end') {
+        this.store.setResult(event.result);
+        // how it ended, told in the box; the way on shows once it's told
+        void this.player.play(RESULT_STORY, { knot: event.result, them: this.enemy.character });
+      }
     }
     if (hitStop > 0) this.hitStopUntil = Math.max(this.hitStopUntil, performance.now() + hitStop);
     this.battleStage.play(events);

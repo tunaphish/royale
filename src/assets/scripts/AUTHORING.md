@@ -472,6 +472,21 @@ Two more stories frame the run:
   with its sound, as rewards show everywhere else. Then the box offers the
   next week.
 
+And a few short ones say what the game did, so every line in the box is a
+story you can rewrite:
+
+- **`royale-news`**, a knot for each thing the rules did: `dark_toll` (the
+  dark took HP), `potion`, `beat_fauna`, `beat_student`, `fled`, `ambushed`,
+  `final`, `out` (the player is out), `after_fight` (a fight won with no
+  `after` knot to tell it). `them` is whoever it was. The `fight_*` knots
+  (`fight_student`, `fight_fauna`, `fight_ambushed`, `fight_ambushing`) say a
+  fight is about to start, with them on stage, and end on the "Fight" choice.
+- **`royale-way`** plays when the player picks a place on the map: `way_to()`
+  is its name as it reads mid-sentence ("the chapel"), `way_dark()` and
+  `way_secret()` say how the way there looks. It ends in `-> ask_to_go_here`.
+- **`battle-result`** tells how any fight ended, a knot each: `won`, `lost`,
+  `fled`; `them` is the enemy.
+
 Boot checks that every secret passage and `knows` is learned by some story,
 that every payoff's thread is opened by one, and that a storylet with
 `enters` has `#enter them`.

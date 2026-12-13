@@ -2,7 +2,7 @@ import * as React from 'react';
 import { observer } from 'mobx-react-lite';
 import { AnimatePresence, motion } from 'framer-motion';
 import styles from './rewards.module.css';
-import type { RewardStore } from '../school/Rewards';
+import type { RewardStore } from './Rewards';
 
 export type RewardViewProps = {
   rewards: RewardStore;

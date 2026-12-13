@@ -22,10 +22,6 @@
 
 /* Lines, alongside the story's message styles; choices are ui/Choices */
 
-.lines {
-  padding: 10px 10px 0;
-  font-size: 22px;
-}
 
 .dimLines {
   color: var(--dust-gray);
@@ -73,38 +69,9 @@
 
 /* The menu button, in the stage's top-right corner */
 
-.menuButton {
-  position: absolute;
-  bottom: 12px;
-  right: 12px;
-  z-index: 5;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 40px;
-  padding: 4px 12px;
-  font-family: inherit;
-  font-size: 16px;
-  color: var(--paper-offwhite);
-  background: color-mix(in srgb, var(--ink-black) 60%, transparent);
-  border: 1px solid var(--dust-gray);
-  cursor: pointer;
-}
 
-.menuButton:hover,
-.menuButton.active {
-  border-color: yellow;
-  color: yellow;
-}
 
-.menuWhen {
-  font-size: 15px;
-}
 
-.menuIcon {
-  font-size: 20px;
-  line-height: 1;
-}
 
 /* The status tab */
 
@@ -227,25 +194,8 @@
 
 /* The menu: tabs along the top of the message box */
 
-.tabs {
-  display: flex;
-  border-bottom: 1px solid var(--dust-gray);
-}
 
-.tab {
-  flex: 1;
-  padding: 8px 2px;
-  font-size: 15px;
-  background: transparent;
-  border: none;
-  border-bottom: 2px solid transparent;
-  color: var(--dust-gray) !important;
-}
 
-.activeTab {
-  color: yellow !important;
-  border-bottom-color: yellow;
-}
 
 /* Students: a chip per student, then the picked one's profile */
 
@@ -316,25 +266,8 @@
 
 /* The campus map, over the empty stage: it moves to a picked place */
 
-.map {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  background: #2b2a22;
-}
 
-.mapWorld {
-  position: absolute;
-  inset: 0;
-  transform-origin: 50% 50%;
-}
 
-.mapArt {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
 
 .mapGround {
   fill: #4a5a3a;
@@ -357,33 +290,8 @@
   stroke-linecap: round;
 }
 
-.mapSpot {
-  position: absolute;
-  transform: translate(-50%, -50%);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  padding: 0;
-  background: none;
-  border: none;
-  color: var(--paper-offwhite);
-}
 
-.mapMarker {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--paper-offwhite);
-  border: 2px solid var(--ink-black);
-}
 
-.mapLabel {
-  font-size: 13px;
-  padding: 1px 5px;
-  background: color-mix(in srgb, var(--ink-black) 70%, transparent);
-  white-space: nowrap;
-}
 
 .mapFaces {
   display: flex;
@@ -395,21 +303,6 @@
   height: 20px;
 }
 
-.mapPicked .mapMarker {
-  background: yellow;
-  box-shadow: 0 0 0 4px color-mix(in srgb, yellow 40%, transparent);
-  animation: map-pulse 1.2s ease-in-out infinite;
-}
 
-.mapPicked .mapLabel {
-  color: yellow;
-}
 
-.mapClosed {
-  opacity: 0.4;
-  cursor: default !important;
-}
 
-@keyframes map-pulse {
-  50% { box-shadow: 0 0 0 9px color-mix(in srgb, yellow 0%, transparent); }
-}

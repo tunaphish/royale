@@ -1,13 +1,14 @@
 import * as React from 'react';
+import { WorldMap, type MapSpot } from '../ui/WorldMap';
+import { Lines } from '../ui/Lines';
 import { observer } from 'mobx-react-lite';
-import { motion } from 'framer-motion';
 import styles from './school.module.css';
 import { SCHOOL } from '../../data/school';
 import { SCHOOL_TEXT as T } from '../../data/school/text';
 import { studentName } from '../../model/schoolText';
 import { Choice, ChoiceList } from '../ui/Choices';
 import { RewardView } from '../ui/RewardView';
-import { Face, Lines, type Props } from './viewParts';
+import { Face, type Props } from './viewParts';
 
 /**
  * The box outside the menu and stories: the places to pick on the map, and
@@ -22,50 +23,33 @@ import { Face, Lines, type Props } from './viewParts';
  */
 export const CampusMap = observer(({ school }: Props) => {
   const { screen } = school.store;
-  const picked = screen.kind === 'map' ? screen.picked : undefined;
   const open = school.openLocations;
-  const spot = picked ? SCHOOL.locations[picked].map : undefined;
-  // the picked place moves to the middle, closer. Always the same shape of transform: animating to
-  // 'none' makes framer-motion end at scale(0), and the map would vanish.
-  const [zoom, x, y] = spot ? [MAP_ZOOM, (0.5 - spot[0]) * 100, (0.5 - spot[1]) * 100] : [1, 0, 0];
-  const transform = `scale(${zoom}) translate(${x}%, ${y}%)`;
-  return (
-    <div className={styles.map}>
-      <motion.div className={styles.mapWorld} animate={{ transform }} transition={{ duration: 0.6, ease: 'easeInOut' }}>
-        <svg className={styles.mapArt} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
-          <path d="M8 18 Q30 8 52 14 T94 10 L96 92 Q60 98 30 92 T4 94 Z" className={styles.mapGround} />
-          <path d="M30 30 Q42 42 55 52 T45 82 M55 52 Q66 38 75 22 M55 52 Q70 64 82 78 M30 30 Q24 46 22 62" className={styles.mapPath} />
-          <path d="M70 6 Q74 40 92 56" className={styles.mapRiver} />
-        </svg>
-        {Object.entries(SCHOOL.locations).map(([id, location]) => {
-          if (!location.map) return null;
-          const isOpen = open.includes(id);
-          const [x, y] = location.map;
-          return (
-            <button
-              key={id}
-              className={`${styles.mapSpot} ${picked === id ? styles.mapPicked : ''} ${isOpen ? '' : styles.mapClosed}`}
-              style={{ left: `${x * 100}%`, top: `${y * 100}%` }}
-              onClick={() => school.pickPlace(id)}
-              disabled={!isOpen}
-            >
-              <span className={styles.mapMarker} />
-              <span className={styles.mapLabel}>{location.name}</span>
-              {isOpen && (
-                <span className={styles.mapFaces}>
-                  {school.studentsAt(id).map((student) => <Face key={student} school={school} student={student} />)}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </motion.div>
-    </div>
-  );
+  const spots: MapSpot[] = Object.entries(SCHOOL.locations).flatMap(([id, location]) => {
+    if (!location.map) return [];
+    const isOpen = open.includes(id);
+    return [{
+      id,
+      name: location.name,
+      at: location.map,
+      disabled: !isOpen,
+      aside: isOpen && school.studentsAt(id).length > 0 && (
+        <span className={styles.mapFaces}>
+          {school.studentsAt(id).map((student) => <Face key={student} school={school} student={student} />)}
+        </span>
+      ),
+    }];
+  });
+  return <WorldMap spots={spots} picked={screen.kind === 'map' ? screen.picked : undefined} onPick={(id) => school.pickPlace(id)} art={CAMPUS_ART} />;
 });
 
-/** How far the map zooms in on a picked place. */
-const MAP_ZOOM = 1.8;
+/** The campus, drawn: the ground, the paths, the river (placeholder art). */
+const CAMPUS_ART = (
+  <>
+    <path d="M8 18 Q30 8 52 14 T94 10 L96 92 Q60 98 30 92 T4 94 Z" className={styles.mapGround} />
+    <path d="M30 30 Q42 42 55 52 T45 82 M55 52 Q66 38 75 22 M55 52 Q70 64 82 78 M30 30 Q24 46 22 62" className={styles.mapPath} />
+    <path d="M70 6 Q74 40 92 56" className={styles.mapRiver} />
+  </>
+);
 
 /** The box on the map: every place to pick (no faces: the map shows who's where). */
 export const MapBox = observer(({ school }: Props) => {
@@ -77,7 +61,7 @@ export const MapBox = observer(({ school }: Props) => {
         {Object.entries(SCHOOL.locations).filter(([, location]) => location.map).map(([id, location]) => {
           const isOpen = open.includes(id);
           return (
-            <Choice key={id} onPick={() => school.pickPlace(id)} onHover={() => school.hover()} disabled={!isOpen} note={isOpen ? undefined : T.place.closed}>
+            <Choice key={id} onPick={() => school.pickPlace(id)} disabled={!isOpen} note={isOpen ? undefined : T.place.closed}>
               {location.name}
             </Choice>
           );
@@ -110,12 +94,12 @@ export const Here = observer(({ school }: Props) => {
         {options.map((option, i) => {
           const free = option.kind === 'activity' && SCHOOL.activities[option.activity].free;
           return (
-            <Choice key={i} onPick={() => school.pick(option)} onHover={() => school.hover()} note={free ? T.place.free : undefined}>
+            <Choice key={i} onPick={() => school.pick(option)} note={free ? T.place.free : undefined}>
               {school.optionName(option)}
             </Choice>
           );
         })}
-        <Choice onPick={() => school.toMap()} onHover={() => school.hover()}>{T.place.goElsewhere}</Choice>
+        <Choice onPick={() => school.toMap()}>{T.place.goElsewhere}</Choice>
       </ChoiceList>
     </>
   );

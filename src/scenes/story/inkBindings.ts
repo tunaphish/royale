@@ -47,6 +47,10 @@ export type RoyaleInk = {
   bellNext(): string;
   /** The final place's name, once the last bell has rung ("" before). */
   finalPlace(): string;
+  /** The place picked on the menu's map (its name as it reads mid-sentence, "the chapel"), and whether the way there is dark or secret. */
+  wayTo(): string;
+  wayDark(): boolean;
+  waySecret(): boolean;
   /** Something with a student was added to the history (`add_history`), for the run's results. */
   recorded(student: string, event: string): void;
   /**
@@ -223,4 +227,7 @@ const bindRoyaleFunctions = (story: Story, state: GameState, royale: RoyaleInk |
   story.BindExternalFunction('result_event', (i: number) => royale?.resultEvent(i) ?? '', true);
   story.BindExternalFunction('result_with', (i: number) => royale?.resultWith(i) ?? '', true);
   story.BindExternalFunction('show_gold', () => royale?.showGold(), false);
+  story.BindExternalFunction('way_to', () => royale?.wayTo() ?? '', true);
+  story.BindExternalFunction('way_dark', () => royale?.wayDark() ?? false, true);
+  story.BindExternalFunction('way_secret', () => royale?.waySecret() ?? false, true);
 };
