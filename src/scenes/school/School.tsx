@@ -4,21 +4,22 @@ import { compareStructural, reaction } from 'mobx';
 import ReactOverlay from '../../plugins/ReactOverlay';
 import GameSession from '../../plugins/GameSession';
 import type { FxSystem } from '../../fx/FxSystem';
-import type { FxHandle } from '../../fx/FxHandle';
 import { Stage } from '../../stage/Stage';
 import { SCHOOL } from '../../data/school';
 import { SCHOOL_TEXT } from '../../data/school/text';
-import { advance, calendarAt, daysUntilRoyale, DAY_NAMES } from '../../model/calendar';
+import { calendarAt, daysUntilRoyale, DAY_NAMES } from '../../model/calendar';
 import { seededRoll } from '../../model/random';
 import {
-  finishScene, sceneMusic, openLocations, optionsAt, pickDayEvent, pickHangout, checkedPlace, starEvent,
-  ON_MAP, sceneOf, sceneStudent, scriptedEvent, studentsAt, type PlayedScene, type SchoolOption,
+  finishScene, sceneMusic, openLocations, optionsAt, pickHangout, checkedPlace,
+  ON_MAP, sceneOf, sceneStudent, studentsAt, type PlayedScene, type SchoolOption,
 } from '../../model/school';
 import { studentName } from '../../model/schoolText';
-import { stageFor, type SchoolStage } from '../../model/schoolStage';
+import { stageFor, type StageLook } from '../../model/schoolStage';
+import { afterStep, lostStory, nextSlotStep, slotAfter, startSlotProgress, type DayEvents } from '../../model/schoolFlow';
 import type { InkAnswer } from '../story/inkBindings';
 import { StoryPlayer } from '../story/StoryPlayer';
 import { Rewards } from './Rewards';
+import { SchoolStage } from './schoolStage';
 import { SchoolStore, type MenuTab } from './schoolStore';
 import type { Settings } from '../../state/saves';
 import { SchoolView } from './SchoolView';
@@ -36,10 +37,6 @@ export type SchoolData = { arrive?: 'all' };
 const FADE_MS = 500;
 /** How long it takes to go to black before a scene, and to come back from it to the place after. */
 const SCENE_FADE_MS = 800;
-/** The song that loops while the player gets around school. Scenes with a story pause it. */
-const SCHOOL_MUSIC = 'night-market';
-/** How long the lights take to change between places. */
-const LIGHTING_FADE_MS = 500;
 
 /**
  * The school week, on the same screen as stories: the stage on top shows
@@ -77,18 +74,13 @@ export class School extends Phaser.Scene {
   fx: FxSystem;
   store: SchoolStore;
   player: StoryPlayer;
-  rewards: Rewards;
-
-  /** The school's song: paused while a story plays its own, resumed after. */
-  private music?: Phaser.Sound.BaseSound;
+  /** The Phaser side: the place, its lights, who's on it, the school's song, rewards. */
+  stage: SchoolStage;
 
   /** The answers the story in the box gave (`hang_out()`, `go_here()`): cleared as each one starts. */
   private answers = new Set<InkAnswer>();
   /** Counts the stories the box plays outside scenes, so one cut short (the map moving on) is told from the next. */
   private talks = 0;
-
-  /** The place the stage is lit for ('' for none) and the light FX it started. */
-  private lit: { place: string; fx: FxHandle[] } | null = null;
 
   constructor() {
     super(sceneConfig);
@@ -96,7 +88,6 @@ export class School extends Phaser.Scene {
 
   init(): void {
     this.store = new SchoolStore();
-    this.lit = null;
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.session.save());
   }
 
@@ -109,18 +100,17 @@ export class School extends Phaser.Scene {
     // a save may name a place that's gone, or closed since
     this.state.setPlace(checkedPlace(SCHOOL, this.state, this.state.calendar.place));
     this.player = new StoryPlayer(this, new Stage(this, this.fx));
-    this.rewards = new Rewards(this, this.player.stage);
+    this.stage = new SchoolStage(this, this.fx, this.player, new Rewards(this, this.player.stage));
     // rewards a story gives in ink show as the line after them starts
-    this.player.onRewards = (changes) => this.rewards.showChanges(changes, this.state.gold, { onStage: this.store.withStudent });
+    this.player.onRewards = (changes) => this.stage.showRewards(changes, this.state.gold, this.store.withStudent);
     // a star scene shows its rank-up in ink, with `rank_up(student)`
-    this.player.onRankUp = (student) => this.rewards.show({ kind: 'star', student }, { now: true });
+    this.player.onRankUp = (student) => this.stage.rankUp(student);
     // "Hang out" and "Go here" in a greeting or a place's description
     this.player.onAnswer = (answer) => this.answers.add(answer);
-    this.startMusic();
     // the stage follows the game and the store; a story owns it while it plays
     const stop = reaction(
-      () => (this.store.inStory ? null : this.schoolStage),
-      (stage) => stage && this.showStage(stage),
+      () => (this.store.inStory ? null : this.look),
+      (look) => look && this.stage.show(look),
       { fireImmediately: true, equals: compareStructural },
     );
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, stop);
@@ -141,7 +131,7 @@ export class School extends Phaser.Scene {
   }
 
   /** What the stage shows outside a story (`model/schoolStage.ts`). */
-  get schoolStage(): SchoolStage {
+  get look(): StageLook {
     const { store } = this;
     const { screen } = store;
     return stageFor(SCHOOL, {
@@ -325,113 +315,41 @@ export class School extends Phaser.Scene {
   }
   // #endregion
 
-  // #region Music
-
-  /** Loops the school's song while the player has control. Cards and scenes pause it (`pauseMusic`). */
-  private startMusic(): void {
-    if (!this.cache.audio.exists(SCHOOL_MUSIC)) {
-      console.warn(`[school] no song loaded with key: ${SCHOOL_MUSIC}`);
-      return;
-    }
-    // it starts when the player first gets control (`giveControl`), after the opening card or scene
-    const music = this.sound.add(SCHOOL_MUSIC, { loop: true });
-    this.music = music;
-    this.player.onSong = () => {
-      if (music.isPlaying) music.pause();
-    };
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-      music.stop();
-      music.destroy();
-      this.music = undefined;
-    });
-  }
-
-  /**
-   * Pauses the school's song for a card or a scene, in the black.
-   * A cut, not a fade: tweening a WebAudio sound's volume leaves it stuck partway.
-   */
-  private pauseMusic(): void {
-    if (this.music?.isPlaying) this.music.pause();
-  }
-
-  /** Starts the school's song, or picks it back up, as the player gets control. */
-  private resumeMusic(): void {
-    if (this.music?.isPaused) this.music.resume();
-    else if (this.music && !this.music.isPlaying) this.music.play();
-  }
-  // #endregion
-
-  // #region The stage
-
-  /** Puts `stage` on the Stage and lights it. Run by the reaction in `create`, whenever it changes. */
-  private showStage(stage: SchoolStage): void {
-    const { store } = this.player;
-    store.setBackground(stage.background);
-    store.setForeground(stage.foreground);
-    store.setPortrait(stage.portrait ? { character: stage.portrait } : null);
-    this.showLighting(stage.lighting);
-  }
-
-  /**
-   * Lights the stage for a place (its mood and light FX), unless it's already
-   * lit for it. No place, or a place without lighting, fades to `flat`.
-   */
-  private showLighting(location: string | null): void {
-    const place = location ?? '';
-    if (this.lit?.place === place) return;
-
-    this.lit?.fx.forEach((handle) => handle.stop());
-    const lighting = location ? SCHOOL.locations[location].lighting : undefined;
-    this.fx.setMood(lighting?.mood ?? 'flat', { fade: LIGHTING_FADE_MS });
-    this.lit = {
-      place,
-      fx: (lighting?.fx ?? []).map((id) => this.fx.play(id, { duration: 'infinite' })),
-    };
-  }
-  // #endregion
-
   // #region Scenes
 
   /**
-   * Starts a slot: the day's card if a day starts (`events` isn't `none`),
-   * then whatever happens before the player gets to act (the day's event, a
-   * event that lights a ready star), one after another, and one card after them all; then
-   * the player's turn.
-   * `events` says which events can happen: `all` when a day starts,
-   * `scripted` (only `always` events) after a reload, `none` mid-day.
+   * Runs a slot until the player acts, step by step (`nextSlotStep`,
+   * `model/schoolFlow.ts`): the day's card if a day starts, a lost slot's
+   * story (then on to the next slot), the events that happen on their own,
+   * one card after them, then the player's turn. `events` says which day
+   * events can happen (`DayEvents`).
    */
-  private async startSlot(events: 'all' | 'scripted' | 'none'): Promise<void> {
-    if (events !== 'none') {
-      const { day } = this.now;
-      await this.showCard({ title: DAY_NAMES[day], text: SCHOOL_TEXT.day.untilRoyale(daysUntilRoyale(this.state.calendar.time)) });
+  private async startSlot(events: DayEvents): Promise<void> {
+    let progress = startSlotProgress(events);
+    for (let guard = 0; guard < 50; guard++) {
+      const step = nextSlotStep(SCHOOL, this.state, progress);
+      switch (step.kind) {
+        case 'card':
+          await this.showCard({ title: DAY_NAMES[this.now.day], text: SCHOOL_TEXT.day.untilRoyale(daysUntilRoyale(this.state.calendar.time)) });
+          break;
+        case 'lost':
+          await this.playLost();
+          break;
+        case 'event':
+          await this.play(step.played);
+          break;
+        case 'later':
+          await this.showCard({ text: SCHOOL_TEXT.card.later });
+          break;
+        case 'control':
+          this.giveControl();
+          return;
+        case 'next':
+          await this.nextSlot();
+          return;
+      }
+      progress = afterStep(progress, step);
     }
-    // a lost slot plays itself out: its story, then on to the next, with nothing else happening
-    if (this.state.calendar.lostSlots.includes(this.state.calendar.time)) {
-      await this.playLost();
-      await this.nextSlot();
-      return;
-    }
-    let check = events;
-    let happened = false;
-    for (let next = this.happening(check); next; next = this.happening(check)) {
-      check = 'none';
-      happened = true;
-      await this.play(next);
-    }
-    if (happened) await this.showCard({ text: SCHOOL_TEXT.card.later });
-    this.giveControl();
-  }
-
-  /** What happens next on its own: the day's event (per `events`), else an event that lights a ready star. */
-  private happening(events: 'all' | 'scripted' | 'none'): PlayedScene | undefined {
-    const { time, seed } = this.state.calendar;
-    if (events !== 'none') {
-      const rolls: [number, number] = [seededRoll(seed, 'event', time, 0), seededRoll(seed, 'event', time, 1)];
-      const event = events === 'all' ? pickDayEvent(SCHOOL, this.state, rolls) : scriptedEvent(SCHOOL, this.state);
-      if (event) return { kind: 'event', event };
-    }
-    const star = starEvent(SCHOOL, this.state);
-    return star ? { kind: 'event', event: star } : undefined;
   }
 
   /**
@@ -440,7 +358,7 @@ export class School extends Phaser.Scene {
    * holds, and fades out by itself. The school's song is off while it plays.
    */
   private async showCard(card: { title?: string; text: string }): Promise<void> {
-    this.pauseMusic();
+    this.stage.pauseMusic();
     await this.player.fade('out', 0);
     this.store.setScreen({ kind: 'card' });
     await this.player.showCard(card);
@@ -450,7 +368,7 @@ export class School extends Phaser.Scene {
   private giveControl(): void {
     const atPlace = this.place !== ON_MAP && this.openLocations.includes(this.place);
     this.store.setScreen(atPlace ? { kind: 'here' } : { kind: 'map' });
-    this.resumeMusic();
+    this.stage.resumeMusic();
     void this.player.fade('in', FADE_MS);
   }
 
@@ -473,8 +391,8 @@ export class School extends Phaser.Scene {
     // the reaction leaves the stage to the story from here; the place stays up while it fades
     this.store.setScreen({ kind: 'scene', student: sceneStudent(SCHOOL, played), event: played.kind === 'event' });
     await this.player.fade('out', SCENE_FADE_MS);
-    this.pauseMusic();
-    this.clearStage();
+    this.stage.pauseMusic();
+    this.stage.clear();
     await this.player.play(sceneOf(SCHOOL, played).scene, { music: sceneMusic(SCHOOL, played) });
     await this.player.fade('out', SCENE_FADE_MS);
     // reset() stops the story's FX and sounds and goes flat; the next screen sets the stage
@@ -489,14 +407,11 @@ export class School extends Phaser.Scene {
    * way. It opens from black and ends in black, like a scene.
    */
   private async playLost(): Promise<void> {
-    const { time, lostSlots, lostWhy } = this.state.calendar;
-    const why = lostWhy[time] ?? 'away';
-    const story = SCHOOL.lostDays[why] ?? SCHOOL.lostDays.away;
-    const again = lostSlots.includes(time - 1) && (lostWhy[time - 1] ?? 'away') === why;
+    const { story, knot } = lostStory(SCHOOL, this.state.calendar);
     this.store.setScreen({ kind: 'scene', event: true });
-    this.pauseMusic();
-    this.clearStage();
-    await this.player.play(story, { knot: again ? 'again' : undefined });
+    this.stage.pauseMusic();
+    this.stage.clear();
+    await this.player.play(story, { knot });
     await this.player.fade('out', SCENE_FADE_MS);
     this.player.reset();
     this.session.save();
@@ -504,28 +419,17 @@ export class School extends Phaser.Scene {
 
   /** The next slot, lost or not (a lost one plays itself out), or Friday's briefing when the week is over. */
   private async nextSlot(): Promise<void> {
-    const next = advance(this.state.calendar.time, []);
-    if (next.royale) {
+    const next = slotAfter(this.state.calendar.time);
+    if (next.kind === 'friday') {
       this.store.setScreen({ kind: 'friday', friday: { stage: 'briefing' } });
-      this.resumeMusic();
+      this.stage.resumeMusic();
       void this.player.fade('in', FADE_MS);
       await this.talk(SCHOOL.briefing);
       this.toRoyale();
       return;
     }
     this.moveTo(next.time);
-    await this.startSlot(calendarAt(next.time).dayStart ? 'all' : 'none');
-  }
-
-  /** Empties the stage, in the black before a scene: no place, nobody on it, no lights. */
-  private clearStage(): void {
-    const { store } = this.player;
-    store.setBackground(null);
-    store.setForeground(null);
-    store.setPortrait(null);
-    this.lit?.fx.forEach((handle) => handle.stop({ immediate: true }));
-    this.lit = null;
-    this.fx.setMood('flat', { fade: 0 });
+    await this.startSlot(next.events);
   }
 
   /** Moves to a slot, and the player back to the map (every slot starts there), then saves. */

@@ -17,14 +17,14 @@ export type StageInputs = {
 };
 
 /** What School's stage shows. `lighting` is the location whose mood and light FX are on, or null for `flat`. */
-export type SchoolStage = {
+export type StageLook = {
   background: string | null;
   foreground: string | null;
   portrait: string | null;
   lighting: string | null;
 };
 
-const EMPTY: SchoolStage = { background: null, foreground: null, portrait: null, lighting: null };
+const EMPTY: StageLook = { background: null, foreground: null, portrait: null, lighting: null };
 
 /**
  * School's stage, most pressing first:
@@ -34,7 +34,7 @@ const EMPTY: SchoolStage = { background: null, foreground: null, portrait: null,
  * - otherwise where the player is, lit and framed, with nobody on it until
  *   the player hangs out with a student
  */
-export const stageFor = (data: SchoolData, inputs: StageInputs): SchoolStage => {
+export const stageFor = (data: SchoolData, inputs: StageInputs): StageLook => {
   if (inputs.inEvent) return EMPTY;
   if (inputs.menu) return { ...EMPTY, portrait: inputs.menu === 'students' ? inputs.selectedStudent : null };
   if (inputs.onMap) return EMPTY;

@@ -123,5 +123,5 @@ export const Here = observer(({ school }: Props) => {
 
 /** Rewards over the stage. While the menu is open, the corner shows the player's gold (the pop-up takes its place when gold changes). */
 export const RewardOverlay = observer(({ school }: Props) => (
-  <RewardView rewards={school.rewards.store} gold={school.store.menu !== null && !school.store.menuLocked ? school.state.gold : null} />
+  <RewardView rewards={school.stage.rewards.store} gold={school.store.menu !== null && !school.store.menuLocked ? school.state.gold : null} />
 ));
