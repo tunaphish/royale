@@ -2,6 +2,16 @@
 
 Patch notes for the battle (`docs/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.2.1 (2026-12-12)
+
+**Added**
+- **The knight** (120 HP), a second test enemy, on the main menu as "Battle: Knight": Pommel Strike (10) and Shield Bash (14) in rotation, then a technique every 19s, Plate Armor first and the rest in a random order.
+- **Plate Armor** (left arm, breaks at 24): two limbs at random, each cast, take 3 less from every blow, toward breaking too.
+- **Oathblade** (right arm, breaks at 30): a 24-damage signature every 11s with **super armor**: blows into it don't clash, they go through at half damage, and it still lands.
+- **Vigil** (right leg, breaks at 24): a 3s counter stance every 14s: blows on limbs are parried, and Riposte (12, 0.9s wind-up) strikes back there, one at a time. A full Charge breaks it.
+- **Momentum** (left leg, breaks at 24): every blow not clashed or answered is a stack (up to 3), each 10% faster wind-ups and rests; a clash, an answer or a break clears them.
+- **Script stages:** an enemy's techniques can be given stages, cast stage by stage in a random order within each.
+
 ## 0.2.0 (2026-12-12)
 
 A restructuring, ahead of technique tiers: the rules play the same, except for the Skill rule below.

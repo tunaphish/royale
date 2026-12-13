@@ -169,7 +169,7 @@ export class Battle extends Phaser.Scene {
     this.store.reset();
     this.store.setEnemy(this.enemy.name, this.duel.enemy.health, this.enemy.health);
     this.store.setEnemyTechniques(
-      this.enemy.techniques.map((def) => ({ name: def.name, icon: def.icon, limb: def.limb, online: false, x: 0, y: 0 })),
+      this.enemy.techniques.map((def) => ({ name: def.name, icon: def.icon, limb: def.limb, online: false, stacks: 0, x: 0, y: 0 })),
     );
     this.sync();
 
@@ -307,7 +307,9 @@ export class Battle extends Phaser.Scene {
         const juice = event.charged ? STRIKE_JUICE.charged : event.crit ? STRIKE_JUICE.crit : STRIKE_JUICE.hit;
         this.blowLands(event.arc, juice, event.crit || event.charged ? CRIT_FLASH : HIT_FLASH);
         this.sound.play('attack');
-        const text = event.crit ? `CRIT ${event.damage}!` : `${event.damage}`;
+        // super armor halved it; armor took some off
+        const damage = `${event.damage}${event.halved ? ' ½' : ''}${event.armored > 0 ? ` (−${event.armored})` : ''}`;
+        const text = event.crit ? `CRIT ${damage}!` : damage;
         this.popup(text, event.crit || event.charged ? 'crit' : 'hit', this.ring.placeAt(event.arc.angle, -POPUP_INSET));
         return;
       }
@@ -315,6 +317,24 @@ export class Battle extends Phaser.Scene {
         this.ring.flash(event.arc.angle, event.arc.width, GUARD_FLASH, this.duel.clock);
         this.sound.play(SOUNDS.warded);
         this.popup('warded', 'block', this.ring.placeAt(event.arc.angle, -POPUP_INSET));
+        return;
+      case 'parried':
+        // the stance turned it aside; its counter comes as hits
+        this.ring.flash(event.arc.angle, event.arc.width, GUARD_FLASH, this.duel.clock);
+        this.sound.play(SOUNDS.parried);
+        this.popup('parried!', 'block', this.ring.placeAt(event.arc.angle, -POPUP_INSET));
+        return;
+      case 'stance':
+        // announced, and shown for as long as it's up
+        this.announce(event.name, 'stance');
+        this.sound.play(SOUNDS.stance);
+        return;
+      case 'stance-end':
+        this.store.setEnemyAction(null);
+        if (event.broken) {
+          this.sound.play(SOUNDS.enemyBroken);
+          this.popup(`${event.name} broken!`, 'broken');
+        }
         return;
       case 'miss':
         this.popup('miss', 'miss');
@@ -367,8 +387,8 @@ export class Battle extends Phaser.Scene {
         if (event.pose && !this.setup.dressAs) this.stage.setStill(event.pose, POSE_FADE_MS);
         return;
       case 'hits':
-        // the announcement has done its job once the hits are on the ring, with their own boxes
-        this.store.setEnemyAction(null);
+        // the announcement has done its job once the hits are on the ring, with their own boxes (a stance's stays up)
+        if (!this.duel.enemy.stance) this.store.setEnemyAction(null);
         for (const hit of event.hits) this.addMarker(hit);
         return;
       case 'enemy-online':
@@ -463,7 +483,8 @@ export class Battle extends Phaser.Scene {
    * hit-stops like the hits do), blipping in the enemy's voice.
    */
   private typeAnnouncement(): void {
-    const at = this.duel.enemy.announced?.at ?? this.duel.enemy.casting?.at;
+    const { enemy } = this.duel;
+    const at = enemy.announced?.at ?? enemy.casting?.at ?? enemy.stance?.at;
     const name = this.store.enemyAction;
     if (at === undefined || !name) return;
     const revealed = Math.min(name.length, Math.floor((this.duel.clock - at) / this.announceLetterMs));
@@ -511,6 +532,7 @@ export class Battle extends Phaser.Scene {
       const at = this.ring.placeAt(LIMBS[def.limb].angle, BADGE_BEYOND);
       store.setEnemyTechnique(i, {
         online: duel.enemy.techniques[i].online,
+        stacks: def.effect.kind === 'momentum' ? duel.enemy.momentum : 0,
         x: Math.round(at.x * 1000) / 1000,
         y: Math.round(at.y * 1000) / 1000,
       });
@@ -519,6 +541,8 @@ export class Battle extends Phaser.Scene {
     this.ring.setLook({
       crit: Object.fromEntries(LIMB_ORDER.map((limb) => [limb, critArc(LIMBS[limb])])) as Record<LimbId, Arc>,
       warded: Object.fromEntries(LIMB_ORDER.map((limb) => [limb, duel.isWarded(limb)])) as Record<LimbId, boolean>,
+      armored: Object.fromEntries(LIMB_ORDER.map((limb) => [limb, duel.enemy.armor(limb) > 0])) as Record<LimbId, boolean>,
+      stance: duel.enemy.stanceUp !== null,
     });
 
     // countdowns go when their hit is answered or lands

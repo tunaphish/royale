@@ -6,8 +6,8 @@ This replaces the ATB version of `scenes/battle/`. The royale keeps calling it t
 
 ## Proof of concept scope
 
-- One enemy (the thief) with a scripted escalation, and one fixed player loadout.
-- **Four techniques for the player; four for the thief, two for the beast.** No passives for now.
+- Two test enemies (the thief and the knight) with scripted escalations, and one fixed player loadout.
+- **Four techniques for the player; four each for the thief and the knight, two for the beast.** No player passives for now.
 - No ultimates (they were a test run).
 - All tuning in `data/battle.ts`; rules in plain modules under `model/battle/`.
 - `BattleData` (HP, ambush, flee, `returnTo`) keeps working, so the royale still runs.
@@ -101,6 +101,7 @@ Above the action button are the **technique slots**, one per quadrant (arms on t
 ## The enemy's escalation
 
 - **The enemy's techniques come on a simple timer** (`techniqueMs`: the thief's 19s, about the player's pace at average play). Each time it fills, the enemy casts the **next technique in its script**; the timer starts over at the cast. So they come a tick apart, never bunched. This is the timer the player races against: playing better than average gets the player's techniques sooner.
+- **A script can have some chance in it:** give its techniques a `stage`, and they're cast stage by stage, lowest first, in a random order within a stage (the knight: armor first, then the other three shuffled). Without stages, the order they're listed in.
 - **Online techniques show as icons** beside their limbs (`icon` in the data), with no fill or cooldown shown; nothing shows before they're cast.
 - Each technique belongs to a limb.
 - **Casting:** once the timer is full, the enemy casts as soon as the ring is clear (resting or not):
@@ -108,7 +109,7 @@ Above the action button are the **technique slots**, one per quadrant (arms on t
   - The enemy strikes a **pose** for the cast, fading in and out in 180ms (quicker than a story's still) (a still in `images/stills/`, set per technique). The thief's both use `thief-pose` for now. Without a pose (the beast), or when the enemy is dressed as a royale student, it keeps its art.
   - No attacks during the cast. When it ends, the technique comes online with a burst on its limb, and the next attack waits a breath.
 - **Like the player's, an enemy's attack technique has a cooldown.** Its attacks come in a **rotation**; once a **signature attack** is cast, she uses it whenever it's off cooldown, woven into the rotation. Its icon doesn't show the cooldown.
-- What techniques can do: **ward** another limb (it takes no damage), **thorns** (you take damage while holding the button), a **signature attack** (big ones cost more to clash or block), or **haste** (faster wind-ups and rests).
+- What techniques can do: **ward** another limb (it takes no damage), **thorns** (you take damage while holding the button), a **signature attack** (big ones cost more to clash or block; one with **super armor** can't be clashed), **haste** (faster wind-ups and rests), **armor** (limbs take less from every blow), a **stance** (blows are parried and countered while it's up), or **momentum** (it speeds up with every blow you don't answer).
 
 **Breaking:** damage dealt to a limb counts toward the enemy's HP as usual. Once that limb's technique is online, enough damage to that limb breaks it. Damage dealt before the technique is online counts only toward HP. A broken technique goes offline, to the **back of the queue**: it's cast again on a later tick of the timer.
 
@@ -125,6 +126,17 @@ Above the action button are the **technique slots**, one per quadrant (arms on t
 
 The two work together: the cleave comes from the arm the ward protects, so breaking the cleave means breaking the ward first.
 
+**Knight** (120 HP): Pommel Strike (10) and Shield Bash (14) in rotation, fewer and heavier than the thief's, with longer gaps. Then a technique every 19s: **Plate Armor** first, then the other three in a random order. Her techniques all use `knight-pose`.
+
+| Technique | Limb | Does | Breaks at |
+| --- | --- | --- | --- |
+| **Plate Armor** | left arm | **Armor** on two limbs, picked at random each time it's cast (a steel band inside them on the ring): every blow on them does 3 less, never below 0, and only what gets through counts toward breaking. A plain tap does 1, a Triple Strike cut 0; a Charge barely notices. | 24 damage to the left arm |
+| **Oathblade** | right arm | Her signature, a 24-damage blow every 11s with **super armor**: a blow into its arc doesn't clash, it goes through to the limb under it at **half damage** (before armor), and the Oathblade still lands. A Charge too. Evade, a block or Shield answer it. | 30 damage to the right arm |
+| **Vigil** | right leg | A **counter stance**, taken in place of an attack whenever it's off its 14s cooldown: announced like an attack (blows land as usual until it's up), then up for 3s, its name held at the top and a steel-blue ring around the ring. Every blow on a limb is **parried** (no damage) and she strikes back where it landed: **Riposte**, 12 damage, 0.9s wind-up; one on the ring at a time. A **full Charge breaks the stance** and lands. Breaking Vigil ends it too. | 24 damage to the right leg |
+| **Momentum** | left leg | Every blow of hers you don't clash or answer (it hurts, or you block it) is a stack, up to 3, shown on its badge: each makes her wind-ups and rests 10% shorter. A clash, an answer or breaking any of her techniques takes them all away. | 24 damage to the left leg |
+
+She's a wall: light blows and clashing don't work on her, big blows and answers do. Armor makes taps useless, super armor makes clashing useless, Vigil punishes swinging blind, and Momentum punishes sitting behind a block.
+
 **Beast** (70 HP, royale fauna): Snap and Swipe in rotation from the start, then a technique every 22s:
 
 | Technique | Limb | Cast at (about) | Does | Breaks at |
@@ -133,6 +145,8 @@ The two work together: the cleave comes from the arm the ward protects, so break
 | **Bristle** | right leg | 44s | Thorns: 4 damage a second while you hold the button (blocking or charging). | 24 damage to the right leg |
 
 Kept in the rules but out of the demo: haste.
+
+The main menu has a **Battle** (the thief) and a **Battle: Knight**; `?scene=Battle&enemy=knight` in dev.
 
 ## The royale's inputs
 
@@ -174,7 +188,7 @@ Committed, a technique's tap and hold replace the base action's, and anything it
 - **`model/battle/`** holds the rules, as plain modules tested in `tst/model/battle/`:
   - `ring`: where a tap lands.
   - `vitals`: stamina refilling, and the gauge's segments.
-  - `enemy`: the enemy's side (`Enemy`): its rotation and signature attacks, rounds and rests, the technique timer and cast queue, wards, thorns, haste, breaking.
+  - `enemy`: the enemy's side (`Enemy`): its rotation, signature attacks and stances, rounds and rests, the technique timer and cast queue (`scriptOrder`: stages), wards, armor, thorns, haste, momentum, breaking.
   - `duel`: the player's side and the fight (`Duel`). It takes input (`pressButton`, `releaseButton`, `pressSlot`, `releaseSlot`, `flee`) and time (`tick`), and returns `DuelEvent`s. It also says how the screen looks (`slotView`, `buttonMode`, `loadout`).
 - **`scenes/battle/`**:
   - `Battle` judges where the indicator was at each pointer event, feeds the duel, plays its events (juice, sounds, popups, the announcements, poses and countdowns), and copies what the duel says into the store.

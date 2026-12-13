@@ -267,6 +267,30 @@
   animation: castTremble 0.25s linear infinite;
 }
 
+/* the enemy's stance, up: steel blue, steady, shown for as long as it holds */
+.announceStance {
+  font-size: 22px;
+  border-color: #8fb8de;
+  background: rgba(10, 24, 44, 0.9);
+  box-shadow: 0 0 12px rgba(143, 184, 222, 0.8);
+}
+
+/* stacks a technique has built (momentum), at the badge's corner */
+.badgeStacks {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  min-width: 16px;
+  height: 16px;
+  border-radius: 8px;
+  background: #e8505b;
+  color: #fff;
+  font-size: 11px;
+  font-weight: bold;
+  line-height: 16px;
+  text-align: center;
+}
+
 @keyframes castTremble {
   0%, 100% { transform: translateX(0); }
   25% { transform: translateX(-2px); }

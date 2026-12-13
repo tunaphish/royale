@@ -129,4 +129,23 @@ describe('checkBattleData', () => {
       expect.stringContaining('needs at least one hit'),
     ]);
   });
+  it("catches the knight's techniques out of range, and stages on only some techniques", () => {
+    const knight = (c: BattleContent, name: string) => c.enemies.knight.techniques.find((t) => t.name === name)!;
+    const problems = problemsWith((c) => {
+      knight(c, 'Plate Armor').effect = { kind: 'armor', reduction: 3, limbs: 5 };
+      const vigil = knight(c, 'Vigil').effect;
+      if (vigil.kind === 'stance') vigil.breakCharge = 2;
+      knight(c, 'Momentum').effect = { kind: 'momentum', perStack: 0.4, maxStacks: 3 };
+      const oath = knight(c, 'Oathblade').effect;
+      if (oath.kind === 'attack') oath.attack.superArmor = 1.5;
+      delete knight(c, 'Plate Armor').stage;
+    });
+    expect(problems).toEqual(expect.arrayContaining([
+      'ENEMIES.knight.techniques: give every technique a stage, or none',
+      'ENEMIES.knight technique "Plate Armor".limbs: must be a whole number, 1 to 4 (is 5)',
+      'ENEMIES.knight technique "Vigil".breakCharge: must be 0 to 1 (is 2)',
+      'ENEMIES.knight technique "Momentum".perStack: must be over 0, and perStack × maxStacks under 1 (is 0.4 × 3)',
+      'ENEMIES.knight technique "Oathblade" "Oathblade".superArmor: must be 0 to 1 (is 1.5)',
+    ]));
+  });
 });

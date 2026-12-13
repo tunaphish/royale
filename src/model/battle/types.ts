@@ -174,6 +174,12 @@ export interface HitDef {
 export interface EnemyAttackDef {
   name: string;
   hits: HitDef[];
+  /**
+   * Super armor: its hits can't be clashed. A blow into one of its arcs goes
+   * through to the limb under it at this share of its damage (0.5: half), and
+   * the hit still comes. Answers (Evade, Parry, Sweep) and guards work as usual.
+   */
+  superArmor?: number;
 }
 
 /** What an enemy technique does while it's online. */
@@ -185,7 +191,28 @@ export type EnemyEffect =
   /** A signature attack: used as soon as it's off its cooldown (from its last use), woven into the rotation. */
   | { kind: 'attack'; attack: EnemyAttackDef; cooldownMs: number }
   /** Wind-ups and rests take this many times as long (under 1 is faster). */
-  | { kind: 'haste'; multiplier: number };
+  | { kind: 'haste'; multiplier: number }
+  /**
+   * Armor: `limbs` limbs, picked at random each time it's cast, take
+   * `reduction` less from every blow (never below 0), toward breaking too.
+   */
+  | { kind: 'armor'; reduction: number; limbs: number }
+  /**
+   * A counter stance, used as soon as it's off its cooldown (from its last
+   * use), in place of an attack: announced, then held for `durationMs`. Every
+   * blow that would land on a limb meanwhile is parried, no damage, and the
+   * enemy strikes back with `counter` where it landed (its hits' offsets are
+   * from there; one counter on the ring at a time). A charge let go at
+   * `breakCharge` or more (0 to 1) breaks the stance and lands.
+   */
+  | { kind: 'stance'; durationMs: number; cooldownMs: number; breakCharge: number; counter: EnemyAttackDef }
+  /**
+   * Momentum: every blow of the enemy's that isn't clashed or answered (it
+   * hurts or is blocked) is a stack, up to `maxStacks`; each makes wind-ups
+   * and rests `perStack` shorter (0.1: 10%). A clash, an answer, or breaking
+   * any of its techniques takes every stack away.
+   */
+  | { kind: 'momentum'; perStack: number; maxStacks: number };
 
 /**
  * An enemy technique, on a limb. Each time the enemy's timer
@@ -203,6 +230,12 @@ export interface EnemyTechniqueDef {
   pose?: string;
   breakDamage: number;
   effect: EnemyEffect;
+  /**
+   * Its place in the script, when the order has some chance in it: techniques
+   * are cast stage by stage, lowest first, in random order within a stage.
+   * Give every technique a stage or none (none: the order they're listed in).
+   */
+  stage?: number;
 }
 
 export interface EnemyDef {

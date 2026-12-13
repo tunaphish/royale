@@ -20,7 +20,7 @@ const sceneConfig: Phaser.Types.Scenes.SettingsConfig = {
 const FADE_S = 0.5;
 
 /** Where each menu item goes. */
-type Destination = 'continue' | 'new-game' | 'stories' | 'battle' | 'fx-lab';
+type Destination = 'continue' | 'new-game' | 'stories' | 'battle' | 'battle-knight' | 'fx-lab';
 
 /**
  * The game's front door, where Boot goes once loading finishes: continue the
@@ -103,6 +103,9 @@ export class MainMenu extends Phaser.Scene {
       case 'battle':
         this.scene.start('Battle');
         return;
+      case 'battle-knight':
+        this.scene.start('Battle', { enemy: 'knight' });
+        return;
       case 'fx-lab':
         this.scene.start('FxLab');
         return;
@@ -151,6 +154,7 @@ const MainMenuView = observer(({ menu }: { menu: MainMenu }) => {
           {item('new-game', menu.confirmingNewGame.get() ? 'Replace your save? Tap again' : 'New game')}
           {item('stories', 'Stories')}
           {item('battle', 'Battle')}
+          {item('battle-knight', 'Battle: Knight')}
           {item('fx-lab', 'FX lab')}
           <button className={styles.item} onClick={() => menu.showSettings(true)} onMouseEnter={() => menu.hover()}>Settings</button>
         </nav>

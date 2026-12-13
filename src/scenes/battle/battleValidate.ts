@@ -188,6 +188,7 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
       positive(`${h}.windupMs`, hit.windupMs);
       notNegative(`${h}.damage`, hit.damage);
     });
+    if (def.superArmor !== undefined && !(def.superArmor >= 0 && def.superArmor <= 1)) fail(`${where}.superArmor`, `must be 0 to 1 (is ${def.superArmor})`);
   };
   for (const [id, enemy] of Object.entries(content.enemies)) {
     const where = `ENEMIES.${id}`;
@@ -208,6 +209,8 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
     positive(`${where}.castMs`, enemy.castMs);
     positive(`${where}.techniqueMs`, enemy.techniqueMs);
 
+    const staged = enemy.techniques.filter((t) => t.stage !== undefined).length;
+    if (staged > 0 && staged < enemy.techniques.length) fail(`${where}.techniques`, 'give every technique a stage, or none');
     const used = new Set<string>();
     for (const technique of enemy.techniques) {
       const t = `${where} technique "${technique.name}"`;
@@ -227,6 +230,20 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
       }
       if (effect.kind === 'thorns') positive(`${t}.damagePerSecond`, effect.damagePerSecond);
       if (effect.kind === 'haste') positive(`${t}.multiplier`, effect.multiplier);
+      if (effect.kind === 'armor') {
+        positive(`${t}.reduction`, effect.reduction);
+        if (!(Number.isInteger(effect.limbs) && effect.limbs >= 1 && effect.limbs <= LIMB_ORDER.length)) fail(`${t}.limbs`, `must be a whole number, 1 to ${LIMB_ORDER.length} (is ${effect.limbs})`);
+      }
+      if (effect.kind === 'stance') {
+        positive(`${t}.durationMs`, effect.durationMs);
+        notNegative(`${t}.cooldownMs`, effect.cooldownMs);
+        if (!(effect.breakCharge >= 0 && effect.breakCharge <= 1)) fail(`${t}.breakCharge`, `must be 0 to 1 (is ${effect.breakCharge})`);
+        attack(`${t} counter "${effect.counter.name}"`, effect.counter);
+      }
+      if (effect.kind === 'momentum') {
+        if (!(effect.perStack > 0 && effect.perStack * effect.maxStacks < 1)) fail(`${t}.perStack`, `must be over 0, and perStack × maxStacks under 1 (is ${effect.perStack} × ${effect.maxStacks})`);
+        if (!(Number.isInteger(effect.maxStacks) && effect.maxStacks >= 1)) fail(`${t}.maxStacks`, `must be a whole number, at least 1 (is ${effect.maxStacks})`);
+      }
       if (effect.kind === 'attack') {
         attack(`${t} "${effect.attack.name}"`, effect.attack);
         notNegative(`${t}.cooldownMs`, effect.cooldownMs);

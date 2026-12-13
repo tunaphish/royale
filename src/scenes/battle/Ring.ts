@@ -15,10 +15,12 @@ export interface RingHit {
   landed: boolean;
 }
 
-/** How the limbs look now: each one's crit band, and whether it's warded. */
+/** How the limbs look now: each one's crit band, whether it's warded or armored, and whether a stance is up. */
 export interface LimbLook {
   crit: Record<LimbId, Arc>;
   warded: Record<LimbId, boolean>;
+  armored: Record<LimbId, boolean>;
+  stance: boolean;
 }
 
 const ZONE_COLOR = 0xfdfcfa;
@@ -27,6 +29,10 @@ const CRIT_COLOR = 0xf2b134;
 const ATTACK_CRIT_COLOR = 0xffe9a8;
 /** A warded limb: dimmed, with a blue band over it. */
 const WARD_COLOR = 0x4ea8de;
+/** An armored limb: a steel band just inside it. */
+const ARMOR_COLOR = 0x9aa6b2;
+/** The enemy's stance up: a steel-blue ring outside the whole ring. */
+const STANCE_COLOR = 0x8fb8de;
 const TRACK_COLOR = 0xfdfcfa;
 const INDICATOR_COLOR = 0xf7f6f2;
 /** The guard drawn around the ring while guarding: block's blue, a band this wide, pulsing this often. */
@@ -89,7 +95,7 @@ export class Ring {
 
   /** Redraws the limbs if their look changed (a crit passive filled, a ward came up or went down). */
   setLook(look: LimbLook): void {
-    const key = LIMB_ORDER.map((id) => `${look.crit[id].angle},${look.crit[id].width},${look.warded[id]}`).join('|');
+    const key = `${look.stance}|` + LIMB_ORDER.map((id) => `${look.crit[id].angle},${look.crit[id].width},${look.warded[id]},${look.armored[id]}`).join('|');
     if (key === this.lookKey) return;
     this.lookKey = key;
     this.look = look;
@@ -194,6 +200,10 @@ export class Ring {
     g.clear();
     g.lineStyle(2, TRACK_COLOR, 0.25);
     g.strokeCircle(this.x, this.y, this.radius);
+    if (this.look?.stance) {
+      g.lineStyle(4, STANCE_COLOR, 0.9);
+      g.strokeCircle(this.x, this.y, this.radius + 16);
+    }
 
     for (const id of LIMB_ORDER) {
       const zone = LIMBS[id];
@@ -202,6 +212,12 @@ export class Ring {
       g.beginPath();
       g.arc(this.x, this.y, this.radius, toRadians(zone.angle - zone.width / 2), toRadians(zone.angle + zone.width / 2));
       g.strokePath();
+      if (this.look?.armored[id]) {
+        g.lineStyle(6, ARMOR_COLOR, 0.95);
+        g.beginPath();
+        g.arc(this.x, this.y, this.radius - 9, toRadians(zone.angle - zone.width / 2), toRadians(zone.angle + zone.width / 2));
+        g.strokePath();
+      }
       if (warded) {
         // a ward: a blue band just outside the limb, and no crit band
         g.lineStyle(6, WARD_COLOR, 0.9);

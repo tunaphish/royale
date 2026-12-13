@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { Duel, type DuelEvent } from '../../../src/model/battle/duel';
+import { scriptOrder } from '../../../src/model/battle/enemy';
 import { LIMBS, PLAYER } from '../../../src/data/battle';
-import type { DuelRules, EnemyDef, LimbId, TechniqueDef } from '../../../src/model/battle/types';
+import { LIMB_ORDER, type DuelRules, type EnemyDef, type LimbId, type TechniqueDef } from '../../../src/model/battle/types';
 
 /** Every kind of technique, so the rules are tested beyond the demo's loadout. Sweep shares the left leg's quadrant in `withSweep`. */
 const LOADOUT: TechniqueDef[] = [
@@ -875,6 +876,160 @@ describe('the enemy escalating', () => {
     duel.pressButton(0);
     run(duel, 600);
     expect(duel.health).toBeLessThan(PLAYER.health);
+  });
+});
+
+describe("the knight's techniques", () => {
+  /** The fixture with one technique, `effect`, on `limb`, its timer full at 2s: cast after the opening Poke lands (2.5s), online at 3s. */
+  const withTechnique = (effect: EnemyDef['techniques'][number]['effect'], limb: LimbId = 'right-leg'): EnemyDef => enemy((def) => {
+    def.techniqueMs = 2000;
+    def.techniques[0] = { name: 'Test', icon: '?', limb, breakDamage: 10, effect };
+  });
+  const announced = (events: DuelEvent[]): string[] => events.flatMap((e) => (e.kind === 'announce' ? [e.attack.name] : []));
+
+  it('armor covers limbs picked when it is cast, taking its reduction off every blow', () => {
+    const duel = duelWith(withTechnique({ kind: 'armor', reduction: 3, limbs: 2 }));
+    run(duel, 3100);
+    const covered = duel.enemy.techniques[0].limbs;
+    expect(covered).toHaveLength(2);
+    const bare = LIMB_ORDER.find((limb) => !covered.includes(limb))!;
+    expect(tap(duel, LIMBS[covered[0]].angle - 8)[0]).toMatchObject({ kind: 'strike', damage: TAP.damage - 3, armored: 3 });
+    duel.stamina = staminaMax;
+    expect(tap(duel, LIMBS[bare].angle - 8)[0]).toMatchObject({ kind: 'strike', damage: TAP.damage, armored: 0 });
+    expect(duel.enemy.health).toBe(100 - (TAP.damage - 3) - TAP.damage);
+  });
+
+  it('armor counts toward breaking only what gets through', () => {
+    const duel = duelWith(withTechnique({ kind: 'armor', reduction: 3, limbs: 4 }));
+    run(duel, 3100);
+    tap(duel, LIMBS['right-leg'].angle - 8);
+    expect(duel.enemy.techniques[0].damage).toBe(TAP.damage - 3);
+  });
+
+  it('a super-armored attack can\'t be clashed: a tap goes through at half damage, and it still lands', () => {
+    const foe = withSignature();
+    const effect = foe.techniques[0].effect as Extract<EnemyDef['techniques'][number]['effect'], { kind: 'attack' }>;
+    effect.attack.superArmor = 0.5;
+    const duel = duelWith(foe);
+    // Big Swing announced at 7.5s, on the ring (the left arm) at 8s, landing at 9s
+    run(duel, 8100);
+    duel.stamina = staminaMax;
+    const events = tap(duel, LEFT_ARM + 5);
+    expect(kinds(events)).toEqual(['strike']);
+    expect(events[0]).toMatchObject({ damage: TAP.damage / 2, halved: true });
+    expect(run(duel, 1000).find((e) => e.kind === 'hurt')).toMatchObject({ damage: 30 });
+  });
+
+  it('a super-armored attack can still be answered', () => {
+    const foe = withSignature();
+    (foe.techniques[0].effect as Extract<EnemyDef['techniques'][number]['effect'], { kind: 'attack' }>).attack.superArmor = 0.5;
+    const duel = duelWith(foe);
+    run(duel, 8100);
+    commit(duel, 'left-leg');
+    expect(kinds(tap(duel, LEFT_ARM + 5))).toEqual(['answer']);
+    expect(kinds(run(duel, 1000))).not.toContain('hurt');
+  });
+
+  const VIGIL = { kind: 'stance', durationMs: 3000, cooldownMs: 14000, breakCharge: 1, counter: { name: 'Riposte', hits: [{ offset: 0, width: 28, windupMs: 900, damage: 12 }] } } as const;
+
+  it('a stance is taken in place of an attack, and parries blows with one counter at a time', () => {
+    const duel = duelWith(withTechnique({ ...VIGIL, counter: { ...VIGIL.counter, hits: [...VIGIL.counter.hits] } }));
+    // the rest after the opening Poke ends at 7.5s: the stance, announced, up from 8s to 11s
+    const events = run(duel, 8100);
+    expect(events.find((e) => e.kind === 'stance')).toMatchObject({ name: 'Test', from: 8000, until: 11000 });
+    duel.stamina = staminaMax;
+    const first = tap(duel, RIGHT_ARM);
+    expect(kinds(first)).toEqual(['parried', 'hits']);
+    expect(duel.enemy.health).toBe(100);
+    // another limb: parried, but no second counter while the first is on the ring
+    expect(kinds(tap(duel, LEFT_LEG))).toEqual(['parried']);
+    // the counter lands where the first blow was parried
+    expect(run(duel, 1000).find((e) => e.kind === 'hurt')).toMatchObject({ damage: 12 });
+    const after = run(duel, 2000);
+    expect(after.find((e) => e.kind === 'stance-end')).toMatchObject({ broken: false });
+    // then the round goes on: a rest from 11s, the next attack at 16s
+    expect(announced(run(duel, 5100))).toEqual(['Prod']);
+  });
+
+  it('blows before the stance is up land as usual', () => {
+    const duel = duelWith(withTechnique({ ...VIGIL, counter: { ...VIGIL.counter, hits: [...VIGIL.counter.hits] } }));
+    run(duel, 7600);
+    expect(duel.enemy.stance).not.toBeNull();
+    expect(kinds(tap(duel, RIGHT_ARM))).toEqual(['strike']);
+  });
+
+  it('a full charge breaks the stance and lands', () => {
+    const duel = duelWith(withTechnique({ ...VIGIL, counter: { ...VIGIL.counter, hits: [...VIGIL.counter.hits] } }));
+    run(duel, 8100);
+    commit(duel, 'right-arm');
+    duel.pressButton(RIGHT_ARM);
+    run(duel, 1300);
+    const events = duel.releaseButton(RIGHT_ARM);
+    expect(kinds(events)).toEqual(['stance-end', 'strike']);
+    expect(events[0]).toMatchObject({ broken: true });
+    expect(duel.enemy.stance).toBeNull();
+  });
+
+  it('a charge short of the stance\'s breakCharge is parried', () => {
+    const duel = duelWith(withTechnique({ ...VIGIL, counter: { ...VIGIL.counter, hits: [...VIGIL.counter.hits] } }));
+    run(duel, 8100);
+    commit(duel, 'right-arm');
+    duel.pressButton(RIGHT_ARM);
+    run(duel, 400);
+    expect(kinds(duel.releaseButton(RIGHT_ARM))).toEqual(['parried', 'hits']);
+  });
+
+  it('momentum stacks with every blow that lands, speeding the enemy up, and a clash takes it away', () => {
+    const duel = duelWith(withTechnique({ kind: 'momentum', perStack: 0.1, maxStacks: 3 }));
+    // the opening Poke lands before it's online: no stack
+    run(duel, 3100);
+    expect(duel.enemy.momentum).toBe(0);
+    // Prod at 7.5s, landing at 9s: a stack, and the rest after it 10% shorter (4.5s): the next at 13.5s
+    run(duel, 6000);
+    expect(duel.enemy.momentum).toBe(1);
+    expect(duel.enemy.haste).toBeCloseTo(0.9);
+    expect(announced(run(duel, 4500))).toEqual(['Poke']);
+    // on the ring at 14s, on the left arm: a clash
+    run(duel, 550);
+    duel.stamina = staminaMax;
+    expect(kinds(tap(duel, POKE_EDGE))).toContain('clash');
+    expect(duel.enemy.momentum).toBe(0);
+  });
+
+  it('momentum stops at its most stacks', () => {
+    const duel = duelWith(withTechnique({ kind: 'momentum', perStack: 0.1, maxStacks: 2 }));
+    run(duel, 3100);
+    for (let i = 0; i < 4; i++) duel.enemy.gainMomentum();
+    expect(duel.enemy.momentum).toBe(2);
+  });
+});
+
+describe('the script', () => {
+  const technique = (name: string, limb: LimbId, stage?: number): EnemyDef['techniques'][number] => ({
+    name, icon: '?', limb, breakDamage: 10, effect: { kind: 'thorns', damagePerSecond: 1 }, stage,
+  });
+
+  it('without stages, goes in the order it\'s listed', () => {
+    const def = enemy((d) => {
+      d.techniques = [technique('A', 'left-arm'), technique('B', 'right-arm'), technique('C', 'left-leg')];
+    });
+    expect(scriptOrder(def, () => 0.99)).toEqual([0, 1, 2]);
+  });
+
+  it('goes stage by stage, shuffled within a stage', () => {
+    const def = enemy((d) => {
+      d.techniques = [technique('A', 'left-arm', 2), technique('B', 'right-arm', 1), technique('C', 'left-leg', 2), technique('D', 'right-leg', 2)];
+    });
+    const orders = new Set<string>();
+    let seed = 1;
+    const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 50; i++) {
+      const order = scriptOrder(def, random);
+      expect(order[0]).toBe(1);
+      expect([...order].sort()).toEqual([0, 1, 2, 3]);
+      orders.add(order.join());
+    }
+    expect(orders.size).toBeGreaterThan(1);
   });
 });
 

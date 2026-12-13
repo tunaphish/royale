@@ -54,7 +54,7 @@ const StageOverlay = observer(({ battle }: { battle: Battle }): React.JSX.Elemen
           {enemyAction && (
             <motion.div
               key={enemyAction}
-              className={`${styles.announceBox} ${enemyActionKind === 'technique' ? styles.announceTechnique : ''}`}
+              className={`${styles.announceBox} ${enemyActionKind === 'technique' ? styles.announceTechnique : enemyActionKind === 'stance' ? styles.announceStance : ''}`}
               initial={{ opacity: 0, scale: 1.4 }}
               animate={{ opacity: 1, scale: 1, transition: { duration: 0.25, ease: 'easeOut' } }}
               exit={{ opacity: 0, scale: 0.92, y: -6, transition: { duration: 0.35, ease: 'easeIn' } }}
@@ -91,11 +91,12 @@ const StageOverlay = observer(({ battle }: { battle: Battle }): React.JSX.Elemen
  * or cooldown shown. Its name is announced when it's cast.
  */
 const EnemyTechniqueBadge = observer(({ technique }: { technique: EnemyTechniqueView }): React.JSX.Element | null => {
-  const { name, icon, online, x, y } = technique;
+  const { name, icon, online, stacks, x, y } = technique;
   if (!online) return null;
   return (
     <div className={styles.badge} style={{ left: `${x * 100}%`, top: `${y * 100}%` }} title={name} aria-label={name}>
       {icon}
+      {stacks > 0 && <span className={styles.badgeStacks}>{stacks}</span>}
     </div>
   );
 });

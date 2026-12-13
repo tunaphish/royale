@@ -1,9 +1,11 @@
 /**
  * The enemy's side of a duel: its attacks (a rotation, with signature attacks
- * woven in off cooldown), paced in rounds; and its escalation, a technique
- * timer that casts the next technique in its script, which damage to its limb
- * can break (back to the queue). The duel keeps the hits on the ring and
- * lands them; this decides what comes, and when.
+ * and stances woven in off cooldown), paced in rounds; and its escalation, a
+ * technique timer that casts the next technique in its script (stage by
+ * stage, shuffled within one), which damage to its limb can break (back to
+ * the queue). The duel keeps the hits on the ring and lands them; this
+ * decides what comes, and when, and what its techniques do to blows (wards,
+ * armor, a stance, momentum).
  */
 import { wrapAngle } from './ring';
 import { LIMB_ORDER, type EnemyAttackDef, type EnemyDef, type LimbDef, type LimbId } from './types';
@@ -22,6 +24,10 @@ export interface IncomingHit {
   /** Cancelled by the player: drawn no more, lands harmlessly. */
   answered: boolean;
   landed: boolean;
+  /** Super armor: it can't be clashed; a blow into it goes through at this share (0: none). */
+  superArmor: number;
+  /** A stance's counter: it isn't one of the round's attacks. */
+  counter: boolean;
 }
 
 export interface EnemyTechniqueState {
@@ -30,8 +36,18 @@ export interface EnemyTechniqueState {
   damage: number;
   /** Times it's been broken. */
   broken: number;
-  /** A signature attack: when it's off cooldown, in battle time. */
+  /** A signature attack or a stance: when it's off cooldown, in battle time. */
   readyAt: number;
+  /** Armor: the limbs it covers, picked when it's cast. */
+  limbs: LimbId[];
+}
+
+/** A stance: announced at `at`, up from `from` to `until`. */
+export interface Stance {
+  index: number;
+  at: number;
+  from: number;
+  until: number;
 }
 
 /** What the enemy does that the duel reports. */
@@ -40,11 +56,32 @@ export type EnemyEvent =
   | { kind: 'hits'; hits: IncomingHit[] }
   /** The enemy starts casting a technique: announced, in its pose, online `castMs` later. */
   | { kind: 'cast'; limb: LimbId; name: string; pose: string | null }
-  | { kind: 'enemy-online'; limb: LimbId; name: string };
+  | { kind: 'enemy-online'; limb: LimbId; name: string }
+  /** The enemy takes a stance: announced now, up from `from` until `until`. */
+  | { kind: 'stance'; name: string; from: number; until: number }
+  /** The stance is over: its time ran out, or a big enough charge (or a break) `broke` it. */
+  | { kind: 'stance-end'; name: string; broken: boolean };
 
 const randomBetween = (random: () => number, [min, max]: [number, number]): number => min + random() * (max - min);
 const randomCount = (random: () => number, [min, max]: [number, number]): number => min + Math.floor(random() * (max - min + 1));
 
+/** Shuffles in place (Fisher–Yates). */
+const shuffle = <T>(random: () => number, items: T[]): T[] => {
+  for (let i = items.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [items[i], items[j]] = [items[j], items[i]];
+  }
+  return items;
+};
+
+/**
+ * The script's order, by index: stage by stage, lowest first, shuffled within
+ * a stage; without stages, as listed.
+ */
+export const scriptOrder = (def: EnemyDef, random: () => number): number[] => {
+  const stages = [...new Set(def.techniques.map((t, i) => t.stage ?? i))].sort((a, b) => a - b);
+  return stages.flatMap((stage) => shuffle(random, def.techniques.flatMap((t, i) => ((t.stage ?? i) === stage ? [i] : []))));
+};
 export class Enemy {
   health: number;
   readonly techniques: EnemyTechniqueState[];
@@ -56,6 +93,10 @@ export class Enemy {
   casting: { index: number; at: number; until: number } | null = null;
   /** An announced attack whose hits aren't on the ring yet. */
   announced: { attack: EnemyAttackDef; at: number; hitsAt: number } | null = null;
+  /** A stance taken: announced, then up for a while. */
+  stance: Stance | null = null;
+  /** Momentum stacks: blows of its that weren't clashed or answered. */
+  momentum = 0;
   private nextAttackAt: number;
   private actionsLeftInRound: number;
   /** The next attack in the rotation. */
@@ -72,8 +113,8 @@ export class Enemy {
     attacksAtOnce: boolean,
   ) {
     this.health = def.health;
-    this.techniques = def.techniques.map(() => ({ online: false, damage: 0, broken: 0, readyAt: 0 }));
-    this.castQueue = def.techniques.map((_, i) => i);
+    this.techniques = def.techniques.map(() => ({ online: false, damage: 0, broken: 0, readyAt: 0, limbs: [] }));
+    this.castQueue = scriptOrder(def, random);
     this.actionsLeftInRound = randomCount(random, def.rounds.actions);
     this.nextAttackAt = attacksAtOnce ? 0 : randomBetween(random, def.openingMs);
   }
@@ -93,16 +134,49 @@ export class Enemy {
     return this.def.techniques.reduce((sum, def, i) => (this.techniques[i].online && def.effect.kind === 'thorns' ? sum + def.effect.damagePerSecond : sum), 0);
   }
 
-  /** How long wind-ups and rests take, as a multiple: every online haste, multiplied together. */
+  /** How long wind-ups and rests take, as a multiple: every online haste, and momentum, multiplied together. */
   get haste(): number {
-    return this.def.techniques.reduce((m, def, i) => (this.techniques[i].online && def.effect.kind === 'haste' ? m * def.effect.multiplier : m), 1);
+    return this.def.techniques.reduce((m, def, i) => {
+      if (!this.techniques[i].online) return m;
+      if (def.effect.kind === 'haste') return m * def.effect.multiplier;
+      if (def.effect.kind === 'momentum') return m * Math.max(0, 1 - def.effect.perStack * this.momentum);
+      return m;
+    }, 1);
   }
 
-  /** How long a signature attack has left on its cooldown, as a fraction of it (0 when ready, or not a signature). */
+  /** How much less a blow on `limb` does: every online armor covering it, added up. */
+  armor(limb: LimbId): number {
+    return this.def.techniques.reduce((sum, def, i) => {
+      const state = this.techniques[i];
+      return state.online && def.effect.kind === 'armor' && state.limbs.includes(limb) ? sum + def.effect.reduction : sum;
+    }, 0);
+  }
+
+  /** The stance, once it's up (past its announcement): blows on limbs are parried. */
+  get stanceUp(): Stance | null {
+    return this.stance && this.clock >= this.stance.from ? this.stance : null;
+  }
+
+  /** The online momentum's most stacks, or 0 if none is online. */
+  private get maxMomentum(): number {
+    return this.def.techniques.reduce((most, def, i) => (this.techniques[i].online && def.effect.kind === 'momentum' ? Math.max(most, def.effect.maxStacks) : most), 0);
+  }
+
+  /** One of its blows wasn't clashed or answered: a stack, if momentum is online. */
+  gainMomentum(): void {
+    this.momentum = Math.min(this.maxMomentum, this.momentum + 1);
+  }
+
+  /** A clash, an answer or a break: every stack gone. */
+  loseMomentum(): void {
+    this.momentum = 0;
+  }
+
+  /** How long a signature attack or stance has left on its cooldown, as a fraction of it (0 when ready, or neither). */
   signatureCooldown(i: number): number {
     const def = this.def.techniques[i];
     const state = this.techniques[i];
-    return def.effect.kind === 'attack' && state.online ? Math.max(0, state.readyAt - this.clock) / def.effect.cooldownMs : 0;
+    return (def.effect.kind === 'attack' || def.effect.kind === 'stance') && state.online ? Math.max(0, state.readyAt - this.clock) / def.effect.cooldownMs : 0;
   }
 
   private clock = 0;
@@ -121,8 +195,29 @@ export class Enemy {
     state.online = false;
     state.damage = 0;
     state.broken += 1;
+    state.limbs = [];
     this.castQueue.push(i);
     return this.def.techniques[i].name;
+  }
+
+  /**
+   * The stance ends early: broken by a charge, or its technique broken. The
+   * round goes on as after an attack.
+   */
+  breakStance(clock: number): EnemyEvent[] {
+    const stance = this.stance;
+    if (!stance) return [];
+    this.stance = null;
+    this.attackOver(clock);
+    return [{ kind: 'stance-end', name: this.def.techniques[stance.index].name, broken: true }];
+  }
+
+  /** A stance's counter, struck back where a parried blow landed (`angle`). */
+  counterHits(angle: number): IncomingHit[] {
+    const stance = this.stanceUp;
+    const effect = stance ? this.def.techniques[stance.index].effect : null;
+    if (effect?.kind !== 'stance') return [];
+    return this.hitsOf(effect.counter, angle, true);
   }
 
   /**
@@ -143,12 +238,21 @@ export class Enemy {
       const state = this.techniques[index];
       state.online = true;
       state.damage = 0;
-      // a signature attack is ready the moment it's cast
+      // a signature attack (or a stance) is ready the moment it's cast
       state.readyAt = 0;
       const technique = def.techniques[index];
+      // armor covers limbs picked at random, anew each cast
+      if (technique.effect.kind === 'armor') state.limbs = shuffle(this.random, [...LIMB_ORDER]).slice(0, technique.effect.limbs);
       // a breath before the next attack, so it doesn't land on top of the cast
       this.nextAttackAt = Math.max(this.nextAttackAt, clock + def.rounds.gapMs[0]);
       return [{ kind: 'enemy-online', limb: technique.limb, name: technique.name }];
+    }
+    if (this.stance) {
+      if (clock < this.stance.until) return [];
+      const { index } = this.stance;
+      this.stance = null;
+      this.attackOver(clock);
+      return [{ kind: 'stance-end', name: def.techniques[index].name, broken: false }];
     }
     if (this.announced) {
       if (clock < this.announced.hitsAt) return [];
@@ -165,9 +269,23 @@ export class Enemy {
       return [{ kind: 'cast', limb: technique.limb, name: technique.name, pose: technique.pose ?? null }];
     }
     if (clock < this.nextAttackAt) return [];
+    const stance = this.nextStance(clock);
+    if (stance) return stance;
     const attack = this.nextAttack(clock);
     this.announced = { attack, at: clock, hitsAt: clock + def.announceMs };
     return [{ kind: 'announce', attack }];
+  }
+
+  /** A stance off cooldown is taken in place of an attack: announced for `announceMs`, then up. */
+  private nextStance(clock: number): EnemyEvent[] | null {
+    const { def } = this;
+    const index = def.techniques.findIndex((t, j) => this.techniques[j].online && t.effect.kind === 'stance' && clock >= this.techniques[j].readyAt);
+    const effect = index >= 0 ? def.techniques[index].effect : null;
+    if (effect?.kind !== 'stance') return null;
+    this.techniques[index].readyAt = clock + effect.cooldownMs;
+    const from = clock + def.announceMs;
+    this.stance = { index, at: clock, from, until: from + effect.durationMs };
+    return [{ kind: 'stance', name: def.techniques[index].name, from, until: this.stance.until }];
   }
 
   /** A signature attack off cooldown cuts in; otherwise the rotation goes on. */
@@ -184,9 +302,14 @@ export class Enemy {
     return attack;
   }
 
-  /** An attack's hits on the ring, aimed at a random limb, sped up by haste. */
+  /** An attack's hits on the ring, aimed at a random limb. */
   private placeHits(attack: EnemyAttackDef): IncomingHit[] {
     const aim = this.limbs[LIMB_ORDER[Math.floor(this.random() * LIMB_ORDER.length)]].angle;
+    return this.hitsOf(attack, aim, false);
+  }
+
+  /** An attack's hits on the ring, aimed at `aim`, sped up by haste. */
+  private hitsOf(attack: EnemyAttackDef, aim: number, counter: boolean): IncomingHit[] {
     const haste = this.haste;
     return attack.hits.map((hit) => ({
       id: this.nextHitId++,
@@ -199,6 +322,8 @@ export class Enemy {
       landsAt: this.clock + hit.windupMs * haste,
       answered: false,
       landed: false,
+      superArmor: attack.superArmor ?? 0,
+      counter,
     }));
   }
 
@@ -219,5 +344,6 @@ export class Enemy {
   stop(): void {
     this.casting = null;
     this.announced = null;
+    this.stance = null;
   }
 }

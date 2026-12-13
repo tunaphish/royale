@@ -39,6 +39,8 @@ export interface EnemyTechniqueView {
   limb: LimbId;
   icon: string;
   online: boolean;
+  /** Stacks it has built (momentum), shown on its badge; 0 shows none. */
+  stacks: number;
   /** Where it sits, as fractions of the stage. */
   x: number;
   y: number;
@@ -52,8 +54,8 @@ export interface Payment {
   to: number;
 }
 
-/** What's announced at the top of the stage: an attack, or a technique being cast. */
-export type AnnounceKind = 'attack' | 'technique';
+/** What's announced at the top of the stage: an attack, a technique being cast, or a stance taken (shown while it's up). */
+export type AnnounceKind = 'attack' | 'technique' | 'stance';
 
 const STEPS = 60;
 const step = (fraction: number): number => Math.round(Math.min(1, Math.max(0, fraction)) * STEPS) / STEPS;
@@ -162,10 +164,11 @@ export class BattleStore {
   }
 
   /** Updates whether one enemy technique is online, and where its icon sits; only what changed. */
-  setEnemyTechnique(i: number, next: Pick<EnemyTechniqueView, 'online' | 'x' | 'y'>): void {
+  setEnemyTechnique(i: number, next: Pick<EnemyTechniqueView, 'online' | 'stacks' | 'x' | 'y'>): void {
     const view = this.enemyTechniques[i];
     if (!view) return;
     if (view.online !== next.online) view.online = next.online;
+    if (view.stacks !== next.stacks) view.stacks = next.stacks;
     if (view.x !== next.x) view.x = next.x;
     if (view.y !== next.y) view.y = next.y;
   }

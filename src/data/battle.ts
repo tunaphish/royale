@@ -10,7 +10,7 @@ import type { DuelRules, EnemyDef, LimbDef, LimbId, PlayerTuning, TechniqueDef }
  * The battle's version. Bump the patch number with every change to the battle
  * (the minor for a restructuring) and add its notes to `docs/battle-changelog.md`.
  */
-export const BATTLE_VERSION = '0.2.0';
+export const BATTLE_VERSION = '0.2.1';
 
 /** The patch notes, rendered on GitHub; the main menu links to them. */
 export const PATCH_NOTES_URL = 'https://github.com/tunaphish/royale/blob/main/docs/battle-changelog.md';
@@ -245,6 +245,59 @@ export const ENEMIES: Record<string, EnemyDef> = {
       },
     ],
   },
+  knight: {
+    name: 'Knight',
+    character: 'knight',
+    background: 'forest',
+    health: 120,
+    // slower than the thief: fewer, heavier blows, longer rests
+    rounds: { actions: [1, 2], gapMs: [900, 1400], restMs: [5000, 7000] },
+    openingMs: [5000, 6000],
+    announceMs: 1000,
+    castMs: 1800,
+    techniqueMs: 19000,
+    music: 'knight',
+    attacks: [
+      { name: 'Pommel Strike', hits: [{ offset: 0, width: 28, windupMs: 2200, damage: 10 }] },
+      { name: 'Shield Bash', hits: [{ offset: 0, width: 34, windupMs: 2600, damage: 14 }] },
+    ],
+    // a wall: light blows and clashing don't work on her, big blows and answers do. Armor first, so taps
+    // stop working early; then the strike, the stance and momentum, in a random order
+    techniques: [
+      {
+        // two limbs at random, anew each cast: 3 off every blow, toward breaking too. Plain taps do 1
+        name: 'Plate Armor', limb: 'left-arm', icon: '🛡️', pose: 'knight-pose', breakDamage: 24, stage: 1,
+        effect: { kind: 'armor', reduction: 3, limbs: 2 },
+      },
+      {
+        // her signature: super armor. Taps and charges into it don't clash, they go through at half damage
+        // and it still lands: Evade it, block it, or Shield it
+        name: 'Oathblade', limb: 'right-arm', icon: '⚔️', pose: 'knight-pose', breakDamage: 30, stage: 2,
+        effect: {
+          kind: 'attack',
+          cooldownMs: 11000,
+          attack: { name: 'Oathblade', superArmor: 0.5, hits: [{ offset: 0, width: 36, windupMs: 2800, damage: 24 }] },
+        },
+      },
+      {
+        // a counter stance: blows on her limbs are parried and struck back at, fast; wait it out, or break it
+        // with a full Charge
+        name: 'Vigil', limb: 'right-leg', icon: '👁️', pose: 'knight-pose', breakDamage: 24, stage: 2,
+        effect: {
+          kind: 'stance',
+          durationMs: 3000,
+          cooldownMs: 14000,
+          breakCharge: 1,
+          counter: { name: 'Riposte', hits: [{ offset: 0, width: 28, windupMs: 900, damage: 12 }] },
+        },
+      },
+      {
+        // every blow of hers not clashed or answered speeds her up 10%, up to 3; a clash, an answer or a break resets it
+        name: 'Momentum', limb: 'left-leg', icon: '🔥', pose: 'knight-pose', breakDamage: 24, stage: 2,
+        effect: { kind: 'momentum', perStack: 0.1, maxStacks: 3 },
+      },
+    ],
+  },
 };
 
 /** The rules a duel against `enemy` plays by. */
@@ -309,6 +362,9 @@ export const SOUNDS = {
   enemyBroken: 'vow-stopped',
   /** Holding the button into thorns. */
   thorns: 'slime-noise',
+  /** The enemy taking a stance, and parrying a blow in it. */
+  stance: 'smirk',
+  parried: 'block',
 };
 
 /** Enemy hits' color, on the ring and their countdown boxes; big ones (`BIG_HIT` damage or more) are darker and thicker. */

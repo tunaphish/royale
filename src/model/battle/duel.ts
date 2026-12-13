@@ -76,10 +76,16 @@ export type DuelResult = 'won' | 'lost' | 'fled';
 
 export type DuelEvent =
   | EnemyEvent
-  /** A blow landed on a limb (`charged`: a charge's). `broke` is the enemy technique it broke, if any. */
-  | { kind: 'strike'; limb: LimbId; crit: boolean; damage: number; arc: Arc; charged: boolean; broke: string | null }
+  /**
+   * A blow landed on a limb (`charged`: a charge's). `broke` is the enemy
+   * technique it broke, if any. `halved`: it went through a super-armored
+   * hit's arc instead of clashing; `armored`: what armor took off.
+   */
+  | { kind: 'strike'; limb: LimbId; crit: boolean; damage: number; arc: Arc; charged: boolean; broke: string | null; halved: boolean; armored: number }
   /** A blow on a warded limb: nothing. */
   | { kind: 'warded'; limb: LimbId; arc: Arc }
+  /** A blow on a limb while the enemy's stance is up: parried, nothing (its counter comes in a `hits` event). */
+  | { kind: 'parried'; limb: LimbId; arc: Arc }
   | { kind: 'miss' }
   /**
    * A blow met an attack: it's cancelled, and what the blow didn't cover
@@ -508,22 +514,27 @@ export class Duel {
 
   /**
    * A blow at `angle`: into an attack's arc it clashes (unless it passes
-   * through, `clashFactor` 0); else on a limb it strikes (a crit-only blow
-   * misses off a crit band). Returns the limb it landed on, if any.
+   * through, `clashFactor` 0); into a super-armored one it can't, and goes
+   * through to the limb at the hit's share of its damage; else on a limb it
+   * strikes (a crit-only blow misses off a crit band). `built`: how far a
+   * charge built, 0 to 1. Returns the limb it landed on, if any.
    */
-  private blow(angle: number, blow: BlowDef, charged: boolean, events: DuelEvent[]): LimbId | null {
-    const hit = blow.clashFactor > 0 ? this.hitAt(angle) : null;
+  private blow(angle: number, blow: BlowDef, charged: boolean, events: DuelEvent[], built = 0): LimbId | null {
+    const clashes = blow.clashFactor > 0;
+    const hit = clashes ? this.hitAt(angle, false) : null;
     if (hit) {
       this.clash(hit, angle, blow.damage, blow.clashFactor, events);
       return null;
     }
+    const armored = clashes ? this.hitAt(angle, true) : null;
     const struck = strikeAt(angle, this.limbList);
     if (!struck || (blow.critOnly && !struck.crit)) {
       events.push({ kind: 'miss' });
       return null;
     }
-    const damage = struck.crit ? blow.critDamage : blow.damage;
-    return this.strikeLimb(struck.zone.id, damage, struck.crit, charged, events, blow.breakMultiplier ?? 1);
+    const full = struck.crit ? blow.critDamage : blow.damage;
+    const damage = armored ? Math.round(full * armored.superArmor) : full;
+    return this.strikeLimb(struck.zone.id, damage, struck.crit, charged, events, { breakMultiplier: blow.breakMultiplier ?? 1, built, halved: !!armored });
   }
 
   /**
@@ -536,6 +547,7 @@ export class Duel {
     const crit = this.inCritZone(angle, hit);
     const spill = crit ? 0 : Math.max(0, hit.damage - factor * blow) * this.rules.player.stamina.perDamage;
     events.push({ kind: 'clash', hit, spill, crit });
+    this.enemy.loseMomentum();
     if (spill > 0) this.spend(spill, events);
     this.gainSkill(this.rules.player.skill.bonus.clash);
   }
@@ -549,6 +561,7 @@ export class Duel {
       return;
     }
     for (const hit of hits) hit.answered = true;
+    this.enemy.loseMomentum();
     const crit = !tap.all && !!at && this.inCritZone(angle, at);
     const cost = this.committed?.def.cost ?? 0;
     const refund = tap.refund === 'always' || (tap.refund === 'crit' && crit) ? Math.min(cost, this.rules.player.stamina.max - this.stamina) : 0;
@@ -566,40 +579,75 @@ export class Duel {
     // exponential: weak if let go early, steep at the end
     const damage = Math.round(hold.damage + (hold.maxDamage - hold.damage) * exponential(built));
     const events: DuelEvent[] = [];
-    this.blow(angle, { damage, critDamage: damage + hold.critBonus, clashFactor: hold.clashFactor }, true, events);
+    this.blow(angle, { damage, critDamage: damage + hold.critBonus, clashFactor: hold.clashFactor }, true, events, built);
     return events;
   }
 
   /**
-   * A blow on a limb: its damage, and toward breaking its technique
-   * (`breakMultiplier` times over). Every blow that lands pushes the Skill
-   * timer, and a break more. The limb, or null if it's warded.
+   * A blow on a limb. While the enemy's stance is up it's parried, and the
+   * enemy strikes back there (one counter on the ring at a time), unless it's
+   * a charge built to the stance's `breakCharge`, which breaks the stance and
+   * lands. Otherwise: its damage less any armor on the limb, toward HP and
+   * toward breaking the limb's technique (`breakMultiplier` times over).
+   * Every blow that lands pushes the Skill timer, and a break more. The limb,
+   * or null if it's warded or parried.
    */
-  private strikeLimb(limb: LimbId, damage: number, crit: boolean, charged: boolean, events: DuelEvent[], breakMultiplier = 1): LimbId | null {
+  private strikeLimb(
+    limb: LimbId,
+    damage: number,
+    crit: boolean,
+    charged: boolean,
+    events: DuelEvent[],
+    { breakMultiplier = 1, built = 0, halved = false }: { breakMultiplier?: number; built?: number; halved?: boolean } = {},
+  ): LimbId | null {
     const zone = this.limbList.find((l) => l.id === limb)!;
     const arc = crit ? critArc(zone) : zone;
+    const stance = this.enemy.stanceUp;
+    if (stance) {
+      const effect = this.enemy.def.techniques[stance.index].effect;
+      if (effect.kind === 'stance' && charged && built >= effect.breakCharge) events.push(...this.enemy.breakStance(this.clock));
+      else {
+        events.push({ kind: 'parried', limb, arc });
+        if (!this.hits.some((hit) => hit.counter && !hit.landed && !hit.answered)) {
+          const hits = this.enemy.counterHits(arc.angle);
+          this.hits.push(...hits);
+          events.push({ kind: 'hits', hits });
+        }
+        return null;
+      }
+    }
     if (this.enemy.isWarded(limb)) {
       events.push({ kind: 'warded', limb, arc });
       return null;
     }
+    const armored = Math.min(damage, this.enemy.armor(limb));
+    damage -= armored;
     const broke = this.enemy.damageLimb(limb, damage * breakMultiplier);
-    events.push({ kind: 'strike', limb, crit, damage, arc, charged, broke });
+    events.push({ kind: 'strike', limb, crit, damage, arc, charged, broke, halved, armored });
     const { bonus } = this.rules.player.skill;
     this.gainSkill(crit ? bonus.crit : bonus.hit);
     if (broke) {
       events.push({ kind: 'enemy-broken', limb, name: broke });
       this.gainSkill(bonus.broke);
+      this.enemy.loseMomentum();
+      // a stance whose technique broke is over
+      const taken = this.enemy.stance;
+      if (taken && !this.enemy.techniques[taken.index].online) events.push(...this.enemy.breakStance(this.clock));
     }
     this.enemy.health = Math.max(0, this.enemy.health - damage);
     if (this.enemy.health === 0) events.push(...this.end('won'));
     return limb;
   }
 
-  /** The soonest unanswered hit whose arc `angle` is in. */
-  private hitAt(angle: number): IncomingHit | null {
+  /**
+   * The soonest unanswered hit whose arc `angle` is in: of any kind, or only
+   * super-armored ones (`superArmor` true) or only ones that can be clashed (false).
+   */
+  private hitAt(angle: number, superArmor?: boolean): IncomingHit | null {
     let target: IncomingHit | null = null;
     for (const hit of this.hits) {
       if (hit.answered || hit.landed || !inArc(angle, hit)) continue;
+      if (superArmor !== undefined && superArmor !== (hit.superArmor > 0)) continue;
       if (!target || hit.landsAt < target.landsAt) target = hit;
     }
     return target;
@@ -629,8 +677,10 @@ export class Duel {
       if (!hit.answered) this.takeHit(hit, events);
     }
     if (!landedAny || this.hits.some((hit) => !hit.landed)) return;
+    // a stance's counter isn't one of the round's attacks: the stance paces the round itself
+    const attacked = this.hits.some((hit) => !hit.counter);
     this.hits = [];
-    this.enemy.attackOver(this.clock);
+    if (attacked) this.enemy.attackOver(this.clock);
   }
 
   /**
@@ -647,6 +697,7 @@ export class Duel {
       events.push({ kind: 'hurt', hit, damage: 0, blocked: true, stamina: cost, exhausted: this.exhausted });
       this.spend(cost, events);
       if (guard.drainsSkill) this.drainSkill(skill.guardDrain.perBlow);
+      this.enemy.gainMomentum();
       if (guard.counter) this.strikeLimb(this.nearestLimb(hit.angle), hit.damage, false, false, events);
       if (this.exhausted && this.press) {
         if (this.committed) this.useUp();
@@ -658,6 +709,7 @@ export class Duel {
     const damage = hit.damage * (exhausted ? stamina.exhaustedDamage : 1);
     if (damage > 0) this.lastBlow = damage;
     this.hurt(damage);
+    this.enemy.gainMomentum();
     events.push({ kind: 'hurt', hit, damage, blocked: false, stamina: 0, exhausted });
   }
 
