@@ -41,33 +41,30 @@ export const DEFEND_JUICE: Record<'clash' | 'parry' | 'evade' | 'sweep', Juice> 
   sweep: { fx: 'parry-clash', sound: 'bomb', shakePx: 12, shakeMs: 350 },
 };
 
-/** What shattering a slot looks like: an FX on the player's side (low in the stage), a sound. */
+/** What shattering a limb between rounds looks like: an FX on the player's side (low in the stage), a sound. */
 export const SHATTER_JUICE: Juice = { fx: 'heal-burst', sound: 'vow-broken' };
 
-/** A cast ending, the enemy's technique online: an FX on its limb. */
+/** The enemy picking a technique between rounds: an FX on its limb. */
 export const CAST_JUICE: Juice = { fx: 'rank-up' };
 
 /** One-off sounds, by what plays them. */
 export const SOUNDS = {
   /** A blow that found nothing. */
   miss: 'menu-exit',
-  /** A tap or hold without the stamina for it. */
-  short: 'stamina-depleted',
+  /** The button pressed with nothing on it. */
+  empty: 'stamina-depleted',
   /** Raising a guard (a block, a shield), and starting a charge. */
   guard: 'block',
   charge: 'scan',
   /** A blow on a warded limb. */
   warded: 'block',
-  /** A technique enabled. */
-  enabled: 'charged',
-  /** The Skill timer full: a technique can be enabled. */
-  skillReady: 'resurrect',
+  /** Taking a technique offered between rounds. */
+  took: 'charged',
   /** A technique taking over the action button, and being unselected. */
   commit: 'action-ready',
   uncommit: 'menu-exit',
-  /** The enemy starting to cast a technique, and the technique coming online. */
-  enemyCast: 'smirk',
-  enemyOnline: 'magic',
+  /** The enemy picking a technique between rounds. */
+  enemyPick: 'magic',
   /** An enemy technique broken. */
   enemyBroken: 'vow-stopped',
   /** Holding the button into thorns. */
@@ -75,7 +72,20 @@ export const SOUNDS = {
   /** The enemy taking a stance, and parrying a blow in it. */
   stance: 'smirk',
   parried: 'block',
+  /** A draw announced: the sheathe before it (placeholder: no sheathe sound yet). */
+  sheathe: 'window-advance',
+  /** A blow read and caught. */
+  caught: 'block',
+  /** A rush starting. */
+  rush: 'battle-start',
+  /** The enemy sitting down to rest, and getting up. */
+  rest: 'hangout',
+  /** A turning cut jumping round the ring. */
+  turn: 'window-advance',
 };
+
+/** A crit on a draw: petals scatter where it was cut off, and the enemy reels. */
+export const STAGGER_JUICE: Juice = { fx: 'petal-burst', sound: 'bomb', shakePx: 16, shakeMs: 450 };
 
 /** Enemy hits' color, on the ring and their countdown boxes; big ones (`BIG_HIT` damage or more) are darker and thicker. */
 export const ATTACK_COLOR = 0xe8505b;
@@ -117,3 +127,11 @@ export const POPUPS: Record<PopupStyle, { color: string; size: number; motion: '
 export const POPUP_MS = 900;
 /** How long the enemy's pose takes to fade in and out when it casts: quicker than a story's still. */
 export const POSE_FADE_MS = 180;
+
+/**
+ * The enemy showing the technique it picked, after its talk between rounds:
+ * the name types out at the top in its voice (`letterMs` a letter), holds for
+ * `holdMs`, then it strikes its pose with the pick's sound and a burst on the
+ * technique's limb for `poseMs`, and goes back to its plain art.
+ */
+export const REVEAL = { letterMs: 55, holdMs: 450, poseMs: 1600 };

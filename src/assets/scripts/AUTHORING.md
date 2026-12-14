@@ -486,6 +486,15 @@ story you can rewrite:
   `way_secret()` say how the way there looks. It ends in `-> ask_to_go_here`.
 - **`battle-result`** tells how any fight ended, a knot each: `won`, `lost`,
   `fled`; `them` is the enemy.
+- **`battle-<enemy>`** (`battle-thief`, `battle-knight`, `battle-rena`,
+  `battle-beast`) is what an enemy says between rounds: a knot for each round
+  after the first (`round_2`, `round_3`), played before the player prepares.
+  The enemy talks trash and the player may answer (choices). When the knot
+  ends, Battle shows the technique it took up (its name, its pose, a sound),
+  so end on a line that leads into it; any pageantry before that is tags in
+  the knot (`#light`, `#fx`, `#sfx`). `battle-rounds` is the same for an enemy
+  dressed as a royale student: narration about `them`. Boot checks every
+  enemy's story has a knot for each of its rounds.
 
 Boot checks that every secret passage and `knows` is learned by some story,
 that every payoff's thread is opened by one, and that a storylet with

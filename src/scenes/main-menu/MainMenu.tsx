@@ -11,7 +11,7 @@ import { SceneFade } from '../ui/SceneFade';
 import { SceneExit } from '../common/sceneExit';
 import { MENU_TEXT } from '../../data/menuText';
 import type { Settings } from '../../state/saves';
-import { BATTLE_VERSION, PATCH_NOTES_URL } from '../../data/battle';
+import { BATTLE_VERSION, ENEMIES, PATCH_NOTES_URL } from '../../data/battle';
 
 const sceneConfig: Phaser.Types.Scenes.SettingsConfig = {
   active: false,
@@ -20,12 +20,16 @@ const sceneConfig: Phaser.Types.Scenes.SettingsConfig = {
 };
 
 /** Where each menu item goes. */
-type Destination = 'continue' | 'new-game' | 'stories' | 'battle' | 'battle-knight' | 'fx-lab';
+type Destination = 'continue' | 'new-game' | 'stories' | 'fx-lab';
+
+/** What shows under the title: the menu's items, or a panel in their place (the settings, the opponents to fight). */
+type Panel = 'items' | 'settings' | 'battle';
 
 /**
  * The game's front door, where Boot goes once loading finishes: continue the
- * save, start a new game (both into the school week), the story list, the
- * battle prototype, the FX lab, or the settings (shown in place of the menu).
+ * save, start a new game (both into the school week), the story list, a
+ * battle (its opponents, every enemy in `ENEMIES`, listed in place of the
+ * menu), the FX lab, or the settings (shown in place of the menu).
  * Its items are the game's choices (`ChoiceList`), and it leaves like every
  * scene (`SceneExit`).
  */
@@ -36,8 +40,8 @@ export class MainMenu extends Phaser.Scene {
   exit: SceneExit;
   /** "New game" over a save needs a second tap. */
   readonly confirmingNewGame = observable.box(false);
-  /** The settings show in place of the menu's items. */
-  readonly showingSettings = observable.box(false);
+  /** The items, or the panel showing in their place. */
+  readonly panel = observable.box<Panel>('items');
 
   constructor() {
     super(sceneConfig);
@@ -46,7 +50,7 @@ export class MainMenu extends Phaser.Scene {
   init(): void {
     this.exit = new SceneExit(this);
     this.confirmingNewGame.set(false);
-    this.showingSettings.set(false);
+    this.panel.set('items');
   }
 
   create(): void {
@@ -54,9 +58,17 @@ export class MainMenu extends Phaser.Scene {
     this.reactOverlay.create(<MainMenuView menu={this} />, this);
   }
 
-  showSettings(show: boolean): void {
-    this.sound.play(show ? 'choice-select' : 'menu-exit');
-    this.showingSettings.set(show);
+  /** Opens a panel in place of the items, or goes back to them (`items`). */
+  show(panel: Panel): void {
+    this.sound.play(panel === 'items' ? 'menu-exit' : 'choice-select');
+    this.panel.set(panel);
+  }
+
+  /** A fight against an enemy in `ENEMIES`, by its key. */
+  fight(enemy: string): void {
+    if (this.exit.leaving) return;
+    this.sound.play('choice-select');
+    this.exit.to('Battle', { enemy });
   }
 
   updateSettings(changes: Partial<Settings>): void {
@@ -93,12 +105,6 @@ export class MainMenu extends Phaser.Scene {
       case 'stories':
         this.exit.to('DialogueList');
         return;
-      case 'battle':
-        this.exit.to('Battle');
-        return;
-      case 'battle-knight':
-        this.exit.to('Battle', { enemy: 'knight' });
-        return;
       case 'fx-lab':
         this.exit.to('FxLab');
         return;
@@ -112,6 +118,7 @@ const MainMenuView = observer(({ menu }: { menu: MainMenu }) => {
   const item = (destination: Destination, label: string, disabled = false) => (
     <Choice onPick={() => menu.pick(destination)} disabled={disabled}>{label}</Choice>
   );
+  const panel = menu.panel.get();
   return (
     <SceneFade leaving={menu.exit.leaving} className={styles.container}>
       {/* which build this is, and what changed: the patch notes open in a new tab */}
@@ -120,23 +127,32 @@ const MainMenuView = observer(({ menu }: { menu: MainMenu }) => {
         <a className={styles.patchNotes} href={PATCH_NOTES_URL} target="_blank" rel="noopener noreferrer">{T.patchNotes}</a>
       </div>
       <h1 className={styles.title}>{T.title}</h1>
-      {menu.showingSettings.get() ? (
+      {panel === 'settings' ? (
         <div className={styles.settings}>
           <SettingsPanel settings={menu.session.settings} onChange={(changes) => menu.updateSettings(changes)} />
           <ChoiceList>
-            <Choice onPick={() => menu.showSettings(false)}>{T.main.back}</Choice>
+            <Choice onPick={() => menu.show('items')}>{T.main.back}</Choice>
           </ChoiceList>
         </div>
+      ) : panel === 'battle' ? (
+        // every enemy with a fight of its own, in the order they're defined: a new one shows up here by itself
+        <nav className={styles.items}>
+          <ChoiceList>
+            {Object.entries(ENEMIES).map(([id, enemy]) => (
+              <Choice key={id} onPick={() => menu.fight(id)} note={T.battle.health(enemy.health, enemy.rounds)}>{enemy.name}</Choice>
+            ))}
+            <Choice onPick={() => menu.show('items')}>{T.battle.back}</Choice>
+          </ChoiceList>
+        </nav>
       ) : (
         <nav className={styles.items}>
           <ChoiceList>
             {item('continue', T.main.continue, !menu.hasSave)}
             {item('new-game', menu.confirmingNewGame.get() ? T.main.confirmNewGame : T.main.newGame)}
             {item('stories', T.main.stories)}
-            {item('battle', T.main.battle)}
-            {item('battle-knight', T.main.battleKnight)}
+            <Choice onPick={() => menu.show('battle')}>{T.main.battle}</Choice>
             {item('fx-lab', T.main.fxLab)}
-            <Choice onPick={() => menu.showSettings(true)}>{T.main.settings}</Choice>
+            <Choice onPick={() => menu.show('settings')}>{T.main.settings}</Choice>
           </ChoiceList>
         </nav>
       )}

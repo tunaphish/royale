@@ -2,6 +2,99 @@
 
 Patch notes for the battle (`docs/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.3.4 (2026-12-14)
+
+The round-based duel is the battle system now: cleanup of what the stamina version and prototyping left behind. Nothing plays differently.
+
+**Removed**
+- The old health bar styles (`.bar`, `.barLabel`, `.barTrack`, `.barValue`, `.health`, `.short`), unused since `HpBar`.
+- `Enemy.signatureCooldown`, which nothing read.
+- Comments and docs comparing the battle to the stamina/ATB version, and calling it a prototype; the indicator light is no longer marked as a test.
+
+**Changed**
+- `CLAUDE.md`: Battle has its own section, out of the known gaps.
+
+## 0.3.3 (2026-12-14)
+
+**Added**
+- **The enemy talks between rounds:** before preparing, its story's knot for the round coming plays in the box (`EnemyDef.story`: `battle-thief`, `battle-knight`, `battle-rena`, `battle-beast`; `battle-rounds` for an enemy dressed as a royale student), where the player can answer.
+- **The technique it picked is shown after its talk:** the name types out at the top in its voice, it strikes its pose with the pick's sound and a burst on the limb, then goes back to its plain art, and preparing shows (`REVEAL` in `battleLook.ts`). Before, the pose went up the moment the round ended and stayed through preparing.
+
+**Changed**
+- Rounds in a fight: 5 → 3.
+
+## 0.3.2 (2026-12-14)
+
+**Changed**
+- **Every round opens on your cooldowns:** each active starts the round cooling and is ready only once its cooldown has run (Evade 3.5s … Sweep 12s; Quick Hands shortens it), instead of every active ready at once.
+- **Ambushing the enemy** (`ambush: 'you'`) now also starts your actives ready in round 1, as well as the enemy's cooling.
+
+## 0.3.1 (2026-12-14)
+
+A pass on picking, and thorns.
+
+**Changed**
+- **Actives have no limb of their own:** the player puts each on a quadrant. The opening picks a quadrant, then an active for it (one already on another quadrant swaps with what's there; picking the one already there takes it off); all four need one to fight. It opens on Shield, Charge, Evade, Triple Strike (left arm, right arm, left leg, right leg).
+- **Between rounds,** an offer goes onto the quadrant picked, replacing what's there; a shattered quadrant is where the next pick goes.
+- **Thorns are on the ring:** two limbs picked each round, each with thorns over it and spilling past its edges a random amount; holding the button (a guard or a charge) with the indicator over them hurts, nothing elsewhere. Drawn as green spiked bands.
+
+**Buff**
+- Bramble Skin: 6 a second while holding anywhere → 24 a second over its thorns, spilling 5–25° past each limb.
+- Bristle: 4 a second while holding anywhere → 16 a second over its thorns, spilling 10–35°.
+
+**Removed**
+- **Passives from the pick,** for now: none in the opening, none offered. They're kept and still work.
+
+## 0.3.0 (2026-12-14)
+
+The fight is fought in rounds, with loadouts and cooldowns instead of stamina.
+
+**Added**
+- **Rounds:** every enemy is beaten in 5 rounds of 80 HP, each from full HP; the player's HP carries across, and losing any round loses the fight (`Match`, `model/battle/match.ts`).
+- **The opening pick:** before round 1 the player picks two actives and two passives from everything (Charge, Evade, Iron Skin and Quick Hands to start).
+- **Preparing between rounds:** the enemy takes up another technique from every enemy's (shown, with its pose; an active replaces the one on its limb); the player may take one of three offered at random (an active replaces theirs on its limb), shatter any limb for 20 HP, then Fight.
+- **Player passives:** Iron Skin (left arm: blows that hurt do 2 less), Quick Hands (right arm: cooldowns 20% shorter), Focus (right leg: crit bands twice as wide), Second Wind (left leg: 8 HP back at the start of each later round).
+- **Cooldowns on every active:** Evade 3.5s, Sunder 4s, Triple Strike 4.5s, Deathblow 5s, Charge 6s, Parry 6s, Shield 7s, Flurry 8s, Riposte 8s, Sweep 12s. They start once a technique is used; a parry that lands, or an evade's crit, skips it.
+- **Every active can be picked:** Sunder, Parry, Flurry, Deathblow, Sweep and Riposte are out of storage.
+
+**Removed**
+- **Stamina (the ATB gauge), exhaustion and the Skill timer.** Enabling techniques is gone; they're ready at the start of each round.
+- **The base action:** with nothing on it, the button does nothing (no plain tap, no block).
+- **Shattering mid-fight:** it's between rounds now, a limb at a time.
+- **The enemy's escalation timer and casts** (`techniqueMs`, `castMs`, script stages): enemies open with two actives and two passives, all online, and add one each round.
+- **Back of the blade** (`staminaOnly`), unused.
+
+**Buff**
+- Triple Strike: 3 → 4 a cut (6 → 8 on a crit).
+- Sunder: 4 → 6 (8 → 12 on a crit).
+
+**Nerf**
+- Thief, knight, Rena: 120 / 120 / 110 HP → 5 rounds of 80. Beast: 70 → 5 rounds of 80.
+
+**Changed**
+- **A clash's spill is damage** (the attack's damage less the blow's × its clash factor), not stamina. A crit clash still spills nothing.
+- **Guards last 2s at most** and take a share of each blow: Shield none (was half a block's stamina), Riposte half (was a full block).
+- **Mind's Eye** sets the player's actives back 2s instead of costing a bar.
+- **Breaking is by limb:** enough damage breaks every technique on it (the most `breakDamage` among them) until the round ends, instead of sending one to the back of the queue.
+- **Plate Armor** picks its limbs at the start of each round. **Ambush** (`you`): the enemy's actives start cooling in round 1, instead of a Skill unlock.
+- **Poses** belong to the enemy (`EnemyDef.pose`), struck when it picks a technique.
+- **Opening loadouts:** thief Thousand Cuts, Crescent Cleave, Iron Ward, Bramble Skin; knight Oathblade, Vigil, Plate Armor, Momentum; Rena Swallow Return, Tea Break, Mind's Eye, Iron Ward; beast Maul, Thousand Cuts, Bristle, Momentum.
+- **Desktop keys:** 1–4 are the quadrants (left arm, right arm, left leg, right leg).
+
+## 0.2.6 (2026-12-13)
+
+**Added**
+- **Rena** (110 HP), a samurai, a third test enemy, on the main menu and in the royale: Draw Cut (8) and Kesa Slash (7 + 7) in rotation, then a technique every 19s, Mind's Eye first, Swallow Return and Tea Break in either order, the draw last. Her attacks are announced in ink; her casts use `rena-pose`.
+- **Mind's Eye** (right leg, breaks at 24): a blow on the same limb as the last is caught: no damage, and a bar lost.
+- **Swallow Return** (left arm, breaks at 24): an 18-damage signature every 9s that jumps to the other side of the ring 1.6s in and lands 1s later; it can't be clashed or answered until it turns.
+- **Tea Break** (left leg, breaks at 24): every 16s, 3.5s without attacking, healing 4 HP a second (14 at most); a blow that lands ends it and flusters her (next attack 1.5s later).
+- **Iai: Severing Draw** (right arm, breaks at 30): a 28-damage signature every 14s, hidden until its last 0.7s, with a 9° crit zone; a crit clash or evade staggers her 2.5s.
+- **Rules for rushes and back-of-the-blade hits**, unused for now (tried as Rena's Lunch Rush and Mineuchi, swapped out).
+- **Petal burst** FX for a stagger; a placeholder sheathe sound (`window-advance`) until there's a real one.
+
+**Changed**
+- **The main menu's Battle** opens a list of opponents, every enemy in `ENEMIES` with its HP (the thief, the knight, Rena, the beast), instead of one item per enemy.
+
 ## 0.2.5 (2026-12-13)
 
 How a fight ends is told like the rest of the game; it plays the same.

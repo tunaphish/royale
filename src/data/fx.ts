@@ -307,6 +307,33 @@ export const FX: Record<string, FxDef> = {
     ],
   },
 
+  /**
+   * Sakura petals scattering from a point, drifting down and fading: a draw
+   * cut off clean (Rena staggered). Play it `at` the spot.
+   */
+  'petal-burst': {
+    duration: 1400,
+    layers: [
+      {
+        kind: 'particles',
+        sprite: 'builtin:leaf',
+        depth: 'top',
+        burst: 26,
+        lifespan: [900, 1400],
+        velocity: { x: [-260, 260], y: [-240, 120] },
+        wind: [10, 30],
+        sway: { distance: 14, speed: 0.6 },
+        angle: [0, 360],
+        spin: [-240, 240],
+        size: [1, 1.6],
+        fade: 'out',
+        blend: 'normal',
+        colors: [{ color: '#f6b8c8', weight: 3 }, '#ffd6e0', '#ffffff', '#e8879f'],
+      },
+      { kind: 'flash', time: 140, color: '#ffe6ee' },
+    ],
+  },
+
   /** Taking a hard hit: a red flash, a jolt, and a spray of red sparks. Play it `at` where the blow lands. */
   'player-hurt': {
     duration: 450,

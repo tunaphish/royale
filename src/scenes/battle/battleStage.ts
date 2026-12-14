@@ -11,8 +11,10 @@ import {
   POPUP_MS,
   POPUPS,
   POSE_FADE_MS,
+  REVEAL,
   SHATTER_JUICE,
   SOUNDS,
+  STAGGER_JUICE,
   STRIKE_JUICE,
   type Juice,
   type PopupStyle,
@@ -21,7 +23,7 @@ import { BATTLE_TEXT } from '../../data/battleText';
 import type { DuelEvent, IncomingHit } from '../../model/battle/duel';
 import { BADGE_BEYOND } from '../../model/battle/view';
 import type { Arc } from '../../model/battle/ring';
-import type { EnemyDef } from '../../model/battle/types';
+import type { EnemyDef, EnemyTechniqueDef } from '../../model/battle/types';
 import { resolveVoice, Voicebox } from '../story/Voicebox';
 import type { BattleStore } from './battleStore';
 import { Ring } from './Ring';
@@ -45,7 +47,7 @@ const POPUP_FONT = 'rainyhearts';
  */
 export class BattleStage {
   private readonly ring: Ring;
-  /** TEST: the light that follows the indicator. */
+  /** The light that follows the indicator. */
   private readonly indicatorLight: SceneLight;
   /** Types the enemy's announcements in its voice. */
   private readonly voicebox: Voicebox;
@@ -77,9 +79,10 @@ export class BattleStage {
     this.voicebox.destroy();
   }
 
-  /** Draws the frame from the store: the ring, the indicator's light, the enemy's shake, the announcement's blips. */
+  /** Draws the frame from the store: the ring (only during a round), the indicator's light, the enemy's shake, the announcement's blips. */
   update(): void {
     const { store } = this;
+    this.ring.setVisible(store.phase === 'round');
     this.ring.layout(this.stage.width, this.stage.height);
     if (store.look) this.ring.setLook(store.look);
     this.ring.draw(store.indicator, store.ringHits, store.clock, store.guarding, store.charging);
@@ -88,7 +91,7 @@ export class BattleStage {
     this.blipAnnouncement();
   }
 
-  /** TEST: puts the indicator light on the indicator's tip. */
+  /** Puts the indicator light on the indicator's tip. */
   private moveIndicatorLight(indicator: number): void {
     const a = Phaser.Math.DegToRad(indicator - 90);
     this.indicatorLight.x = this.ring.x + Math.cos(a) * this.ring.radius;
@@ -116,6 +119,54 @@ export class BattleStage {
     if (!name || revealed <= this.blipped.letters) return;
     this.voicebox.blip(name[revealed - 1]);
     this.blipped.letters = revealed;
+  }
+
+  // ---- between rounds
+
+  /**
+   * The enemy shows the technique it picked between rounds (`REVEAL`): its
+   * name types out at the top in its voice, then it strikes its pose (its own
+   * art, so not when it's dressed as someone else) with the pick's sound and a
+   * burst on the limb, and goes back to its plain art. Resolves once it has.
+   */
+  async reveal(technique: EnemyTechniqueDef): Promise<void> {
+    const { name } = technique;
+    for (let letters = 1; letters <= name.length; letters++) {
+      this.store.setAnnouncement(name, 'attack', letters);
+      await this.wait(REVEAL.letterMs);
+    }
+    await this.wait(REVEAL.holdMs);
+    this.scene.sound.play(SOUNDS.enemyPick);
+    const pose = this.dressedAs ? undefined : this.enemy.pose;
+    if (pose) this.stage.setStill(pose, POSE_FADE_MS);
+    this.juice(CAST_JUICE, this.ring.placeAt(LIMBS[technique.limb].angle, 0));
+    await this.wait(REVEAL.poseMs);
+    this.store.setAnnouncement(null, 'attack', 0);
+    if (pose) {
+      this.stage.setStill(null, POSE_FADE_MS);
+      await this.wait(POSE_FADE_MS);
+    }
+  }
+
+  /** Resolves after `ms` on the scene's clock (it holds while the game is hidden, like everything else on the stage). */
+  private wait(ms: number): Promise<void> {
+    return new Promise((resolve) => this.scene.time.delayedCall(ms, resolve));
+  }
+
+  /** The player took an offered technique. */
+  took(): void {
+    this.scene.sound.play(SOUNDS.took);
+  }
+
+  /** The player shattered a limb to heal. */
+  shattered(healed: number): void {
+    this.juice(SHATTER_JUICE, PLAYER_SPOT);
+    this.popup(healed > 0 ? BATTLE_TEXT.popup.healed(healed) : BATTLE_TEXT.popup.shattered, 'heal', { x: 0.5, y: 0.75 });
+  }
+
+  /** A round starts: no pose is left up. */
+  roundStarts(): void {
+    this.stage.setStill(null, POSE_FADE_MS);
   }
 
   // ---- moments
@@ -154,15 +205,44 @@ export class BattleStage {
       case 'stance-end':
         if (!event.broken) return;
         this.scene.sound.play(SOUNDS.enemyBroken);
-        this.popup(BATTLE_TEXT.popup.broken(event.name), 'broken');
+        this.popup(BATTLE_TEXT.popup.broken([event.name]), 'broken');
+        return;
+      case 'caught':
+        this.ring.flash(event.arc.angle, event.arc.width, FLASH.guard, clock);
+        this.scene.sound.play(SOUNDS.caught);
+        this.popup(BATTLE_TEXT.popup.caught, 'block', this.ring.placeAt(event.arc.angle, -POPUP_INSET));
+        return;
+      case 'stagger':
+        this.juice(STAGGER_JUICE, this.ring.placeAt(event.hit.angle, 0));
+        this.shakeFor(STAGGER_JUICE);
+        this.popup(BATTLE_TEXT.popup.stagger, 'broken');
+        return;
+      case 'rush':
+        this.scene.sound.play(SOUNDS.rush);
+        return;
+      case 'rest':
+        this.scene.sound.play(SOUNDS.rest);
+        return;
+      case 'rest-end':
+        if (event.interrupted) {
+          this.scene.sound.play(SOUNDS.enemyBroken);
+          this.popup(BATTLE_TEXT.popup.interrupted(event.name), 'broken');
+        } else if (event.healed >= 1) this.popup(BATTLE_TEXT.popup.enemyHealed(event.healed), 'heal', this.ringCentre());
+        return;
+      case 'turn':
+        // the cut doubles back: a flash where it was and where it is now
+        this.ring.flash(event.from, event.hit.width, FLASH.clash, clock);
+        this.ring.flash(event.hit.angle, event.hit.width, FLASH.hurt, clock);
+        this.scene.sound.play(SOUNDS.turn);
         return;
       case 'miss':
         this.popup(BATTLE_TEXT.popup.miss, 'miss');
         this.scene.sound.play(SOUNDS.miss);
         return;
       case 'clash':
-        // a clean clash (nothing spilled over) rings out like a parry
+        // a clean clash (nothing spilled over) rings out like a parry; what spilled shows as a hurt
         this.answer(event.hit, event.spill > 0 ? DEFEND_JUICE.clash : DEFEND_JUICE.parry, event.crit ? FLASH.crit : FLASH.clash, event.crit ? BATTLE_TEXT.popup.critClash : BATTLE_TEXT.popup.clash, event.crit ? 'crit' : 'clash');
+        if (event.spill > 0) this.popup(BATTLE_TEXT.popup.hurt(event.spill), 'hurt', this.ring.placeAt(event.hit.angle, POPUP_INSET));
         return;
       case 'answer': {
         // how an answer looks is its `look`: a parry, an evade, a sweep of the whole ring
@@ -177,11 +257,14 @@ export class BattleStage {
         return;
       }
       case 'hurt':
-        // guarded, it cost stamina instead; exhausted, it hit twice as hard
-        this.takeHit(event.hit, event.blocked, event.blocked ? BATTLE_TEXT.popup.blocked : BATTLE_TEXT.popup.hurt(event.damage, event.exhausted));
+        // guarded, it took the guard's share (none for a shield)
+        this.takeHit(event.hit, event.blocked, event.blocked ? BATTLE_TEXT.popup.blocked(event.damage) : BATTLE_TEXT.popup.hurt(event.damage));
         return;
-      case 'short':
-        this.scene.sound.play(SOUNDS.short);
+      case 'empty':
+        this.scene.sound.play(SOUNDS.empty);
+        return;
+      case 'guard-end':
+        this.scene.sound.play(SOUNDS.uncommit);
         return;
       case 'guard':
         this.scene.sound.play(SOUNDS.guard);
@@ -193,29 +276,9 @@ export class BattleStage {
         this.scene.sound.play(SOUNDS.thorns);
         this.popup(BATTLE_TEXT.popup.thorns, 'hurt');
         return;
-      case 'cast':
-        this.scene.sound.play(SOUNDS.enemyCast);
-        // the enemy's moment: its pose (its own art, so not when it's dressed as someone else)
-        if (event.pose && !this.dressedAs) this.stage.setStill(event.pose, POSE_FADE_MS);
-        return;
-      case 'enemy-online':
-        this.stage.setStill(null, POSE_FADE_MS);
-        this.scene.sound.play(SOUNDS.enemyOnline);
-        this.juice(CAST_JUICE, this.ring.placeAt(LIMBS[event.limb].angle, 0));
-        return;
       case 'enemy-broken':
         this.scene.sound.play(SOUNDS.enemyBroken);
-        this.popup(BATTLE_TEXT.popup.broken(event.name), 'broken', this.ring.placeAt(LIMBS[event.limb].angle, BADGE_BEYOND));
-        return;
-      case 'enabled':
-        this.scene.sound.play(SOUNDS.enabled);
-        return;
-      case 'skill-ready':
-        this.scene.sound.play(SOUNDS.skillReady);
-        return;
-      case 'shatter':
-        this.juice(SHATTER_JUICE, PLAYER_SPOT);
-        this.popup(event.healed > 0 ? BATTLE_TEXT.popup.healed(event.healed) : BATTLE_TEXT.popup.shattered, 'heal', { x: 0.5, y: 0.75 });
+        this.popup(BATTLE_TEXT.popup.broken(event.names), 'broken', this.ring.placeAt(LIMBS[event.limb].angle, BADGE_BEYOND));
         return;
       case 'commit':
         this.scene.sound.play(SOUNDS.commit);
@@ -226,12 +289,13 @@ export class BattleStage {
         this.scene.sound.play(SOUNDS.uncommit);
         return;
       case 'end':
-        this.stage.setStill(null);
         return;
       case 'announce':
+        // a draw: the sheathe, then silence until it's out
+        if (event.attack.hiddenMs) this.scene.sound.play(SOUNDS.sheathe);
+        return;
       case 'hits':
-      case 'exhausted':
-        // shown through the store: the announcement, the hits on the ring, the gauge
+        // shown through the store: the announcement, the hits on the ring
         return;
       default: {
         // every kind of event is handled above: a new one won't compile until it's shown (or listed as shown through the store)

@@ -9,9 +9,14 @@ export const MENU_TEXT = {
     confirmNewGame: 'Replace your save? Tap again',
     stories: 'Stories',
     battle: 'Battle',
-    battleKnight: 'Battle: Knight',
     fxLab: 'FX lab',
     settings: 'Settings',
+    back: 'Back',
+  },
+  /** The opponents, listed when Battle is picked: every enemy with a fight of its own. */
+  battle: {
+    /** Its HP a round, and how many rounds. */
+    health: (hp: number, rounds: number) => `${rounds} x ${hp} HP`,
     back: 'Back',
   },
   stories: {

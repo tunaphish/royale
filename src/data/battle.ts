@@ -1,50 +1,32 @@
 /**
- * Battle tuning, as plain data: the escalating duel (`docs/battle.md`).
- * Shapes and what every field means: `model/battle/types.ts`. Angles are
- * degrees clockwise from the top of the ring; speeds are degrees per second;
- * times are ms.
+ * Battle tuning, as plain data: the escalating duel, fought in rounds
+ * (`docs/battle.md`). Shapes and what every field means:
+ * `model/battle/types.ts`. Angles are degrees clockwise from the top of the
+ * ring; speeds are degrees per second; times are ms.
  */
-import type { DuelRules, EnemyDef, LimbDef, LimbId, PlayerTuning, TechniqueDef } from '../model/battle/types';
+import type { EnemyDef, EnemyTechniqueDef, LimbDef, LimbId, Loadout, PassiveDef, PlayerTuning, TechniqueDef } from '../model/battle/types';
 
 /**
  * The battle's version. Bump the patch number with every change to the battle
  * (the minor for a restructuring) and add its notes to `docs/battle-changelog.md`.
  */
-export const BATTLE_VERSION = '0.2.5';
+export const BATTLE_VERSION = '0.3.4';
 
 /** The patch notes, rendered on GitHub; the main menu links to them. */
 export const PATCH_NOTES_URL = 'https://github.com/tunaphish/royale/blob/main/docs/battle-changelog.md';
 
 /**
- * The player's side. The core: one button whose base action taps to strike
- * or clash and holds to guard; the ATB gauge (3 bars, a bar every 2.5s,
- * starting empty; into debt is exhausted: blows hit twice as hard, nothing
- * new starts); the Skill timer (enables techniques; good plays push it,
- * guarding drains it); shattering a technique to heal. A couple of big blows
- * from dying: the damage, and the heals, are in the techniques.
+ * The player's side: the button does what the active on it does, and every
+ * active has a cooldown. HP carries across every
+ * round; shattering a limb between rounds is the heal.
  */
 export const PLAYER: PlayerTuning = {
   health: 60,
   indicatorSpeed: 120,
   holdMs: 150,
-  // the base action: a tap is a light blow on a limb, or a clash in an attack's arc; a hold is a block
-  action: {
-    name: 'Strike',
-    tap: { kind: 'blow', blow: { damage: 4, critDamage: 8, clashFactor: 1 } },
-    // a blow blocked costs a bar per 10 damage instead of HP; the Skill timer pauses and drains
-    hold: { kind: 'guard', cost: 1, drainsSkill: true, counter: false },
-  },
-  stamina: { max: 3, start: 0, tapCost: 1, regenPerSecond: 0.4, pauseMs: 500, perDamage: 0.1, exhaustedDamage: 2 },
-  skill: {
-    // a technique every 25s on time alone; good plays push it (in ms), so about every 19s at an average pace
-    fillMs: 25000,
-    bonus: { hit: 1000, crit: 2500, clash: 2500, answer: 3000, broke: 4000 },
-    // guarding costs progress: half a second off a second held, and a second per blow blocked
-    guardDrain: { perSecond: 500, perBlow: 1000 },
-  },
   // the crit zone at the centre of every enemy hit, 3° like a limb's crit band: a clash there spills nothing
   attackCritWidth: 3,
-  shatter: { holdMs: 500, heal: 20 },
+  shatterHeal: 20,
 };
 
 /** The player's HP, carried in and out of the royale. */
@@ -59,249 +41,342 @@ export const LIMBS: Record<LimbId, LimbDef> = {
 };
 
 /**
- * The player's loadout, one technique a quadrant. Each is an action, in the
- * base action's shape: committed, its tap and hold replace the base action's
- * (anything it leaves out does nothing) for its uses. Committing pays `cost`.
+ * Every player active, by ID: what the opening loadout is chosen from and
+ * what's offered between rounds. They have no limb: the player puts each on
+ * a quadrant. Tapping one's slot puts it on the button for
+ * its uses; then it cools down. Cooldowns are the balance: the stronger, the longer.
  */
-export const TECHNIQUES: TechniqueDef[] = [
-  {
+export const TECHNIQUES: Record<string, TechniqueDef> = {
+  charge: {
     // offence: a big blow (and so a big clash), building exponentially over 2s (weak let go early, steep
     // at the end), the indicator speeding up the same way, so a big one is hard to aim
     name: 'Charge',
-    limb: 'right-arm',
-    cost: 1,
+    cooldownMs: 6000,
     uses: { kind: 'once' },
     hold: { kind: 'charge', chargeMs: 2000, damage: 8, maxDamage: 40, critBonus: 10, clashFactor: 1, maxIndicatorSpeed: 360 },
   },
-  {
-    // defence: a block at half the stamina (a bar per 20 damage), and the Skill timer keeps filling
+  shield: {
+    // defence: up the moment the button goes down, every blow blocked whole, for up to 2s
     name: 'Shield',
-    limb: 'left-arm',
-    cost: 1,
+    cooldownMs: 7000,
     uses: { kind: 'once' },
-    hold: { kind: 'guard', cost: 0.5, drainsSkill: false, counter: false },
+    hold: { kind: 'guard', takes: 0, maxMs: 2000, counter: false },
   },
-  {
-    // defence, as the prototype's evade: the indicator spins faster; one blow cancelled, however hard it hits.
-    // A flat bar, where blocking costs a bar per 10 damage: the answer to big blows. A crit gives the bar back
+  evade: {
+    // defence: the indicator spins faster; one blow cancelled, however hard it hits.
+    // A crit skips the cooldown
     name: 'Evade',
-    limb: 'left-leg',
-    cost: 1,
+    cooldownMs: 3500,
     uses: { kind: 'once' },
     indicatorSpeed: 200,
     tap: { kind: 'answer', all: false, refund: 'crit', look: 'evade' },
   },
-  {
-    // three taps for a bar, anywhere: each a light blow on a limb, or a clash at three times its damage
+  'triple-strike': {
+    // three taps, anywhere: each a light blow on a limb, or a clash at three times its damage
     name: 'Triple Strike',
-    limb: 'right-leg',
-    cost: 1,
+    cooldownMs: 4500,
     uses: { kind: 'taps', count: 3 },
-    tap: { kind: 'blow', blow: { damage: 3, critDamage: 6, clashFactor: 3 } },
+    tap: { kind: 'blow', blow: { damage: 4, critDamage: 8, clashFactor: 3 } },
   },
-];
-
-/**
- * Techniques out of the loadout, kept to swap back in: they still work, Boot
- * still checks them, and the tests still cover them. Move one into
- * `TECHNIQUES` (on a free quadrant) to equip it.
- */
-export const STORED_TECHNIQUES: TechniqueDef[] = [
-  {
-    // the technique breaker: a light blow that counts triple toward breaking the limb's technique
+  sunder: {
+    // the technique breaker: a light blow that counts triple toward breaking the limb
     name: 'Sunder',
-    limb: 'right-leg',
-    cost: 1,
+    cooldownMs: 4000,
     uses: { kind: 'once' },
-    tap: { kind: 'blow', blow: { damage: 4, critDamage: 8, clashFactor: 0, breakMultiplier: 3 } },
+    tap: { kind: 'blow', blow: { damage: 6, critDamage: 12, clashFactor: 0, breakMultiplier: 3 } },
   },
-  {
-    // defence: the indicator spins faster; cancels any attack, and a parry that lands gives its 2 bars back
+  parry: {
+    // defence: the indicator spins faster; cancels any attack, and a parry that lands is ready again at once.
+    // A miss is a long wait
     name: 'Parry',
-    limb: 'left-arm',
-    cost: 2,
+    cooldownMs: 6000,
     uses: { kind: 'once' },
     indicatorSpeed: 280,
     tap: { kind: 'answer', all: false, refund: 'always', look: 'parry' },
   },
-  {
-    // land it on a limb and the indicator slows; every tap until it leaves the zone hits again, free
+  flurry: {
+    // land it on a limb and the indicator slows; every tap until it leaves the zone hits again
     name: 'Flurry',
-    limb: 'right-leg',
-    cost: 1,
+    cooldownMs: 8000,
     uses: { kind: 'zone', indicatorSpeed: 30 },
     tap: { kind: 'blow', blow: { damage: 3, critDamage: 6, clashFactor: 0 } },
   },
-  {
+  deathblow: {
     // crits only, hard; the indicator slows down to give the crit band a chance
     name: 'Deathblow',
-    limb: 'right-leg',
-    cost: 1,
+    cooldownMs: 5000,
     uses: { kind: 'once' },
     indicatorSpeed: 80,
     tap: { kind: 'blow', blow: { damage: 0, critDamage: 28, clashFactor: 0, critOnly: true } },
   },
-  {
-    // clears every attack on the ring
+  sweep: {
+    // clears every attack on the ring: the strongest answer, the longest wait
     name: 'Sweep',
-    limb: 'left-leg',
-    cost: 2,
+    cooldownMs: 12000,
     uses: { kind: 'once' },
     tap: { kind: 'answer', all: true, refund: 'never', look: 'sweep' },
   },
-  {
-    // a block that strikes back at the limb nearest each blow blocked, for its damage
+  riposte: {
+    // a guard that takes half, and strikes back at the limb nearest each blow blocked, for its damage
     name: 'Riposte',
-    limb: 'right-leg',
-    cost: 1,
+    cooldownMs: 8000,
     uses: { kind: 'once' },
-    hold: { kind: 'guard', cost: 1, drainsSkill: true, counter: true },
+    hold: { kind: 'guard', takes: 0.5, maxMs: 2000, counter: true },
   },
-];
+};
+
+/**
+ * Actives out of the game, kept to bring back: they still work, Boot still
+ * checks them, and the tests still cover them, but they're never offered.
+ * Move one into `TECHNIQUES` to bring it back.
+ */
+export const STORED_TECHNIQUES: Record<string, TechniqueDef> = {};
+
+/** Every player passive, by ID. Several can share a limb. Out of the pick for now: never offered, none in the opening. */
+export const PASSIVES: Record<string, PassiveDef> = {
+  // enemy blows that hurt do 2 less
+  'iron-skin': { name: 'Iron Skin', limb: 'left-arm', icon: '🪨', effect: { kind: 'armor', reduction: 2 } },
+  // every cooldown 20% shorter
+  'quick-hands': { name: 'Quick Hands', limb: 'right-arm', icon: '⚡', effect: { kind: 'cooldown', multiplier: 0.8 } },
+  // crit bands twice as wide: limbs' and attacks'
+  focus: { name: 'Focus', limb: 'right-leg', icon: '🎯', effect: { kind: 'focus', multiplier: 2 } },
+  // 8 HP back at the start of every round after the first
+  'second-wind': { name: 'Second Wind', limb: 'left-leg', icon: '🌬️', effect: { kind: 'second-wind', heal: 8 } },
+};
+
+/** What the opening pick starts on: two actives and two passives. */
+export const OPENING_LOADOUT: Loadout = {
+  actives: { 'left-arm': 'shield', 'right-arm': 'charge', 'left-leg': 'evade', 'right-leg': 'triple-strike' },
+  // passives are out of the pick for now: none to start, none offered
+  passives: [],
+};
+
+/** How many actives the player is offered between rounds, picked at random from all they don't have. */
+export const OFFERS = 3;
+
+/**
+ * Every enemy technique, by ID: each enemy opens with some (`EnemyDef.techniques`)
+ * and picks another from all of these between rounds. Actives (signature
+ * attacks, stances, rests, rushes) act on their own cooldowns, one per limb;
+ * passives are always on. Every technique on a limb breaks together.
+ */
+export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
+  // ---- signature attacks: used whenever they're off cooldown, woven into the rotation
+  'thousand-cuts': {
+    // the thief's: three quick cuts around the ring
+    name: 'Thousand Cuts', limb: 'left-leg', icon: '🗡️', breakDamage: 24,
+    effect: {
+      kind: 'attack',
+      cooldownMs: 8000,
+      attack: {
+        name: 'Thousand Cuts',
+        hits: [
+          { offset: 0, width: 20, windupMs: 2600, damage: 7 },
+          { offset: 100, width: 20, windupMs: 3100, damage: 7 },
+          { offset: 220, width: 20, windupMs: 3600, damage: 7 },
+        ],
+      },
+    },
+  },
+  'crescent-cleave': {
+    // the thief's big one: 30 in one arc
+    name: 'Crescent Cleave', limb: 'right-arm', icon: '🌙', breakDamage: 30,
+    effect: {
+      kind: 'attack',
+      cooldownMs: 10000,
+      attack: { name: 'Crescent Cleave', hits: [{ offset: 0, width: 40, windupMs: 3000, damage: 30 }] },
+    },
+  },
+  oathblade: {
+    // the knight's: super armor. Taps and charges into it don't clash, they go through at half damage
+    // and it still lands: evade it, parry it, or shield it
+    name: 'Oathblade', limb: 'right-arm', icon: '⚔️', breakDamage: 30,
+    effect: {
+      kind: 'attack',
+      cooldownMs: 11000,
+      attack: { name: 'Oathblade', superArmor: 0.5, hits: [{ offset: 0, width: 36, windupMs: 2800, damage: 24 }] },
+    },
+  },
+  'swallow-return': {
+    // Rena's: a cut that turns back like a swallow: on one limb, then 1.6s in it jumps to the other side of the
+    // ring and lands 1s later. Untouchable until it turns: wait for it, then clash, evade or block
+    name: 'Swallow Return', limb: 'left-arm', icon: '🐦', breakDamage: 24,
+    effect: {
+      kind: 'attack',
+      cooldownMs: 9000,
+      attack: { name: 'Swallow Return', turn: { afterMs: 1600, by: 180 }, hits: [{ offset: 0, width: 28, windupMs: 2600, damage: 18 }] },
+    },
+  },
+  iai: {
+    // Rena's quick draw: sheathed, hidden until its last 0.7s, landing 3s after it's on the ring. Its crit zone
+    // is three times as wide: a crit clash (or evade) cuts it off clean and staggers her 2.5s
+    name: 'Iai: Severing Draw', limb: 'right-arm', icon: '🌸', breakDamage: 30,
+    effect: {
+      kind: 'attack',
+      cooldownMs: 14000,
+      attack: { name: 'Severing Draw', hiddenMs: 2300, staggerMs: 2500, hits: [{ offset: 0, width: 30, windupMs: 3000, damage: 28, critWidth: 9 }] },
+    },
+  },
+  maul: {
+    // the beast's: one wide, heavy swipe
+    name: 'Maul', limb: 'right-arm', icon: '🐾', breakDamage: 24,
+    effect: {
+      kind: 'attack',
+      cooldownMs: 12000,
+      attack: { name: 'Maul', hits: [{ offset: 0, width: 44, windupMs: 3200, damage: 18 }] },
+    },
+  },
+
+  // ---- other actives: taken in place of an attack whenever they're off cooldown
+  vigil: {
+    // the knight's counter stance: blows on her limbs are parried and struck back at, fast; wait it out, or
+    // break it with a full Charge
+    name: 'Vigil', limb: 'right-leg', icon: '👁️', breakDamage: 24,
+    effect: {
+      kind: 'stance',
+      durationMs: 3000,
+      cooldownMs: 14000,
+      breakCharge: 1,
+      counter: { name: 'Riposte', hits: [{ offset: 0, width: 28, windupMs: 900, damage: 12 }] },
+    },
+  },
+  'tea-break': {
+    // Rena stops to pour tea: 3.5s without attacking, healing 4 HP a second (14 at most). A blow that lands ends
+    // it, and she's flustered: her next attack 1.5s later
+    name: 'Tea Break', limb: 'left-leg', icon: '🍵', breakDamage: 24,
+    effect: { kind: 'rest', cooldownMs: 16000, durationMs: 3500, healPerSecond: 4, maxHeal: 14, flusterMs: 1500 },
+  },
+
+  // ---- passives: always on while their limb holds
+  'iron-ward': {
+    // wards the right arm (where the signatures come from): it takes no damage, so its techniques can't break
+    name: 'Iron Ward', limb: 'left-arm', icon: '🛡️', breakDamage: 24,
+    effect: { kind: 'ward', limbs: ['right-arm'] },
+  },
+  'bramble-skin': {
+    // thorns over two limbs at random, spilling 5–25° past them: holding the button over them hurts a lot
+    name: 'Bramble Skin', limb: 'right-leg', icon: '🌿', breakDamage: 24,
+    effect: { kind: 'thorns', damagePerSecond: 24, limbs: 2, spread: [5, 25] },
+  },
+  'plate-armor': {
+    // two limbs at random, anew each round: 3 off every blow, toward breaking too
+    name: 'Plate Armor', limb: 'left-arm', icon: '🛡️', breakDamage: 24,
+    effect: { kind: 'armor', reduction: 3, limbs: 2 },
+  },
+  momentum: {
+    // every blow not clashed or answered speeds it up 10%, up to 3; a clash, an answer or a break resets it
+    name: 'Momentum', limb: 'left-leg', icon: '🔥', breakDamage: 24,
+    effect: { kind: 'momentum', perStack: 0.1, maxStacks: 3 },
+  },
+  'minds-eye': {
+    // Rena reads you: the same limb twice in a row is caught bare-handed, and sets the player's actives back 2s
+    name: "Mind's Eye", limb: 'right-leg', icon: '👁️', breakDamage: 24,
+    effect: { kind: 'read', delayMs: 2000 },
+  },
+  bristle: {
+    // the beast's thorns, lighter than the thief's but spilling further
+    name: 'Bristle', limb: 'right-leg', icon: '🌵', breakDamage: 24,
+    effect: { kind: 'thorns', damagePerSecond: 16, limbs: 2, spread: [10, 35] },
+  },
+};
+
+/** Every round's HP, for every enemy for now. */
+const ROUND_HEALTH = 80;
+/** Rounds in a fight, for every enemy for now. */
+const ROUNDS = 3;
+
+/** What an enemy dressed as someone else (a royale student) says between rounds, in place of its own `story`: narration about `them`. */
+export const DRESSED_ROUND_STORY = 'battle-rounds';
 
 export const ENEMIES: Record<string, EnemyDef> = {
-  // royale fauna: weaker and slower than a student, placeholder art
-  beast: {
-    name: 'Beast',
-    character: 'beast',
-    background: 'forest',
-    health: 70,
-    rounds: { actions: [1, 2], gapMs: [800, 1400], restMs: [5000, 7000] },
-    openingMs: [3000, 4000],
-    announceMs: 900,
-    castMs: 1600,
-    // its next technique every 22s: a beast escalates slower than a student
-    techniqueMs: 22000,
-    music: 'knight',
-    attacks: [
-      { name: 'Snap', hits: [{ offset: 0, width: 28, windupMs: 2200, damage: 7 }] },
-      { name: 'Swipe', hits: [{ offset: 0, width: 36, windupMs: 2800, damage: 10 }] },
-    ],
-    // no poses: there's no art for them yet
-    techniques: [
-      {
-        name: 'Maul', limb: 'right-arm', icon: '🐾', breakDamage: 24,
-        effect: {
-          kind: 'attack',
-          cooldownMs: 12000,
-          attack: { name: 'Maul', hits: [{ offset: 0, width: 44, windupMs: 3200, damage: 18 }] },
-        },
-      },
-      {
-        name: 'Bristle', icon: '🌵', limb: 'right-leg', breakDamage: 24,
-        effect: { kind: 'thorns', damagePerSecond: 4 },
-      },
-    ],
-  },
   thief: {
     name: 'Thief',
     character: 'thief',
+    story: 'battle-thief',
     background: 'forest',
-    health: 120,
-    rounds: { actions: [2, 3], gapMs: [600, 1200], restMs: [5000, 7000] },
+    health: ROUND_HEALTH,
+    rounds: ROUNDS,
+    pose: 'thief-pose',
+    pacing: { actions: [2, 3], gapMs: [600, 1200], restMs: [5000, 7000] },
     openingMs: [5000, 6000],
     announceMs: 1000,
-    castMs: 1800,
-    // her next technique every 19s, about the player's pace at average play
-    techniqueMs: 19000,
     music: 'knight',
     attacks: [{ name: 'Needle Jab', hits: [{ offset: 0, width: 26, windupMs: 2000, damage: 10 }] }],
-    // Needle Jab from the start; then, a technique each time her timer fills, in this order: Thousand Cuts,
-    // the ward, the cleave, thorns. The attacks are woven in whenever they're off cooldown. The ward shields
-    // the arm the cleave comes from: break the ward to get at the cleave
-    techniques: [
-      {
-        // the first to come: three quick cuts around the ring
-        name: 'Thousand Cuts', limb: 'left-leg', icon: '🗡️', pose: 'thief-pose', breakDamage: 24,
-        effect: {
-          kind: 'attack',
-          cooldownMs: 8000,
-          attack: {
-            name: 'Thousand Cuts',
-            hits: [
-              { offset: 0, width: 20, windupMs: 2600, damage: 7 },
-              { offset: 100, width: 20, windupMs: 3100, damage: 7 },
-              { offset: 220, width: 20, windupMs: 3600, damage: 7 },
-            ],
-          },
-        },
-      },
-      {
-        name: 'Iron Ward', icon: '🛡️', limb: 'left-arm', pose: 'thief-pose', breakDamage: 24,
-        effect: { kind: 'ward', limbs: ['right-arm'] },
-      },
-      {
-        name: 'Crescent Cleave', limb: 'right-arm', icon: '🌙', pose: 'thief-pose', breakDamage: 30,
-        effect: {
-          kind: 'attack',
-          cooldownMs: 10000,
-          attack: { name: 'Crescent Cleave', hits: [{ offset: 0, width: 40, windupMs: 3000, damage: 30 }] },
-        },
-      },
-      {
-        // her defence: thorns, hurting the player while they hold the button (blocking or charging)
-        name: 'Bramble Skin', icon: '🌿', limb: 'right-leg', pose: 'thief-pose', breakDamage: 24,
-        effect: { kind: 'thorns', damagePerSecond: 6 },
-      },
-    ],
+    // the ward shields the arm the cleave comes from: break the ward to get at the cleave
+    techniques: ['thousand-cuts', 'crescent-cleave', 'iron-ward', 'bramble-skin'],
   },
   knight: {
     name: 'Knight',
     character: 'knight',
+    story: 'battle-knight',
     background: 'forest',
-    health: 120,
+    health: ROUND_HEALTH,
+    rounds: ROUNDS,
+    pose: 'knight-pose',
     // slower than the thief: fewer, heavier blows, longer rests
-    rounds: { actions: [1, 2], gapMs: [900, 1400], restMs: [5000, 7000] },
+    pacing: { actions: [1, 2], gapMs: [900, 1400], restMs: [5000, 7000] },
     openingMs: [5000, 6000],
     announceMs: 1000,
-    castMs: 1800,
-    techniqueMs: 19000,
     music: 'knight',
     attacks: [
       { name: 'Pommel Strike', hits: [{ offset: 0, width: 28, windupMs: 2200, damage: 10 }] },
       { name: 'Shield Bash', hits: [{ offset: 0, width: 34, windupMs: 2600, damage: 14 }] },
     ],
-    // a wall: light blows and clashing don't work on her, big blows and answers do. Armor first, so taps
-    // stop working early; then the strike, the stance and momentum, in a random order
-    techniques: [
-      {
-        // two limbs at random, anew each cast: 3 off every blow, toward breaking too. Plain taps do 1
-        name: 'Plate Armor', limb: 'left-arm', icon: '🛡️', pose: 'knight-pose', breakDamage: 24, stage: 1,
-        effect: { kind: 'armor', reduction: 3, limbs: 2 },
-      },
-      {
-        // her signature: super armor. Taps and charges into it don't clash, they go through at half damage
-        // and it still lands: Evade it, block it, or Shield it
-        name: 'Oathblade', limb: 'right-arm', icon: '⚔️', pose: 'knight-pose', breakDamage: 30, stage: 2,
-        effect: {
-          kind: 'attack',
-          cooldownMs: 11000,
-          attack: { name: 'Oathblade', superArmor: 0.5, hits: [{ offset: 0, width: 36, windupMs: 2800, damage: 24 }] },
-        },
-      },
-      {
-        // a counter stance: blows on her limbs are parried and struck back at, fast; wait it out, or break it
-        // with a full Charge
-        name: 'Vigil', limb: 'right-leg', icon: '👁️', pose: 'knight-pose', breakDamage: 24, stage: 2,
-        effect: {
-          kind: 'stance',
-          durationMs: 3000,
-          cooldownMs: 14000,
-          breakCharge: 1,
-          counter: { name: 'Riposte', hits: [{ offset: 0, width: 28, windupMs: 900, damage: 12 }] },
-        },
-      },
-      {
-        // every blow of hers not clashed or answered speeds her up 10%, up to 3; a clash, an answer or a break resets it
-        name: 'Momentum', limb: 'left-leg', icon: '🔥', pose: 'knight-pose', breakDamage: 24, stage: 2,
-        effect: { kind: 'momentum', perStack: 0.1, maxStacks: 3 },
-      },
+    // a wall: light blows and clashing don't work on her, big blows and answers do
+    techniques: ['oathblade', 'vigil', 'plate-armor', 'momentum'],
+  },
+  // a samurai who works the cafeteria counter: calm, waits, then cuts once. She tests watching, not force
+  rena: {
+    name: 'Rena',
+    character: 'rena',
+    story: 'battle-rena',
+    background: 'cafeteria',
+    health: ROUND_HEALTH,
+    rounds: ROUNDS,
+    pose: 'rena-pose',
+    pacing: { actions: [1, 2], gapMs: [700, 1200], restMs: [5500, 7000] },
+    openingMs: [5000, 6000],
+    announceMs: 1000,
+    announceStyle: 'ink',
+    music: 'knight',
+    attacks: [
+      { name: 'Draw Cut', hits: [{ offset: 0, width: 26, windupMs: 1600, damage: 8 }] },
+      // two cuts on the same arc, half a second apart: clash twice
+      { name: 'Kesa Slash', hits: [{ offset: 0, width: 28, windupMs: 2000, damage: 7 }, { offset: 0, width: 28, windupMs: 2500, damage: 7 }] },
     ],
+    // keep moving round the ring; wait for the swallow to turn; strike while she sips. The draw may come later
+    techniques: ['swallow-return', 'tea-break', 'minds-eye', 'iron-ward'],
+  },
+  // royale fauna: placeholder art, no pose
+  beast: {
+    name: 'Beast',
+    character: 'beast',
+    story: 'battle-beast',
+    background: 'forest',
+    health: ROUND_HEALTH,
+    rounds: ROUNDS,
+    pacing: { actions: [1, 2], gapMs: [800, 1400], restMs: [5000, 7000] },
+    openingMs: [3000, 4000],
+    announceMs: 900,
+    music: 'knight',
+    attacks: [
+      { name: 'Snap', hits: [{ offset: 0, width: 28, windupMs: 2200, damage: 7 }] },
+      { name: 'Swipe', hits: [{ offset: 0, width: 36, windupMs: 2800, damage: 10 }] },
+    ],
+    techniques: ['maul', 'thousand-cuts', 'bristle', 'momentum'],
   },
 };
 
-/** The rules a duel against `enemy` plays by. */
-export const duelRules = (enemy: EnemyDef): DuelRules => ({ player: PLAYER, limbs: LIMBS, techniques: TECHNIQUES, enemy });
+/** Everything a fight (`Match`) reads: the data above. */
+export const MATCH_CONTENT = {
+  player: PLAYER,
+  limbs: LIMBS,
+  techniques: TECHNIQUES,
+  passives: PASSIVES,
+  enemyTechniques: ENEMY_TECHNIQUES,
+  opening: OPENING_LOADOUT,
+  offers: OFFERS,
+};
 
 /**
  * Hit-stop: how long the battle freezes, in ms, when each kind of moment
@@ -320,6 +395,8 @@ export const HIT_STOP_MS = {
   sweep: 140,
   hurt: 80,
   blocked: 40,
-  shatter: 90,
-  cast: 120,
+  /** A crit on a draw: the enemy staggered. */
+  stagger: 160,
+  /** A blow read and caught. */
+  caught: 90,
 };

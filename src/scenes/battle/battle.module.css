@@ -26,6 +26,15 @@
   white-space: nowrap;
 }
 
+/* an ink-wash enemy's attacks (Rena): white paper, black brush text, a red seal at the left */
+.announceInk {
+  border: none;
+  border-left: 8px solid #c8102e;
+  background: rgba(248, 244, 234, 0.94);
+  color: #1c1c1c;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+}
+
 /* a hit's countdown box, centred just inside its arc on the ring */
 .marker {
   position: absolute;
@@ -95,45 +104,6 @@
   padding: 10px 10px 4px;
 }
 
-/* like School's stat bars */
-.bar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 16px;
-}
-
-.barLabel {
-  width: 64px;
-}
-
-.barTrack {
-  flex: 1;
-  height: 6px;
-  background: #333;
-}
-
-.barTrack > span {
-  display: block;
-  height: 100%;
-}
-
-.barValue {
-  width: 32px;
-  text-align: right;
-  color: var(--dust-gray);
-}
-
-.health { background: #e8505b; }
-
-.short {
-  color: #e8505b;
-}
-
-.barTrack {
-  display: flex;
-}
-
 /* a shatter healing: the HP bar glows */
 .healBar {
   animation: healGlow 0.6s ease-out;
@@ -167,15 +137,6 @@
   font-weight: bold;
 }
 
-/* the enemy casting a technique: purple, bigger, trembling with power */
-.announceTechnique {
-  font-size: 24px;
-  border-color: #c58cff;
-  background: rgba(40, 10, 60, 0.9);
-  box-shadow: 0 0 12px rgba(197, 140, 255, 0.8);
-  animation: castTremble 0.25s linear infinite;
-}
-
 /* the enemy's stance, up: steel blue, steady, shown for as long as it holds */
 .announceStance {
   font-size: 22px;
@@ -199,13 +160,6 @@
   line-height: 16px;
   text-align: center;
 }
-
-@keyframes castTremble {
-  0%, 100% { transform: translateX(0); }
-  25% { transform: translateX(-2px); }
-  75% { transform: translateX(2px); }
-}
-
 
 /* the technique slots, a quadrant each, two by two */
 .slots {
@@ -232,15 +186,32 @@
   -webkit-user-select: none;
 }
 
-.slot > span:not(.slotName):not(.slotTaps) {
+.slot > span:not(.slotName):not(.slotTaps):not(.slotPassives) {
   position: absolute;
   inset: 0;
   transform-origin: left;
   pointer-events: none;
 }
 
-/* enabled: lit purple */
+/* an active on it: lit purple */
 .slotFill { background: #6f5ce0; }
+
+/* cooling down: dark over the fill, draining from the top */
+.slotCooldown {
+  background: rgba(20, 20, 20, 0.8);
+  transform-origin: bottom !important;
+}
+
+/* the quadrant's passives, as icons in the corner */
+.slotPassives {
+  position: absolute;
+  right: 4px;
+  bottom: 2px;
+  font-size: 14px;
+  pointer-events: none;
+}
+
+.slot:disabled { cursor: default; }
 .slotFull { color: var(--paper-offwhite); border-color: #8f7bff; }
 
 /* a technique whose active is ready to commit glows */
@@ -258,28 +229,6 @@
 
 
 
-/* holding a full slot: white cracks rising from the bottom until it shatters */
-.slotShatter {
-  background: rgba(255, 255, 255, 0.75);
-  transform-origin: bottom !important;
-}
-
-/* a Skill unlock ready: the techniques that can be enabled pulse */
-.slotEnableable {
-  color: var(--paper-offwhite);
-  border-color: #c58cff;
-  animation: enableable 1s ease-in-out infinite alternate;
-}
-
-@keyframes enableable {
-  from { box-shadow: 0 0 2px rgba(197, 140, 255, 0.3); }
-  to { box-shadow: 0 0 12px rgba(197, 140, 255, 0.9); }
-}
-
-/* the Skill timer: full, a technique can be enabled */
-.skill { background: #8f7bff; }
-.skillReady { background: #c58cff; box-shadow: 0 0 6px rgba(197, 140, 255, 0.8); }
-
 .slotTaps {
   position: relative;
   margin-left: 8px;
@@ -290,51 +239,7 @@
   position: relative;
 }
 
-/* the ATB gauge, the action button's background: a segment per bar, side by side, the button's full height */
-.atb {
-  position: absolute;
-  inset: 4px;
-  display: flex;
-  gap: 4px;
-  pointer-events: none;
-}
-
-.atbSegment {
-  position: relative;
-  flex: 1;
-  background: #333;
-}
-
-.atbSegment > span {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-}
-
-/* filling: dim; a full bar lights up */
-.atbFill { background: #4b7a52; }
-.atbFull .atbFill {
-  background: #7fd38a;
-  box-shadow: 0 0 6px rgba(127, 211, 138, 0.7);
-}
-
-/* below zero, exhausted: the debt, red, draining as the gauge refills */
-.atbDebt { background: #e8505b; }
-
-/* what the last tap paid, hollow, fading out */
-.atbPaid {
-  box-sizing: border-box;
-  border: 2px solid var(--paper-offwhite);
-  animation: paid 0.7s ease-out forwards;
-}
-
-@keyframes paid {
-  0% { opacity: 1; background: rgba(253, 252, 250, 0.5); }
-  100% { opacity: 0; background: transparent; }
-}
-
-/* the action button: the ATB gauge is its background; its border says what it does. At the very bottom */
+/* the action button: its border says what it does. At the very bottom */
 .activate {
   position: relative;
   min-height: 64px;
@@ -346,7 +251,27 @@
   touch-action: none;
 }
 
-/* guarding: blue, as the prototype's block */
+/* nothing on the button: dim */
+.mode-idle { border-color: #555; }
+/* guarding: blue */
 .mode-guard { border-color: #4ea8de; box-shadow: 0 0 10px rgba(78, 168, 222, 0.8); }
 .mode-charge { border-color: #ffd25e; }
 .mode-technique { border-color: #ffd25e; box-shadow: 0 0 10px rgba(255, 210, 94, 0.8); }
+
+/* the round, under HP */
+.round {
+  padding-left: 2px;
+  color: var(--dust-gray);
+}
+
+/* preparing before a round: lines, then the choices */
+.prepare {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.prepareLine {
+  margin: 0;
+}

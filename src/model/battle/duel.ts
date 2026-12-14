@@ -1,15 +1,14 @@
 /**
- * One duel's rules, without Phaser. The core: one button (its action is a tap
- * and a hold: the base action strikes or clashes, and guards), the ATB gauge
- * (stamina, into debt: exhausted), the Skill timer that enables techniques,
- * and shattering them to heal. Techniques are actions too, defined in the
- * same shape (`model/battle/types.ts`): committed, theirs replace the base
- * action's for their uses. The enemy's side is `Enemy` (`enemy.ts`). The
- * scene feeds this input and time and plays the events it returns.
+ * One round's rules, without Phaser. The core: one button, which does what
+ * the active on it does (its tap and hold: `model/battle/types.ts`); the
+ * player's actives, one on each quadrant, each tapped onto the button and
+ * cooling down once used; and the passives, always on. With nothing on the
+ * button, it does nothing. The enemy's side is
+ * `Enemy` (`enemy.ts`); the fight around the rounds is `Match` (`match.ts`).
+ * The scene feeds this input and time and plays the events it returns.
  */
 import { Enemy, type EnemyEvent, type IncomingHit } from './enemy';
 import { angleBetween, critArc, exponential, inArc, strikeAt, wrapAngle, type Arc } from './ring';
-import { refillStamina } from './vitals';
 import {
   LIMB_ORDER,
   type ActionDef,
@@ -18,8 +17,9 @@ import {
   type HoldDef,
   type LimbDef,
   type LimbId,
+  type PassiveEffect,
   type TapDef,
-  type TechniqueDef,
+  type PlacedTechnique,
 } from './types';
 
 export type { IncomingHit } from './enemy';
@@ -34,96 +34,97 @@ export interface Press {
    * `hold`: the action's hold (a guard or a charge); `held`: a hold that does nothing.
    */
   mode: 'pending' | 'hold' | 'held';
+  /** When the hold began, once it has. */
+  holdAt: number;
 }
 
-/** A technique slot being held: a tap (enable, commit, unselect), or toward shattering it. */
-export interface HeldSlot {
-  limb: LimbId;
-  at: number;
-  /** It was enabled when it went down: holding it shatters it. */
-  wasEnabled: boolean;
-}
-
-/** The technique on the button. */
+/** The active on the button. */
 export interface Committed {
   limb: LimbId;
-  def: TechniqueDef;
+  def: PlacedTechnique;
   /** Taps (or holds) left: 1 for `once`, `count` for `taps`. */
   usesLeft: number;
   /** For `zone` uses: the limb its first blow landed on, once it has. */
   zone: LimbId | null;
+  /** Added to its cooldown when it starts: what a read set it back while it was on the button. */
+  penalty: number;
 }
 
 /** How a technique slot looks. */
 export interface SlotView {
-  enabled: boolean;
-  /** Not enabled, and a Skill unlock is ready for it. */
-  enableable: boolean;
-  /** Enabled, and committing it is possible now. */
+  /** Off cooldown, and it can go on the button now. */
   ready: boolean;
   /** On the button. */
   committed: boolean;
   /** Taps left on it, for a technique with several. */
   taps: number;
-  /** How far a hold on it has gone toward shattering it, 0 to 1. */
-  shatter: number;
+  /** How much of its cooldown is left, 1 (just started) to 0 (ready). */
+  cooldown: number;
 }
 
-/** What the button is doing. */
-export type ButtonMode = 'strike' | 'guard' | 'charge' | 'technique';
+/** What the button is doing: nothing on it (`idle`), a technique on it, or its hold under way. */
+export type ButtonMode = 'idle' | 'guard' | 'charge' | 'technique';
 
 export type DuelResult = 'won' | 'lost' | 'fled';
 
 export type DuelEvent =
   | EnemyEvent
   /**
-   * A blow landed on a limb (`charged`: a charge's). `broke` is the enemy
-   * technique it broke, if any. `halved`: it went through a super-armored
+   * A blow landed on a limb (`charged`: a charge's). `broke`: the enemy
+   * techniques it broke, if any. `halved`: it went through a super-armored
    * hit's arc instead of clashing; `armored`: what armor took off.
    */
-  | { kind: 'strike'; limb: LimbId; crit: boolean; damage: number; arc: Arc; charged: boolean; broke: string | null; halved: boolean; armored: number }
+  | { kind: 'strike'; limb: LimbId; crit: boolean; damage: number; arc: Arc; charged: boolean; broke: string[] | null; halved: boolean; armored: number }
   /** A blow on a warded limb: nothing. */
   | { kind: 'warded'; limb: LimbId; arc: Arc }
   /** A blow on a limb while the enemy's stance is up: parried, nothing (its counter comes in a `hits` event). */
   | { kind: 'parried'; limb: LimbId; arc: Arc }
+  /** A blow on the same limb as the last, read and caught: no damage, and the player's actives set back `delayMs`. */
+  | { kind: 'caught'; limb: LimbId; arc: Arc; delayMs: number }
+  /** A crit clash or answer on a hit that staggers: the enemy's next attack comes `ms` later. */
+  | { kind: 'stagger'; hit: IncomingHit; ms: number }
+  /** A turning cut jumped round the ring, from `from` to where it is now. */
+  | { kind: 'turn'; hit: IncomingHit; from: number }
   | { kind: 'miss' }
   /**
    * A blow met an attack: it's cancelled, and what the blow didn't cover
-   * spilled over as `spill` stamina. A `crit` (in its crit zone) spills nothing.
+   * spilled over as `spill` damage to the player. A `crit` (in its crit zone) spills nothing.
    */
   | { kind: 'clash'; hit: IncomingHit; spill: number; crit: boolean }
-  /** An answer: these attacks cancelled. `refund`: stamina given back. `look` is how it's shown. */
-  | { kind: 'answer'; hits: IncomingHit[]; crit: boolean; refund: number; look: 'parry' | 'evade' | 'sweep' }
-  /** A blow landed on the player. Guarded, it cost `stamina` instead of HP (`damage` 0). */
-  | { kind: 'hurt'; hit: IncomingHit; damage: number; blocked: boolean; stamina: number; exhausted: boolean }
+  /** An answer: these attacks cancelled. `refund`: its cooldown skipped. `look` is how it's shown. */
+  | { kind: 'answer'; hits: IncomingHit[]; crit: boolean; refund: boolean; look: 'parry' | 'evade' | 'sweep' }
+  /** A blow landed on the player: `damage` taken, after a guard (`blocked`) and armor. */
+  | { kind: 'hurt'; hit: IncomingHit; damage: number; blocked: boolean }
   /** A guard raised (`counter`: it strikes back). */
   | { kind: 'guard'; counter: boolean }
+  /** A guard held as long as it can be: down, and cooling. */
+  | { kind: 'guard-end' }
   | { kind: 'charge' }
-  /** Stamina went below zero: exhausted until it climbs back. */
-  | { kind: 'exhausted' }
-  /** A tap or hold that can't go off: exhausted. */
-  | { kind: 'short' }
-  /** Holding the button with thorns online. */
+  /** The button pressed with nothing on it. */
+  | { kind: 'empty' }
+  /** Holding the button, the indicator came over thorns. */
   | { kind: 'thorns' }
-  | { kind: 'enemy-broken'; limb: LimbId; name: string }
-  /** The Skill timer filled: a technique can be enabled. */
-  | { kind: 'skill-ready' }
-  | { kind: 'enabled'; limb: LimbId }
-  | { kind: 'shatter'; limb: LimbId; healed: number }
-  /** A technique took over the button (paid for now). `switchedFrom` is the one it replaced. */
+  /** A limb broken: every enemy technique on it offline until the round ends. */
+  | { kind: 'enemy-broken'; limb: LimbId; names: string[] }
+  /** A technique took over the button. `switchedFrom` is the one it replaced. */
   | { kind: 'commit'; limb: LimbId; name: string; switchedFrom: LimbId | null }
-  /** The committed technique was tapped again: unselected, with nothing refunded. */
+  /** The technique on the button was tapped again: taken off, nothing used. */
   | { kind: 'uncommit'; limb: LimbId }
   /** A `zone` technique ended: the indicator left its limb's zone. */
   | { kind: 'zone-end'; limb: LimbId }
+  /** The round is over: `won` (the enemy down), `lost` (the player down) or `fled`. */
   | { kind: 'end'; result: DuelResult };
 
 export interface DuelSetup {
   /** The player's HP going in; full if left out. */
   health?: number;
-  /** `you`: the player ambushed them (a Skill unlock ready at once). `them`: they attack at once. */
+  /** `you`: the player ambushed them (their actives start cooling, the player's ready). `them`: they attack at once. */
   ambush?: 'you' | 'them';
 }
+
+/** Every passive effect of a kind, in the loadout. */
+const effectsOf = <K extends PassiveEffect['kind']>(rules: DuelRules, kind: K): Extract<PassiveEffect, { kind: K }>[] =>
+  rules.passives.flatMap((p) => (p.effect.kind === kind ? [p.effect as Extract<PassiveEffect, { kind: K }>] : []));
 
 export class Duel {
   clock = 0;
@@ -131,19 +132,12 @@ export class Duel {
   indicator = 0;
   /** The player's HP. Down at 0. */
   health: number;
-  stamina: number;
-  private lastSpentAt = -Infinity;
-  /** The Skill timer, in ms: it fills with time and good plays, up to `fillMs`. */
-  skill = 0;
-  /** Whether `skill-ready` has been reported for the current unlock. */
-  private skillReported = false;
-  /** One per technique in the loadout, by its limb: whether it's enabled. */
-  readonly enabled: Partial<Record<LimbId, boolean>> = {};
+  /** When each active comes off cooldown, by its limb, in battle time. */
+  readonly readyAt: Partial<Record<LimbId, number>> = {};
   press: Press | null = null;
+  /** Holding the button over thorns, last frame: the event is sent as it comes over them. */
+  private inThorns = false;
   committed: Committed | null = null;
-  /** The last stamina paid, so the gauge can show what it took. */
-  payment: { id: number; from: number; to: number } | null = null;
-  heldSlot: HeldSlot | null = null;
 
   readonly enemy: Enemy;
   /** Enemy hits on the ring. */
@@ -152,8 +146,13 @@ export class Duel {
   result: DuelResult | null = null;
   /** The last blow that hurt the player, for injuries in the royale. */
   lastBlow = 0;
-  private nextPaymentId = 0;
+
+  /** The enemy's limbs as this round plays them: crit bands widened by focus. */
+  readonly limbs: Record<LimbId, LimbDef>;
   private readonly limbList: (LimbDef & { id: LimbId })[];
+  /** What the passives add up to. */
+  private readonly armor: number;
+  private readonly cooldownScale: number;
 
   constructor(
     readonly rules: DuelRules,
@@ -162,35 +161,49 @@ export class Duel {
   ) {
     const { player } = rules;
     this.health = setup.health !== undefined && setup.health > 0 ? Math.min(setup.health, player.health) : player.health;
-    this.stamina = player.stamina.start;
-    this.skill = setup.ambush === 'you' ? player.skill.fillMs : 0;
-    for (const technique of rules.techniques) this.enabled[technique.limb] = false;
-    this.limbList = LIMB_ORDER.map((id) => ({ id, ...rules.limbs[id] }));
-    this.enemy = new Enemy(rules.enemy, rules.limbs, player.attackCritWidth, random, setup.ambush === 'them');
+    this.armor = effectsOf(rules, 'armor').reduce((sum, e) => sum + e.reduction, 0);
+    this.cooldownScale = effectsOf(rules, 'cooldown').reduce((m, e) => m * e.multiplier, 1);
+    // every active starts the round on its cooldown, unless the player ambushed the enemy: then they're ready
+    for (const technique of rules.techniques) {
+      this.readyAt[technique.limb] = setup.ambush === 'you' ? 0 : technique.cooldownMs * this.cooldownScale;
+    }
+    const focus = effectsOf(rules, 'focus').reduce((m, e) => m * e.multiplier, 1);
+    this.limbs = Object.fromEntries(
+      LIMB_ORDER.map((id) => {
+        const limb = rules.limbs[id];
+        return [id, { ...limb, critWidth: Math.min(limb.width, limb.critWidth * focus) }];
+      }),
+    ) as Record<LimbId, LimbDef>;
+    this.limbList = LIMB_ORDER.map((id) => ({ id, ...this.limbs[id] }));
+    this.enemy = new Enemy(rules.enemy, rules.enemyTechniques, rules.limbs, player.attackCritWidth, random, {
+      ambushed: setup.ambush === 'you',
+      attacksAtOnce: setup.ambush === 'them',
+      critScale: focus,
+    });
   }
 
   // ---- what the view asks
 
-  /** The player's loadout. */
-  get loadout(): TechniqueDef[] {
+  /** The player's actives this round. */
+  get loadout(): PlacedTechnique[] {
     return this.rules.techniques;
   }
 
-  technique(limb: LimbId): TechniqueDef | undefined {
+  technique(limb: LimbId): PlacedTechnique | undefined {
     return this.rules.techniques.find((t) => t.limb === limb);
   }
 
-  /** What the button does now: the committed technique, or the base action. */
-  get action(): ActionDef {
-    return this.committed?.def ?? this.rules.player.action;
+  /** What the button does now: the committed technique, or nothing. */
+  get action(): ActionDef | null {
+    return this.committed?.def ?? null;
   }
 
   /** The hold under way (a guard or a charge), if the button is held as one. */
   private get hold(): HoldDef | null {
-    return this.press?.mode === 'hold' ? (this.action.hold ?? null) : null;
+    return this.press?.mode === 'hold' ? (this.action?.hold ?? null) : null;
   }
 
-  /** The guard held up, if any: a block, or a technique's. */
+  /** The guard held up, if any. */
   get guard(): Extract<HoldDef, { kind: 'guard' }> | null {
     const hold = this.hold;
     return hold?.kind === 'guard' ? hold : null;
@@ -204,7 +217,7 @@ export class Duel {
   get charge(): number | null {
     const hold = this.hold;
     if (hold?.kind !== 'charge' || !this.press) return null;
-    return Math.min(1, (this.clock - this.press.at) / hold.chargeMs);
+    return Math.min(1, (this.clock - this.press.holdAt) / hold.chargeMs);
   }
 
   /** How fast the indicator goes: the action's speed; a charge speeds it up as it builds; a zone slows it. */
@@ -215,30 +228,21 @@ export class Duel {
     const hold = this.hold;
     const charge = this.charge;
     if (hold?.kind === 'charge' && charge !== null) return base + (hold.maxIndicatorSpeed - base) * exponential(charge);
-    return this.action.indicatorSpeed ?? base;
+    return this.action?.indicatorSpeed ?? base;
   }
 
-  /** Stamina below zero: blows land harder, and nothing new can be started until it climbs back. */
-  get exhausted(): boolean {
-    return this.stamina < 0;
+  /** Off cooldown. */
+  isReady(limb: LimbId): boolean {
+    const at = this.readyAt[limb];
+    return at !== undefined && this.clock >= at;
   }
 
-  /** How full the Skill timer is, 0 to 1. */
-  get skillProgress(): number {
-    return Math.min(1, this.skill / this.rules.player.skill.fillMs);
-  }
-
-  /** Full: a technique can be enabled. */
-  get skillReady(): boolean {
-    return this.skillProgress >= 1;
-  }
-
-  isEnabled(limb: LimbId): boolean {
-    return !!this.enabled[limb];
-  }
-
-  canEnable(limb: LimbId): boolean {
-    return !this.result && limb in this.enabled && !this.isEnabled(limb) && this.skillReady;
+  /** How much of a slot's cooldown is left, 0 to 1. */
+  cooldown(limb: LimbId): number {
+    const def = this.technique(limb);
+    const at = this.readyAt[limb];
+    if (!def || at === undefined || this.clock >= at) return 0;
+    return Math.min(1, (at - this.clock) / Math.max(1, def.cooldownMs * this.cooldownScale));
   }
 
   /** The committed technique is mid-use: a hold under way, or a zone running. It can't be swapped then. */
@@ -246,24 +250,20 @@ export class Duel {
     return this.press?.mode === 'hold' || !!this.committed?.zone;
   }
 
-  /** Enabled, not already on the button, nothing mid-use, and not exhausted. */
+  /** In the loadout, off cooldown, not already on the button, and nothing mid-use. */
   canCommit(limb: LimbId): boolean {
-    if (this.result || this.exhausted || this.midUse || this.committed?.limb === limb) return false;
-    return this.isEnabled(limb);
+    if (this.result || this.midUse || this.committed?.limb === limb) return false;
+    return !!this.technique(limb) && this.isReady(limb);
   }
 
   /** How a slot looks now. */
   slotView(limb: LimbId): SlotView {
     const committed = this.committed?.limb === limb ? this.committed : null;
-    const held = this.heldSlot;
-    const shattering = held && held.wasEnabled && held.limb === limb;
     return {
-      enabled: this.isEnabled(limb),
-      enableable: this.canEnable(limb),
       ready: this.canCommit(limb),
       committed: !!committed,
       taps: committed && committed.def.uses.kind === 'taps' ? committed.usesLeft : 0,
-      shatter: shattering ? Math.min(1, (this.clock - held.at) / this.rules.player.shatter.holdMs) : 0,
+      cooldown: this.cooldown(limb),
     };
   }
 
@@ -271,7 +271,7 @@ export class Duel {
   get buttonMode(): ButtonMode {
     if (this.guarding) return 'guard';
     if (this.charge !== null) return 'charge';
-    return this.committed ? 'technique' : 'strike';
+    return this.committed ? 'technique' : 'idle';
   }
 
   isWarded(limb: LimbId): boolean {
@@ -283,8 +283,9 @@ export class Duel {
   /** The action button went down, with the indicator at `angle`. */
   pressButton(angle: number): DuelEvent[] {
     if (this.result || this.press) return [];
-    this.press = { at: this.clock, angle, mode: 'pending' };
     const action = this.action;
+    if (!action) return [{ kind: 'empty' }];
+    this.press = { at: this.clock, angle, mode: 'pending', holdAt: 0 };
     // an action with only a hold: it starts the moment the button goes down
     if (action.hold && !action.tap) return this.startHold();
     return [];
@@ -301,48 +302,28 @@ export class Duel {
     const hold = this.hold;
     if (hold?.kind === 'charge') return this.releaseCharge(angle);
     this.press = null;
-    // a technique's guard is used up when it's let go
-    if (hold?.kind === 'guard' && this.committed) this.useUp();
-    return [];
-  }
-
-  /** A technique slot went down. */
-  pressSlot(limb: LimbId): DuelEvent[] {
-    if (this.result || this.heldSlot || !(limb in this.enabled)) return [];
-    this.heldSlot = { limb, at: this.clock, wasEnabled: this.isEnabled(limb) };
+    // a guard is used up when it's let go
+    if (hold?.kind === 'guard') this.useUp();
     return [];
   }
 
   /**
-   * The held slot was let go. A quick tap enables a technique (with a Skill
-   * unlock ready), commits an enabled one (paying its cost, into debt if need
-   * be), or unselects it if it's on the button (refunding nothing). Switching
-   * drops the one on the button. Not while the one on the button is mid-use.
+   * A technique slot was tapped: it goes on the button if it's ready
+   * (switching drops the one there, unused), or comes off if it's already
+   * there. Not while the one on the button is mid-use.
    */
-  releaseSlot(): DuelEvent[] {
-    const held = this.heldSlot;
-    this.heldSlot = null;
-    if (!held || this.result || this.clock - held.at >= this.rules.player.holdMs) return [];
-    const { limb } = held;
+  tapSlot(limb: LimbId): DuelEvent[] {
+    if (this.result) return [];
     if (this.committed?.limb === limb) {
       if (this.midUse) return [];
       this.committed = null;
       return [{ kind: 'uncommit', limb }];
     }
-    if (!held.wasEnabled) {
-      if (!this.canEnable(limb)) return [];
-      this.enabled[limb] = true;
-      this.skill = 0;
-      this.skillReported = false;
-      return [{ kind: 'enabled', limb }];
-    }
     const def = this.technique(limb);
     if (!def || !this.canCommit(limb)) return [];
     const switchedFrom = this.committed?.limb ?? null;
-    this.committed = { limb, def, usesLeft: def.uses.kind === 'taps' ? def.uses.count : 1, zone: null };
-    const events: DuelEvent[] = [{ kind: 'commit', limb, name: def.name, switchedFrom }];
-    this.spend(def.cost, events);
-    return events;
+    this.committed = { limb, def, usesLeft: def.uses.kind === 'taps' ? def.uses.count : 1, zone: null, penalty: 0 };
+    return [{ kind: 'commit', limb, name: def.name, switchedFrom }];
   }
 
   flee(): DuelEvent[] {
@@ -352,7 +333,7 @@ export class Duel {
 
   // ---- time
 
-  /** Advances the duel by `ms` of battle time. */
+  /** Advances the round by `ms` of battle time. */
   tick(ms: number): DuelEvent[] {
     if (this.result) return [];
     const events: DuelEvent[] = [];
@@ -361,10 +342,8 @@ export class Duel {
     this.indicator = wrapAngle(this.indicator + this.indicatorSpeed * seconds);
 
     this.updateZone(events);
+    this.updateTurns(events);
     this.updatePress(seconds, events);
-    this.updateStamina(seconds);
-    this.updateSkill(ms, events);
-    this.updateShatter(events);
     const enemyEvents = this.enemy.update(this.clock, ms, this.hits.length === 0);
     for (const event of enemyEvents) if (event.kind === 'hits') this.hits.push(...event.hits);
     events.push(...enemyEvents);
@@ -375,11 +354,22 @@ export class Duel {
     return events;
   }
 
+  /** Turning cuts jump round the ring when their time comes. */
+  private updateTurns(events: DuelEvent[]): void {
+    for (const hit of this.hits) {
+      if (hit.turned || hit.answered || hit.landed || this.clock < hit.turnAt) continue;
+      const from = hit.angle;
+      hit.angle = wrapAngle(hit.angle + hit.turnBy);
+      hit.turned = true;
+      events.push({ kind: 'turn', hit, from });
+    }
+  }
+
   /** A zone technique ends when the indicator leaves its limb's zone. */
   private updateZone(events: DuelEvent[]): void {
     const committed = this.committed;
-    if (!committed?.zone || inArc(this.indicator, this.rules.limbs[committed.zone])) return;
-    this.committed = null;
+    if (!committed?.zone || inArc(this.indicator, this.limbs[committed.zone])) return;
+    this.useUp();
     events.push({ kind: 'zone-end', limb: committed.limb });
   }
 
@@ -388,127 +378,82 @@ export class Duel {
     if (!press) return;
     // held long enough: the action's hold, if it has one
     if (press.mode === 'pending' && this.clock - press.at >= this.rules.player.holdMs) {
-      if (this.action.hold) events.push(...this.startHold());
+      if (this.action?.hold) events.push(...this.startHold());
       else press.mode = 'held';
     }
     if (press.mode === 'pending') return;
-    // thorns hurt for as long as the button is held
-    const thorns = this.enemy.thorns;
-    if (thorns > 0) this.hurt(thorns * seconds * (this.exhausted ? this.rules.player.stamina.exhaustedDamage : 1));
-    if (this.guard?.drainsSkill) this.drainSkill(this.rules.player.skill.guardDrain.perSecond * seconds);
+    // thorns hurt while the button is held (a guard or a charge) with the indicator over them
+    const thorns = press.mode === 'hold' ? this.enemy.thornsAt(this.indicator) : 0;
+    if (thorns > 0) {
+      this.hurt(thorns * seconds);
+      if (!this.inThorns) events.push({ kind: 'thorns' });
+    }
+    this.inThorns = thorns > 0;
+    // a guard drops once it's been up as long as it can be
+    const guard = this.guard;
+    if (guard && this.clock - press.holdAt >= guard.maxMs) {
+      press.mode = 'held';
+      this.useUp();
+      events.push({ kind: 'guard-end' });
+    }
   }
 
-  /** The action's hold begins: a guard or a charge. The base action's can't while exhausted; a technique's is paid for. */
+  /** The action's hold begins: a guard or a charge. */
   private startHold(): DuelEvent[] {
     const press = this.press;
-    const hold = this.action.hold;
+    const hold = this.action?.hold;
     if (!press || !hold) return [];
-    if (!this.committed && this.exhausted) {
-      press.mode = 'held';
-      return [{ kind: 'short' }];
-    }
     press.mode = 'hold';
-    const events: DuelEvent[] = [hold.kind === 'guard' ? { kind: 'guard', counter: hold.counter } : { kind: 'charge' }];
-    if (this.enemy.thorns > 0) events.push({ kind: 'thorns' });
-    return events;
-  }
-
-  private updateStamina(seconds: number): void {
-    // a guard pauses the refill
-    if (this.guarding) return;
-    const { stamina } = this.rules.player;
-    if (this.clock - this.lastSpentAt < stamina.pauseMs) return;
-    this.stamina = refillStamina(this.stamina, seconds, stamina.regenPerSecond, stamina.max);
-  }
-
-  /** The Skill timer fills with time (not while a guard that drains it is up), and says when it's full. */
-  private updateSkill(ms: number, events: DuelEvent[]): void {
-    if (!this.guard?.drainsSkill) this.gainSkill(ms);
-    if (this.skillReady && !this.skillReported) {
-      this.skillReported = true;
-      events.push({ kind: 'skill-ready' });
-    }
-  }
-
-  /** Up to full: unlocks don't stack. */
-  private gainSkill(ms: number): void {
-    this.skill = Math.min(this.rules.player.skill.fillMs, this.skill + ms);
-  }
-
-  private drainSkill(ms: number): void {
-    this.skill = Math.max(0, this.skill - ms);
-    if (!this.skillReady) this.skillReported = false;
-  }
-
-  /** A held enabled technique shatters once it's held long enough: it heals, and is disabled (a Skill unlock enables it again). */
-  private updateShatter(events: DuelEvent[]): void {
-    const held = this.heldSlot;
-    if (!held || !held.wasEnabled) return;
-    // one on the button can't be shattered out from under it
-    if (this.committed?.limb === held.limb) return;
-    const { shatter, health } = this.rules.player;
-    if (this.clock - held.at < shatter.holdMs) return;
-    this.heldSlot = null;
-    this.enabled[held.limb] = false;
-    const healed = Math.min(shatter.heal, health - this.health);
-    this.health += healed;
-    events.push({ kind: 'shatter', limb: held.limb, healed });
+    press.holdAt = this.clock;
+    this.inThorns = false;
+    return [hold.kind === 'guard' ? { kind: 'guard', counter: hold.counter } : { kind: 'charge' }];
   }
 
   // ---- the player's taps and holds
 
-  /** Pays stamina, into debt if need be, marking what it took on the gauge. */
-  private spend(amount: number, events: DuelEvent[]): void {
-    const from = this.stamina;
-    this.stamina = from - amount;
-    this.payment = { id: this.nextPaymentId++, from, to: this.stamina };
-    this.lastSpentAt = this.clock;
-    if (from >= 0 && this.stamina < 0) events.push({ kind: 'exhausted' });
-  }
-
-  /** The committed technique is spent: the button is the base action again. */
-  private useUp(): void {
+  /**
+   * The committed technique is spent: off the button, cooling down (plus
+   * anything a read set it back), or ready again at once if it was `refund`ed.
+   */
+  private useUp(refund = false): void {
+    const committed = this.committed;
+    if (!committed) return;
     this.committed = null;
+    this.readyAt[committed.limb] = refund ? this.clock : this.clock + committed.def.cooldownMs * this.cooldownScale + committed.penalty;
   }
 
   /** One use of the committed technique done; it's spent when it has none left. */
-  private useOne(): void {
+  private useOne(refund = false): void {
     const committed = this.committed;
     if (!committed) return;
     committed.usesLeft -= 1;
-    if (committed.usesLeft <= 0) this.useUp();
+    if (committed.usesLeft <= 0) this.useUp(refund);
   }
 
-  /**
-   * A tap: the action's tap at `angle`. The base action's costs a tap of
-   * stamina (and can't go off exhausted); a technique's was paid for on commit.
-   */
+  /** A tap: the committed technique's tap at `angle`. */
   private tap(angle: number): DuelEvent[] {
     const events: DuelEvent[] = [];
     const committed = this.committed;
-    const tap: TapDef | undefined = this.action.tap;
-    if (!tap) return [];
-    if (!committed) {
-      if (this.exhausted) return [{ kind: 'short' }];
-      this.spend(this.rules.player.stamina.tapCost, events);
-    }
-    // a zone running: taps in it are the same blow again, free; elsewhere they miss
-    if (committed?.zone) {
-      if (tap.kind === 'blow' && inArc(angle, this.rules.limbs[committed.zone])) this.blow(angle, tap.blow, false, events);
+    const tap: TapDef | undefined = this.action?.tap;
+    if (!committed || !tap) return [];
+    // a zone running: taps in it are the same blow again; elsewhere they miss
+    if (committed.zone) {
+      if (tap.kind === 'blow' && inArc(angle, this.limbs[committed.zone])) this.blow(angle, tap.blow, false, events);
       else events.push({ kind: 'miss' });
       return events;
     }
-    if (tap.kind === 'answer') this.answer(angle, tap, events);
-    else {
-      const landed = this.blow(angle, tap.blow, false, events);
-      // a zone technique's first blow must land on a limb: then it runs, there
-      if (committed?.def.uses.kind === 'zone') {
-        if (landed) committed.zone = landed;
-        else this.useUp();
-        return events;
-      }
+    if (tap.kind === 'answer') {
+      this.useOne(this.answer(angle, tap, events));
+      return events;
     }
-    if (committed) this.useOne();
+    const landed = this.blow(angle, tap.blow, false, events);
+    // a zone technique's first blow must land on a limb: then it runs, there
+    if (committed.def.uses.kind === 'zone') {
+      if (landed) committed.zone = landed;
+      else this.useUp();
+      return events;
+    }
+    this.useOne();
     return events;
   }
 
@@ -539,35 +484,44 @@ export class Duel {
 
   /**
    * A blow meets an attack: it's cancelled, and what's left of it, its damage
-   * less `factor` × the blow's, spills over as stamina, into debt if need be.
-   * In the attack's crit zone, nothing spills.
+   * less `factor` × the blow's (and armor), spills over onto the player. In
+   * the attack's crit zone, nothing spills.
    */
   private clash(hit: IncomingHit, angle: number, blow: number, factor: number, events: DuelEvent[]): void {
     hit.answered = true;
     const crit = this.inCritZone(angle, hit);
-    const spill = crit ? 0 : Math.max(0, hit.damage - factor * blow) * this.rules.player.stamina.perDamage;
+    const spill = crit ? 0 : Math.max(0, hit.damage - factor * blow - this.armor);
     events.push({ kind: 'clash', hit, spill, crit });
     this.enemy.loseMomentum();
-    if (spill > 0) this.spend(spill, events);
-    this.gainSkill(this.rules.player.skill.bonus.clash);
+    if (crit) this.stagger(hit, events);
+    if (spill > 0) {
+      this.lastBlow = spill;
+      this.hurt(spill);
+    }
   }
 
-  /** An answer: the attack at `angle` (or every attack) cancelled, its cost given back as the answer says. */
-  private answer(angle: number, tap: Extract<TapDef, { kind: 'answer' }>, events: DuelEvent[]): void {
+  /** An answer: the attack at `angle` (or every attack) cancelled. Returns whether its cooldown is skipped. */
+  private answer(angle: number, tap: Extract<TapDef, { kind: 'answer' }>, events: DuelEvent[]): boolean {
     const at = this.hitAt(angle);
     const hits = tap.all ? this.hits.filter((hit) => !hit.answered && !hit.landed) : at ? [at] : [];
     if (hits.length === 0) {
       events.push({ kind: 'miss' });
-      return;
+      return false;
     }
     for (const hit of hits) hit.answered = true;
     this.enemy.loseMomentum();
     const crit = !tap.all && !!at && this.inCritZone(angle, at);
-    const cost = this.committed?.def.cost ?? 0;
-    const refund = tap.refund === 'always' || (tap.refund === 'crit' && crit) ? Math.min(cost, this.rules.player.stamina.max - this.stamina) : 0;
-    this.stamina += refund;
+    const refund = tap.refund === 'always' || (tap.refund === 'crit' && crit);
     events.push({ kind: 'answer', hits, crit, refund, look: tap.look });
-    this.gainSkill(this.rules.player.skill.bonus.answer);
+    if (crit && at) this.stagger(at, events);
+    return refund;
+  }
+
+  /** A crit on a hit that staggers: the enemy's next attack comes later. */
+  private stagger(hit: IncomingHit, events: DuelEvent[]): void {
+    if (hit.staggerMs <= 0) return;
+    this.enemy.staggerFor(hit.staggerMs);
+    events.push({ kind: 'stagger', hit, ms: hit.staggerMs });
   }
 
   private releaseCharge(angle: number): DuelEvent[] {
@@ -588,9 +542,8 @@ export class Duel {
    * enemy strikes back there (one counter on the ring at a time), unless it's
    * a charge built to the stance's `breakCharge`, which breaks the stance and
    * lands. Otherwise: its damage less any armor on the limb, toward HP and
-   * toward breaking the limb's technique (`breakMultiplier` times over).
-   * Every blow that lands pushes the Skill timer, and a break more. The limb,
-   * or null if it's warded or parried.
+   * toward breaking the limb (`breakMultiplier` times over). The limb, or
+   * null if it's warded, parried or caught.
    */
   private strikeLimb(
     limb: LimbId,
@@ -604,7 +557,7 @@ export class Duel {
     const arc = crit ? critArc(zone) : zone;
     const stance = this.enemy.stanceUp;
     if (stance) {
-      const effect = this.enemy.def.techniques[stance.index].effect;
+      const effect = this.enemy.loadout[stance.index].effect;
       if (effect.kind === 'stance' && charged && built >= effect.breakCharge) events.push(...this.enemy.breakStance(this.clock));
       else {
         events.push({ kind: 'parried', limb, arc });
@@ -616,6 +569,13 @@ export class Duel {
         return null;
       }
     }
+    // read: the same limb twice in a row is caught, setting the player's actives back
+    const caught = this.enemy.reads(limb);
+    if (caught !== null) {
+      events.push({ kind: 'caught', limb, arc, delayMs: caught });
+      this.setBack(caught);
+      return null;
+    }
     if (this.enemy.isWarded(limb)) {
       events.push({ kind: 'warded', limb, arc });
       return null;
@@ -624,11 +584,10 @@ export class Duel {
     damage -= armored;
     const broke = this.enemy.damageLimb(limb, damage * breakMultiplier);
     events.push({ kind: 'strike', limb, crit, damage, arc, charged, broke, halved, armored });
-    const { bonus } = this.rules.player.skill;
-    this.gainSkill(crit ? bonus.crit : bonus.hit);
+    // a blow that lands ends a rest
+    events.push(...this.enemy.interruptRest(this.clock));
     if (broke) {
-      events.push({ kind: 'enemy-broken', limb, name: broke });
-      this.gainSkill(bonus.broke);
+      events.push({ kind: 'enemy-broken', limb, names: broke });
       this.enemy.loseMomentum();
       // a stance whose technique broke is over
       const taken = this.enemy.stance;
@@ -639,6 +598,15 @@ export class Duel {
     return limb;
   }
 
+  /** A read caught a blow: every active cooling down waits `ms` more, and the one on the button will when it starts. */
+  private setBack(ms: number): void {
+    for (const limb of LIMB_ORDER) {
+      const at = this.readyAt[limb];
+      if (at !== undefined && at > this.clock) this.readyAt[limb] = at + ms;
+    }
+    if (this.committed) this.committed.penalty += ms;
+  }
+
   /**
    * The soonest unanswered hit whose arc `angle` is in: of any kind, or only
    * super-armored ones (`superArmor` true) or only ones that can be clashed (false).
@@ -647,6 +615,8 @@ export class Duel {
     let target: IncomingHit | null = null;
     for (const hit of this.hits) {
       if (hit.answered || hit.landed || !inArc(angle, hit)) continue;
+      // a turning cut can't be touched until it has turned
+      if (!hit.turned && hit.turnAt !== Infinity) continue;
       if (superArmor !== undefined && superArmor !== (hit.superArmor > 0)) continue;
       if (!target || hit.landsAt < target.landsAt) target = hit;
     }
@@ -684,33 +654,17 @@ export class Duel {
   }
 
   /**
-   * A blow lands. Guarded, it costs stamina instead of HP, all of it, into
-   * debt if need be (exhausted, the guard drops, and a technique's is spent);
-   * a guard that drains Skill takes some off; a countering guard strikes back.
-   * Unguarded, exhausted, it does double damage.
+   * A blow lands: its damage, less armor; guarded, only the guard's share of
+   * it (a countering guard strikes back).
    */
   private takeHit(hit: IncomingHit, events: DuelEvent[]): void {
     const guard = this.guard;
-    const { stamina, skill } = this.rules.player;
-    if (guard) {
-      const cost = hit.damage * stamina.perDamage * guard.cost;
-      events.push({ kind: 'hurt', hit, damage: 0, blocked: true, stamina: cost, exhausted: this.exhausted });
-      this.spend(cost, events);
-      if (guard.drainsSkill) this.drainSkill(skill.guardDrain.perBlow);
-      this.enemy.gainMomentum();
-      if (guard.counter) this.strikeLimb(this.nearestLimb(hit.angle), hit.damage, false, false, events);
-      if (this.exhausted && this.press) {
-        if (this.committed) this.useUp();
-        this.press.mode = 'held';
-      }
-      return;
-    }
-    const exhausted = this.exhausted;
-    const damage = hit.damage * (exhausted ? stamina.exhaustedDamage : 1);
+    const damage = Math.max(0, hit.damage * (guard ? guard.takes : 1) - this.armor);
     if (damage > 0) this.lastBlow = damage;
     this.hurt(damage);
     this.enemy.gainMomentum();
-    events.push({ kind: 'hurt', hit, damage, blocked: false, stamina: 0, exhausted });
+    events.push({ kind: 'hurt', hit, damage, blocked: !!guard });
+    if (guard?.counter) this.strikeLimb(this.nearestLimb(hit.angle), hit.damage, false, false, events);
   }
 
   /** The enemy limb whose zone is nearest an angle on the ring. */
@@ -728,7 +682,6 @@ export class Duel {
     if (this.result) return [];
     this.result = result;
     this.press = null;
-    this.heldSlot = null;
     this.committed = null;
     this.enemy.stop();
     this.hits = [];

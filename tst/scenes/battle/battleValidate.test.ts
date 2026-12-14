@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { IMAGES, MUSIC, SFX } from '../../../src/assets/manifest';
+import { IMAGES, INK_STORIES, MUSIC, SFX } from '../../../src/assets/manifest';
 import { FX } from '../../../src/data/fx';
 import { BATTLE_CONTENT, checkBattleData, type BattleAssets, type BattleContent } from '../../../src/scenes/battle/battleValidate';
 
@@ -8,6 +8,7 @@ const ASSETS: BattleAssets = {
   sounds: Object.keys(SFX),
   music: Object.keys(MUSIC),
   images: Object.keys(IMAGES),
+  stories: INK_STORIES,
 };
 
 /** The real battle data, with one change. */
@@ -17,8 +18,8 @@ const changed = (change: (content: BattleContent) => void): BattleContent => {
   return content;
 };
 
-/** One of the thief's techniques, by name. */
-const byName = (c: BattleContent, name: string) => c.enemies.thief.techniques.find((t) => t.name === name)!;
+/** An enemy technique, by ID. */
+const byId = (c: BattleContent, id: string) => c.enemyTechniques[id];
 
 const problemsWith = (change: (content: BattleContent) => void): string[] => checkBattleData(changed(change), ASSETS);
 
@@ -58,74 +59,109 @@ describe('checkBattleData', () => {
     expect(problems).toEqual(['LIMBS.right-arm: overlaps "left-arm"']);
   });
 
-  it('catches a shatter quicker than a tap', () => {
-    expect(problemsWith((c) => (c.player.shatter.holdMs = 100))).toEqual([
-      expect.stringContaining('PLAYER.shatter.holdMs: must be longer than holdMs'),
-    ]);
-  });
-
-  it('catches two techniques on one limb, for the player and the enemy', () => {
+  it("catches an opening with a quadrant empty, an active twice, or one that isn't there, and an enemy's two actives on one limb", () => {
     const problems = problemsWith((c) => {
-      c.techniques[1].limb = c.techniques[0].limb;
-      byName(c, 'Crescent Cleave').limb = 'left-arm';
+      c.opening.actives = { 'left-arm': 'evade', 'right-arm': 'evade', 'left-leg': 'nope' };
+      c.enemies.thief.techniques = ['crescent-cleave', 'oathblade', 'iron-ward', 'bramble-skin'];
     });
     expect(problems).toEqual([
-      'TECHNIQUES "Shield".limb: "right-arm" already has a technique; one per quadrant',
-      'ENEMIES.thief technique "Crescent Cleave".limb: "left-arm" already has a technique; one per limb',
+      'OPENING_LOADOUT.actives.right-arm: "evade" is on two quadrants',
+      'OPENING_LOADOUT.actives.left-leg: no active "nope" in TECHNIQUES',
+      'OPENING_LOADOUT.actives.right-leg: needs an active',
+      'ENEMIES.thief.techniques: two actives on "right-arm"; one per limb',
     ]);
   });
 
-  it('checks stored techniques too, and catches one that is also equipped', () => {
+  it('catches thorns out of range', () => {
     const problems = problemsWith((c) => {
-      c.stored[0].cost = -1;
-      c.stored.push(c.techniques[0]);
+      c.enemyTechniques['bramble-skin'].effect = { kind: 'thorns', damagePerSecond: 0, limbs: 5, spread: [20, 10] };
     });
     expect(problems).toEqual([
-      expect.stringContaining('STORED_TECHNIQUES "Sunder".cost'),
-      'STORED_TECHNIQUES "Charge": is in TECHNIQUES too',
+      'ENEMY_TECHNIQUES.bramble-skin.damagePerSecond: must be > 0 (is 0)',
+      'ENEMY_TECHNIQUES.bramble-skin.limbs: must be a whole number, 1 to 4 (is 5)',
+      expect.stringContaining('ENEMY_TECHNIQUES.bramble-skin.spread'),
     ]);
   });
 
-  it('catches an action that does nothing, and uses that need a tap it lacks', () => {
+  it('catches openings that name nothing, or the wrong mix', () => {
     const problems = problemsWith((c) => {
-      c.techniques[0] = { name: 'Nothing', limb: 'right-arm', cost: 1, uses: { kind: 'taps', count: 2 } };
+      c.opening.passives = ['nope'];
+      c.enemies.thief.techniques = ['thousand-cuts', 'iron-ward', 'bramble-skin', 'momentum'];
     });
     expect(problems).toEqual([
-      'TECHNIQUES "Nothing": does nothing: it needs a tap, a hold, or both',
-      'TECHNIQUES "Nothing".uses: "taps" counts taps, but it has no tap',
+      'OPENING_LOADOUT.passives: no passive "nope" in PASSIVES',
+      'ENEMIES.thief.techniques: needs two actives and two passives (has 1 and 3)',
     ]);
   });
 
-  it('catches a base action without both a tap and a hold', () => {
-    expect(problemsWith((c) => delete c.player.action.hold)).toEqual(['PLAYER.action: the base action needs both a tap and a hold']);
+  it('checks stored techniques too, and catches one that is also in TECHNIQUES', () => {
+    const problems = problemsWith((c) => {
+      c.stored.sunder = { ...c.techniques.sunder, cooldownMs: -1 };
+      c.stored.charge = c.techniques.charge;
+      delete c.techniques.sunder;
+    });
+    expect(problems).toEqual([
+      expect.stringContaining('STORED_TECHNIQUES.sunder.cooldownMs'),
+      'STORED_TECHNIQUES.charge: is in TECHNIQUES too',
+    ]);
+  });
+
+  it('catches an action that does nothing, uses that need a tap it lacks, and a guard out of range', () => {
+    const problems = problemsWith((c) => {
+      c.techniques.charge = { name: 'Nothing', cooldownMs: 1000, uses: { kind: 'taps', count: 2 } };
+      c.techniques.shield.hold = { kind: 'guard', takes: 2, maxMs: 0, counter: false };
+    });
+    expect(problems).toEqual([
+      'TECHNIQUES.charge: does nothing: it needs a tap, a hold, or both',
+      'TECHNIQUES.charge.uses: "taps" counts taps, but it has no tap',
+      'TECHNIQUES.shield.hold.takes: must be 0 to 1 (is 2)',
+      'TECHNIQUES.shield.hold.maxMs: must be > 0 (is 0)',
+    ]);
+  });
+
+  it('catches passives out of range', () => {
+    const problems = problemsWith((c) => {
+      c.passives['quick-hands'].effect = { kind: 'cooldown', multiplier: 0 };
+      c.passives['iron-skin'].icon = '';
+    });
+    expect(problems).toEqual(['PASSIVES.iron-skin.icon: needs an icon', 'PASSIVES.quick-hands.multiplier: must be > 0 (is 0)']);
   });
 
   it('catches a negative hit-stop', () => {
     expect(problemsWith((c) => (c.hitStop.crit = -1))).toEqual(['HIT_STOP_MS.crit: can\'t be negative (is -1)']);
   });
 
+  it('catches a missing story between rounds, or a round it has no knot for', () => {
+    expect(problemsWith((c) => (c.enemies.thief.story = 'nope'))).toEqual(['ENEMIES.thief.story: no story "nope" in src/assets/scripts/stories']);
+    expect(problemsWith((c) => (c.enemies.thief.rounds = 4))).toEqual([
+      'DRESSED_ROUND_STORY: "battle-rounds" has no knot round_4',
+      'ENEMIES.thief.story: "battle-thief" has no knot round_4',
+    ]);
+  });
+
   it('catches a pose with no still', () => {
-    expect(problemsWith((c) => (byName(c, 'Iron Ward').pose = 'nope'))).toEqual([
-      'ENEMIES.thief technique "Iron Ward".pose: no still "stills/nope" in src/assets/images',
+    expect(problemsWith((c) => (c.enemies.thief.pose = 'nope'))).toEqual([
+      'ENEMIES.thief.pose: no still "stills/nope" in src/assets/images',
     ]);
   });
 
   it('catches a ward on its own limb, or on no limb', () => {
     const problems = problemsWith((c) => {
-      byName(c, 'Iron Ward').effect = { kind: 'ward', limbs: ['left-arm', 'nope' as never] };
+      byId(c, 'iron-ward').effect = { kind: 'ward', limbs: ['left-arm', 'nope' as never] };
     });
     expect(problems).toEqual([
-      'ENEMIES.thief technique "Iron Ward".limbs: wards its own limb, so it could never be broken',
+      'ENEMY_TECHNIQUES.iron-ward.limbs: wards its own limb, so it could never be broken',
       expect.stringContaining('no limb "nope"'),
     ]);
   });
 
-  it('catches a backwards range and a round of no actions', () => {
+  it('catches a backwards range, a burst of no actions, and no rounds', () => {
     const problems = problemsWith((c) => {
-      c.enemies.thief.rounds.restMs = [7000, 5000];
-      c.enemies.thief.rounds.actions = [0, 2];
+      c.enemies.thief.pacing.restMs = [7000, 5000];
+      c.enemies.thief.pacing.actions = [0, 2];
+      c.enemies.thief.rounds = 0;
     });
-    expect(problems).toHaveLength(2);
+    expect(problems).toHaveLength(3);
   });
 
   it('catches an attack with no hits', () => {
@@ -133,23 +169,43 @@ describe('checkBattleData', () => {
       expect.stringContaining('needs at least one hit'),
     ]);
   });
-  it("catches the knight's techniques out of range, and stages on only some techniques", () => {
-    const knight = (c: BattleContent, name: string) => c.enemies.knight.techniques.find((t) => t.name === name)!;
+  it("catches the knight's techniques out of range", () => {
     const problems = problemsWith((c) => {
-      knight(c, 'Plate Armor').effect = { kind: 'armor', reduction: 3, limbs: 5 };
-      const vigil = knight(c, 'Vigil').effect;
+      byId(c, 'plate-armor').effect = { kind: 'armor', reduction: 3, limbs: 5 };
+      const vigil = byId(c, 'vigil').effect;
       if (vigil.kind === 'stance') vigil.breakCharge = 2;
-      knight(c, 'Momentum').effect = { kind: 'momentum', perStack: 0.4, maxStacks: 3 };
-      const oath = knight(c, 'Oathblade').effect;
+      byId(c, 'momentum').effect = { kind: 'momentum', perStack: 0.4, maxStacks: 3 };
+      const oath = byId(c, 'oathblade').effect;
       if (oath.kind === 'attack') oath.attack.superArmor = 1.5;
-      delete knight(c, 'Plate Armor').stage;
     });
     expect(problems).toEqual(expect.arrayContaining([
-      'ENEMIES.knight.techniques: give every technique a stage, or none',
-      'ENEMIES.knight technique "Plate Armor".limbs: must be a whole number, 1 to 4 (is 5)',
-      'ENEMIES.knight technique "Vigil".breakCharge: must be 0 to 1 (is 2)',
-      'ENEMIES.knight technique "Momentum".perStack: must be over 0, and perStack × maxStacks under 1 (is 0.4 × 3)',
-      'ENEMIES.knight technique "Oathblade" "Oathblade".superArmor: must be 0 to 1 (is 1.5)',
+      'ENEMY_TECHNIQUES.plate-armor.limbs: must be a whole number, 1 to 4 (is 5)',
+      'ENEMY_TECHNIQUES.vigil.breakCharge: must be 0 to 1 (is 2)',
+      'ENEMY_TECHNIQUES.momentum.perStack: must be over 0, and perStack × maxStacks under 1 (is 0.4 × 3)',
+      'ENEMY_TECHNIQUES.oathblade "Oathblade".superArmor: must be 0 to 1 (is 1.5)',
+    ]));
+  });
+
+  it("catches Rena's techniques out of range: a draw hidden its whole wind-up, a crit zone wider than its arc, a turn after it lands, a backwards rest", () => {
+    const problems = problemsWith((c) => {
+      const draw = byId(c, 'iai').effect;
+      if (draw.kind === 'attack') {
+        draw.attack.hiddenMs = 3000;
+        draw.attack.hits[0].critWidth = 40;
+      }
+      const swallow = byId(c, 'swallow-return').effect;
+      if (swallow.kind === 'attack') swallow.attack.turn = { afterMs: 2600, by: 360 };
+      const tea = byId(c, 'tea-break').effect;
+      if (tea.kind === 'rest') tea.durationMs = 0;
+      byId(c, 'minds-eye').effect = { kind: 'read', delayMs: -1 };
+    });
+    expect(problems).toEqual(expect.arrayContaining([
+      'ENEMY_TECHNIQUES.iai "Severing Draw".hiddenMs: 3000 hides hit 1 for its whole wind-up (3000); it would land unseen',
+      'ENEMY_TECHNIQUES.iai "Severing Draw" hit 1.critWidth: must be 0 to its width 30 (is 40)',
+      'ENEMY_TECHNIQUES.swallow-return "Swallow Return".turn.by: must be over 0 and under 360 (is 360)',
+      'ENEMY_TECHNIQUES.swallow-return "Swallow Return".turn.afterMs: 2600 turns hit 1 only once it has landed (2600)',
+      'ENEMY_TECHNIQUES.tea-break.durationMs: must be > 0 (is 0)',
+      "ENEMY_TECHNIQUES.minds-eye.delayMs: can't be negative (is -1)",
     ]));
   });
 });

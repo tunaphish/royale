@@ -193,6 +193,7 @@ export class Boot extends Phaser.Scene {
       sounds: Object.keys(SFX),
       music: Object.keys(MUSIC),
       images: Object.keys(IMAGES),
+      stories: INK_STORIES,
     });
     if (battleProblems.length > 0) {
       throw new Error(`[Boot] battle data has ${battleProblems.length} problem(s):\n${battleProblems.join('\n')}`);

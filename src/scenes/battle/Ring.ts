@@ -14,6 +14,8 @@ export interface RingHit {
   critWidth: number;
   answered: boolean;
   landed: boolean;
+  /** Hidden until then (a draw), in battle time. */
+  revealAt: number;
 }
 
 const ZONE_COLOR = 0xfdfcfa;
@@ -24,6 +26,10 @@ const ATTACK_CRIT_COLOR = 0xffe9a8;
 const WARD_COLOR = 0x4ea8de;
 /** An armored limb: a steel band just inside it. */
 const ARMOR_COLOR = 0x9aa6b2;
+/** Thorns: a green band over the ring with spikes outward. */
+const THORN_COLOR = 0x6fbf5a;
+/** Degrees between thorn spikes. */
+const THORN_STEP = 6;
 /** The enemy's stance up: a steel-blue ring outside the whole ring. */
 const STANCE_COLOR = 0x8fb8de;
 const TRACK_COLOR = 0xfdfcfa;
@@ -71,6 +77,13 @@ export class Ring {
   constructor(scene: Phaser.Scene) {
     this.zones = scene.add.graphics().setDepth(DEPTH.top);
     this.live = scene.add.graphics().setDepth(DEPTH.top + 1);
+  }
+
+  /** Shows or hides the whole ring (it's hidden between rounds). */
+  setVisible(visible: boolean): void {
+    if (this.zones.visible === visible) return;
+    this.zones.setVisible(visible);
+    this.live.setVisible(visible);
   }
 
   /** Centres the ring on the stage's upper middle, where the enemy's body is. */
@@ -145,7 +158,7 @@ export class Ring {
     }
 
     for (const hit of hits) {
-      if (hit.answered || hit.landed) continue;
+      if (hit.answered || hit.landed || now < hit.revealAt) continue;
       const start = toRadians(hit.angle - hit.width / 2);
       const end = toRadians(hit.angle + hit.width / 2);
       // on the ring itself, see-through so the zones under it still show; its box tells when it lands.
@@ -187,6 +200,22 @@ export class Ring {
     if (this.look?.stance) {
       g.lineStyle(4, STANCE_COLOR, 0.9);
       g.strokeCircle(this.x, this.y, this.radius + 16);
+    }
+
+    for (const arc of this.look?.thorns ?? []) {
+      const from = arc.angle - arc.width / 2;
+      g.lineStyle(14, THORN_COLOR, 0.45);
+      g.beginPath();
+      g.arc(this.x, this.y, this.radius, toRadians(from), toRadians(arc.angle + arc.width / 2));
+      g.strokePath();
+      // spikes along it, outward
+      g.lineStyle(2, THORN_COLOR, 0.95);
+      for (let a = from + THORN_STEP / 2; a < from + arc.width; a += THORN_STEP) {
+        const r = toRadians(a);
+        const cos = Math.cos(r);
+        const sin = Math.sin(r);
+        g.lineBetween(this.x + cos * (this.radius + 6), this.y + sin * (this.radius + 6), this.x + cos * (this.radius + 15), this.y + sin * (this.radius + 15));
+      }
     }
 
     for (const id of LIMB_ORDER) {

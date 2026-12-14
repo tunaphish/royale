@@ -14,11 +14,11 @@ import { PLAYER_SPEAKER } from '../../model/storyTags';
  * (`StoryPlayer.stage`) inside it; this view reports where the box is, forwards
  * the pointer for parallax. `children` draw over the stage (the school's
  * constellation, the battle's countdowns). Anything with a stage will do, not
- * only a story player: Battle passes itself.
+ * only a story player.
  */
 export const StageView = observer((props: { player: Pick<StoryPlayer, 'stage'>; children?: React.ReactNode }): React.JSX.Element => {
   const { player, children } = props;
-  // a story player's iris transition, if it has one (Battle passes itself, with no iris)
+  // a story player's iris transition, if it has one
   const iris = 'store' in player && player.store instanceof StoryStore ? player.store.iris : null;
   const stageRef = React.useRef<HTMLDivElement>(null);
 

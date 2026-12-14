@@ -1,7 +1,7 @@
 import * as battle from '../../data/battle';
 import * as look from '../../data/battleLook';
-import type { ActionDef, EnemyAttackDef, EnemyDef, LimbDef, LimbId, PlayerTuning, TechniqueDef } from '../../model/battle/types';
-import { LIMB_ORDER } from '../../model/battle/types';
+import type { ActionDef, EnemyAttackDef, EnemyDef, EnemyTechniqueDef, LimbDef, LimbId, Loadout, PassiveDef, PlayerTuning, TechniqueDef } from '../../model/battle/types';
+import { isActiveEffect, LIMB_ORDER } from '../../model/battle/types';
 import { angleBetween } from '../../model/battle/ring';
 
 /** What battle data can point at, by key. */
@@ -11,6 +11,8 @@ export interface BattleAssets {
   music: string[];
   /** Image keys, as `images/` paths: `characters/thief`, `backgrounds/forest`. */
   images: string[];
+  /** Every story's ink source, by key. */
+  stories: Record<string, string>;
 }
 
 type Juice = look.Juice;
@@ -19,10 +21,17 @@ type Juice = look.Juice;
 export interface BattleContent {
   player: PlayerTuning;
   limbs: Record<LimbId, LimbDef>;
-  techniques: TechniqueDef[];
-  /** Out of the loadout, kept to swap back in. */
-  stored: TechniqueDef[];
+  /** Every player active, by ID. */
+  techniques: Record<string, TechniqueDef>;
+  /** Out of the game, kept to bring back. */
+  stored: Record<string, TechniqueDef>;
+  passives: Record<string, PassiveDef>;
+  opening: Loadout;
+  offers: number;
+  enemyTechniques: Record<string, EnemyTechniqueDef>;
   enemies: Record<string, EnemyDef>;
+  /** What an enemy dressed as someone else says between rounds. */
+  dressedStory: string;
   juice: Record<string, Juice>;
   /** How long each moment freezes the battle, in ms. */
   hitStop: Record<string, number>;
@@ -36,13 +45,19 @@ export const BATTLE_CONTENT: BattleContent = {
   limbs: battle.LIMBS,
   techniques: battle.TECHNIQUES,
   stored: battle.STORED_TECHNIQUES,
+  passives: battle.PASSIVES,
+  opening: battle.OPENING_LOADOUT,
+  offers: battle.OFFERS,
+  enemyTechniques: battle.ENEMY_TECHNIQUES,
   enemies: battle.ENEMIES,
+  dressedStory: battle.DRESSED_ROUND_STORY,
   juice: {
     ...Object.fromEntries(Object.entries(look.STRIKE_JUICE).map(([k, v]) => [`STRIKE_JUICE.${k}`, v])),
     ...Object.fromEntries(Object.entries(look.HURT_JUICE).map(([k, v]) => [`HURT_JUICE.${k}`, v])),
     ...Object.fromEntries(Object.entries(look.DEFEND_JUICE).map(([k, v]) => [`DEFEND_JUICE.${k}`, v])),
     SHATTER_JUICE: look.SHATTER_JUICE,
     CAST_JUICE: look.CAST_JUICE,
+    STAGGER_JUICE: look.STAGGER_JUICE,
   },
   hitStop: battle.HIT_STOP_MS,
   sounds: Object.fromEntries(Object.entries(look.SOUNDS).map(([k, v]) => [`SOUNDS.${k}`, v])),
@@ -50,8 +65,8 @@ export const BATTLE_CONTENT: BattleContent = {
 
 /**
  * Checks what TypeScript can't in `data/battle.ts`: FX, sounds, music and art
- * exist, numbers are in range, limbs don't overlap, techniques sit on their
- * own limb, enemy scripts name real limbs. Boot calls it, so bad battle data
+ * exist, numbers are in range, limbs don't overlap, loadouts name real
+ * techniques (one active a limb), enemy techniques name real limbs. Boot calls it, so bad battle data
  * fails at startup instead of halfway through a fight. Returns the problems, one line each.
  */
 export function checkBattleData(content: BattleContent, assets: BattleAssets): string[] {
@@ -90,7 +105,10 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
       notNegative(`${where}.tap.blow.clashFactor`, blow.clashFactor);
       if (blow.breakMultiplier !== undefined && !(blow.breakMultiplier >= 1)) fail(`${where}.tap.blow.breakMultiplier`, `must be at least 1 (is ${blow.breakMultiplier})`);
     }
-    if (def.hold?.kind === 'guard') notNegative(`${where}.hold.cost`, def.hold.cost);
+    if (def.hold?.kind === 'guard') {
+      if (!(def.hold.takes >= 0 && def.hold.takes <= 1)) fail(`${where}.hold.takes`, `must be 0 to 1 (is ${def.hold.takes})`);
+      positive(`${where}.hold.maxMs`, def.hold.maxMs);
+    }
     if (def.hold?.kind === 'charge') {
       const charge = def.hold;
       positive(`${where}.hold.chargeMs`, charge.chargeMs);
@@ -107,25 +125,8 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
   positive('PLAYER.health', player.health);
   positive('PLAYER.indicatorSpeed', player.indicatorSpeed);
   positive('PLAYER.holdMs', player.holdMs);
-  const { stamina, skill, shatter } = player;
-  positive('PLAYER.stamina.max', stamina.max);
-  if (!(stamina.start >= 0 && stamina.start <= stamina.max)) fail('PLAYER.stamina.start', `must be 0 to max (is ${stamina.start})`);
-  positive('PLAYER.stamina.tapCost', stamina.tapCost);
-  if (stamina.tapCost > stamina.max) fail('PLAYER.stamina.tapCost', `${stamina.tapCost} is more than max ${stamina.max}, so the player can never tap`);
-  positive('PLAYER.stamina.regenPerSecond', stamina.regenPerSecond);
-  notNegative('PLAYER.stamina.pauseMs', stamina.pauseMs);
-  notNegative('PLAYER.stamina.perDamage', stamina.perDamage);
-  if (!(stamina.exhaustedDamage >= 1)) fail('PLAYER.stamina.exhaustedDamage', `must be at least 1 (is ${stamina.exhaustedDamage})`);
-  positive('PLAYER.skill.fillMs', skill.fillMs);
-  for (const [key, value] of Object.entries(skill.bonus)) notNegative(`PLAYER.skill.bonus.${key}`, value);
-  notNegative('PLAYER.skill.guardDrain.perSecond', skill.guardDrain.perSecond);
-  notNegative('PLAYER.skill.guardDrain.perBlow', skill.guardDrain.perBlow);
   notNegative('PLAYER.attackCritWidth', player.attackCritWidth);
-  positive('PLAYER.shatter.holdMs', shatter.holdMs);
-  if (!(shatter.holdMs > player.holdMs)) fail('PLAYER.shatter.holdMs', `must be longer than holdMs (${player.holdMs}), or tapping a technique would shatter it`);
-  notNegative('PLAYER.shatter.heal', shatter.heal);
-  action('PLAYER.action', player.action);
-  if (!player.action.tap || !player.action.hold) fail('PLAYER.action', 'the base action needs both a tap and a hold');
+  notNegative('PLAYER.shatterHeal', player.shatterHeal);
 
   // limbs
   const limbEntries = Object.entries(content.limbs);
@@ -140,11 +141,9 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
     }
   });
 
-  // the player's techniques: the loadout, one per quadrant, and the stored ones, checked just the same
-  const technique = (list: string, def: TechniqueDef) => {
-    const where = `${list} "${def.name}"`;
-    limb(`${where}.limb`, def.limb);
-    notNegative(`${where}.cost`, def.cost);
+  // the player's techniques: every active (and the stored ones, checked just the same), every passive
+  const technique = (where: string, def: TechniqueDef) => {
+    notNegative(`${where}.cooldownMs`, def.cooldownMs);
     action(where, def);
     const { uses } = def;
     if (uses.kind === 'taps' && !(Number.isInteger(uses.count) && uses.count >= 1)) fail(`${where}.uses.count`, `must be a whole number, at least 1 (is ${uses.count})`);
@@ -154,17 +153,35 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
     }
     if (uses.kind !== 'once' && !def.tap) fail(`${where}.uses`, `"${uses.kind}" counts taps, but it has no tap`);
   };
-  const loadout = new Set<string>();
-  for (const def of content.techniques) {
-    technique('TECHNIQUES', def);
-    if (loadout.has(def.limb)) fail(`TECHNIQUES "${def.name}".limb`, `"${def.limb}" already has a technique; one per quadrant`);
-    loadout.add(def.limb);
+  for (const [id, def] of Object.entries(content.techniques)) technique(`TECHNIQUES.${id}`, def);
+  for (const [id, def] of Object.entries(content.stored)) {
+    technique(`STORED_TECHNIQUES.${id}`, def);
+    if (id in content.techniques) fail(`STORED_TECHNIQUES.${id}`, 'is in TECHNIQUES too');
   }
-  const names = new Set(content.techniques.map((def) => def.name));
-  for (const def of content.stored) {
-    technique('STORED_TECHNIQUES', def);
-    if (names.has(def.name)) fail(`STORED_TECHNIQUES "${def.name}"`, 'is in TECHNIQUES too');
+  for (const [id, def] of Object.entries(content.passives)) {
+    const where = `PASSIVES.${id}`;
+    limb(`${where}.limb`, def.limb);
+    if (!def.icon) fail(`${where}.icon`, 'needs an icon');
+    const { effect } = def;
+    if (effect.kind === 'armor') positive(`${where}.reduction`, effect.reduction);
+    if (effect.kind === 'cooldown' || effect.kind === 'focus') positive(`${where}.multiplier`, effect.multiplier);
+    if (effect.kind === 'second-wind') positive(`${where}.heal`, effect.heal);
   }
+  // the opening: an active on every quadrant, none twice (passives are out of the pick for now)
+  const { opening } = content;
+  const openingIds = new Set<string>();
+  for (const quadrant of LIMB_ORDER) {
+    const id = opening.actives[quadrant];
+    if (id === undefined) {
+      fail(`OPENING_LOADOUT.actives.${quadrant}`, 'needs an active');
+      continue;
+    }
+    if (!content.techniques[id]) fail(`OPENING_LOADOUT.actives.${quadrant}`, `no active "${id}" in TECHNIQUES`);
+    if (openingIds.has(id)) fail(`OPENING_LOADOUT.actives.${quadrant}`, `"${id}" is on two quadrants`);
+    openingIds.add(id);
+  }
+  for (const id of opening.passives) if (!content.passives[id]) fail('OPENING_LOADOUT.passives', `no passive "${id}" in PASSIVES`);
+  if (!(Number.isInteger(content.offers) && content.offers >= 1)) fail('OFFERS', `must be a whole number, at least 1 (is ${content.offers})`);
 
   // juice
   for (const [name, juice] of Object.entries(content.juice)) {
@@ -186,7 +203,39 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
       notNegative(`${h}.damage`, hit.damage);
     });
     if (def.superArmor !== undefined && !(def.superArmor >= 0 && def.superArmor <= 1)) fail(`${where}.superArmor`, `must be 0 to 1 (is ${def.superArmor})`);
+    if (def.staggerMs !== undefined) notNegative(`${where}.staggerMs`, def.staggerMs);
+    if (def.hiddenMs !== undefined) {
+      notNegative(`${where}.hiddenMs`, def.hiddenMs);
+      // something has to show: a draw is hidden only until its last moments
+      for (const [i, hit] of def.hits.entries()) {
+        if (def.hiddenMs >= hit.windupMs) fail(`${where}.hiddenMs`, `${def.hiddenMs} hides hit ${i + 1} for its whole wind-up (${hit.windupMs}); it would land unseen`);
+      }
+    }
+    if (def.turn) {
+      const { afterMs, by } = def.turn;
+      if (!(by > 0 && by < 360)) fail(`${where}.turn.by`, `must be over 0 and under 360 (is ${by})`);
+      notNegative(`${where}.turn.afterMs`, afterMs);
+      // it has to turn before it lands, with time left to answer it
+      for (const [i, hit] of def.hits.entries()) {
+        if (afterMs >= hit.windupMs) fail(`${where}.turn.afterMs`, `${afterMs} turns hit ${i + 1} only once it has landed (${hit.windupMs})`);
+      }
+    }
+    for (const [i, hit] of def.hits.entries()) {
+      if (hit.critWidth !== undefined && !(hit.critWidth >= 0 && hit.critWidth <= hit.width)) fail(`${where} hit ${i + 1}.critWidth`, `must be 0 to its width ${hit.width} (is ${hit.critWidth})`);
+    }
   };
+  /** A story told between rounds: it exists, with a knot `round_<n>` for every round after the first. */
+  const roundStory = (where: string, key: string, rounds: number) => {
+    const source = assets.stories[key];
+    if (source === undefined) {
+      fail(where, `no story "${key}" in src/assets/scripts/stories`);
+      return;
+    }
+    for (let round = 2; round <= rounds; round++) {
+      if (!new RegExp(`^\\s*===\\s*round_${round}\\s*=*\\s*$`, 'm').test(source)) fail(where, `"${key}" has no knot round_${round}`);
+    }
+  };
+  roundStory('DRESSED_ROUND_STORY', content.dressedStory, Math.max(1, ...Object.values(content.enemies).map((enemy) => enemy.rounds)));
   for (const [id, enemy] of Object.entries(content.enemies)) {
     const where = `ENEMIES.${id}`;
     if (!images.has(`characters/${enemy.character}`)) fail(`${where}.character`, `no art "characters/${enemy.character}" in src/assets/images`);
@@ -195,56 +244,91 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
     positive(`${where}.health`, enemy.health);
     notNegative(`${where}.announceMs`, enemy.announceMs);
     range(`${where}.openingMs`, enemy.openingMs);
-    range(`${where}.rounds.gapMs`, enemy.rounds.gapMs);
-    range(`${where}.rounds.restMs`, enemy.rounds.restMs);
-    const [fewest, most] = enemy.rounds.actions;
+    range(`${where}.pacing.gapMs`, enemy.pacing.gapMs);
+    range(`${where}.pacing.restMs`, enemy.pacing.restMs);
+    const [fewest, most] = enemy.pacing.actions;
     if (!(Number.isInteger(fewest) && Number.isInteger(most) && fewest >= 1 && fewest <= most)) {
-      fail(`${where}.rounds.actions`, `must be whole numbers, at least 1, min no more than max (is [${fewest}, ${most}])`);
+      fail(`${where}.pacing.actions`, `must be whole numbers, at least 1, min no more than max (is [${fewest}, ${most}])`);
     }
+    if (!(Number.isInteger(enemy.rounds) && enemy.rounds >= 1)) fail(`${where}.rounds`, `must be a whole number, at least 1 (is ${enemy.rounds})`);
     if (enemy.attacks.length === 0) fail(`${where}.attacks`, 'needs at least one attack');
     for (const def of enemy.attacks) attack(`${where} "${def.name}"`, def);
-    positive(`${where}.castMs`, enemy.castMs);
-    positive(`${where}.techniqueMs`, enemy.techniqueMs);
+    roundStory(`${where}.story`, enemy.story, enemy.rounds);
+    if (enemy.pose !== undefined && !images.has(`stills/${enemy.pose}`)) fail(`${where}.pose`, `no still "stills/${enemy.pose}" in src/assets/images`);
 
-    const staged = enemy.techniques.filter((t) => t.stage !== undefined).length;
-    if (staged > 0 && staged < enemy.techniques.length) fail(`${where}.techniques`, 'give every technique a stage, or none');
-    const used = new Set<string>();
-    for (const technique of enemy.techniques) {
-      const t = `${where} technique "${technique.name}"`;
-      limb(`${t}.limb`, technique.limb);
-      if (used.has(technique.limb)) fail(`${t}.limb`, `"${technique.limb}" already has a technique; one per limb`);
-      used.add(technique.limb);
-      if (technique.pose !== undefined && !images.has(`stills/${technique.pose}`)) fail(`${t}.pose`, `no still "stills/${technique.pose}" in src/assets/images`);
-      if (!technique.icon) fail(`${t}.icon`, 'needs an icon');
-      positive(`${t}.breakDamage`, technique.breakDamage);
-      const effect = technique.effect;
-      if (effect.kind === 'ward') {
-        if (effect.limbs.length === 0) fail(`${t}.limbs`, 'wards no limbs');
-        for (const warded of effect.limbs) {
-          limb(`${t}.limbs`, warded);
-          if (warded === technique.limb) fail(`${t}.limbs`, "wards its own limb, so it could never be broken");
-        }
+    // its opening: two actives on different limbs, two passives
+    const activeLimbs = new Set<string>();
+    let actives = 0;
+    let passives = 0;
+    for (const id of enemy.techniques) {
+      const technique = content.enemyTechniques[id];
+      if (!technique) {
+        fail(`${where}.techniques`, `no technique "${id}" in ENEMY_TECHNIQUES`);
+        continue;
       }
-      if (effect.kind === 'thorns') positive(`${t}.damagePerSecond`, effect.damagePerSecond);
-      if (effect.kind === 'haste') positive(`${t}.multiplier`, effect.multiplier);
-      if (effect.kind === 'armor') {
-        positive(`${t}.reduction`, effect.reduction);
-        if (!(Number.isInteger(effect.limbs) && effect.limbs >= 1 && effect.limbs <= LIMB_ORDER.length)) fail(`${t}.limbs`, `must be a whole number, 1 to ${LIMB_ORDER.length} (is ${effect.limbs})`);
+      if (!isActiveEffect(technique.effect)) {
+        passives += 1;
+        continue;
       }
-      if (effect.kind === 'stance') {
-        positive(`${t}.durationMs`, effect.durationMs);
-        notNegative(`${t}.cooldownMs`, effect.cooldownMs);
-        if (!(effect.breakCharge >= 0 && effect.breakCharge <= 1)) fail(`${t}.breakCharge`, `must be 0 to 1 (is ${effect.breakCharge})`);
-        attack(`${t} counter "${effect.counter.name}"`, effect.counter);
+      actives += 1;
+      if (activeLimbs.has(technique.limb)) fail(`${where}.techniques`, `two actives on "${technique.limb}"; one per limb`);
+      activeLimbs.add(technique.limb);
+    }
+    if (actives !== 2 || passives !== 2) fail(`${where}.techniques`, `needs two actives and two passives (has ${actives} and ${passives})`);
+  }
+
+  // every enemy technique
+  for (const [id, technique] of Object.entries(content.enemyTechniques)) {
+    const t = `ENEMY_TECHNIQUES.${id}`;
+    limb(`${t}.limb`, technique.limb);
+    if (!technique.icon) fail(`${t}.icon`, 'needs an icon');
+    positive(`${t}.breakDamage`, technique.breakDamage);
+    const effect = technique.effect;
+    if (effect.kind === 'ward') {
+      if (effect.limbs.length === 0) fail(`${t}.limbs`, 'wards no limbs');
+      for (const warded of effect.limbs) {
+        limb(`${t}.limbs`, warded);
+        if (warded === technique.limb) fail(`${t}.limbs`, "wards its own limb, so it could never be broken");
       }
-      if (effect.kind === 'momentum') {
-        if (!(effect.perStack > 0 && effect.perStack * effect.maxStacks < 1)) fail(`${t}.perStack`, `must be over 0, and perStack × maxStacks under 1 (is ${effect.perStack} × ${effect.maxStacks})`);
-        if (!(Number.isInteger(effect.maxStacks) && effect.maxStacks >= 1)) fail(`${t}.maxStacks`, `must be a whole number, at least 1 (is ${effect.maxStacks})`);
-      }
-      if (effect.kind === 'attack') {
-        attack(`${t} "${effect.attack.name}"`, effect.attack);
-        notNegative(`${t}.cooldownMs`, effect.cooldownMs);
-      }
+    }
+    if (effect.kind === 'thorns') {
+      positive(`${t}.damagePerSecond`, effect.damagePerSecond);
+      if (!(Number.isInteger(effect.limbs) && effect.limbs >= 1 && effect.limbs <= LIMB_ORDER.length)) fail(`${t}.limbs`, `must be a whole number, 1 to ${LIMB_ORDER.length} (is ${effect.limbs})`);
+      range(`${t}.spread`, effect.spread);
+    }
+    if (effect.kind === 'haste') positive(`${t}.multiplier`, effect.multiplier);
+    if (effect.kind === 'armor') {
+      positive(`${t}.reduction`, effect.reduction);
+      if (!(Number.isInteger(effect.limbs) && effect.limbs >= 1 && effect.limbs <= LIMB_ORDER.length)) fail(`${t}.limbs`, `must be a whole number, 1 to ${LIMB_ORDER.length} (is ${effect.limbs})`);
+    }
+    if (effect.kind === 'stance') {
+      positive(`${t}.durationMs`, effect.durationMs);
+      notNegative(`${t}.cooldownMs`, effect.cooldownMs);
+      if (!(effect.breakCharge >= 0 && effect.breakCharge <= 1)) fail(`${t}.breakCharge`, `must be 0 to 1 (is ${effect.breakCharge})`);
+      attack(`${t} counter "${effect.counter.name}"`, effect.counter);
+    }
+    if (effect.kind === 'read') notNegative(`${t}.delayMs`, effect.delayMs);
+    if (effect.kind === 'rest') {
+      notNegative(`${t}.cooldownMs`, effect.cooldownMs);
+      positive(`${t}.durationMs`, effect.durationMs);
+      notNegative(`${t}.healPerSecond`, effect.healPerSecond);
+      notNegative(`${t}.maxHeal`, effect.maxHeal);
+      notNegative(`${t}.flusterMs`, effect.flusterMs);
+    }
+    if (effect.kind === 'rush') {
+      notNegative(`${t}.cooldownMs`, effect.cooldownMs);
+      positive(`${t}.durationMs`, effect.durationMs);
+      range(`${t}.gapMs`, effect.gapMs);
+      positive(`${t}.haste`, effect.haste);
+      notNegative(`${t}.restMs`, effect.restMs);
+    }
+    if (effect.kind === 'momentum') {
+      if (!(effect.perStack > 0 && effect.perStack * effect.maxStacks < 1)) fail(`${t}.perStack`, `must be over 0, and perStack × maxStacks under 1 (is ${effect.perStack} × ${effect.maxStacks})`);
+      if (!(Number.isInteger(effect.maxStacks) && effect.maxStacks >= 1)) fail(`${t}.maxStacks`, `must be a whole number, at least 1 (is ${effect.maxStacks})`);
+    }
+    if (effect.kind === 'attack') {
+      attack(`${t} "${effect.attack.name}"`, effect.attack);
+      notNegative(`${t}.cooldownMs`, effect.cooldownMs);
     }
   }
 

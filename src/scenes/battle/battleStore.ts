@@ -1,16 +1,18 @@
 import { makeAutoObservable } from 'mobx';
 import type { LimbId } from '../../model/battle/types';
 import type { ButtonMode, SlotView } from '../../model/battle/duel';
-import type { AnnounceKind, BadgeView, HitMarker, LimbLook } from '../../model/battle/view';
+import type { MatchPhase } from '../../model/battle/match';
+import type { AnnounceKind, BadgeView, HitMarker, LimbLook, PrepareView } from '../../model/battle/view';
 import type { RingHit } from './Ring';
 
 export type { ButtonMode, SlotView } from '../../model/battle/duel';
-export type { AnnounceKind, HitMarker } from '../../model/battle/view';
+export type { AnnounceKind, HitMarker, PrepareView } from '../../model/battle/view';
 
-/** A technique in the player's loadout, as its slot shows it. */
+/** A quadrant of the player's loadout, as its slot shows it: its active (if any) and its passives' icons. */
 export interface LoadoutSlot {
   limb: LimbId;
-  name: string;
+  name: string | null;
+  passives: { name: string; icon: string }[];
 }
 
 export type BattleResult = 'won' | 'lost' | 'fled' | null;
@@ -28,26 +30,17 @@ export interface EnemyTechniqueView {
   y: number;
 }
 
-/** Stamina just paid (a tap, a blocked blow), shown fading on the gauge. */
-export interface Payment {
-  id: number;
-  /** The gauge before and after, in bars. */
-  from: number;
-  to: number;
-}
-
 const STEPS = 60;
 const step = (fraction: number): number => Math.round(Math.min(1, Math.max(0, fraction)) * STEPS) / STEPS;
 
-const emptySlot = (): SlotView => ({ enabled: false, enableable: false, shatter: 0, committed: false, taps: 0, ready: false });
+const emptySlot = (): SlotView => ({ ready: false, committed: false, taps: 0, cooldown: 0 });
 
-const sameSlot = (a: SlotView, b: SlotView): boolean =>
-  a.enabled === b.enabled && a.enableable === b.enableable && a.shatter === b.shatter && a.committed === b.committed && a.taps === b.taps && a.ready === b.ready;
+const sameSlot = (a: SlotView, b: SlotView): boolean => a.ready === b.ready && a.committed === b.committed && a.taps === b.taps && a.cooldown === b.cooldown;
 
 /**
  * The battle's state, and only state: the scene writes it every frame from
- * the duel (`model/battle/duel.ts`); `BattleView` (React) and `BattleStage`
- * (Phaser) read it, dumbly. Moments (a crit, a clash, a cast) aren't stored:
+ * the match and its duel (`model/battle/match.ts`, `duel.ts`); `BattleView`
+ * (React) and `BattleStage` (Phaser) read it, dumbly. Moments (a crit, a clash) aren't stored:
  * the scene hands them to `BattleStage` as the duel's events.
  *
  * What React shows is observable, rounded so it re-renders only on change.
@@ -69,35 +62,36 @@ export class BattleStore {
   enemyHealth = 0;
   enemyMaxHealth = 0;
   enemyName = '';
-  /** Stamina, the ATB gauge, in bars, in steps of 1/50 of a bar (so the gauge doesn't re-render every frame). */
-  stamina = 0;
-  /** Bars in the gauge. */
-  staminaMax = 0;
-  /** What a tap costs, in bars. */
-  tapCost = 0;
-  /** The last stamina paid, so the gauge can show what it took. */
-  payment: Payment | null = null;
-  button: ButtonMode = 'strike';
+  /** Preparing before a round, fighting one, or over. */
+  phase: MatchPhase = 'prepare';
+  /** The round under way (or next), and how many there are. */
+  round = 1;
+  rounds = 1;
+  /** What the preparation shows, while preparing. */
+  prepare: PrepareView | null = null;
+  button: ButtonMode = 'idle';
   /** How far a charge has built, 0 to 1. */
   charge = 0;
-  /** The Skill timer, 0 to 1: full, a technique can be enabled. */
-  skill = 0;
-  /** The player's techniques, in loadout order (the keys 1–4); set once a fight. */
+  /** The player's quadrants, in quadrant order (the keys 1–4); set each round. */
   loadout: LoadoutSlot[] = [];
   /** The technique slots, by limb. */
   slots: Partial<Record<LimbId, SlotView>> = {};
   enemyTechniques: EnemyTechniqueView[] = [];
-  /** The enemy's attack being announced at the top of the stage until its hits appear, its technique while it's cast, or its stance while it's up. */
+  /** The enemy's attack being announced at the top of the stage until its hits appear, or its stance (rest, rush) while it's up. */
   enemyAction: string | null = null;
   enemyActionKind: AnnounceKind = 'attack';
+  /** How the enemy's attack announcements look (`EnemyDef.announceStyle`); set once a fight. */
+  announceStyle: 'plain' | 'ink' = 'plain';
   /** How many letters of `enemyAction` have typed out. */
   announceRevealed = 0;
   /** A countdown for each hit on the ring that's still coming. */
   markers: HitMarker[] = [];
   result: BattleResult = null;
+  /** Between rounds, before preparing: the enemy's talk in the box, then the technique it picked shown. */
+  interlude = false;
   /** Blows that have hurt the player so far, so the HP bar can replay its shake on each. */
   hurtCount = 0;
-  /** Shatters so far, so the HP bar can replay its glow. */
+  /** Heals so far (shatters, a second wind), so the HP bar can replay its glow. */
   healCount = 0;
 
   // ---- drawn by the stage every frame: plain, not observed
@@ -128,15 +122,19 @@ export class BattleStore {
 
   setEnemy(name: string, health: number, max = this.enemyMaxHealth): void {
     this.enemyName = name;
-    this.enemyHealth = health;
+    // whole points, like the player's: a rest heals in fractions
+    this.enemyHealth = Math.ceil(health);
     this.enemyMaxHealth = max;
   }
 
-  setStamina(stamina: number, max: number, tapCost: number, payment: Payment | null): void {
-    this.stamina = Math.round(stamina * 50) / 50;
-    this.staminaMax = max;
-    this.tapCost = tapCost;
-    if (payment?.id !== this.payment?.id) this.payment = payment;
+  setPhase(phase: MatchPhase, round: number, rounds: number): void {
+    this.phase = phase;
+    this.round = round;
+    this.rounds = rounds;
+  }
+
+  setPrepare(prepare: PrepareView | null): void {
+    this.prepare = prepare;
   }
 
   setButton(button: ButtonMode, charge: number): void {
@@ -144,13 +142,9 @@ export class BattleStore {
     this.charge = step(charge);
   }
 
-  setSkill(skill: number): void {
-    this.skill = step(skill);
-  }
-
   /** Sets a slot, rounded; only when something shown changed. */
   setSlot(key: LimbId, view: SlotView): void {
-    const rounded: SlotView = { ...view, shatter: step(view.shatter) };
+    const rounded: SlotView = { ...view, cooldown: step(view.cooldown) };
     const current = this.slots[key];
     if (current && sameSlot(current, rounded)) return;
     this.slots[key] = rounded;
@@ -164,8 +158,8 @@ export class BattleStore {
     this.loadout = loadout;
   }
 
-  /** The loadout's technique on a limb, if any. */
-  technique(limb: LimbId): LoadoutSlot | undefined {
+  /** The loadout's quadrant on a limb, if any. */
+  quadrant(limb: LimbId): LoadoutSlot | undefined {
     return this.loadout.find((slot) => slot.limb === limb);
   }
 
@@ -184,6 +178,10 @@ export class BattleStore {
   }
 
   /** The announcement at the top, and how much of it has typed out; only what changed. */
+  setAnnounceStyle(style: 'plain' | 'ink'): void {
+    this.announceStyle = style;
+  }
+
   setAnnouncement(name: string | null, kind: AnnounceKind, revealed: number): void {
     if (this.enemyAction !== name) this.enemyAction = name;
     if (this.enemyActionKind !== kind) this.enemyActionKind = kind;
@@ -205,6 +203,10 @@ export class BattleStore {
     this.look = look;
   }
 
+  setInterlude(interlude: boolean): void {
+    this.interlude = interlude;
+  }
+
   setResult(result: BattleResult): void {
     this.result = result;
   }
@@ -217,19 +219,39 @@ export class BattleStore {
     this.healCount += 1;
   }
 
+  /** A round is over: nothing of it stays on the ring or the slots, and the enemy's HP is full again for the next. */
+  clearRound(): void {
+    this.button = 'idle';
+    this.charge = 0;
+    this.slots = {};
+    this.enemyTechniques = [];
+    this.enemyAction = null;
+    this.announceRevealed = 0;
+    this.markers = [];
+    this.enemyHealth = this.enemyMaxHealth;
+    this.ringHits = [];
+    this.guarding = false;
+    this.charging = null;
+  }
+
   reset(): void {
     this.clock = 0;
-    this.button = 'strike';
+    this.phase = 'prepare';
+    this.round = 1;
+    this.rounds = 1;
+    this.prepare = null;
+    this.button = 'idle';
     this.charge = 0;
     this.slots = {};
     this.loadout = [];
-    this.payment = null;
     this.enemyTechniques = [];
     this.enemyAction = null;
     this.enemyActionKind = 'attack';
+    this.announceStyle = 'plain';
     this.announceRevealed = 0;
     this.markers = [];
     this.result = null;
+    this.interlude = false;
     this.hurtCount = 0;
     this.healCount = 0;
     this.indicator = 0;

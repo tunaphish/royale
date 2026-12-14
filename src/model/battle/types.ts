@@ -20,59 +20,18 @@ export interface LimbDef {
   critWidth: number;
 }
 
-/**
- * Stamina: the ATB gauge, in bars. A plain tap costs a bar; blows blocked and
- * clashes' spill cost stamina by their damage. Paying more than there is goes
- * below zero: exhausted.
- */
-export interface StaminaTuning {
-  /** Bars in the gauge. */
-  max: number;
-  /** What a fight starts with, in bars. */
-  start: number;
-  /** What a plain tap (the base action's) costs. */
-  tapCost: number;
-  /** Refill per second, after `pauseMs` since it was last spent. Not while guarding. */
-  regenPerSecond: number;
-  pauseMs: number;
-  /** What a point of damage costs in stamina: blocked (times the guard's `cost`), or spilled from a clash. */
-  perDamage: number;
-  /** Exhausted (below zero): blows that land do this many times their damage. */
-  exhaustedDamage: number;
-}
-
-/**
- * The Skill timer: it fills, and when it's full the player can enable a
- * technique; it starts over then. Unlocks don't stack.
- */
-export interface SkillTuning {
-  /** How long it takes to fill on its own. */
-  fillMs: number;
-  /**
-   * How far each good play pushes it forward, in ms: every blow that lands
-   * (a crit instead of a hit), every clash, every attack answered, every
-   * enemy technique broken. Free follow-ups and counters count too.
-   */
-  bonus: { hit: number; crit: number; clash: number; answer: number; broke: number };
-  /** Guarding (when the guard drains Skill) pauses it, and takes ms off per second held and per blow blocked. */
-  guardDrain: { perSecond: number; perBlow: number };
-}
-
 /** Everything about the player's side that isn't a technique. */
 export interface PlayerTuning {
+  /** HP, carried across every round of a fight. */
   health: number;
   /** How fast the indicator goes round, degrees per second. */
   indicatorSpeed: number;
   /** A press held this long is a hold, not a tap. */
   holdMs: number;
-  /** The base action: what the button does with no technique committed. Each tap costs `stamina.tapCost`. */
-  action: ActionDef;
-  stamina: StaminaTuning;
-  skill: SkillTuning;
   /** The crit zone at the centre of every enemy hit's arc, in degrees (at most the whole arc). */
   attackCritWidth: number;
-  /** Holding an enabled technique's slot `holdMs` shatters it: it heals `heal` HP (up to the most) and is disabled. */
-  shatter: { holdMs: number; heal: number };
+  /** Between rounds, shattering a limb (everything the player has on it) heals this much (up to the most). */
+  shatterHeal: number;
 }
 
 /**
@@ -84,7 +43,7 @@ export interface BlowDef {
   critDamage: number;
   /**
    * Into an attack's arc, a clash: the attack is cancelled, and its damage
-   * less `clashFactor` × the blow's spills over as stamina (none in the
+   * less `clashFactor` × the blow's spills over onto the player's HP (none in the
    * attack's crit zone). 0: the blow passes through arcs, to the limbs.
    */
   clashFactor: number;
@@ -99,21 +58,20 @@ export type TapDef =
   | { kind: 'blow'; blow: BlowDef }
   /**
    * An answer: tapped inside an attack's arc, it cancels that attack (`all`:
-   * every attack on the ring), however hard it hits, dealing nothing. Its cost
-   * comes back `always`, on a `crit` (in the attack's crit zone), or `never`.
-   * `look` is only how it's shown.
+   * every attack on the ring), however hard it hits, dealing nothing. Its
+   * cooldown is skipped (it's ready again at once) `always` when it lands, on
+   * a `crit` (in the attack's crit zone), or `never`. `look` is only how it's shown.
    */
   | { kind: 'answer'; all: boolean; refund: 'always' | 'crit' | 'never'; look: 'parry' | 'evade' | 'sweep' };
 
 /** What a hold does, for as long as it's held. */
 export type HoldDef =
   /**
-   * A guard: blows that land cost stamina (`cost` × `stamina.perDamage` a
-   * point) instead of HP, and it pauses the ATB refill. `drainsSkill`: the
-   * Skill timer pauses and drains too. `counter`: every blow blocked strikes
-   * back at the limb nearest it, for its damage.
+   * A guard: blows that land do `takes` of their damage (0: none, 0.5: half).
+   * It's up for at most `maxMs`, then it drops as if let go. `counter`: every
+   * blow blocked strikes back at the limb nearest it, for its damage.
    */
-  | { kind: 'guard'; cost: number; drainsSkill: boolean; counter: boolean }
+  | { kind: 'guard'; takes: number; maxMs: number; counter: boolean }
   /**
    * A charge: let go, a blow where the indicator is, from `damage` to
    * `maxDamage`, building exponentially over `chargeMs`; the indicator speeds
@@ -122,9 +80,9 @@ export type HoldDef =
   | { kind: 'charge'; chargeMs: number; damage: number; maxDamage: number; critBonus: number; clashFactor: number; maxIndicatorSpeed: number };
 
 /**
- * What the button does: a tap, a hold, or both. With only a hold, it starts
- * the moment the button goes down; with a tap, a press held `holdMs` is a
- * hold (and does nothing if there's none).
+ * What the button does with a technique on it: a tap, a hold, or both. With
+ * only a hold, it starts the moment the button goes down; with a tap, a press
+ * held `holdMs` is a hold (and does nothing if there's none).
  */
 export interface ActionDef {
   name: string;
@@ -148,15 +106,47 @@ export type UsesDef =
   | { kind: 'zone'; indicatorSpeed: number };
 
 /**
- * A player technique: an action on a limb's quadrant. Enabled with a Skill
- * unlock; committing it pays `cost` and puts it on the button (its tap and
- * hold replace the base action's) for its `uses`. It stays enabled.
+ * A player active. It has no limb of its own: the player puts it on a
+ * quadrant, one per quadrant. Tapping its slot puts it on the button (its tap
+ * and hold are what the button does) for its `uses`; once they're used, it
+ * cools down for `cooldownMs`.
  */
 export interface TechniqueDef extends ActionDef {
-  limb: LimbId;
-  /** Paid on commit, in bars; using it costs nothing more. */
-  cost: number;
+  cooldownMs: number;
   uses: UsesDef;
+}
+
+/** An active on the quadrant the player put it on, as a round plays it. */
+export interface PlacedTechnique extends TechniqueDef {
+  limb: LimbId;
+}
+
+/** What a player passive does, for as long as it's in the loadout. */
+export type PassiveEffect =
+  /** Enemy blows that hurt (a guard's share, a clash's spill too) do `reduction` less, never below 0. */
+  | { kind: 'armor'; reduction: number }
+  /** Actives' cooldowns take this many times as long (under 1 is quicker). */
+  | { kind: 'cooldown'; multiplier: number }
+  /** Crit bands (the enemy's limbs' and its hits' crit zones) are this many times as wide, at most their arc. */
+  | { kind: 'focus'; multiplier: number }
+  /** Heals `heal` HP at the start of every round after the first. */
+  | { kind: 'second-wind'; heal: number };
+
+/** A player passive, on a limb's quadrant: several can share one. */
+export interface PassiveDef {
+  name: string;
+  limb: LimbId;
+  icon: string;
+  effect: PassiveEffect;
+}
+
+/**
+ * The player's techniques, by ID: the active the player put on each quadrant
+ * (one at most), and any number of passives (none are picked for now).
+ */
+export interface Loadout {
+  actives: Partial<Record<LimbId, string>>;
+  passives: string[];
 }
 
 /** One blow of an enemy attack: an arc on the ring, with a countdown, landing `windupMs` after it appears. */
@@ -168,6 +158,8 @@ export interface HitDef {
   width: number;
   windupMs: number;
   damage: number;
+  /** Its crit zone's width, in degrees (at most the arc): the player's `attackCritWidth` if left out. */
+  critWidth?: number;
 }
 
 /** A named enemy attack, announced at the top of the stage. Its hits can be on the ring at once. */
@@ -180,14 +172,29 @@ export interface EnemyAttackDef {
    * the hit still comes. Answers (Evade, Parry, Sweep) and guards work as usual.
    */
   superArmor?: number;
+  /** A draw: its hits stay hidden until this long before they land (no arc, no countdown). */
+  hiddenMs?: number;
+  /** A crit clash or a crit answer on it staggers the enemy: its next attack comes this much later. */
+  staggerMs?: number;
+  /**
+   * A turning cut: `afterMs` after its hits are on the ring they jump `by`
+   * degrees round it. Until then they can't be clashed or answered (blows
+   * pass through to the limbs); after, as usual.
+   */
+  turn?: { afterMs: number; by: number };
 }
 
 /** What an enemy technique does while it's online. */
 export type EnemyEffect =
   /** These limbs take no damage, so their techniques can't be broken. */
   | { kind: 'ward'; limbs: LimbId[] }
-  /** The player takes this much damage a second while holding the action button. */
-  | { kind: 'thorns'; damagePerSecond: number }
+  /**
+   * Thorns on the ring: `limbs` limbs, picked at random each round, each
+   * with thorns over its zone and past its edges by `spread` degrees (a
+   * random amount each side). Holding the action button (guarding or
+   * charging) while the indicator is over them hurts, `damagePerSecond`.
+   */
+  | { kind: 'thorns'; damagePerSecond: number; limbs: number; spread: [number, number] }
   /** A signature attack: used as soon as it's off its cooldown (from its last use), woven into the rotation. */
   | { kind: 'attack'; attack: EnemyAttackDef; cooldownMs: number }
   /** Wind-ups and rests take this many times as long (under 1 is faster). */
@@ -212,30 +219,46 @@ export type EnemyEffect =
    * and rests `perStack` shorter (0.1: 10%). A clash, an answer, or breaking
    * any of its techniques takes every stack away.
    */
-  | { kind: 'momentum'; perStack: number; maxStacks: number };
+  | { kind: 'momentum'; perStack: number; maxStacks: number }
+  /**
+   * Reading the player: a blow on the same limb as the blow before it is
+   * caught: no damage, and the player's actives are set back `delayMs` (the
+   * ones cooling down, and the one that struck when its cooldown starts).
+   */
+  | { kind: 'read'; delayMs: number }
+  /**
+   * A rush, started in place of an attack whenever it's off its cooldown:
+   * announced as `name`, then for `durationMs` attacks come back to back,
+   * `gapMs` apart with no rests, announced and wound up `haste` times as
+   * long (0.5: twice as fast); then a rest of `restMs`.
+   */
+  | { kind: 'rush'; cooldownMs: number; durationMs: number; gapMs: [number, number]; haste: number; restMs: number }
+  /**
+   * A rest, taken in place of an attack whenever it's off its cooldown:
+   * announced, then for `durationMs` the enemy doesn't attack and heals
+   * `healPerSecond`, up to `maxHeal` a rest. A blow that lands ends it: the
+   * enemy is flustered, its next attack `flusterMs` later.
+   */
+  | { kind: 'rest'; cooldownMs: number; durationMs: number; healPerSecond: number; maxHeal: number; flusterMs: number };
+
+/** Enemy effects that act (on their own cooldowns): the rest are passives, always on while their limb holds. */
+export const ACTIVE_EFFECTS = ['attack', 'stance', 'rest', 'rush'] as const;
+
+export const isActiveEffect = (effect: EnemyEffect): boolean => (ACTIVE_EFFECTS as readonly string[]).includes(effect.kind);
 
 /**
- * An enemy technique, on a limb. Each time the enemy's timer
- * (`EnemyDef.techniqueMs`) fills, it casts the next technique in its script
- * once the ring is clear (announced, in its `pose`), coming online when the
- * cast ends. Once online, `breakDamage` dealt to its limb breaks it: it goes
- * offline, to the back of the queue.
+ * An enemy technique, on a limb: an active (its effect acts: a signature
+ * attack, a stance, a rest, a rush; one per limb) or a passive (always on).
+ * Every technique on a limb breaks together once the limb has taken
+ * `breakDamage` (the most of theirs) in a round: offline until the round ends.
  */
 export interface EnemyTechniqueDef {
   name: string;
   limb: LimbId;
   /** Shown beside its limb on the ring while it's online, in place of its name. */
   icon: string;
-  /** A still (`images/stills/`) the enemy strikes while casting it; the plain art if left out. */
-  pose?: string;
   breakDamage: number;
   effect: EnemyEffect;
-  /**
-   * Its place in the script, when the order has some chance in it: techniques
-   * are cast stage by stage, lowest first, in random order within a stage.
-   * Give every technique a stage or none (none: the order they're listed in).
-   */
-  stage?: number;
 }
 
 export interface EnemyDef {
@@ -244,33 +267,46 @@ export interface EnemyDef {
   character: string;
   /** Background key, as `#bg` takes it. */
   background: string;
+  /** HP in each round: every round starts it full. */
   health: number;
-  /** Its rotation from the start, used in turn; techniques weave signature attacks in. */
+  /** Rounds to beat it in: the fight is won when the last is. */
+  rounds: number;
+  /** Its rotation, used in turn every round; techniques weave signature attacks in. */
   attacks: EnemyAttackDef[];
-  /** Its escalation, in the order it's scripted. At most one per limb. */
-  techniques: EnemyTechniqueDef[];
-  /** How often it gets to cast its next technique: a simple timer, about the player's at an average pace. */
-  techniqueMs: number;
-  /** How long casting a technique takes: its announcement and pose. */
-  castMs: number;
+  /** What it opens the fight with: IDs in `ENEMY_TECHNIQUES`, two actives (on different limbs) and two passives. */
+  techniques: string[];
   /**
-   * Pacing, never shown to the player: attacks come in rounds of `actions`
+   * What it says between rounds: a story (`battle-<enemy>.ink`) with a knot
+   * `round_<n>` for each round after the first, played before that round's
+   * preparing. The technique it picked is shown when the knot ends.
+   */
+  story: string;
+  /** A still (`images/stills/`) it strikes when it picks a technique between rounds; its plain art if left out. */
+  pose?: string;
+  /**
+   * Pacing, never shown to the player: attacks come in bursts of `actions`
    * (one at a time, `gapMs` apart), then the enemy rests for `restMs`. Each range is picked from at random.
    */
-  rounds: { actions: [number, number]; gapMs: [number, number]; restMs: [number, number] };
-  /** How long into the fight before the first attack. */
+  pacing: { actions: [number, number]; gapMs: [number, number]; restMs: [number, number] };
+  /** How long into a round before the first attack. */
   openingMs: [number, number];
   /** How long an attack is announced before its hits appear on the ring. */
   announceMs: number;
+  /** How its attacks' announcements look: the plain red box, or `ink` (white, a red seal). */
+  announceStyle?: 'plain' | 'ink';
   /** Song key, looped during the fight. */
   music: string;
 }
 
-/** Everything a duel's rules read. */
+/** Everything one round's duel reads. */
 export interface DuelRules {
   player: PlayerTuning;
   limbs: Record<LimbId, LimbDef>;
-  /** The player's loadout, at most one per limb; quadrants without one are empty. */
-  techniques: TechniqueDef[];
+  /** The player's actives this round, each on its quadrant (one at most); quadrants without one are empty. */
+  techniques: PlacedTechnique[];
+  /** The player's passives this round. */
+  passives: PassiveDef[];
   enemy: EnemyDef;
+  /** The enemy's techniques this round. */
+  enemyTechniques: EnemyTechniqueDef[];
 }
