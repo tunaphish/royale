@@ -165,27 +165,28 @@ describe('checkBattleData', () => {
     ]);
   });
 
-  it('catches a ward on its own limb, or on no limb', () => {
-    const problems = problemsWith((c) => {
-      byId(c, 'iron-ward').effect = { kind: 'ward', limbs: ['left-arm', 'nope' as never] };
-    });
-    expect(problems).toEqual([
-      'ENEMY_TECHNIQUES.iron-ward.limbs: wards its own limb, so it could never be broken',
-      expect.stringContaining('no limb "nope"'),
+  it('catches a ward on no limb, or on every limb (its own included)', () => {
+    expect(problemsWith((c) => (byId(c, 'iron-ward').effect = { kind: 'ward', limbs: 0 }))).toEqual(['ENEMY_TECHNIQUES.iron-ward.limbs: must be a whole number, 1 to 3 (is 0)']);
+    expect(problemsWith((c) => (byId(c, 'iron-ward').effect = { kind: 'ward', limbs: 4 }))).toEqual(['ENEMY_TECHNIQUES.iron-ward.limbs: must be a whole number, 1 to 3 (is 4)']);
+  });
+
+  it("catches a priority that doesn't list every active kind once", () => {
+    expect(problemsWith((c) => (c.enemies.thief.behavior.priority = ['attack', 'attack', 'rest', 'stance']))).toEqual([
+      'ENEMIES.thief.behavior.priority: must list every active kind once (attack, stance, rest, rush); has attack, attack, rest, stance',
     ]);
   });
 
   it('catches a backwards range, a burst of no actions, and no rounds', () => {
     const problems = problemsWith((c) => {
-      c.enemies.thief.pacing.restMs = [7000, 5000];
-      c.enemies.thief.pacing.actions = [0, 2];
+      c.enemies.thief.behavior.pacing.restMs = [7000, 5000];
+      c.enemies.thief.behavior.pacing.actions = [0, 2];
       c.enemies.thief.rounds = 0;
     });
     expect(problems).toHaveLength(3);
   });
 
   it('catches an attack with no hits', () => {
-    expect(problemsWith((c) => (c.enemies.thief.attacks[0].hits = []))).toEqual([
+    expect(problemsWith((c) => (c.enemies.thief.behavior.rotation[0].hits = []))).toEqual([
       expect.stringContaining('needs at least one hit'),
     ]);
   });

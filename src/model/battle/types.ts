@@ -199,8 +199,8 @@ export interface EnemyAttackDef {
 
 /** What an enemy technique does while it's online. */
 export type EnemyEffect =
-  /** These limbs take no damage, so their techniques can't be broken. */
-  | { kind: 'ward'; limbs: LimbId[] }
+  /** `limbs` limbs, picked at random each round (never its own), take no damage, so their techniques can't be broken. */
+  | { kind: 'ward'; limbs: number }
   /**
    * Thorns on the ring: `limbs` limbs, picked at random each round, each
    * with thorns over its zone and past its edges by `spread` degrees (a
@@ -257,6 +257,8 @@ export type EnemyEffect =
 /** Enemy effects that act (on their own cooldowns): the rest are passives, always on while their limb holds. */
 export const ACTIVE_EFFECTS = ['attack', 'stance', 'rest', 'rush'] as const;
 
+export type ActiveKind = (typeof ACTIVE_EFFECTS)[number];
+
 export const isActiveEffect = (effect: EnemyEffect): boolean => (ACTIVE_EFFECTS as readonly string[]).includes(effect.kind);
 
 /**
@@ -276,6 +278,27 @@ export interface EnemyTechniqueDef {
   effect: EnemyEffect;
 }
 
+/**
+ * How an enemy fights, never shown to the player: when it acts, what it
+ * falls back on, and which of its ready actives it takes first.
+ */
+export interface EnemyBehavior {
+  /** How long into a round before its first action. */
+  openingMs: [number, number];
+  /**
+   * Its actions come in bursts of `actions` (one at a time, `gapMs` apart),
+   * then it rests for `restMs`. Each range is picked from at random.
+   */
+  pacing: { actions: [number, number]; gapMs: [number, number]; restMs: [number, number] };
+  /** How long an action (an attack, a stance, a rest, a rush) is announced before it starts. */
+  announceMs: number;
+  /** Its plain attacks, used in turn every round whenever none of its actives is ready. */
+  rotation: EnemyAttackDef[];
+  /** With several actives off cooldown, which kind it takes first: every active kind, once, first to last. */
+  priority: ActiveKind[];
+}
+
+/** An enemy: one file each in `data/enemies/`, its techniques referenced from `ENEMY_TECHNIQUES`. */
 export interface EnemyDef {
   name: string;
   /** Character art key, as `#enter` takes it. */
@@ -286,8 +309,6 @@ export interface EnemyDef {
   health: number;
   /** Rounds to beat it in: the fight is won when the last is. */
   rounds: number;
-  /** Its rotation, used in turn every round; techniques weave signature attacks in. */
-  attacks: EnemyAttackDef[];
   /** What it opens the fight with: IDs in `ENEMY_TECHNIQUES`, two actives (on different limbs) and two passives. */
   techniques: string[];
   /**
@@ -298,15 +319,8 @@ export interface EnemyDef {
   story: string;
   /** A still (`images/stills/`) it strikes when it picks a technique between rounds; its plain art if left out. */
   pose?: string;
-  /**
-   * Pacing, never shown to the player: attacks come in bursts of `actions`
-   * (one at a time, `gapMs` apart), then the enemy rests for `restMs`. Each range is picked from at random.
-   */
-  pacing: { actions: [number, number]; gapMs: [number, number]; restMs: [number, number] };
-  /** How long into a round before the first attack. */
-  openingMs: [number, number];
-  /** How long an attack is announced before its hits appear on the ring. */
-  announceMs: number;
+  /** How it fights. */
+  behavior: EnemyBehavior;
   /** How its attacks' announcements look: the plain red box, or `ink` (white, a red seal). */
   announceStyle?: 'plain' | 'ink';
   /** Song key, looped during the fight. */

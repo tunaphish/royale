@@ -113,7 +113,7 @@ export function announcementOf(duel: Duel, letterMs: number, into: Announcement)
   if (duel.result) return into;
   const { loadout } = enemy;
   let at = 0;
-  const ms = def.announceMs;
+  const ms = def.behavior.announceMs;
   if (enemy.announced) {
     into.name = enemy.announced.attack.name;
     at = enemy.announced.at;
@@ -131,7 +131,7 @@ export function announcementOf(duel: Duel, letterMs: number, into: Announcement)
     const drawn = hiddenHit(duel);
     if (drawn) {
       into.name = drawn.name;
-      at = drawn.shownAt - def.announceMs;
+      at = drawn.shownAt - def.behavior.announceMs;
     } else if (enemy.rush) {
       // a rush: shown between its attacks, for as long as it lasts
       into.name = loadout[enemy.rush.index].name;

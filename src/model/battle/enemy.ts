@@ -1,6 +1,7 @@
 /**
- * The enemy's side of one round: its attacks (a rotation, with signature
- * attacks, stances, rests and rushes woven in off cooldown), paced in bursts;
+ * The enemy's side of one round, played by its `behavior`: its attacks (a
+ * rotation, with its actives taken in their priority whenever one is off
+ * cooldown: signature attacks, stances, rests and rushes), paced in bursts;
  * and the techniques it has this round, all online from the start, which
  * damage to a limb breaks (everything on that limb, until the round ends).
  * The duel keeps the hits on the ring and lands them; this decides what
@@ -8,7 +9,7 @@
  * stance, momentum, a read).
  */
 import { inArc, wrapAngle, type Arc } from './ring';
-import { LIMB_ORDER, type EnemyAttackDef, type EnemyDef, type EnemyTechniqueDef, type LimbDef, type LimbId } from './types';
+import { LIMB_ORDER, type ActiveKind, type EnemyAttackDef, type EnemyDef, type EnemyTechniqueDef, type LimbDef, type LimbId } from './types';
 
 /** An enemy blow on the ring. */
 export interface IncomingHit {
@@ -43,7 +44,7 @@ export interface EnemyTechniqueState {
   online: boolean;
   /** An active: when it's off cooldown, in battle time. */
   readyAt: number;
-  /** Armor: the limbs it covers, picked when it's cast. */
+  /** Armor and wards: the limbs they cover, picked when the round starts. */
   limbs: LimbId[];
   /** Thorns: where they are on the ring, picked each round. */
   arcs: Arc[];
@@ -96,6 +97,17 @@ const thornArcs = (random: () => number, limbs: Record<LimbId, LimbDef>, count: 
     const width = zone.width + before + after;
     return { angle: wrapAngle(zone.angle - zone.width / 2 - before + width / 2), width };
   });
+
+/**
+ * The limbs armor or a ward covers this round, picked at random: a ward
+ * never its own limb, or it could never be broken.
+ */
+const coveredLimbs = (random: () => number, technique: EnemyTechniqueDef): LimbId[] => {
+  const { effect } = technique;
+  if (effect.kind === 'armor') return shuffle(random, [...LIMB_ORDER]).slice(0, effect.limbs);
+  if (effect.kind === 'ward') return shuffle(random, LIMB_ORDER.filter((limb) => limb !== technique.limb)).slice(0, effect.limbs);
+  return [];
+};
 
 /** How a round starts for the enemy. */
 export interface EnemyStart {
@@ -151,17 +163,16 @@ export class Enemy {
       online: true,
       // ambushed: its actives start on their cooldowns
       readyAt: start.ambushed && 'cooldownMs' in technique.effect ? technique.effect.cooldownMs : 0,
-      // armor covers limbs picked at random, anew each round
-      limbs: technique.effect.kind === 'armor' ? shuffle(random, [...LIMB_ORDER]).slice(0, technique.effect.limbs) : [],
+      limbs: coveredLimbs(random, technique),
       arcs: technique.effect.kind === 'thorns' ? thornArcs(random, limbs, technique.effect.limbs, technique.effect.spread) : [],
     }));
-    this.actionsLeftInRound = randomCount(random, def.pacing.actions);
-    this.nextAttackAt = start.attacksAtOnce ? 0 : randomBetween(random, def.openingMs);
+    this.actionsLeftInRound = randomCount(random, def.behavior.pacing.actions);
+    this.nextAttackAt = start.attacksAtOnce ? 0 : randomBetween(random, def.behavior.openingMs);
   }
 
   /** Whether an online ward covers `limb`. */
   isWarded(limb: LimbId): boolean {
-    return this.loadout.some((def, i) => this.techniques[i].online && def.effect.kind === 'ward' && def.effect.limbs.includes(limb));
+    return this.loadout.some((def, i) => this.techniques[i].online && def.effect.kind === 'ward' && this.techniques[i].limbs.includes(limb));
   }
 
   /** Damage a second the player takes holding the button with the indicator at `angle`: every online thorns over it. */
@@ -353,66 +364,55 @@ export class Enemy {
     }
     if (!ringClear) return [];
     if (clock < this.nextAttackAt) return [];
-    const rush = this.nextRush(clock);
-    if (rush) return rush;
-    const stance = this.nextStance(clock);
-    if (stance) return stance;
-    const rest = this.nextRest(clock);
-    if (rest) return rest;
-    const attack = this.nextAttack(clock);
-    this.announced = { attack, at: clock, hitsAt: clock + def.announceMs * this.rushHaste };
-    return [{ kind: 'announce', attack }];
-  }
-
-  /** A rush off cooldown (and not under way) starts in place of an attack: announced, its first attack after `announceMs`. */
-  private nextRush(clock: number): EnemyEvent[] | null {
-    if (this.rush) return null;
-    const { def, loadout } = this;
-    const index = loadout.findIndex((t, j) => this.techniques[j].online && t.effect.kind === 'rush' && clock >= this.techniques[j].readyAt);
-    const effect = index >= 0 ? this.loadout[index].effect : null;
-    if (effect?.kind !== 'rush') return null;
-    this.techniques[index].readyAt = clock + effect.cooldownMs;
-    this.rush = { index, at: clock, until: clock + def.announceMs + effect.durationMs };
-    this.nextAttackAt = clock + def.announceMs;
-    return [{ kind: 'rush', name: this.loadout[index].name, at: clock, until: this.rush.until }];
-  }
-
-  /** A rest off cooldown is taken in place of an attack: announced for `announceMs`, then resting. */
-  private nextRest(clock: number): EnemyEvent[] | null {
-    const { def, loadout } = this;
-    const index = loadout.findIndex((t, j) => this.techniques[j].online && t.effect.kind === 'rest' && clock >= this.techniques[j].readyAt);
-    const effect = index >= 0 ? this.loadout[index].effect : null;
-    if (effect?.kind !== 'rest') return null;
-    this.techniques[index].readyAt = clock + effect.cooldownMs;
-    const from = clock + def.announceMs;
-    this.rest = { index, at: clock, from, until: from + effect.durationMs, healed: 0 };
-    return [{ kind: 'rest', name: this.loadout[index].name, from, until: this.rest.until }];
-  }
-
-  /** A stance off cooldown is taken in place of an attack: announced for `announceMs`, then up. */
-  private nextStance(clock: number): EnemyEvent[] | null {
-    const { def, loadout } = this;
-    const index = loadout.findIndex((t, j) => this.techniques[j].online && t.effect.kind === 'stance' && clock >= this.techniques[j].readyAt);
-    const effect = index >= 0 ? this.loadout[index].effect : null;
-    if (effect?.kind !== 'stance') return null;
-    this.techniques[index].readyAt = clock + effect.cooldownMs;
-    const from = clock + def.announceMs;
-    this.stance = { index, at: clock, from, until: from + effect.durationMs };
-    return [{ kind: 'stance', name: this.loadout[index].name, from, until: this.stance.until }];
-  }
-
-  /** A signature attack off cooldown cuts in; otherwise the rotation goes on. */
-  private nextAttack(clock: number): EnemyAttackDef {
-    const { def } = this;
-    const i = this.loadout.findIndex((t, j) => this.techniques[j].online && t.effect.kind === 'attack' && clock >= this.techniques[j].readyAt);
-    const effect = i >= 0 ? this.loadout[i].effect : null;
-    if (effect?.kind === 'attack') {
-      this.techniques[i].readyAt = clock + effect.cooldownMs;
-      return effect.attack;
+    for (const kind of def.behavior.priority) {
+      const index = this.readyActive(clock, kind);
+      if (index >= 0) return this.take(index, clock);
     }
-    const attack = def.attacks[this.rotation % def.attacks.length];
+    const attack = def.behavior.rotation[this.rotation % def.behavior.rotation.length];
     this.rotation += 1;
-    return attack;
+    return this.announce(attack, clock);
+  }
+
+  /** The first online active of `kind` off its cooldown (a rush not while one is under way), or -1. */
+  private readyActive(clock: number, kind: ActiveKind): number {
+    if (kind === 'rush' && this.rush) return -1;
+    return this.loadout.findIndex((t, j) => this.techniques[j].online && t.effect.kind === kind && clock >= this.techniques[j].readyAt);
+  }
+
+  /**
+   * Takes an active, in place of an attack: its cooldown starts, and it's
+   * announced for `announceMs`. A signature attack's hits come then; a
+   * stance goes up, a rest begins, a rush's first attack comes.
+   */
+  private take(index: number, clock: number): EnemyEvent[] {
+    const { effect, name } = this.loadout[index];
+    const from = clock + this.def.behavior.announceMs;
+    switch (effect.kind) {
+      case 'attack':
+        this.techniques[index].readyAt = clock + effect.cooldownMs;
+        return this.announce(effect.attack, clock);
+      case 'stance':
+        this.techniques[index].readyAt = clock + effect.cooldownMs;
+        this.stance = { index, at: clock, from, until: from + effect.durationMs };
+        return [{ kind: 'stance', name, from, until: this.stance.until }];
+      case 'rest':
+        this.techniques[index].readyAt = clock + effect.cooldownMs;
+        this.rest = { index, at: clock, from, until: from + effect.durationMs, healed: 0 };
+        return [{ kind: 'rest', name, from, until: this.rest.until }];
+      case 'rush':
+        this.techniques[index].readyAt = clock + effect.cooldownMs;
+        this.rush = { index, at: clock, until: from + effect.durationMs };
+        this.nextAttackAt = from;
+        return [{ kind: 'rush', name, at: clock, until: this.rush.until }];
+      default:
+        return [];
+    }
+  }
+
+  /** An attack is announced: its hits come `announceMs` later (sooner in a rush). */
+  private announce(attack: EnemyAttackDef, clock: number): EnemyEvent[] {
+    this.announced = { attack, at: clock, hitsAt: clock + this.def.behavior.announceMs * this.rushHaste };
+    return [{ kind: 'announce', attack }];
   }
 
   /** An attack's hits on the ring, aimed at a random limb. */
@@ -450,7 +450,7 @@ export class Enemy {
 
   /** The attack's last hit has landed: a short gap before the round's next, or a rest once the round is over. */
   attackOver(clock: number): void {
-    const { pacing } = this.def;
+    const { pacing } = this.def.behavior;
     const haste = this.haste;
     const stagger = this.stagger;
     this.stagger = 0;

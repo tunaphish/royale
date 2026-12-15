@@ -14,7 +14,7 @@ import { renderBlip, voiceSoundKey } from '../../model/blip';
 import { VOICES } from '../../data/characters';
 import { SCHOOL } from '../../data/school';
 import { ROYALE } from '../../data/royale';
-import { ENEMIES } from '../../data/battle';
+import { ENEMIES } from '../../data/enemies';
 import { CHARACTERS } from '../../data/characters';
 import { checkRoyaleData } from '../../model/royale/royaleValidate';
 import { IMAGES, INK_INCLUDES, INK_STORIES, MUSIC, SFX } from '../../assets/manifest';

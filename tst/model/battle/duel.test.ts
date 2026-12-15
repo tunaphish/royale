@@ -46,15 +46,18 @@ const enemy = (change: (def: EnemyDef) => void = () => {}): EnemyDef => {
     background: 'forest',
     health: 100,
     rounds: 1,
-    pacing: { actions: [1, 1], gapMs: [1000, 1000], restMs: [5000, 5000] },
-    openingMs: [1000, 1000],
-    announceMs: 500,
     music: 'knight',
-    attacks: [
-      { name: 'Poke', hits: [{ offset: 0, width: 30, windupMs: 1000, damage: 10 }] },
-      { name: 'Prod', hits: [{ offset: 0, width: 30, windupMs: 1000, damage: 10 }] },
-    ],
     techniques: [],
+    behavior: {
+      pacing: { actions: [1, 1], gapMs: [1000, 1000], restMs: [5000, 5000] },
+      openingMs: [1000, 1000],
+      announceMs: 500,
+      rotation: [
+        { name: 'Poke', hits: [{ offset: 0, width: 30, windupMs: 1000, damage: 10 }] },
+        { name: 'Prod', hits: [{ offset: 0, width: 30, windupMs: 1000, damage: 10 }] },
+      ],
+      priority: ['rush', 'stance', 'rest', 'attack'],
+    },
   };
   change(def);
   return def;
@@ -282,7 +285,7 @@ describe('enemy attacks', () => {
   });
 
   it("clash with a blow in their arc: the attack cancelled, what the blow didn't cover spilling over as damage", () => {
-    const duel = duelWith({ foe: enemy((def) => (def.attacks[0].hits[0].damage = 30)) });
+    const duel = duelWith({ foe: enemy((def) => (def.behavior.rotation[0].hits[0].damage = 30)) });
     run(duel, 1600);
     duel.tapSlot('right-leg');
     // a triple strike's cut (4) at three times into a 30: 18 spills over
@@ -293,7 +296,7 @@ describe('enemy attacks', () => {
   });
 
   it("crit in the middle of their arc: a crit clash spills nothing, however big the attack", () => {
-    const duel = duelWith({ foe: enemy((def) => (def.attacks[0].hits[0].damage = 30)) });
+    const duel = duelWith({ foe: enemy((def) => (def.behavior.rotation[0].hits[0].damage = 30)) });
     run(duel, 1600);
     duel.tapSlot('right-leg');
     expect(tap(duel, LEFT_ARM)[0]).toMatchObject({ kind: 'clash', crit: true, spill: 0 });
@@ -301,7 +304,7 @@ describe('enemy attacks', () => {
   });
 
   it('spill less with an armor passive', () => {
-    const duel = duelWith({ foe: enemy((def) => (def.attacks[0].hits[0].damage = 30)), passives: [passive({ kind: 'armor', reduction: 2 })] });
+    const duel = duelWith({ foe: enemy((def) => (def.behavior.rotation[0].hits[0].damage = 30)), passives: [passive({ kind: 'armor', reduction: 2 })] });
     run(duel, 1600);
     duel.tapSlot('right-leg');
     expect(tap(duel, POKE_EDGE)[0]).toMatchObject({ kind: 'clash', spill: 16 });
@@ -400,7 +403,7 @@ describe('techniques', () => {
   });
 
   it('a full charge clashes a big attack with nothing spilling over', () => {
-    const duel = duelWith({ foe: enemy((def) => (def.attacks[0].hits[0] = { offset: 0, width: 30, windupMs: 3000, damage: 30 })) });
+    const duel = duelWith({ foe: enemy((def) => (def.behavior.rotation[0].hits[0] = { offset: 0, width: 30, windupMs: 3000, damage: 30 })) });
     run(duel, 1600);
     duel.tapSlot('right-arm');
     duel.pressButton(0);
@@ -409,7 +412,7 @@ describe('techniques', () => {
   });
 
   it("an evade makes a blow miss, however hard it hits; in its crit zone, it's ready again at once", () => {
-    const crit = duelWith({ foe: enemy((def) => (def.attacks[0].hits[0].damage = 30)) });
+    const crit = duelWith({ foe: enemy((def) => (def.behavior.rotation[0].hits[0].damage = 30)) });
     run(crit, 1600);
     crit.tapSlot('left-leg');
     expect(crit.indicatorSpeed).toBe(200);
@@ -530,13 +533,24 @@ describe('techniques', () => {
 
 describe("the enemy's techniques", () => {
   it('are all online from the start of the round', () => {
-    const duel = duelWith({ techniques: [technique({ kind: 'ward', limbs: ['right-arm'] }, 'left-arm')] });
+    const duel = duelWith({ techniques: [technique({ kind: 'ward', limbs: 3 }, 'left-arm')] });
     expect(duel.enemy.techniques[0].online).toBe(true);
     expect(duel.isWarded('right-arm')).toBe(true);
   });
 
+  it('a ward covers limbs at random each round, never its own', () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      let state = seed;
+      const random = (): number => ((state = (state * 16807) % 2147483647) / 2147483647);
+      const duel = new Duel(rules({ techniques: [technique({ kind: 'ward', limbs: 1 }, 'left-arm')] }), {}, random);
+      const warded = LIMB_ORDER.filter((limb) => duel.isWarded(limb));
+      expect(warded).toHaveLength(1);
+      expect(warded).not.toContain('left-arm');
+    }
+  });
+
   it('a ward makes a limb take no damage', () => {
-    const duel = duelWith({ techniques: [technique({ kind: 'ward', limbs: ['right-arm'] }, 'left-arm')] });
+    const duel = duelWith({ techniques: [technique({ kind: 'ward', limbs: 3 }, 'left-arm')] });
     duel.tapSlot('right-leg');
     expect(kinds(tap(duel, RIGHT_ARM))).toEqual(['warded']);
     expect(duel.enemy.health).toBe(100);
@@ -545,7 +559,7 @@ describe("the enemy's techniques", () => {
   it('break together: enough damage to a limb takes everything on it offline until the round ends', () => {
     const duel = duelWith({
       loadout: [SUNDER],
-      techniques: [technique({ kind: 'ward', limbs: ['right-arm'] }, 'left-arm', 10, 'Ward'), technique({ kind: 'thorns', damagePerSecond: 5, limbs: 4, spread: [0, 0] }, 'left-arm', 20, 'Thorns')],
+      techniques: [technique({ kind: 'ward', limbs: 3 }, 'left-arm', 10, 'Ward'), technique({ kind: 'thorns', damagePerSecond: 5, limbs: 4, spread: [0, 0] }, 'left-arm', 20, 'Thorns')],
     });
     // the most of theirs, 20, breaks the limb: 12 doesn't
     expect(duel.enemy.breakDamage('left-arm')).toBe(20);
@@ -662,6 +676,17 @@ describe("the enemy's techniques", () => {
     expect(run(duel, 2000).find((e) => e.kind === 'stance-end')).toMatchObject({ broken: false });
     // then the round goes on: a rest from 4.5s, the next attack at 9.5s
     expect(announced(run(duel, 5100))).toEqual(['Poke']);
+  });
+
+  it("takes its ready actives in its behavior's priority", () => {
+    // both ready at 1s: the stance comes first by default, the signature when it's listed first
+    const first = (priority: EnemyDef['behavior']['priority']): string[] => {
+      const foe = enemy((def) => (def.behavior.priority = priority));
+      const events = run(duelWith({ foe, techniques: [technique(VIGIL, 'right-leg', 10, 'Vigil'), bigSwing()] }), 1100);
+      return events.flatMap((e) => (e.kind === 'stance' ? [e.name] : e.kind === 'announce' ? [e.attack.name] : []));
+    };
+    expect(first(['rush', 'stance', 'rest', 'attack'])).toEqual(['Vigil']);
+    expect(first(['attack', 'rush', 'stance', 'rest'])).toEqual(['Big Swing']);
   });
 
   it('blows before the stance is up land as usual', () => {

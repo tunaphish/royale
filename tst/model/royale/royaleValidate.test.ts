@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ROYALE } from '../../../src/data/royale';
-import { ENEMIES } from '../../../src/data/battle';
+import { ENEMIES } from '../../../src/data/enemies';
 import { CHARACTERS } from '../../../src/data/characters';
 import { FX } from '../../../src/data/fx';
 import { LIGHTING } from '../../../src/data/lighting';

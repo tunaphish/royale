@@ -11,7 +11,8 @@ import { SceneFade } from '../ui/SceneFade';
 import { SceneExit } from '../common/sceneExit';
 import { MENU_TEXT } from '../../data/menuText';
 import type { Settings } from '../../state/saves';
-import { BATTLE_VERSION, ENEMIES, PATCH_NOTES_URL } from '../../data/battle';
+import { BATTLE_VERSION, PATCH_NOTES_URL } from '../../data/battle';
+import { ENEMIES } from '../../data/enemies';
 
 const sceneConfig: Phaser.Types.Scenes.SettingsConfig = {
   active: false,

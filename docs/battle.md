@@ -10,7 +10,7 @@ The royale calls it through `BattleData`.
 - **Loadouts, picked:** every quadrant has a basic action (Block, Punch, Sprint, Kick); before the first round the player puts up to two actives over them and takes up to two passives, picked from everything; the enemy opens with its own two actives and two passives. Between rounds each side gets one more.
 - **Cooldowns:** every active cools down once it's used, and the button does only what the active on it does.
 - Four test enemies (the thief, the knight, Rena, the beast).
-- All tuning in `data/battle.ts`; rules in plain modules under `model/battle/`.
+- Tuning in `data/battle.ts`, enemies in `data/enemies/` (one file each, and a table of their techniques); rules in plain modules under `model/battle/`.
 - `BattleData` (HP, ambush, flee, `returnTo`) is how the royale starts a fight.
 - Not in it yet: potions and investing while preparing, enemies picking by personality, what each technique does shown while picking.
 
@@ -105,13 +105,14 @@ Then preparing, in the message box, in two tabs: **Loadout** (below) and **the e
 ## The enemy
 
 - **An enemy opens with two actives and two passives** (`EnemyDef.techniques`, IDs in `ENEMY_TECHNIQUES`), all online from the start of every round.
-- **Actives** act on their own cooldowns, at most one per limb: a **signature attack** cuts into the rotation whenever it's off cooldown; a **stance**, a **rest** or a **rush** is taken in place of an attack. Its rotation (`attacks`) runs between them, paced in bursts (`pacing`).
+- **Its behaviour** (`EnemyDef.behavior`, in its own file) says how it fights: when it first acts (`openingMs`), its bursts (`pacing`), how long it announces (`announceMs`), its plain attacks used in turn (`rotation`), and which ready active it takes first (`priority`).
+- **Actives** act on their own cooldowns, at most one per limb: when it's due to act, it takes the first kind in its `priority` with one off cooldown (a **rush**, a **stance**, a **rest**, a **signature attack**), else the next attack in its rotation.
 - **Passives** are always on: a **ward**, **thorns**, **armor**, **haste**, **momentum**, a **read**.
 - Online techniques show as icons beside their limbs, further out for each on the same limb.
 - **Breaking:** damage to a limb with techniques on it counts toward breaking it; at the most `breakDamage` of theirs, **every technique on that limb goes offline until the round ends**. A ward stops damage to the limb it covers, so its techniques can't break until the ward does.
 
 What the effects do:
-- **Ward:** the limbs it covers take no damage.
+- **Ward:** one limb at random each round, never its own, takes no damage.
 - **Thorns:** two limbs picked each round, each with thorns over it, spilling past its edges a random amount (`spread`), drawn as green spiked bands. Holding the button (guarding or charging) with the indicator over them hurts, every second; elsewhere they do nothing.
 - **Armor:** two limbs, picked each round, take 3 less from every blow, toward breaking too.
 - **Momentum:** every blow of the enemy's that isn't clashed or answered is a stack (up to 3), each making its wind-ups and rests 10% shorter; a clash, an answer or a break takes them all.
@@ -133,12 +134,14 @@ What the effects do:
 | **Maul** | right arm | active | An 18-damage wide blow, every 12s. | 24 |
 | **Vigil** | right leg | active | A counter stance (Riposte, 12), every 14s. | 24 |
 | **Tea Break** | left leg | active | A rest, every 16s. | 24 |
-| **Iron Ward** | left arm | passive | Wards the right arm. | 24 |
+| **Frenzy** | left arm | active | A rush: 4s of attacks back to back and 30% faster, then a 6s rest, every 18s. | 24 |
+| **Iron Ward** | left arm | passive | Wards one other limb, picked each round. | 24 |
 | **Bramble Skin** | right leg | passive | Thorns over two limbs, 5–25° past them: 24 a second. | 24 |
 | **Bristle** | right leg | passive | Thorns over two limbs, 10–35° past them: 16 a second. | 24 |
 | **Plate Armor** | left arm | passive | Armor on two limbs. | 24 |
 | **Momentum** | left leg | passive | Momentum, up to 3 stacks. | 24 |
 | **Mind's Eye** | right leg | passive | A read. | 24 |
+| **Quickstep** | left leg | passive | Haste: wind-ups and rests 15% shorter. | 24 |
 
 ### The enemies (demo)
 
@@ -146,7 +149,7 @@ Every enemy: 3 rounds of 80 HP.
 
 | Enemy | Rotation | Opens with |
 | --- | --- | --- |
-| **Thief** | Needle Jab (10) | Thousand Cuts, Crescent Cleave, Iron Ward, Bramble Skin: the ward covers the arm the cleave comes from |
+| **Thief** | Needle Jab (10) | Thousand Cuts, Crescent Cleave, Iron Ward, Bramble Skin |
 | **Knight** | Pommel Strike (10), Shield Bash (14); fewer, heavier blows | Oathblade, Vigil, Plate Armor, Momentum: a wall, big blows and answers work on her |
 | **Rena** | Draw Cut (8), Kesa Slash (7 + 7); ink announcements | Swallow Return, Tea Break, Mind's Eye, Iron Ward |
 | **Beast** | Snap (7), Swipe (10); no pose | Maul, Thousand Cuts, Bristle, Momentum |
@@ -173,11 +176,12 @@ The main menu's **Battle** lists every enemy in `ENEMIES`, with its rounds and H
 **Passives** are `PassiveDef`s (`armor`, `cooldown`, `focus`, `second-wind`); enemy techniques are `EnemyTechniqueDef`s, active or passive by their effect (`isActiveEffect`). All three are data by ID.
 
 **Where things are:**
-- **`data/battle.ts`** holds what the game is: `PLAYER` (health, indicator speed, `attackCritWidth`, `shatterHeal`), `LIMBS`, `TECHNIQUES` and `STORED_TECHNIQUES`, `PASSIVES`, `OPENING_LOADOUT`, `OFFERS`, `ENEMY_TECHNIQUES`, `ENEMIES`, `MATCH_CONTENT` (what a match reads) and `HIT_STOP_MS`. Every field is documented in `model/battle/types.ts`.
+- **`data/battle.ts`** holds what the game is: `PLAYER` (health, indicator speed, `attackCritWidth`, `shatterHeal`), `LIMBS`, `TECHNIQUES` and `STORED_TECHNIQUES`, `PASSIVES`, `OPENING_LOADOUT`, `OPENING_ACTIVES`, `OPENING_PASSIVES`, `MATCH_CONTENT` (what a match reads) and `HIT_STOP_MS`. Every field is documented in `model/battle/types.ts`.
+- **`data/enemies/`** holds the enemies: one file each (`thief.ts`, `knight.ts`…, an `EnemyDef` with its `behavior`), `ENEMY_TECHNIQUES` (`techniques.ts`: signature and shared techniques alike, referenced by ID) and `ENEMIES` with `DRESSED_ROUND_STORY` (`index.ts`).
 - **`data/battleLook.ts`** holds how it looks and sounds; **`data/battleText.ts`** every word on screen (`BATTLE_TEXT`). The font draws `·` and `×` as hearts and has no `−`.
 - **`model/battle/`** holds the rules, as plain modules tested in `tst/model/battle/`:
   - `ring`: where a tap lands.
-  - `match`: the fight (`Match`): the opening pick, preparing between rounds (the enemy's pick, offers, shattering), starting and ending rounds.
+  - `match`: the fight (`Match`): the opening pick, preparing between rounds (the enemy's pick, the player's one technique, shattering), starting and ending rounds.
   - `duel`: one round, the player's side (`Duel`). It takes input and time and returns `DuelEvent`s, and says how the screen looks (`slotView`, `buttonMode`, `loadout`).
   - `enemy`: the enemy's side of a round (`Enemy`).
   - `view`: how the duel looks (`BattleViewModel`: the ring's geometry, countdowns, badges, the announcement, the limbs' look; it changes its objects in place, so a frame where nothing changed allocates nothing), and how the preparation looks (`prepareViewOf`).

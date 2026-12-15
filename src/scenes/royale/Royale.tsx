@@ -7,7 +7,7 @@ import GameSession from '../../plugins/GameSession';
 import type { FxSystem } from '../../fx/FxSystem';
 import { Stage } from '../../stage/Stage';
 import { ROYALE } from '../../data/royale';
-import { ENEMIES } from '../../data/battle';
+import { ENEMIES } from '../../data/enemies';
 import { characterName } from '../../data/characters';
 import { ON_MAP } from '../../model/school';
 import { advance } from '../../model/calendar';

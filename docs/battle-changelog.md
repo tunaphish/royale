@@ -2,6 +2,17 @@
 
 Patch notes for the battle (`docs/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.4.2 (2026-12-15)
+
+**Added**
+- **Frenzy** (left arm, active, a rush): every 18s, 4s of attacks back to back, 300–600ms apart and 30% faster, then a 6s rest. Breaks at 24.
+- **Quickstep** (left leg, passive, haste): wind-ups and rests 15% shorter. Breaks at 24.
+- Both are in the pick between rounds; neither enemy opens with them.
+
+**Changed**
+- **Iron Ward** wards one limb at random each round, never its own (was always the right arm). The thief's cleave is no longer always behind it, and Rena no longer has a right arm that takes no damage.
+- **Enemies have one file each** (`data/enemies/`), with a behaviour block (`behavior`: opening, pacing, announcement, rotation, and `priority`, the order its ready actives are taken in). Every enemy keeps today's order: rush, stance, rest, signature attack. Enemy techniques have their own table (`data/enemies/techniques.ts`), referenced by ID.
+
 ## 0.4.1 (2026-12-15)
 
 **Added**

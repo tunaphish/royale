@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { Match, type MatchContent } from '../../../src/model/battle/match';
 import { prepareViewOf } from '../../../src/model/battle/view';
-import { ENEMIES, MATCH_CONTENT, PLAYER } from '../../../src/data/battle';
+import { MATCH_CONTENT, PLAYER } from '../../../src/data/battle';
+import { ENEMIES } from '../../../src/data/enemies';
 import type { EnemyDef } from '../../../src/model/battle/types';
 
 /** The thief, three rounds of 10 HP. */

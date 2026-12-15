@@ -121,7 +121,7 @@ export type Tuning = {
 };
 
 export type FaunaDef = {
-  /** Key in `data/battle.ts`'s `ENEMIES`. */
+  /** Key in `data/enemies`'s `ENEMIES`. */
   enemy: string;
   gold: [number, number];
   /** Odds it drops a new reward. */

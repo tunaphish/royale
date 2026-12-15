@@ -1,7 +1,8 @@
 import * as battle from '../../data/battle';
+import * as enemies from '../../data/enemies';
 import * as look from '../../data/battleLook';
 import type { ActionDef, EnemyAttackDef, EnemyDef, EnemyTechniqueDef, LimbDef, LimbId, Loadout, PassiveDef, PlayerTuning, TechniqueDef } from '../../model/battle/types';
-import { isActiveEffect, LIMB_ORDER } from '../../model/battle/types';
+import { ACTIVE_EFFECTS, isActiveEffect, LIMB_ORDER } from '../../model/battle/types';
 import { angleBetween } from '../../model/battle/ring';
 
 /** What battle data can point at, by key. */
@@ -53,9 +54,9 @@ export const BATTLE_CONTENT: BattleContent = {
   opening: battle.OPENING_LOADOUT,
   openingActives: battle.OPENING_ACTIVES,
   openingPassives: battle.OPENING_PASSIVES,
-  enemyTechniques: battle.ENEMY_TECHNIQUES,
-  enemies: battle.ENEMIES,
-  dressedStory: battle.DRESSED_ROUND_STORY,
+  enemyTechniques: enemies.ENEMY_TECHNIQUES,
+  enemies: enemies.ENEMIES,
+  dressedStory: enemies.DRESSED_ROUND_STORY,
   juice: {
     ...Object.fromEntries(Object.entries(look.STRIKE_JUICE).map(([k, v]) => [`STRIKE_JUICE.${k}`, v])),
     ...Object.fromEntries(Object.entries(look.HURT_JUICE).map(([k, v]) => [`HURT_JUICE.${k}`, v])),
@@ -260,17 +261,20 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
     if (!images.has(`backgrounds/${enemy.background}`)) fail(`${where}.background`, `no image "backgrounds/${enemy.background}" in src/assets/images`);
     if (!music.has(enemy.music)) fail(`${where}.music`, `no song "${enemy.music}" in src/assets/audio/music`);
     positive(`${where}.health`, enemy.health);
-    notNegative(`${where}.announceMs`, enemy.announceMs);
-    range(`${where}.openingMs`, enemy.openingMs);
-    range(`${where}.pacing.gapMs`, enemy.pacing.gapMs);
-    range(`${where}.pacing.restMs`, enemy.pacing.restMs);
-    const [fewest, most] = enemy.pacing.actions;
+    const { behavior } = enemy;
+    notNegative(`${where}.behavior.announceMs`, behavior.announceMs);
+    range(`${where}.behavior.openingMs`, behavior.openingMs);
+    range(`${where}.behavior.pacing.gapMs`, behavior.pacing.gapMs);
+    range(`${where}.behavior.pacing.restMs`, behavior.pacing.restMs);
+    const [fewest, most] = behavior.pacing.actions;
     if (!(Number.isInteger(fewest) && Number.isInteger(most) && fewest >= 1 && fewest <= most)) {
-      fail(`${where}.pacing.actions`, `must be whole numbers, at least 1, min no more than max (is [${fewest}, ${most}])`);
+      fail(`${where}.behavior.pacing.actions`, `must be whole numbers, at least 1, min no more than max (is [${fewest}, ${most}])`);
     }
+    const kinds = [...behavior.priority].sort().join(', ');
+    if (kinds !== [...ACTIVE_EFFECTS].sort().join(', ')) fail(`${where}.behavior.priority`, `must list every active kind once (${ACTIVE_EFFECTS.join(', ')}); has ${behavior.priority.join(', ') || 'none'}`);
     if (!(Number.isInteger(enemy.rounds) && enemy.rounds >= 1)) fail(`${where}.rounds`, `must be a whole number, at least 1 (is ${enemy.rounds})`);
-    if (enemy.attacks.length === 0) fail(`${where}.attacks`, 'needs at least one attack');
-    for (const def of enemy.attacks) attack(`${where} "${def.name}"`, def);
+    if (behavior.rotation.length === 0) fail(`${where}.behavior.rotation`, 'needs at least one attack');
+    for (const def of behavior.rotation) attack(`${where} "${def.name}"`, def);
     roundStory(`${where}.story`, enemy.story, enemy.rounds);
     if (enemy.pose !== undefined && !images.has(`stills/${enemy.pose}`)) fail(`${where}.pose`, `no still "stills/${enemy.pose}" in src/assets/images`);
 
@@ -303,12 +307,9 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
     if (!technique.description.trim()) fail(`${t}.description`, "needs a description: the enemy's tab shows it");
     positive(`${t}.breakDamage`, technique.breakDamage);
     const effect = technique.effect;
-    if (effect.kind === 'ward') {
-      if (effect.limbs.length === 0) fail(`${t}.limbs`, 'wards no limbs');
-      for (const warded of effect.limbs) {
-        limb(`${t}.limbs`, warded);
-        if (warded === technique.limb) fail(`${t}.limbs`, "wards its own limb, so it could never be broken");
-      }
+    // never its own limb, so at most the other three
+    if (effect.kind === 'ward' && !(Number.isInteger(effect.limbs) && effect.limbs >= 1 && effect.limbs < LIMB_ORDER.length)) {
+      fail(`${t}.limbs`, `must be a whole number, 1 to ${LIMB_ORDER.length - 1} (is ${effect.limbs})`);
     }
     if (effect.kind === 'thorns') {
       positive(`${t}.damagePerSecond`, effect.damagePerSecond);

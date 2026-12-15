@@ -18,16 +18,19 @@ const enemy = (): EnemyDef => ({
   background: 'forest',
   health: 100,
   rounds: 1,
-  pacing: { actions: [1, 1], gapMs: [1000, 1000], restMs: [5000, 5000] },
-  openingMs: [1000, 1000],
-  announceMs: 500,
   music: 'knight',
-  attacks: [{ name: 'Poke', hits: [{ offset: 0, width: 30, windupMs: 1000, damage: 10 }] }],
   techniques: [],
+  behavior: {
+    pacing: { actions: [1, 1], gapMs: [1000, 1000], restMs: [5000, 5000] },
+    openingMs: [1000, 1000],
+    announceMs: 500,
+    rotation: [{ name: 'Poke', hits: [{ offset: 0, width: 30, windupMs: 1000, damage: 10 }] }],
+    priority: ['rush', 'stance', 'rest', 'attack'],
+  },
 });
 
 const TECHNIQUES: EnemyTechniqueDef[] = [
-  { name: 'Ward', description: '', icon: '🛡️', limb: 'left-arm', breakDamage: 10, effect: { kind: 'ward', limbs: ['right-arm'] } },
+  { name: 'Ward', description: '', icon: '🛡️', limb: 'left-arm', breakDamage: 10, effect: { kind: 'ward', limbs: 3 } },
   { name: 'Thorns', description: '', icon: '🌿', limb: 'left-arm', breakDamage: 10, effect: { kind: 'thorns', damagePerSecond: 1, limbs: 2, spread: [5, 5] } },
 ];
 
@@ -162,7 +165,7 @@ describe('a draw', () => {
   /** The small enemy with its Poke a draw: on the ring at 1.5s, hidden until 1.9s, landing at 2.5s. */
   const drawn = (): Duel => {
     const def = enemy();
-    def.attacks[0].hiddenMs = 600;
+    def.behavior.rotation[0].hiddenMs = 600;
     return new Duel({ ...rules(), enemy: def }, {}, () => 0);
   };
 
@@ -183,7 +186,7 @@ describe('a draw', () => {
 describe('a turning cut', () => {
   it('moves its countdown when it turns', () => {
     const def = enemy();
-    def.attacks[0].turn = { afterMs: 500, by: 180 };
+    def.behavior.rotation[0].turn = { afterMs: 500, by: 180 };
     const d = new Duel({ ...rules(), enemy: def }, {}, () => 0);
     const view = new BattleViewModel(d, LETTER_MS);
     run(d, 1600);

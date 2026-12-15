@@ -5,7 +5,7 @@ import { THREADS, WINGS, type RoyaleData } from './types';
 export type RoyaleRefs = {
   /** Story sources (`assets/scripts/stories`), by key: scanned for `learn(...)` and `set_thread(...)`. */
   stories: Record<string, string>;
-  /** Fight keys in `data/battle.ts`'s `ENEMIES`. */
+  /** Fight keys in `data/enemies`'s `ENEMIES`. */
   enemies: string[];
   /** Character keys in `data/characters.ts`. */
   characters: string[];
