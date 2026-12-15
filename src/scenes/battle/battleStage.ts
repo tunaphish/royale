@@ -272,6 +272,12 @@ export class BattleStage {
       case 'charge':
         this.scene.sound.play(SOUNDS.charge);
         return;
+      case 'sprint':
+        this.scene.sound.play(SOUNDS.sprint);
+        return;
+      case 'sprint-end':
+        this.scene.sound.play(SOUNDS.sprintEnd);
+        return;
       case 'thorns':
         this.scene.sound.play(SOUNDS.thorns);
         this.popup(BATTLE_TEXT.popup.thorns, 'hurt');

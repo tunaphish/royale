@@ -56,6 +56,9 @@ export const SOUNDS = {
   /** Raising a guard (a block, a shield), and starting a charge. */
   guard: 'block',
   charge: 'scan',
+  /** A sprint starting, and running its gauge dry. */
+  sprint: 'window-advance',
+  sprintEnd: 'stamina-depleted',
   /** A blow on a warded limb. */
   warded: 'block',
   /** Taking a technique offered between rounds. */

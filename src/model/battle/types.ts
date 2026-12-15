@@ -77,7 +77,9 @@ export type HoldDef =
    * `maxDamage`, building exponentially over `chargeMs`; the indicator speeds
    * up the same way, to `maxIndicatorSpeed`.
    */
-  | { kind: 'charge'; chargeMs: number; damage: number; maxDamage: number; critBonus: number; clashFactor: number; maxIndicatorSpeed: number };
+  | { kind: 'charge'; chargeMs: number; damage: number; maxDamage: number; critBonus: number; clashFactor: number; maxIndicatorSpeed: number }
+  /** A sprint: the indicator goes at `indicatorSpeed` while it's held, for as long as its gauge lasts (`uses` `gauge`). */
+  | { kind: 'sprint'; indicatorSpeed: number };
 
 /**
  * What the button does with a technique on it: a tap, a hold, or both. With
@@ -103,7 +105,14 @@ export type UsesDef =
    * still in that limb's zone is the same blow again, free, at `indicatorSpeed`.
    * It ends when the indicator leaves.
    */
-  | { kind: 'zone'; indicatorSpeed: number };
+  | { kind: 'zone'; indicatorSpeed: number }
+  /**
+   * A gauge in place of a cooldown: it stays on the button until it's taken
+   * off. Its hold drains the gauge (`ms` of it, full at the start of a round),
+   * and the gauge refills when it isn't held, empty to full in `refillMs`.
+   * Ready while there's any left.
+   */
+  | { kind: 'gauge'; ms: number; refillMs: number };
 
 /**
  * A player active. It has no limb of its own: the player puts it on a
@@ -112,6 +121,8 @@ export type UsesDef =
  * cools down for `cooldownMs`.
  */
 export interface TechniqueDef extends ActionDef {
+  /** What it does, for the player picking it: a line, in plain words. */
+  description: string;
   cooldownMs: number;
   uses: UsesDef;
 }
@@ -135,6 +146,8 @@ export type PassiveEffect =
 /** A player passive, on a limb's quadrant: several can share one. */
 export interface PassiveDef {
   name: string;
+  /** What it does, for the player picking it: a line, in plain words. */
+  description: string;
   limb: LimbId;
   icon: string;
   effect: PassiveEffect;
@@ -254,6 +267,8 @@ export const isActiveEffect = (effect: EnemyEffect): boolean => (ACTIVE_EFFECTS 
  */
 export interface EnemyTechniqueDef {
   name: string;
+  /** What it does, for the player reading the enemy's techniques while preparing: a line, in plain words. */
+  description: string;
   limb: LimbId;
   /** Shown beside its limb on the ring while it's online, in place of its name. */
   icon: string;

@@ -5,6 +5,10 @@ import type { MatchPhase } from '../../model/battle/match';
 import type { AnnounceKind, BadgeView, HitMarker, LimbLook, PrepareView } from '../../model/battle/view';
 import type { RingHit } from './Ring';
 
+/** The preparation's tabs: the player's loadout, and the enemy's techniques. */
+export const PREPARE_TABS = ['loadout', 'enemy'] as const;
+export type PrepareTab = (typeof PREPARE_TABS)[number];
+
 export type { ButtonMode, SlotView } from '../../model/battle/duel';
 export type { AnnounceKind, HitMarker, PrepareView } from '../../model/battle/view';
 
@@ -69,6 +73,8 @@ export class BattleStore {
   rounds = 1;
   /** What the preparation shows, while preparing. */
   prepare: PrepareView | null = null;
+  /** Which tab of the preparation is open: the player's loadout, or the enemy's techniques. */
+  prepareTab: PrepareTab = 'loadout';
   button: ButtonMode = 'idle';
   /** How far a charge has built, 0 to 1. */
   charge = 0;
@@ -131,6 +137,10 @@ export class BattleStore {
     this.phase = phase;
     this.round = round;
     this.rounds = rounds;
+  }
+
+  setPrepareTab(tab: PrepareTab): void {
+    this.prepareTab = tab;
   }
 
   setPrepare(prepare: PrepareView | null): void {
@@ -240,6 +250,7 @@ export class BattleStore {
     this.round = 1;
     this.rounds = 1;
     this.prepare = null;
+    this.prepareTab = 'loadout';
     this.button = 'idle';
     this.charge = 0;
     this.slots = {};

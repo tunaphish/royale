@@ -100,6 +100,9 @@ export type DuelEvent =
   /** A guard held as long as it can be: down, and cooling. */
   | { kind: 'guard-end' }
   | { kind: 'charge' }
+  /** A sprint started, and ended with its gauge run dry (not when let go). */
+  | { kind: 'sprint' }
+  | { kind: 'sprint-end' }
   /** The button pressed with nothing on it. */
   | { kind: 'empty' }
   /** Holding the button, the indicator came over thorns. */
@@ -134,6 +137,8 @@ export class Duel {
   health: number;
   /** When each active comes off cooldown, by its limb, in battle time. */
   readonly readyAt: Partial<Record<LimbId, number>> = {};
+  /** What's left in each gauge (actives with `gauge` uses, like Sprint), by its limb, in ms of holding. */
+  readonly gauge: Partial<Record<LimbId, number>> = {};
   press: Press | null = null;
   /** Holding the button over thorns, last frame: the event is sent as it comes over them. */
   private inThorns = false;
@@ -164,8 +169,10 @@ export class Duel {
     this.armor = effectsOf(rules, 'armor').reduce((sum, e) => sum + e.reduction, 0);
     this.cooldownScale = effectsOf(rules, 'cooldown').reduce((m, e) => m * e.multiplier, 1);
     // every active starts the round on its cooldown, unless the player ambushed the enemy: then they're ready
+    // (a gauge starts full instead)
     for (const technique of rules.techniques) {
       this.readyAt[technique.limb] = setup.ambush === 'you' ? 0 : technique.cooldownMs * this.cooldownScale;
+      if (technique.uses.kind === 'gauge') this.gauge[technique.limb] = technique.uses.ms;
     }
     const focus = effectsOf(rules, 'focus').reduce((m, e) => m * e.multiplier, 1);
     this.limbs = Object.fromEntries(
@@ -220,26 +227,34 @@ export class Duel {
     return Math.min(1, (this.clock - this.press.holdAt) / hold.chargeMs);
   }
 
-  /** How fast the indicator goes: the action's speed; a charge speeds it up as it builds; a zone slows it. */
+  /** Sprinting: the button held with a sprint on it. */
+  get sprinting(): boolean {
+    return this.hold?.kind === 'sprint';
+  }
+
+  /** How fast the indicator goes: the action's speed; a charge speeds it up as it builds; a zone slows it; a sprint speeds it up. */
   get indicatorSpeed(): number {
     const base = this.rules.player.indicatorSpeed;
     const uses = this.committed?.def.uses;
     if (uses?.kind === 'zone' && this.committed?.zone) return uses.indicatorSpeed;
     const hold = this.hold;
+    if (hold?.kind === 'sprint') return hold.indicatorSpeed;
     const charge = this.charge;
     if (hold?.kind === 'charge' && charge !== null) return base + (hold.maxIndicatorSpeed - base) * exponential(charge);
     return this.action?.indicatorSpeed ?? base;
   }
 
-  /** Off cooldown. */
+  /** Off cooldown (or, with a gauge, some left in it). */
   isReady(limb: LimbId): boolean {
+    if (this.technique(limb)?.uses.kind === 'gauge') return (this.gauge[limb] ?? 0) > 0;
     const at = this.readyAt[limb];
     return at !== undefined && this.clock >= at;
   }
 
-  /** How much of a slot's cooldown is left, 0 to 1. */
+  /** How much of a slot's cooldown is left, 0 to 1 (with a gauge, how much of it is spent). */
   cooldown(limb: LimbId): number {
     const def = this.technique(limb);
+    if (def?.uses.kind === 'gauge') return 1 - (this.gauge[limb] ?? 0) / def.uses.ms;
     const at = this.readyAt[limb];
     if (!def || at === undefined || this.clock >= at) return 0;
     return Math.min(1, (at - this.clock) / Math.max(1, def.cooldownMs * this.cooldownScale));
@@ -343,6 +358,7 @@ export class Duel {
 
     this.updateZone(events);
     this.updateTurns(events);
+    this.updateGauges(ms, events);
     this.updatePress(seconds, events);
     const enemyEvents = this.enemy.update(this.clock, ms, this.hits.length === 0);
     for (const event of enemyEvents) if (event.kind === 'hits') this.hits.push(...event.hits);
@@ -362,6 +378,27 @@ export class Duel {
       hit.angle = wrapAngle(hit.angle + hit.turnBy);
       hit.turned = true;
       events.push({ kind: 'turn', hit, from });
+    }
+  }
+
+  /**
+   * Gauges: a sprint drains its own; every other refills. One run dry while
+   * sprinting ends the sprint (the button stays held, doing nothing).
+   */
+  private updateGauges(ms: number, events: DuelEvent[]): void {
+    for (const technique of this.rules.techniques) {
+      const { uses, limb } = technique;
+      if (uses.kind !== 'gauge') continue;
+      const left = this.gauge[limb] ?? 0;
+      if (this.sprinting && this.committed?.limb === limb) {
+        this.gauge[limb] = Math.max(0, left - ms);
+        if (this.gauge[limb] === 0 && this.press) {
+          this.press.mode = 'held';
+          events.push({ kind: 'sprint-end' });
+        }
+      } else {
+        this.gauge[limb] = Math.min(uses.ms, left + (ms * uses.ms) / uses.refillMs);
+      }
     }
   }
 
@@ -403,10 +440,16 @@ export class Duel {
     const press = this.press;
     const hold = this.action?.hold;
     if (!press || !hold) return [];
+    // a sprint with nothing left in its gauge does nothing
+    if (hold.kind === 'sprint' && this.committed && (this.gauge[this.committed.limb] ?? 0) <= 0) {
+      press.mode = 'held';
+      return [];
+    }
     press.mode = 'hold';
     press.holdAt = this.clock;
     this.inThorns = false;
-    return [hold.kind === 'guard' ? { kind: 'guard', counter: hold.counter } : { kind: 'charge' }];
+    if (hold.kind === 'guard') return [{ kind: 'guard', counter: hold.counter }];
+    return [{ kind: hold.kind }];
   }
 
   // ---- the player's taps and holds

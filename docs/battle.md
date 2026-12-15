@@ -7,7 +7,7 @@ The royale calls it through `BattleData`.
 ## Scope
 
 - **A fight is rounds:** every enemy is beaten in 3 rounds of 80 HP. Each round is a duel on the ring from the enemy's full HP; the player's HP carries across. Losing any round loses the fight; winning the last wins it.
-- **Loadouts, picked:** before the first round the player puts an active on each of the four quadrants, picked from everything; the enemy opens with its own two actives and two passives. Between rounds each side gets one more.
+- **Loadouts, picked:** every quadrant has a basic action (Block, Punch, Sprint, Kick); before the first round the player puts up to two actives over them and takes up to two passives, picked from everything; the enemy opens with its own two actives and two passives. Between rounds each side gets one more.
 - **Cooldowns:** every active cools down once it's used, and the button does only what the active on it does.
 - Four test enemies (the thief, the knight, Rena, the beast).
 - All tuning in `data/battle.ts`; rules in plain modules under `model/battle/`.
@@ -41,7 +41,16 @@ Each zone has a small crit band (3°) at its **centre**.
 
 ## Actives (the player)
 
-Above the action button are the **slots**, one per quadrant (arms on top, legs below), each showing the active the player put there (if any). **Actives have no limb of their own:** any can go on any quadrant.
+Above the action button are the **slots**, one per quadrant (arms on top, legs below), each showing the active the player put there, else the quadrant's **basic action**. **Actives have no limb of their own:** any can go on any quadrant, over its basic; when an active goes (shattered), the basic comes back.
+
+| Basic | Quadrant | What it does | Cooldown |
+| --- | --- | --- | --- |
+| **Block** | left arm | Hold: every blow blocked whole, for up to 0.6s. No damage. | 1.5s |
+| **Punch** | right arm | A blow, 5 (10 on a crit), clashing at its damage. | 2.5s |
+| **Sprint** | left leg | Hold: the indicator at 300°/s. A gauge, not a cooldown: 2s of sprinting, refilling empty to full in 8s; full at the start of a round. It stays on the button until switched off; holding over thorns still hurts. | gauge |
+| **Kick** | right leg | A blow, 10 (20 on a crit), clashing at its damage. | 6s |
+
+Basics are in `BASICS` (`data/battle.ts`), never offered.
 
 1. **Tap a ready slot** to put its active on the button: the button's next tap (or hold) is the technique. Tap it again to take it off, unused; tap another ready one to switch (the one given up isn't used).
 2. **Once it's used** (its taps, its hold, its zone), it's off the button and **cools down** for its `cooldownMs`; the slot darkens and drains. Some answers skip the cooldown when they land (`refund`).
@@ -66,7 +75,7 @@ Above the action button are the **slots**, one per quadrant (arms on top, legs b
 
 ## Passives (the player)
 
-**Out of the pick for now:** none in the opening, none offered. They're kept and still work. Always on while they're in the loadout; several can share a quadrant.
+Up to two in the opening (`OPENING_PASSIVES`), tapped on and off, and any one between rounds as that round's technique. Always on while they're in the loadout; each sits on its own quadrant (its icon on the slot), several can share one, and it goes if that quadrant is shattered.
 
 | Passive | Quadrant | What it does |
 | --- | --- | --- |
@@ -77,19 +86,19 @@ Above the action button are the **slots**, one per quadrant (arms on top, legs b
 
 ## Preparing
 
-**Before the first round** the player puts an active on each quadrant: the four quadrants show as slots, one picked (gold), and every active is listed below, those in the loadout highlighted with where they are. Picking an active puts it on the picked quadrant, and the next empty quadrant is picked; one already on another quadrant swaps with what's there; picking the one already there takes it off. Fight starts once all four have one. It opens on Shield, Charge, Evade, Triple Strike (left arm, right arm, left leg, right leg).
+**Before the first round** the player puts up to two actives (`OPENING_ACTIVES`) over the basics: the four quadrants show as slots (an active filled, a basic plain), one picked (gold), and every active is listed below with a line on what it does (`description`), those in the loadout highlighted. Picking an active puts it on the picked quadrant, and the next quadrant on its basic is picked; one already on another quadrant swaps with what's there; picking the one already there takes it off, back to the basic. Once two are on, a new one can only replace one. Fight is open from the start.
 
 **Between rounds**, first the enemy:
 
 1. **It talks:** its story's knot for the round coming (`EnemyDef.story`, `battle-<enemy>.ink`, knots `round_2`, `round_3`…) plays in the message box: trash talk, and the player may answer. An enemy dressed as someone else (a royale student) plays `battle-rounds` instead, narration about `them`.
 2. **It shows the technique it took up:** the name types out at the top in its voice, it strikes its pose (its own art; not when dressed as someone else) with the pick's sound and a burst on the limb, then goes back to its plain art (`REVEAL` in `battleLook.ts`). Pageantry before it (a light, an FX, a sound) is the knot's, with tags.
 
-Then preparing, in the message box:
+Then preparing, in the message box, in two tabs: **Loadout** (below) and **the enemy's**, which lists every technique it has, its limb and what it does (`description`). The round isn't shown while preparing.
 
-- **What the enemy took up** is listed: at random from every enemy technique it doesn't have. An active replaces the active on its limb.
-- **Three actives are offered** to the player, at random from every one they don't have. They can take one, onto the quadrant they pick (replacing what's there), or none.
-- **Shatter a quadrant** for **20 HP** (up to the most): its active is lost. Any number, any order; the next pick goes on the one shattered, so an offer can fill it.
-- **Fight** starts the next round.
+- **The enemy took up a technique**, at random from every enemy technique it doesn't have (in its tab). An active replaces the active on its limb.
+- **One technique to take**, any the player doesn't have: an active, onto the quadrant they pick (replacing what's there), or a passive, onto its own quadrant. Or none.
+- **Shatter a quadrant** for **20 HP** (up to the most): its active is lost, and its basic comes back. A quadrant on its basic can't be shattered. Any number, any order; the next pick goes on the one shattered, so an offer can fill it.
+- **Fight**, a fixed button at the bottom of the box (the list scrolls above it), starts the next round.
 
 **The player has 60 HP**, carried across every round; shattering and Second Wind are the only heals.
 

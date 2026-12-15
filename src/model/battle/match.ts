@@ -1,14 +1,15 @@
 /**
  * A fight: rounds of duels against one enemy, without Phaser. Each round is a
- * `Duel` from full enemy HP; the player's HP carries across. Before the first
- * round the player puts an active on each quadrant, picked from everything;
- * between rounds they prepare: the enemy picks another technique (shown), the
- * player may take one of a few actives offered, onto any quadrant, and may
- * shatter quadrants (everything on one) to heal. Winning the last round wins
- * the fight; losing any round loses it. Passives are out of the pick for now.
+ * `Duel` from full enemy HP; the player's HP carries across. Every quadrant
+ * has a basic action under it, used while no active is on it. Before the
+ * first round the player puts up to `openingActives` actives on quadrants
+ * and takes up to `openingPassives` passives, picked from everything; between
+ * rounds they prepare: the enemy picks another technique (shown), the player
+ * may take one more technique, any they don't have (an active onto any
+ * quadrant, or a passive), and may shatter quadrants (everything on one) to
+ * heal. Winning the last round wins the fight; losing any round loses it.
  */
 import { Duel, type DuelResult, type DuelSetup } from './duel';
-import { shuffle } from './enemy';
 import {
   isActiveEffect,
   LIMB_ORDER,
@@ -29,19 +30,24 @@ export interface MatchContent {
   limbs: Record<LimbId, LimbDef>;
   /** Every player active, by ID. */
   techniques: Record<string, TechniqueDef>;
+  /** Each quadrant's basic action, used while there's no active on it. */
+  basics: Record<LimbId, TechniqueDef>;
   /** Every player passive, by ID (none are picked for now). */
   passives: Record<string, PassiveDef>;
   /** Every enemy technique, by ID: what enemies pick from between rounds. */
   enemyTechniques: Record<string, EnemyTechniqueDef>;
   /** What the opening pick starts on. */
   opening: Loadout;
-  /** How many actives are offered between rounds. */
-  offers: number;
+  /** How many actives the opening pick puts on quadrants, at most. */
+  openingActives: number;
+  /** How many passives the opening pick takes, at most. */
+  openingPassives: number;
 }
 
-/** What the player took between rounds: an active, the quadrant it went on, and what was there. */
+/** What the player took between rounds: an active (the quadrant it went on, and the active that was there) or a passive (on its own quadrant). */
 export interface Taken {
   id: string;
+  passive: boolean;
   limb: LimbId;
   replaced: string | null;
 }
@@ -61,8 +67,6 @@ export class Match {
   readonly enemyLoadout: string[];
   /** Between rounds: what the enemy picked, and what it replaced (an active on the same limb). */
   enemyPick: { id: string; replaced: string | null } | null = null;
-  /** Between rounds: the actives the player is offered. */
-  offers: string[] = [];
   /** What the player took this time, if anything: one at most. */
   taken: Taken | null = null;
   /** While preparing: the quadrant the next pick goes on. */
@@ -111,14 +115,30 @@ export class Match {
     return this.limbOf(id) !== undefined;
   }
 
-  /** The opening loadout is complete: an active on every quadrant. */
-  get openingReady(): boolean {
-    return LIMB_ORDER.every((limb) => this.loadout.actives[limb] !== undefined);
+  /** What a quadrant does this round: its active, else its basic. */
+  techniqueOn(limb: LimbId): TechniqueDef {
+    const id = this.loadout.actives[limb];
+    return id === undefined ? this.content.basics[limb] : this.content.techniques[id];
   }
 
-  /** Whether a round can start now. */
+  /** How many actives are on quadrants. */
+  get activeCount(): number {
+    return LIMB_ORDER.filter((limb) => this.loadout.actives[limb] !== undefined).length;
+  }
+
+  /**
+   * The opening: whether an active can go on the quadrant being placed. Not a
+   * new one once `openingActives` are on (it can still swap, move, or replace one).
+   */
+  canPlace(id: string): boolean {
+    if (!this.opening) return false;
+    if (this.has(id) || this.activeOn(this.placing) !== undefined) return true;
+    return this.activeCount < this.content.openingActives;
+  }
+
+  /** Whether a round can start now: any time while preparing (the basics fill what's empty). */
   get canStart(): boolean {
-    return this.phase === 'prepare' && (!this.opening || this.openingReady);
+    return this.phase === 'prepare';
   }
 
   /** The rules this round's duel plays by. */
@@ -127,10 +147,7 @@ export class Match {
     return {
       player: content.player,
       limbs: content.limbs,
-      techniques: LIMB_ORDER.flatMap((limb) => {
-        const id = this.loadout.actives[limb];
-        return id === undefined ? [] : [{ ...content.techniques[id], limb }];
-      }),
+      techniques: LIMB_ORDER.map((limb) => ({ ...this.techniqueOn(limb), limb })),
       passives: this.loadout.passives.map((id) => content.passives[id]),
       enemy: this.enemy,
       enemyTechniques: this.enemyLoadout.map((id) => content.enemyTechniques[id]),
@@ -155,11 +172,11 @@ export class Match {
       return;
     }
     this.place(id, this.placing);
-    if (this.activeOn(this.placing) !== id) return;
+    if (this.activeOn(this.placing) !== id || this.activeCount >= this.content.openingActives) return;
     this.placing = this.nextEmpty(this.placing) ?? this.placing;
   }
 
-  /** The first empty quadrant after `from` (going round), if any. */
+  /** The first quadrant after `from` (going round) with no active on it, if any. */
   private nextEmpty(from: LimbId): LimbId | undefined {
     const at = LIMB_ORDER.indexOf(from);
     for (let i = 1; i <= LIMB_ORDER.length; i++) {
@@ -170,12 +187,14 @@ export class Match {
   }
 
   /**
-   * The opening pick: puts an active on a quadrant. If it was on another
-   * quadrant, the two swap (or it moves, leaving that one empty); the active
-   * already on this one comes off. Placing it where it already is takes it off.
+   * The opening pick: puts an active on a quadrant, over its basic. If it was
+   * on another quadrant, the two swap (or it moves, leaving that one to its
+   * basic); the active already on this one comes off. Placing it where it
+   * already is takes it off. No new active once `openingActives` are on.
    */
   place(id: string, limb: LimbId): void {
     if (!this.opening || !this.content.techniques[id]) return;
+    if (!this.has(id) && this.activeOn(limb) === undefined && this.activeCount >= this.content.openingActives) return;
     const { actives } = this.loadout;
     const there = actives[limb];
     if (there === id) {
@@ -189,19 +208,48 @@ export class Match {
     else actives[from] = there;
   }
 
-  /** Between rounds: takes one of the offers (one at most) onto a quadrant, replacing what's there. */
+  /** Between rounds: whether a technique can be taken now (one a round, any the player doesn't have). */
+  canTake(id: string): boolean {
+    return this.phase === 'prepare' && !this.opening && !this.taken && !this.has(id) && !this.hasPassive(id);
+  }
+
+  /** Between rounds: takes an active (one technique at most) onto a quadrant, replacing what's there. */
   take(id: string, limb: LimbId): void {
-    if (this.phase !== 'prepare' || this.opening || this.taken || !this.offers.includes(id)) return;
-    this.taken = { id, limb, replaced: this.loadout.actives[limb] ?? null };
+    if (!this.content.techniques[id] || !this.canTake(id)) return;
+    this.taken = { id, passive: false, limb, replaced: this.loadout.actives[limb] ?? null };
     this.loadout.actives[limb] = id;
   }
 
-  /** Whether a quadrant has anything to shatter. */
+  /** Whether a passive is in the loadout. */
+  hasPassive(id: string): boolean {
+    return this.loadout.passives.includes(id);
+  }
+
+  /** Whether a passive can be picked now: in the opening, on or off (no more than `openingPassives` on); between rounds, taken as the round's one technique. */
+  canPickPassive(id: string): boolean {
+    if (!this.content.passives[id]) return false;
+    if (this.opening) return this.hasPassive(id) || this.loadout.passives.length < this.content.openingPassives;
+    return this.canTake(id);
+  }
+
+  /** Picks a passive: in the opening it goes on (or comes off if it's on); between rounds it's taken. It sits on its own quadrant. */
+  choosePassive(id: string): void {
+    if (!this.canPickPassive(id)) return;
+    const { passives } = this.loadout;
+    if (this.opening && this.hasPassive(id)) {
+      passives.splice(passives.indexOf(id), 1);
+      return;
+    }
+    passives.push(id);
+    if (!this.opening) this.taken = { id, passive: true, limb: this.content.passives[id].limb, replaced: null };
+  }
+
+  /** Whether a quadrant has anything to shatter (its basic can't be). */
   canShatter(limb: LimbId): boolean {
     return this.phase === 'prepare' && !this.opening && (!!this.activeOn(limb) || this.passivesOn(limb).length > 0);
   }
 
-  /** Between rounds: shatters a quadrant, losing everything on it, to heal (up to the most). Returns what it healed. */
+  /** Between rounds: shatters a quadrant, losing everything on it but its basic, to heal (up to the most). Returns what it healed. */
   shatter(limb: LimbId): number {
     if (!this.canShatter(limb)) return 0;
     const { loadout } = this;
@@ -228,7 +276,6 @@ export class Match {
     }
     this.phase = 'round';
     this.enemyPick = null;
-    this.offers = [];
     this.taken = null;
     this.duel = new Duel(this.rules(), { health: this.health, ambush: this.round === 1 ? this.setup.ambush : undefined }, this.random);
     return this.duel;
@@ -252,7 +299,6 @@ export class Match {
     this.phase = 'prepare';
     this.placing = this.nextEmpty(LIMB_ORDER[LIMB_ORDER.length - 1]) ?? LIMB_ORDER[0];
     this.enemyPicks();
-    this.offers = this.offer();
   }
 
   /** Runs from the fight while preparing (a duel flees through itself). */
@@ -276,12 +322,5 @@ export class Match {
     }
     this.enemyLoadout.push(id);
     this.enemyPick = { id, replaced };
-  }
-
-  /** What the player is offered: `offers` actives they don't have, at random. */
-  private offer(): string[] {
-    const { techniques, offers } = this.content;
-    const pool = Object.keys(techniques).filter((id) => !this.has(id));
-    return shuffle(this.random, pool).slice(0, offers);
   }
 }

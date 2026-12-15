@@ -10,7 +10,8 @@ import { StageView, StoryBox } from '../story/StoryViews';
 import type { Battle } from './Battle';
 import { LIMB_ORDER } from '../../model/battle/types';
 import { Choice, ChoiceList } from '../ui/Choices';
-import type { EnemyTechniqueView, HitMarker, LoadoutSlot, PrepareView } from './battleStore';
+import { PREPARE_TABS, type EnemyTechniqueView, type HitMarker, type LoadoutSlot, type PrepareView } from './battleStore';
+import { MenuTabs } from '../ui/GameMenu';
 import { ATTACK_COLOR, HEAVY_ATTACK_COLOR } from '../../data/battleLook';
 import { BATTLE_TEXT } from '../../data/battleText';
 
@@ -41,6 +42,12 @@ export const BattleView = observer(({ battle }: { battle: Battle }): React.JSX.E
             : prepare ? <Prepare battle={battle} prepare={prepare} />
             : <Controls battle={battle} />}
         </div>
+        {/* preparing: Fight stays at the bottom, in reach of a thumb, while the list scrolls above it */}
+        {!result && !interlude && prepare && (
+          <button className={styles.fight} onClick={() => battle.startRound()} disabled={!prepare.canStart}>
+            {BATTLE_TEXT.prepare.fight}
+          </button>
+        )}
       </div>
     </SceneFade>
   );
@@ -123,14 +130,15 @@ const MarkerView = observer(({ marker, battle }: { marker: HitMarker; battle: Ba
 
 /** HP, and the round. */
 const PlayerBars = observer(({ battle }: { battle: Battle }): React.JSX.Element => {
-  const { health, maxHealth, hurtCount, healCount, round, rounds } = battle.store;
+  const { health, maxHealth, hurtCount, healCount, round, rounds, prepare } = battle.store;
   return (
     <div className={styles.bars}>
       {/* a new key on each hurt or heal replays its animation */}
       <div key={`${hurtCount}-${healCount}`} className={healCount > 0 && hurtCount === 0 ? styles.healBar : hurtCount > 0 ? styles.hurtBar : undefined}>
         <HpBar label={BATTLE_TEXT.hud.hp} value={health} max={maxHealth} />
       </div>
-      <div className={styles.round}>{BATTLE_TEXT.hud.round(round, rounds)}</div>
+      {/* the round only shows during one, not while preparing */}
+      {!prepare && <div className={styles.round}>{BATTLE_TEXT.hud.round(round, rounds)}</div>}
     </div>
   );
 });
@@ -139,46 +147,74 @@ const PlayerBars = observer(({ battle }: { battle: Battle }): React.JSX.Element 
  * Before a round: the quadrants, one picked (where the next active goes),
  * then the actives. The opening lists every one, a tap putting it on the
  * picked quadrant; between rounds, what the enemy took up, the offers (one
- * to take, onto the picked quadrant), the quadrants that can be shattered
- * for HP, and Fight.
+ * to take, onto the picked quadrant), each with what it does, and the
+ * quadrants that can be shattered for HP. Fight is pinned below it (`BattleView`).
  */
 const Prepare = observer(({ battle, prepare }: { battle: Battle; prepare: PrepareView }): React.JSX.Element => {
   const T = BATTLE_TEXT.prepare;
-  const { enemyName } = battle.store;
+  const { enemyName, prepareTab } = battle.store;
   const { player } = battle.match.content;
+  const tabs = <MenuTabs tabs={PREPARE_TABS} names={T.tabs(enemyName)} current={prepareTab} onPick={(tab) => battle.store.setPrepareTab(tab)} />;
+  if (prepareTab === 'enemy') {
+    return (
+      <div className={styles.prepare}>
+        {tabs}
+        <ul className={styles.enemyList}>
+          {prepare.enemy.map((technique) => (
+            <li key={technique.name}>
+              <span className={styles.enemyName}>{technique.icon} {technique.name}</span> <span className={styles.enemyLimb}>{T.limb(technique.limb)}</span>
+              <span className={styles.description}>{technique.description}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  }
   return (
     <div className={styles.prepare}>
-      <p className={styles.prepareLine}>{prepare.opening ? T.opening : T.next(prepare.round, prepare.rounds)}</p>
-      {prepare.enemyPick && (
-        <p className={styles.prepareLine}>
-          {prepare.enemyPick.icon} {T.enemyPicked(enemyName, prepare.enemyPick.name, prepare.enemyPick.replaced)}
-        </p>
-      )}
+      {tabs}
+      {prepare.opening && <p className={styles.prepareLine}>{T.opening(prepare.openingActives, prepare.openingPassives)}</p>}
       <div className={styles.slots}>
         {prepare.quadrants.map((quadrant) => (
           <button
             key={quadrant.limb}
-            className={`${styles.slot} ${quadrant.name ? styles.slotFull : ''} ${quadrant.placing ? styles.slotCommitted : ''}`}
+            className={`${styles.slot} ${quadrant.basic ? styles.slotBasic : styles.slotFull} ${quadrant.placing ? styles.slotCommitted : ''}`}
             onClick={() => battle.selectQuadrant(quadrant.limb)}
           >
-            {quadrant.name && <span className={styles.slotFill} />}
-            <span className={styles.slotName}>{quadrant.name ?? T.empty}</span>
+            {/* an active shows filled; a quadrant on its basic, plain */}
+            {!quadrant.basic && <span className={styles.slotFill} />}
+            <span className={styles.slotName}>{quadrant.name}</span>
+            {quadrant.passives.length > 0 && <span className={styles.slotPassives}>{quadrant.passives.join('')}</span>}
           </button>
         ))}
       </div>
       {!(prepare.taken && !prepare.opening) && (
-        <p className={styles.prepareLine}>{prepare.opening ? T.placing(prepare.placing) : T.offers(prepare.placing)}</p>
+        <p className={styles.prepareLine}>{prepare.opening ? T.placing(prepare.placing) : T.take(prepare.placing)}</p>
       )}
       <ChoiceList>
         {prepare.choices.map((choice) => (
           <Choice
             key={choice.id}
             highlight={choice.on !== null}
-            disabled={!prepare.opening && (prepare.taken || choice.on !== null)}
-            note={T.note(choice.cooldownMs, choice.on)}
+            disabled={choice.disabled}
             onPick={() => battle.choose(choice.id)}
           >
             {choice.name}
+            <span className={styles.description}>{choice.description}</span>
+          </Choice>
+        ))}
+      </ChoiceList>
+      <p className={styles.prepareLine}>{T.passives}</p>
+      <ChoiceList>
+        {prepare.passives.map((passive) => (
+          <Choice
+            key={passive.id}
+            highlight={passive.on}
+            disabled={passive.disabled}
+            onPick={() => battle.choosePassive(passive.id)}
+          >
+            {passive.icon} {passive.name} <span className={styles.enemyLimb}>{T.limb(passive.limb)}</span>
+            <span className={styles.description}>{passive.description}</span>
           </Choice>
         ))}
       </ChoiceList>
@@ -188,7 +224,6 @@ const Prepare = observer(({ battle, prepare }: { battle: Battle; prepare: Prepar
             {T.shatter(limb.limbName, player.shatterHeal)}
           </Choice>
         ))}
-        <Choice onPick={() => battle.startRound()} disabled={!prepare.canStart}>{T.fight}</Choice>
         {battle.fleeable && <Choice onPick={() => battle.flee()} note={BATTLE_TEXT.flee.note}>{BATTLE_TEXT.flee.label}</Choice>}
       </ChoiceList>
     </div>

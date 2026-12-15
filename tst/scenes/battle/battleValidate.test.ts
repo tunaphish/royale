@@ -59,16 +59,28 @@ describe('checkBattleData', () => {
     expect(problems).toEqual(['LIMBS.right-arm: overlaps "left-arm"']);
   });
 
-  it("catches an opening with a quadrant empty, an active twice, or one that isn't there, and an enemy's two actives on one limb", () => {
+  it("catches an opening with too many actives, an active twice, or one that isn't there, and an enemy's two actives on one limb", () => {
     const problems = problemsWith((c) => {
       c.opening.actives = { 'left-arm': 'evade', 'right-arm': 'evade', 'left-leg': 'nope' };
       c.enemies.thief.techniques = ['crescent-cleave', 'oathblade', 'iron-ward', 'bramble-skin'];
     });
     expect(problems).toEqual([
+      'OPENING_LOADOUT.actives: 3 actives, more than OPENING_ACTIVES (2)',
       'OPENING_LOADOUT.actives.right-arm: "evade" is on two quadrants',
       'OPENING_LOADOUT.actives.left-leg: no active "nope" in TECHNIQUES',
-      'OPENING_LOADOUT.actives.right-leg: needs an active',
       'ENEMIES.thief.techniques: two actives on "right-arm"; one per limb',
+    ]);
+  });
+
+  it('catches a sprint with no gauge, and a gauge with no sprint', () => {
+    const problems = problemsWith((c) => {
+      c.basics['left-leg'].uses = { kind: 'once' };
+      c.basics['right-leg'].uses = { kind: 'gauge', ms: 1000, refillMs: 0 };
+    });
+    expect(problems).toEqual([
+      'BASICS.left-leg.hold: a sprint needs a gauge to drain (uses "gauge"), or it runs forever',
+      'BASICS.right-leg.uses.refillMs: must be > 0 (is 0)',
+      'BASICS.right-leg.uses: a gauge is drained by a sprint: it needs a sprint to hold',
     ]);
   });
 
@@ -106,9 +118,17 @@ describe('checkBattleData', () => {
     ]);
   });
 
+  it('catches an enemy technique with no description', () => {
+    expect(problemsWith((c) => (c.enemyTechniques.maul.description = ''))).toEqual([`ENEMY_TECHNIQUES.maul.description: needs a description: the enemy's tab shows it`]);
+  });
+
+  it('catches an active with no description', () => {
+    expect(problemsWith((c) => (c.techniques.sweep.description = ' '))).toEqual(['TECHNIQUES.sweep.description: needs a description: the pick shows it']);
+  });
+
   it('catches an action that does nothing, uses that need a tap it lacks, and a guard out of range', () => {
     const problems = problemsWith((c) => {
-      c.techniques.charge = { name: 'Nothing', cooldownMs: 1000, uses: { kind: 'taps', count: 2 } };
+      c.techniques.charge = { name: 'Nothing', description: 'Nothing.', cooldownMs: 1000, uses: { kind: 'taps', count: 2 } };
       c.techniques.shield.hold = { kind: 'guard', takes: 2, maxMs: 0, counter: false };
     });
     expect(problems).toEqual([

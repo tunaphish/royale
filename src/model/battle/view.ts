@@ -2,7 +2,7 @@ import { BIG_HIT } from '../../data/battleLook';
 import type { Duel } from './duel';
 import type { Match } from './match';
 import { critArc, type Arc } from './ring';
-import { isActiveEffect, LIMB_ORDER, type LimbId } from './types';
+import { LIMB_ORDER, type LimbId } from './types';
 
 /**
  * How the duel looks, worked out from it: where things sit beside the ring,
@@ -276,33 +276,65 @@ export class BattleViewModel {
 export interface PrepareChoice {
   id: string;
   name: string;
-  cooldownMs: number;
+  /** What it does, in plain words. */
+  description: string;
   /** The quadrant it's on, by name, if it's in the loadout. */
   on: string | null;
+  /** Can't be picked now: the opening has its actives, or this round's technique has been taken (or it's already in the loadout). */
+  disabled: boolean;
+}
+
+/** A passive as the preparation lists it. */
+export interface PreparePassive {
+  id: string;
+  name: string;
+  icon: string;
+  description: string;
+  /** The quadrant it sits on, by name. */
+  limb: string;
+  /** In the loadout. */
+  on: boolean;
+  /** Can't be picked now: the opening has its passives, or this round's technique has been taken (or it's already on). */
+  disabled: boolean;
+}
+
+/** An enemy technique as the preparation lists it, in its own tab. */
+export interface PrepareEnemyTechnique {
+  name: string;
+  icon: string;
+  description: string;
+  /** Its limb, by name. */
+  limb: string;
 }
 
 /** A quadrant as the preparation shows it: what's on it, and whether the next pick goes there. */
 export interface PrepareQuadrant {
   limb: LimbId;
-  /** The active on it, by name. */
-  name: string | null;
+  /** What's on it, by name: its active, else its basic. */
+  name: string;
+  /** Only its basic is on it. */
+  basic: boolean;
+  /** The icons of the passives on it. */
+  passives: string[];
   placing: boolean;
 }
 
 /** What the preparation before a round shows. */
 export interface PrepareView {
-  /** Before the first round: an active on each quadrant, picked from everything. */
+  /** Before the first round: up to `openingActives` actives over the basics and `openingPassives` passives, picked from everything. */
   opening: boolean;
-  round: number;
-  rounds: number;
-  /** What the enemy just picked (between rounds), and what it replaced. */
-  enemyPick: { name: string; icon: string; active: boolean; limb: string; replaced: string | null } | null;
+  openingActives: number;
+  openingPassives: number;
+  /** The enemy's techniques, as it goes into the round: what each does, and the limb it's on. */
+  enemy: PrepareEnemyTechnique[];
   /** The quadrants, in quadrant order. */
   quadrants: PrepareQuadrant[];
   /** The quadrant the next pick goes on, by name. */
   placing: string;
-  /** The opening: every active. Between rounds: the offers. */
+  /** Every active, to put on the picked quadrant (one a round between rounds). */
   choices: PrepareChoice[];
+  /** Every passive: on or off in the opening, one to take between rounds. */
+  passives: PreparePassive[];
   /** An offer has been taken: no more this time. */
   taken: boolean;
   /** Quadrants that can be shattered, with what's on them. */
@@ -317,31 +349,36 @@ export function prepareViewOf(match: Match): PrepareView {
   const choice = (id: string): PrepareChoice => ({
     id,
     name: content.techniques[id].name,
-    cooldownMs: content.techniques[id].cooldownMs,
+    description: content.techniques[id].description,
     on: limbName(match.limbOf(id)),
+    disabled: match.opening ? !match.canPlace(id) : !match.canTake(id),
   });
-  const picked = match.enemyPick;
-  const pickDef = picked ? content.enemyTechniques[picked.id] : null;
+  const passive = (id: string): PreparePassive => {
+    const def = content.passives[id];
+    return { id, name: def.name, icon: def.icon, description: def.description, limb: content.limbs[def.limb].name, on: match.hasPassive(id), disabled: !match.canPickPassive(id) };
+  };
   const activeName = (limb: LimbId): string | null => {
     const id = match.activeOn(limb);
     return id === undefined ? null : content.techniques[id].name;
   };
   return {
     opening: match.opening,
-    round: match.round,
-    rounds: match.enemy.rounds,
-    enemyPick: picked && pickDef
-      ? {
-          name: pickDef.name,
-          icon: pickDef.icon,
-          active: isActiveEffect(pickDef.effect),
-          limb: content.limbs[pickDef.limb].name,
-          replaced: picked.replaced ? content.enemyTechniques[picked.replaced].name : null,
-        }
-      : null,
-    quadrants: LIMB_ORDER.map((limb) => ({ limb, name: activeName(limb), placing: match.placing === limb })),
+    openingActives: match.content.openingActives,
+    openingPassives: match.content.openingPassives,
+    enemy: match.enemyLoadout.map((id) => {
+      const def = content.enemyTechniques[id];
+      return { name: def.name, icon: def.icon, description: def.description, limb: content.limbs[def.limb].name };
+    }),
+    quadrants: LIMB_ORDER.map((limb) => ({
+      limb,
+      name: match.techniqueOn(limb).name,
+      basic: match.activeOn(limb) === undefined,
+      passives: match.passivesOn(limb).map((id) => content.passives[id].icon),
+      placing: match.placing === limb,
+    })),
     placing: content.limbs[match.placing].name,
-    choices: (match.opening ? Object.keys(content.techniques) : match.offers).map(choice),
+    choices: Object.keys(content.techniques).map(choice),
+    passives: Object.keys(content.passives).map(passive),
     taken: !!match.taken,
     shatter: LIMB_ORDER.filter((limb) => match.canShatter(limb)).map((limb) => ({
       limb,

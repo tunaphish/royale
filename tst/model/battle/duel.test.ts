@@ -14,21 +14,23 @@ import {
 } from '../../../src/model/battle/types';
 
 /** Every kind of technique, so the rules are tested beyond the data's. */
-const CHARGE: PlacedTechnique = { name: 'Charge', limb: 'right-arm', cooldownMs: 3000, uses: { kind: 'once' }, hold: { kind: 'charge', chargeMs: 1200, damage: 12, maxDamage: 30, critBonus: 12, clashFactor: 1, maxIndicatorSpeed: 360 } };
-const PARRY: PlacedTechnique = { name: 'Parry', limb: 'left-arm', cooldownMs: 4000, uses: { kind: 'once' }, indicatorSpeed: 280, tap: { kind: 'answer', all: false, refund: 'always', look: 'parry' } };
-const EVADE: PlacedTechnique = { name: 'Evade', limb: 'left-leg', cooldownMs: 2000, uses: { kind: 'once' }, indicatorSpeed: 200, tap: { kind: 'answer', all: false, refund: 'crit', look: 'evade' } };
-const TRIPLE: PlacedTechnique = { name: 'Triple Strike', limb: 'right-leg', cooldownMs: 3000, uses: { kind: 'taps', count: 3 }, tap: { kind: 'blow', blow: { damage: 4, critDamage: 8, clashFactor: 3 } } };
-const FLURRY: PlacedTechnique = { name: 'Flurry', limb: 'right-leg', cooldownMs: 3000, uses: { kind: 'zone', indicatorSpeed: 30 }, tap: { kind: 'blow', blow: { damage: 3, critDamage: 6, clashFactor: 0 } } };
-const SUNDER: PlacedTechnique = { name: 'Sunder', limb: 'right-leg', cooldownMs: 0, uses: { kind: 'once' }, tap: { kind: 'blow', blow: { damage: 4, critDamage: 8, clashFactor: 0, breakMultiplier: 3 } } };
-const DEATHBLOW: PlacedTechnique = { name: 'Deathblow', limb: 'right-leg', cooldownMs: 3000, uses: { kind: 'once' }, indicatorSpeed: 80, tap: { kind: 'blow', blow: { damage: 0, critDamage: 28, clashFactor: 0, critOnly: true } } };
-const SHIELD: PlacedTechnique = { name: 'Shield', limb: 'left-arm', cooldownMs: 3000, uses: { kind: 'once' }, hold: { kind: 'guard', takes: 0, maxMs: 2000, counter: false } };
-const RIPOSTE: PlacedTechnique = { name: 'Riposte', limb: 'right-leg', cooldownMs: 3000, uses: { kind: 'once' }, hold: { kind: 'guard', takes: 0.5, maxMs: 2000, counter: true } };
-const SWEEP: PlacedTechnique = { name: 'Sweep', limb: 'left-leg', cooldownMs: 3000, uses: { kind: 'once' }, tap: { kind: 'answer', all: true, refund: 'never', look: 'sweep' } };
+const CHARGE: PlacedTechnique = { name: 'Charge', description: '', limb: 'right-arm', cooldownMs: 3000, uses: { kind: 'once' }, hold: { kind: 'charge', chargeMs: 1200, damage: 12, maxDamage: 30, critBonus: 12, clashFactor: 1, maxIndicatorSpeed: 360 } };
+const PARRY: PlacedTechnique = { name: 'Parry', description: '', limb: 'left-arm', cooldownMs: 4000, uses: { kind: 'once' }, indicatorSpeed: 280, tap: { kind: 'answer', all: false, refund: 'always', look: 'parry' } };
+const EVADE: PlacedTechnique = { name: 'Evade', description: '', limb: 'left-leg', cooldownMs: 2000, uses: { kind: 'once' }, indicatorSpeed: 200, tap: { kind: 'answer', all: false, refund: 'crit', look: 'evade' } };
+const TRIPLE: PlacedTechnique = { name: 'Triple Strike', description: '', limb: 'right-leg', cooldownMs: 3000, uses: { kind: 'taps', count: 3 }, tap: { kind: 'blow', blow: { damage: 4, critDamage: 8, clashFactor: 3 } } };
+const FLURRY: PlacedTechnique = { name: 'Flurry', description: '', limb: 'right-leg', cooldownMs: 3000, uses: { kind: 'zone', indicatorSpeed: 30 }, tap: { kind: 'blow', blow: { damage: 3, critDamage: 6, clashFactor: 0 } } };
+const SUNDER: PlacedTechnique = { name: 'Sunder', description: '', limb: 'right-leg', cooldownMs: 0, uses: { kind: 'once' }, tap: { kind: 'blow', blow: { damage: 4, critDamage: 8, clashFactor: 0, breakMultiplier: 3 } } };
+const DEATHBLOW: PlacedTechnique = { name: 'Deathblow', description: '', limb: 'right-leg', cooldownMs: 3000, uses: { kind: 'once' }, indicatorSpeed: 80, tap: { kind: 'blow', blow: { damage: 0, critDamage: 28, clashFactor: 0, critOnly: true } } };
+const SHIELD: PlacedTechnique = { name: 'Shield', description: '', limb: 'left-arm', cooldownMs: 3000, uses: { kind: 'once' }, hold: { kind: 'guard', takes: 0, maxMs: 2000, counter: false } };
+const RIPOSTE: PlacedTechnique = { name: 'Riposte', description: '', limb: 'right-leg', cooldownMs: 3000, uses: { kind: 'once' }, hold: { kind: 'guard', takes: 0.5, maxMs: 2000, counter: true } };
+const SWEEP: PlacedTechnique = { name: 'Sweep', description: '', limb: 'left-leg', cooldownMs: 3000, uses: { kind: 'once' }, tap: { kind: 'answer', all: true, refund: 'never', look: 'sweep' } };
+
+const SPRINT: PlacedTechnique = { name: 'Sprint', description: '', limb: 'left-leg', cooldownMs: 0, uses: { kind: 'gauge', ms: 1000, refillMs: 4000 }, hold: { kind: 'sprint', indicatorSpeed: 300 } };
 
 /** The loadout most tests use: one of each, a quadrant each. */
 const LOADOUT = [CHARGE, PARRY, EVADE, TRIPLE];
 
-const passive = (effect: PassiveDef['effect']): PassiveDef => ({ name: 'Test', limb: 'left-arm', icon: '?', effect });
+const passive = (effect: PassiveDef['effect']): PassiveDef => ({ name: 'Test', description: '', limb: 'left-arm', icon: '?', effect });
 
 /**
  * A small enemy, on the real player tuning: two light attacks in rotation.
@@ -59,7 +61,7 @@ const enemy = (change: (def: EnemyDef) => void = () => {}): EnemyDef => {
 };
 
 /** An enemy technique, on the right leg unless said, breaking at 10. */
-const technique = (effect: EnemyEffect, limb: LimbId = 'right-leg', breakDamage = 10, name = 'Test'): EnemyTechniqueDef => ({ name, icon: '?', limb, breakDamage, effect });
+const technique = (effect: EnemyEffect, limb: LimbId = 'right-leg', breakDamage = 10, name = 'Test'): EnemyTechniqueDef => ({ name, description: '', icon: '?', limb, breakDamage, effect });
 
 /** A signature attack, Big Swing (30 damage, 12s cooldown): online from the start, so it's the first attack (1s). */
 const bigSwing = (change: (attack: EnemyAttackDef) => void = () => {}): EnemyTechniqueDef => {
@@ -204,6 +206,60 @@ describe('cooldowns', () => {
     expect(duel.tapSlot('left-leg')).toEqual([]);
     expect(duel.tapSlot('right-arm')).toEqual([]);
     expect(duel.committed?.limb).toBe('right-arm');
+  });
+});
+
+describe('sprint', () => {
+  // the enemy's first attack is on the ring at 1.5s: these all finish before it lands
+  const sprinter = (): Duel => duelWith({ loadout: [CHARGE, PARRY, SPRINT, TRIPLE] });
+
+  it('starts full and ready, even at the start of a round', () => {
+    const duel = duelWith({ loadout: [SPRINT], cooling: true });
+    expect(duel.gauge['left-leg']).toBe(1000);
+    expect(duel.isReady('left-leg')).toBe(true);
+    expect(duel.cooldown('left-leg')).toBe(0);
+  });
+
+  it('goes on the button like any active, and speeds the indicator while held, draining its gauge', () => {
+    const duel = sprinter();
+    duel.tapSlot('left-leg');
+    expect(duel.indicatorSpeed).toBe(PLAYER.indicatorSpeed);
+    expect(duel.pressButton(0)).toEqual([{ kind: 'sprint' }]);
+    expect(duel.sprinting).toBe(true);
+    expect(duel.indicatorSpeed).toBe(300);
+    run(duel, 400);
+    expect(duel.gauge['left-leg']).toBe(600);
+    expect(duel.cooldown('left-leg')).toBeCloseTo(0.4);
+    // let go: back to normal speed, still on the button, refilling
+    duel.releaseButton(0);
+    expect(duel.sprinting).toBe(false);
+    expect(duel.committed?.limb).toBe('left-leg');
+    run(duel, 400);
+    expect(duel.gauge['left-leg']).toBe(700);
+  });
+
+  it('ends when its gauge runs dry, and does nothing held again until some has come back', () => {
+    const duel = sprinter();
+    duel.tapSlot('left-leg');
+    duel.pressButton(0);
+    const events = run(duel, 1100);
+    expect(events).toContainEqual({ kind: 'sprint-end' });
+    expect(duel.sprinting).toBe(false);
+    expect(duel.indicatorSpeed).toBe(PLAYER.indicatorSpeed);
+    duel.releaseButton(0);
+    duel.gauge['left-leg'] = 0;
+    expect(duel.pressButton(0)).toEqual([]);
+    expect(duel.sprinting).toBe(false);
+  });
+
+  it('switches off for another active, which then does its own thing', () => {
+    const duel = sprinter();
+    duel.tapSlot('left-leg');
+    duel.pressButton(0);
+    run(duel, 200);
+    duel.releaseButton(0);
+    expect(duel.tapSlot('right-leg')).toEqual([{ kind: 'commit', limb: 'right-leg', name: 'Triple Strike', switchedFrom: 'left-leg' }]);
+    expect(duel.indicatorSpeed).toBe(PLAYER.indicatorSpeed);
   });
 });
 

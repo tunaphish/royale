@@ -2,6 +2,48 @@
 
 Patch notes for the battle (`docs/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.4.1 (2026-12-15)
+
+**Added**
+- **Passives are back in the pick:** up to two in the opening (`OPENING_PASSIVES`), tapped on and off, and any one as the round's technique between rounds. Each sits on its own quadrant (its icon on the slot) and goes if that quadrant is shattered. Every passive has a description (`PassiveDef.description`, checked at Boot).
+- Second Wind back in `PASSIVES`.
+
+**Changed**
+- **Between rounds, any technique can be taken:** every active and passive the player doesn't have, one a round, instead of three actives offered at random.
+
+**Removed**
+- `OFFERS` and the random offer.
+
+## 0.4.0 (2026-12-15)
+
+Basic actions: the player always has something to do.
+
+**Added**
+- **A basic action on every quadrant** (`BASICS`), used while no active is on it: Block (left arm), Punch (right arm), Sprint (left leg), Kick (right leg). An active put on a quadrant replaces its basic; shattering it brings the basic back. Basics are never offered.
+  - Block: hold, blocks every blow whole for up to 0.6s, no damage; 1.5s cooldown.
+  - Punch: a blow, 5 (10 on a crit), clashing at its damage; 2.5s cooldown.
+  - Kick: a blow, 10 (20 on a crit), clashing at its damage; 6s cooldown.
+  - Sprint: hold, the indicator at 300°/s (120 normally). A gauge instead of a cooldown: 2s of sprinting, refilling empty to full in 8s, full at the start of a round. It goes on the button like any active and stays there until switched off.
+- **Gauges** (`uses: gauge`) and **sprints** (`hold: sprint`), for actives like Sprint; Boot checks each needs the other.
+
+**Changed**
+- **The opening pick puts up to two actives over the basics** (`OPENING_ACTIVES`), instead of an active on every quadrant. It opens on the basics alone, and Fight is open from the start.
+- **Only an active can be shattered:** a quadrant on its basic has nothing to shatter.
+
+## 0.3.6 (2026-12-15)
+
+**Added**
+- **The enemy's techniques, in a tab while preparing:** the pick has two tabs, Loadout and the enemy's name, which lists every technique it has with its limb and what it does (`EnemyTechniqueDef.description`, checked at Boot).
+
+**Removed**
+- From the pick: the round ("Round 2/3" under HP, and "Round 2 of 3.") and the line saying what the enemy took up (its new technique is in its tab).
+
+## 0.3.5 (2026-12-14)
+
+**Changed**
+- **The pick shows what each active does:** a line under its name (`TechniqueDef.description`, checked at Boot) in place of its cooldown and the quadrant it's on (still highlighted when it's in the loadout).
+- **Fight is a fixed button at the bottom of the box** while preparing; the list scrolls above it.
+
 ## 0.3.4 (2026-12-14)
 
 The round-based duel is the battle system now: cleanup of what the stamina version and prototyping left behind. Nothing plays differently.

@@ -23,11 +23,14 @@ export interface BattleContent {
   limbs: Record<LimbId, LimbDef>;
   /** Every player active, by ID. */
   techniques: Record<string, TechniqueDef>;
+  /** Each quadrant's basic action. */
+  basics: Record<LimbId, TechniqueDef>;
   /** Out of the game, kept to bring back. */
   stored: Record<string, TechniqueDef>;
   passives: Record<string, PassiveDef>;
   opening: Loadout;
-  offers: number;
+  openingActives: number;
+  openingPassives: number;
   enemyTechniques: Record<string, EnemyTechniqueDef>;
   enemies: Record<string, EnemyDef>;
   /** What an enemy dressed as someone else says between rounds. */
@@ -44,10 +47,12 @@ export const BATTLE_CONTENT: BattleContent = {
   player: battle.PLAYER,
   limbs: battle.LIMBS,
   techniques: battle.TECHNIQUES,
+  basics: battle.BASICS,
   stored: battle.STORED_TECHNIQUES,
   passives: battle.PASSIVES,
   opening: battle.OPENING_LOADOUT,
-  offers: battle.OFFERS,
+  openingActives: battle.OPENING_ACTIVES,
+  openingPassives: battle.OPENING_PASSIVES,
   enemyTechniques: battle.ENEMY_TECHNIQUES,
   enemies: battle.ENEMIES,
   dressedStory: battle.DRESSED_ROUND_STORY,
@@ -143,6 +148,7 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
 
   // the player's techniques: every active (and the stored ones, checked just the same), every passive
   const technique = (where: string, def: TechniqueDef) => {
+    if (!def.description.trim()) fail(`${where}.description`, 'needs a description: the pick shows it');
     notNegative(`${where}.cooldownMs`, def.cooldownMs);
     action(where, def);
     const { uses } = def;
@@ -151,8 +157,17 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
       positive(`${where}.uses.indicatorSpeed`, uses.indicatorSpeed);
       if (def.tap?.kind !== 'blow') fail(`${where}.uses`, 'a zone needs a blow to tap');
     }
-    if (uses.kind !== 'once' && !def.tap) fail(`${where}.uses`, `"${uses.kind}" counts taps, but it has no tap`);
+    if (uses.kind === 'gauge') {
+      positive(`${where}.uses.ms`, uses.ms);
+      positive(`${where}.uses.refillMs`, uses.refillMs);
+      if (def.hold?.kind !== 'sprint') fail(`${where}.uses`, 'a gauge is drained by a sprint: it needs a sprint to hold');
+    } else if (uses.kind !== 'once' && !def.tap) fail(`${where}.uses`, `"${uses.kind}" counts taps, but it has no tap`);
+    if (def.hold?.kind === 'sprint') {
+      positive(`${where}.hold.indicatorSpeed`, def.hold.indicatorSpeed);
+      if (uses.kind !== 'gauge') fail(`${where}.hold`, 'a sprint needs a gauge to drain (uses "gauge"), or it runs forever');
+    }
   };
+  for (const quadrant of LIMB_ORDER) technique(`BASICS.${quadrant}`, content.basics[quadrant]);
   for (const [id, def] of Object.entries(content.techniques)) technique(`TECHNIQUES.${id}`, def);
   for (const [id, def] of Object.entries(content.stored)) {
     technique(`STORED_TECHNIQUES.${id}`, def);
@@ -162,26 +177,29 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
     const where = `PASSIVES.${id}`;
     limb(`${where}.limb`, def.limb);
     if (!def.icon) fail(`${where}.icon`, 'needs an icon');
+    if (!def.description.trim()) fail(`${where}.description`, 'needs a description: the pick shows it');
     const { effect } = def;
     if (effect.kind === 'armor') positive(`${where}.reduction`, effect.reduction);
     if (effect.kind === 'cooldown' || effect.kind === 'focus') positive(`${where}.multiplier`, effect.multiplier);
     if (effect.kind === 'second-wind') positive(`${where}.heal`, effect.heal);
   }
-  // the opening: an active on every quadrant, none twice (passives are out of the pick for now)
+  // the opening: at most OPENING_ACTIVES actives over the basics, none twice (passives are out of the pick for now)
   const { opening } = content;
+  if (!(Number.isInteger(content.openingActives) && content.openingActives >= 0 && content.openingActives <= LIMB_ORDER.length)) {
+    fail('OPENING_ACTIVES', `must be a whole number, 0 to ${LIMB_ORDER.length} (is ${content.openingActives})`);
+  }
+  const placed = LIMB_ORDER.filter((quadrant) => opening.actives[quadrant] !== undefined);
+  if (placed.length > content.openingActives) fail('OPENING_LOADOUT.actives', `${placed.length} actives, more than OPENING_ACTIVES (${content.openingActives})`);
   const openingIds = new Set<string>();
-  for (const quadrant of LIMB_ORDER) {
-    const id = opening.actives[quadrant];
-    if (id === undefined) {
-      fail(`OPENING_LOADOUT.actives.${quadrant}`, 'needs an active');
-      continue;
-    }
+  for (const quadrant of placed) {
+    const id = opening.actives[quadrant]!;
     if (!content.techniques[id]) fail(`OPENING_LOADOUT.actives.${quadrant}`, `no active "${id}" in TECHNIQUES`);
     if (openingIds.has(id)) fail(`OPENING_LOADOUT.actives.${quadrant}`, `"${id}" is on two quadrants`);
     openingIds.add(id);
   }
   for (const id of opening.passives) if (!content.passives[id]) fail('OPENING_LOADOUT.passives', `no passive "${id}" in PASSIVES`);
-  if (!(Number.isInteger(content.offers) && content.offers >= 1)) fail('OFFERS', `must be a whole number, at least 1 (is ${content.offers})`);
+  if (!(Number.isInteger(content.openingPassives) && content.openingPassives >= 0)) fail('OPENING_PASSIVES', `must be a whole number, at least 0 (is ${content.openingPassives})`);
+  if (opening.passives.length > content.openingPassives) fail('OPENING_LOADOUT.passives', `${opening.passives.length} passives, more than OPENING_PASSIVES (${content.openingPassives})`);
 
   // juice
   for (const [name, juice] of Object.entries(content.juice)) {
@@ -282,6 +300,7 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
     const t = `ENEMY_TECHNIQUES.${id}`;
     limb(`${t}.limb`, technique.limb);
     if (!technique.icon) fail(`${t}.icon`, 'needs an icon');
+    if (!technique.description.trim()) fail(`${t}.description`, "needs a description: the enemy's tab shows it");
     positive(`${t}.breakDamage`, technique.breakDamage);
     const effect = technique.effect;
     if (effect.kind === 'ward') {

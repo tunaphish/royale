@@ -21,20 +21,17 @@ export const BATTLE_TEXT = {
   /** Preparing before a round, in the message box. */
   prepare: {
     /** Before the first round. */
-    opening: 'Put an active on each quadrant: pick a quadrant, then an active.',
-    /** Before a later round. */
-    next: (round: number, rounds: number) => `Round ${round} of ${rounds}.`,
-    /** What the enemy picked; `replaced`, the active it gave up for it. */
-    enemyPicked: (enemy: string, technique: string, replaced: string | null) =>
-      `${enemy} takes up ${technique}${replaced ? ` (for ${replaced})` : ''}.`,
-    /** An active's note: its cooldown, and the quadrant it's on if it's in the loadout. */
-    note: (cooldownMs: number, on: string | null) => `(${Math.round(cooldownMs / 100) / 10}s${on ? `, on ${on}` : ''})`,
-    /** Between rounds: the offers, one to take at most, onto the quadrant picked. */
-    offers: (quadrant: string) => `Take one onto your ${quadrant}:`,
+    opening: (actives: number, passives: number) => `Put up to ${actives} actives over your basics (pick a quadrant, then an active), and take up to ${passives} passives.`,
+    /** The tabs: the player's loadout, and the enemy's techniques (by its name). */
+    tabs: (enemy: string) => ({ loadout: 'Loadout', enemy }),
+    /** An enemy technique's limb, beside its name. */
+    limb: (limb: string) => `(${limb})`,
+    /** Between rounds: one technique to take, any: an active onto the quadrant picked, or a passive. */
+    take: (quadrant: string) => `Take one technique: an active onto your ${quadrant}, or a passive.`,
+    /** Above the passives. Each sits on its own quadrant, and goes if it's shattered. */
+    passives: 'Passives:',
     /** The opening: where the next pick goes. */
     placing: (quadrant: string) => `On your ${quadrant}:`,
-    /** A quadrant with nothing on it. */
-    empty: '—',
     /** Shattering a limb: everything on it gone, HP back. */
     shatter: (limb: string, heal: number) => `Shatter ${limb} (+${heal} HP)`,
     shatterNote: (names: string[]) => `(${names.join(', ')})`,

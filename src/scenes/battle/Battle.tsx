@@ -212,6 +212,16 @@ export class Battle extends Phaser.Scene {
     this.syncPrepare();
   }
 
+  /** Picks a passive: on or off in the opening, taken between rounds. */
+  choosePassive(id: string): void {
+    const opening = this.match.opening;
+    this.match.choosePassive(id);
+    if (opening) this.sound.play('choice-select');
+    else if (this.match.taken) this.battleStage.took();
+    this.syncLoadout();
+    this.syncPrepare();
+  }
+
   /** Between rounds: shatters a limb to heal. */
   shatter(limb: LimbId): void {
     const healed = this.match.shatter(limb);
@@ -367,13 +377,12 @@ export class Battle extends Phaser.Scene {
   /** The player's quadrants, as the slots show them: the active and the passives on each. */
   private syncLoadout(): void {
     const { match } = this;
-    const { techniques, passives } = match.content;
+    const { passives } = match.content;
     this.store.setLoadout(
       LIMB_ORDER.map((limb) => {
-        const active = match.activeOn(limb);
         return {
           limb,
-          name: active ? techniques[active].name : null,
+          name: match.techniqueOn(limb).name,
           passives: match.passivesOn(limb).map((id) => ({ name: passives[id].name, icon: passives[id].icon })),
         };
       }),

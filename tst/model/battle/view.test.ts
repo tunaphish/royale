@@ -27,8 +27,8 @@ const enemy = (): EnemyDef => ({
 });
 
 const TECHNIQUES: EnemyTechniqueDef[] = [
-  { name: 'Ward', icon: '🛡️', limb: 'left-arm', breakDamage: 10, effect: { kind: 'ward', limbs: ['right-arm'] } },
-  { name: 'Thorns', icon: '🌿', limb: 'left-arm', breakDamage: 10, effect: { kind: 'thorns', damagePerSecond: 1, limbs: 2, spread: [5, 5] } },
+  { name: 'Ward', description: '', icon: '🛡️', limb: 'left-arm', breakDamage: 10, effect: { kind: 'ward', limbs: ['right-arm'] } },
+  { name: 'Thorns', description: '', icon: '🌿', limb: 'left-arm', breakDamage: 10, effect: { kind: 'thorns', damagePerSecond: 1, limbs: 2, spread: [5, 5] } },
 ];
 
 const rules = (): DuelRules => ({ player: PLAYER, limbs: LIMBS, techniques: [], passives: [], enemy: enemy(), enemyTechniques: TECHNIQUES });

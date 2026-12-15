@@ -11,7 +11,14 @@ const thief = (change: (def: EnemyDef) => void = () => {}): EnemyDef => {
   return def;
 };
 
-const matchWith = (def = thief(), content: MatchContent = MATCH_CONTENT, setup = {}): Match => new Match(content, def, setup, () => 0);
+/** An active on every quadrant from the start (the game opens on the basics, with two to place). */
+const FULL: MatchContent = {
+  ...MATCH_CONTENT,
+  opening: { actives: { 'left-arm': 'shield', 'right-arm': 'charge', 'left-leg': 'evade', 'right-leg': 'triple-strike' }, passives: [] },
+  openingActives: 4,
+};
+
+const matchWith = (def = thief(), content: MatchContent = FULL, setup = {}): Match => new Match(content, def, setup, () => 0);
 
 /** Starts the round and wins it on the spot. */
 const winRound = (match: Match): void => {
@@ -26,7 +33,7 @@ describe('a match', () => {
     const match = matchWith();
     expect(match.phase).toBe('prepare');
     expect(match.opening).toBe(true);
-    expect(match.loadout).toEqual(MATCH_CONTENT.opening);
+    expect(match.loadout).toEqual(FULL.opening);
     expect(match.health).toBe(PLAYER.health);
     expect(match.canStart).toBe(true);
   });
@@ -35,29 +42,50 @@ describe('a match', () => {
     expect(matchWith(thief(), MATCH_CONTENT, { health: 25 }).health).toBe(25);
   });
 
-  it('places the opening: an active onto the picked quadrant, swapping with where it was, then on to the next empty one', () => {
-    const match = matchWith();
+  it('places up to two actives over the basics in the opening: onto the picked quadrant, swapping, then on to the next', () => {
+    const match = matchWith(thief(), MATCH_CONTENT);
+    expect(match.loadout.actives).toEqual({});
+    expect(match.techniqueOn('left-arm').name).toBe('Block');
     expect(match.placing).toBe('left-arm');
-    // Sweep onto the left arm: the shield comes off
+    // Sweep over the left arm's Block, then the next pick goes on the right arm
     match.choose('sweep');
-    expect(match.loadout.actives['left-arm']).toBe('sweep');
-    // Evade (on the left leg) onto the left arm: the two swap
-    match.select('left-arm');
-    match.choose('evade');
-    expect(match.loadout.actives).toMatchObject({ 'left-arm': 'evade', 'left-leg': 'sweep' });
-    // placing it where it is takes it off: the quadrant is empty, and the opening can't start
-    match.choose('evade');
-    expect(match.activeOn('left-arm')).toBeUndefined();
-    expect(match.canStart).toBe(false);
-    // Charge (on the right arm) onto the empty left arm: it moves, and the next pick goes on the right arm
-    match.choose('charge');
-    expect(match.activeOn('left-arm')).toBe('charge');
-    expect(match.activeOn('right-arm')).toBeUndefined();
+    expect(match.activeOn('left-arm')).toBe('sweep');
     expect(match.placing).toBe('right-arm');
     match.choose('parry');
+    expect(match.activeOn('right-arm')).toBe('parry');
+    // two on: no third over a basic, but one can still swap, or replace one already on
+    match.select('left-leg');
+    expect(match.canPlace('evade')).toBe(false);
+    match.choose('evade');
+    expect(match.activeOn('left-leg')).toBeUndefined();
+    match.select('left-arm');
+    expect(match.canPlace('evade')).toBe(true);
+    match.choose('evade');
+    expect(match.loadout.actives).toEqual({ 'left-arm': 'evade', 'right-arm': 'parry' });
+    match.choose('parry');
+    expect(match.loadout.actives).toEqual({ 'left-arm': 'parry', 'right-arm': 'evade' });
+    // placing it where it is takes it off, back to the basic
+    match.choose('parry');
+    expect(match.activeOn('left-arm')).toBeUndefined();
+    expect(match.techniqueOn('left-arm').name).toBe('Block');
+    // it can always start: the basics fill what's empty
     expect(match.canStart).toBe(true);
-    // all four full: placing stays where it was
-    expect(match.placing).toBe('right-arm');
+  });
+
+  it('plays a quadrant with no active on it as its basic', () => {
+    const match = matchWith(thief(), MATCH_CONTENT);
+    match.select('right-leg');
+    match.choose('deathblow');
+    const duel = match.startRound()!;
+    expect(duel.loadout.map((t) => t.name)).toEqual(['Block', 'Punch', 'Sprint', 'Deathblow']);
+  });
+
+  it('brings a basic back when its quadrant is shattered', () => {
+    const match = matchWith();
+    winRound(match);
+    match.shatter('right-arm');
+    expect(match.techniqueOn('right-arm').name).toBe('Punch');
+    expect(match.startRound()!.technique('right-arm')!.name).toBe('Punch');
   });
 
   it('plays each active on the quadrant it was put on', () => {
@@ -85,7 +113,7 @@ describe('a match', () => {
     expect(match.startRound()!.health).toBe(31);
   });
 
-  it('prepares between rounds: the enemy picks a technique, and the player is offered actives they don\'t have', () => {
+  it('prepares between rounds: the enemy picks a technique, and the player can take any they don\'t have', () => {
     const match = matchWith();
     winRound(match);
     expect(match.phase).toBe('prepare');
@@ -93,11 +121,8 @@ describe('a match', () => {
     expect(match.opening).toBe(false);
     expect(match.enemyPick).not.toBeNull();
     expect(match.enemyLoadout).toContain(match.enemyPick!.id);
-    expect(match.offers).toHaveLength(MATCH_CONTENT.offers);
-    for (const offer of match.offers) {
-      expect(match.has(offer)).toBe(false);
-      expect(MATCH_CONTENT.techniques[offer]).toBeDefined();
-    }
+    for (const id of Object.keys(MATCH_CONTENT.techniques)) expect(match.canTake(id)).toBe(!match.has(id));
+    for (const id of Object.keys(MATCH_CONTENT.passives)) expect(match.canTake(id)).toBe(true);
   });
 
   it("the enemy's active replaces the one on its limb; a passive is added", () => {
@@ -109,27 +134,52 @@ describe('a match', () => {
     expect(match.enemyLoadout).toHaveLength(4);
   });
 
-  it('takes one offer at most, onto the picked quadrant, replacing what was there', () => {
+  it('takes one technique a round between rounds: an active onto the picked quadrant, replacing what was there', () => {
     const match = matchWith();
     winRound(match);
-    match.offers = ['sweep', 'parry'];
     match.select('right-leg');
     match.choose('sweep');
     expect(match.activeOn('right-leg')).toBe('sweep');
-    expect(match.taken).toEqual({ id: 'sweep', limb: 'right-leg', replaced: 'triple-strike' });
+    expect(match.taken).toEqual({ id: 'sweep', passive: false, limb: 'right-leg', replaced: 'triple-strike' });
     match.select('left-arm');
     match.choose('parry');
     expect(match.activeOn('left-arm')).toBe('shield');
-    // only what's offered
+    match.choosePassive('focus');
+    expect(match.hasPassive('focus')).toBe(false);
+    // not one already in the loadout
     const other = matchWith();
     winRound(other);
-    other.offers = [];
-    other.choose('parry');
+    other.select('left-arm');
+    other.choose('charge');
     expect(other.taken).toBeNull();
   });
 
+  it('takes a passive between rounds as the round\'s technique, onto its own quadrant', () => {
+    const match = matchWith();
+    winRound(match);
+    match.choosePassive('focus');
+    expect(match.loadout.passives).toEqual(['focus']);
+    expect(match.taken).toEqual({ id: 'focus', passive: true, limb: 'right-leg', replaced: null });
+    expect(match.passivesOn('right-leg')).toEqual(['focus']);
+    match.choose('sweep');
+    expect(match.has('sweep')).toBe(false);
+  });
+
+  it('takes up to two passives in the opening, on and off', () => {
+    const match = matchWith(thief(), MATCH_CONTENT);
+    match.choosePassive('focus');
+    match.choosePassive('iron-skin');
+    expect(match.canPickPassive('quick-hands')).toBe(false);
+    match.choosePassive('quick-hands');
+    expect(match.loadout.passives).toEqual(['focus', 'iron-skin']);
+    match.choosePassive('focus');
+    expect(match.loadout.passives).toEqual(['iron-skin']);
+    expect(match.taken).toBeNull();
+    expect(match.startRound()!.rules.passives.map((p) => p.name)).toEqual(['Iron Skin']);
+  });
+
   it('shatters a quadrant between rounds: its active gone, HP back up to the most, and the next pick goes there', () => {
-    const match = matchWith(thief(), MATCH_CONTENT, { health: 30 });
+    const match = matchWith(thief(), FULL, { health: 30 });
     expect(match.canShatter('right-arm')).toBe(false);
     winRound(match);
     expect(match.shatter('right-arm')).toBe(PLAYER.shatterHeal);
@@ -154,7 +204,7 @@ describe('a match', () => {
   });
 
   it('heals a second wind at the start of every round after the first', () => {
-    const content: MatchContent = { ...MATCH_CONTENT, opening: { actives: MATCH_CONTENT.opening.actives, passives: ['second-wind', 'focus'] } };
+    const content: MatchContent = { ...FULL, opening: { actives: FULL.opening.actives, passives: ['second-wind', 'focus'] } };
     const match = matchWith(thief(), content, { health: 20 });
     expect(match.startRound()!.health).toBe(20);
     match.duel!.result = 'won';
@@ -191,7 +241,7 @@ describe('a match', () => {
   });
 
   it('passes an ambush to the first round only', () => {
-    const match = matchWith(thief(), MATCH_CONTENT, { ambush: 'you' });
+    const match = matchWith(thief(), FULL, { ambush: 'you' });
     expect(match.startRound()!.enemy.techniques[0].readyAt).toBeGreaterThan(0);
     match.duel!.result = 'won';
     match.endRound();
@@ -200,30 +250,50 @@ describe('a match', () => {
 });
 
 describe('prepareViewOf', () => {
+  it('shows the basics on quadrants with no active, and closes the opening pick once two are on', () => {
+    const match = matchWith(thief(), MATCH_CONTENT);
+    let view = prepareViewOf(match);
+    expect(view.openingActives).toBe(2);
+    expect(view.quadrants.map((q) => [q.name, q.basic])).toEqual([['Block', true], ['Punch', true], ['Sprint', true], ['Kick', true]]);
+    match.choose('sweep');
+    match.choose('parry');
+    match.select('left-leg');
+    view = prepareViewOf(match);
+    expect(view.choices.find((c) => c.id === 'evade')!.disabled).toBe(true);
+    expect(view.choices.find((c) => c.id === 'sweep')!.disabled).toBe(false);
+  });
+
   it('lists every active for the opening, with the quadrants and where the next goes', () => {
     const view = prepareViewOf(matchWith());
     expect(view.opening).toBe(true);
     expect(view.choices).toHaveLength(Object.keys(MATCH_CONTENT.techniques).length);
-    expect(view.choices.find((c) => c.id === 'evade')).toEqual({ id: 'evade', name: 'Evade', cooldownMs: MATCH_CONTENT.techniques.evade.cooldownMs, on: 'left leg' });
+    expect(view.choices.find((c) => c.id === 'evade')).toEqual({ id: 'evade', name: 'Evade', description: MATCH_CONTENT.techniques.evade.description, on: 'left leg', disabled: false });
     expect(view.choices.find((c) => c.id === 'sweep')!.on).toBeNull();
     expect(view.quadrants).toEqual([
-      { limb: 'left-arm', name: 'Shield', placing: true },
-      { limb: 'right-arm', name: 'Charge', placing: false },
-      { limb: 'left-leg', name: 'Evade', placing: false },
-      { limb: 'right-leg', name: 'Triple Strike', placing: false },
+      { limb: 'left-arm', name: 'Shield', basic: false, passives: [], placing: true },
+      { limb: 'right-arm', name: 'Charge', basic: false, passives: [], placing: false },
+      { limb: 'left-leg', name: 'Evade', basic: false, passives: [], placing: false },
+      { limb: 'right-leg', name: 'Triple Strike', basic: false, passives: [], placing: false },
     ]);
     expect(view.placing).toBe('left arm');
     expect(view.shatter).toEqual([]);
-    expect(view.enemyPick).toBeNull();
+    expect(view.enemy.map((t) => t.name)).toEqual(ENEMIES.thief.techniques.map((id) => MATCH_CONTENT.enemyTechniques[id].name));
+    expect(view.enemy[0]).toEqual({ name: 'Thousand Cuts', icon: '🗡️', description: MATCH_CONTENT.enemyTechniques['thousand-cuts'].description, limb: 'left leg' });
   });
 
-  it('between rounds: what the enemy took up, the offers, and the quadrants to shatter', () => {
+  it('between rounds: the enemy techniques, with what it took up, every technique to take, and the quadrants to shatter', () => {
     const match = matchWith();
     winRound(match);
     const view = prepareViewOf(match);
-    expect(view).toMatchObject({ opening: false, round: 2, rounds: 3, taken: false, canStart: true });
-    expect(view.enemyPick).toEqual({ name: 'Oathblade', icon: '⚔️', active: true, limb: 'right arm', replaced: 'Crescent Cleave' });
-    expect(view.choices).toHaveLength(MATCH_CONTENT.offers);
+    expect(view).toMatchObject({ opening: false, taken: false, canStart: true });
+    expect(view.enemy.map((t) => t.name)).toContain('Oathblade');
+    expect(view.enemy.map((t) => t.name)).not.toContain('Crescent Cleave');
+    expect(view.choices).toHaveLength(Object.keys(MATCH_CONTENT.techniques).length);
+    expect(view.choices.find((c) => c.id === 'charge')!.disabled).toBe(true);
+    expect(view.choices.find((c) => c.id === 'sweep')!.disabled).toBe(false);
+    expect(view.passives.map((p) => [p.name, p.on, p.disabled])).toEqual([
+      ['Iron Skin', false, false], ['Quick Hands', false, false], ['Focus', false, false], ['Second Wind', false, false],
+    ]);
     expect(view.shatter.map((s) => s.limb)).toEqual(['left-arm', 'right-arm', 'left-leg', 'right-leg']);
     expect(view.shatter.find((s) => s.limb === 'right-arm')!.names).toEqual(['Charge']);
   });
