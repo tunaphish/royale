@@ -75,12 +75,6 @@ export type DuelEvent =
    * hit's arc instead of clashing; `armored`: what armor took off.
    */
   | { kind: 'strike'; limb: LimbId; crit: boolean; damage: number; arc: Arc; charged: boolean; broke: string[] | null; halved: boolean; armored: number }
-  /** A blow on a warded limb: nothing. */
-  | { kind: 'warded'; limb: LimbId; arc: Arc }
-  /** A blow on a limb while the enemy's stance is up: parried, nothing (its counter comes in a `hits` event). */
-  | { kind: 'parried'; limb: LimbId; arc: Arc }
-  /** A blow on the same limb as the last, read and caught: no damage, and the player's actives set back `delayMs`. */
-  | { kind: 'caught'; limb: LimbId; arc: Arc; delayMs: number }
   /** A crit clash or answer on a hit that staggers: the enemy's next attack comes `ms` later. */
   | { kind: 'stagger'; hit: IncomingHit; ms: number }
   /** A turning cut jumped round the ring, from `from` to where it is now. */
@@ -107,8 +101,6 @@ export type DuelEvent =
   | { kind: 'empty' }
   /** Holding the button, the indicator came over thorns. */
   | { kind: 'thorns' }
-  /** A limb broken: every enemy technique on it offline until the round ends. */
-  | { kind: 'enemy-broken'; limb: LimbId; names: string[] }
   /** A technique took over the button. `switchedFrom` is the one it replaced. */
   | { kind: 'commit'; limb: LimbId; name: string; switchedFrom: LimbId | null }
   /** The technique on the button was tapped again: taken off, nothing used. */
@@ -535,7 +527,7 @@ export class Duel {
     const crit = this.inCritZone(angle, hit);
     const spill = crit ? 0 : Math.max(0, hit.damage - factor * blow - this.armor);
     events.push({ kind: 'clash', hit, spill, crit });
-    this.enemy.loseMomentum();
+    this.enemy.countered();
     if (crit) this.stagger(hit, events);
     if (spill > 0) {
       this.lastBlow = spill;
@@ -552,7 +544,7 @@ export class Duel {
       return false;
     }
     for (const hit of hits) hit.answered = true;
-    this.enemy.loseMomentum();
+    this.enemy.countered();
     const crit = !tap.all && !!at && this.inCritZone(angle, at);
     const refund = tap.refund === 'always' || (tap.refund === 'crit' && crit);
     events.push({ kind: 'answer', hits, crit, refund, look: tap.look });
@@ -598,44 +590,27 @@ export class Duel {
   ): LimbId | null {
     const zone = this.limbList.find((l) => l.id === limb)!;
     const arc = crit ? critArc(zone) : zone;
-    const stance = this.enemy.stanceUp;
-    if (stance) {
-      const effect = this.enemy.loadout[stance.index].effect;
-      if (effect.kind === 'stance' && charged && built >= effect.breakCharge) events.push(...this.enemy.breakStance(this.clock));
-      else {
-        events.push({ kind: 'parried', limb, arc });
-        if (!this.hits.some((hit) => hit.counter && !hit.landed && !hit.answered)) {
-          const hits = this.enemy.counterHits(arc.angle);
-          this.hits.push(...hits);
-          events.push({ kind: 'hits', hits });
-        }
-        return null;
-      }
+    // the enemy's defences first: a stance, a read, a ward, armor (`effects/`)
+    const met = this.enemy.meetBlow({
+      limb,
+      arc,
+      damage,
+      charged,
+      built,
+      counterOnRing: this.hits.some((hit) => hit.counter && !hit.landed && !hit.answered),
+      clock: this.clock,
+    });
+    for (const event of met.events) {
+      events.push(event);
+      if (event.kind === 'hits') this.hits.push(...event.hits);
+      if (event.kind === 'caught') this.setBack(event.delayMs);
     }
-    // read: the same limb twice in a row is caught, setting the player's actives back
-    const caught = this.enemy.reads(limb);
-    if (caught !== null) {
-      events.push({ kind: 'caught', limb, arc, delayMs: caught });
-      this.setBack(caught);
-      return null;
-    }
-    if (this.enemy.isWarded(limb)) {
-      events.push({ kind: 'warded', limb, arc });
-      return null;
-    }
-    const armored = Math.min(damage, this.enemy.armor(limb));
+    if (met.stopped) return null;
+    const armored = met.armored;
     damage -= armored;
     const broke = this.enemy.damageLimb(limb, damage * breakMultiplier);
     events.push({ kind: 'strike', limb, crit, damage, arc, charged, broke, halved, armored });
-    // a blow that lands ends a rest
-    events.push(...this.enemy.interruptRest(this.clock));
-    if (broke) {
-      events.push({ kind: 'enemy-broken', limb, names: broke });
-      this.enemy.loseMomentum();
-      // a stance whose technique broke is over
-      const taken = this.enemy.stance;
-      if (taken && !this.enemy.techniques[taken.index].online) events.push(...this.enemy.breakStance(this.clock));
-    }
+    events.push(...this.enemy.afterStrike(this.clock, broke ? { limb, names: broke } : null));
     this.enemy.health = Math.max(0, this.enemy.health - damage);
     if (this.enemy.health === 0) events.push(...this.end('won'));
     return limb;
@@ -705,7 +680,7 @@ export class Duel {
     const damage = Math.max(0, hit.damage * (guard ? guard.takes : 1) - this.armor);
     if (damage > 0) this.lastBlow = damage;
     this.hurt(damage);
-    this.enemy.gainMomentum();
+    this.enemy.hitLanded();
     events.push({ kind: 'hurt', hit, damage, blocked: !!guard });
     if (guard?.counter) this.strikeLimb(this.nearestLimb(hit.angle), hit.damage, false, false, events);
   }

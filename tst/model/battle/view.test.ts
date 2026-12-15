@@ -77,12 +77,13 @@ describe('announcementOf', () => {
   });
 
   it('shows an attack over a stance', () => {
-    const d = duel();
+    const counter = { name: 'Riposte', hits: [{ offset: 0, width: 28, windupMs: 900, damage: 12 }] };
+    const vigil: EnemyTechniqueDef = { name: 'Vigil', description: '', icon: '👁️', limb: 'right-leg', breakDamage: 10, effect: { kind: 'stance', durationMs: 99999, cooldownMs: 99999, breakCharge: 1, counter } };
+    const d = new Duel({ ...rules(), enemyTechniques: [vigil] }, {}, () => 0);
     run(d, 1000);
-    d.enemy.stance = { index: 0, at: 0, from: 0, until: 99999 };
-    expect(announcementOf(d, LETTER_MS, fresh()).kind).toBe('attack');
-    d.enemy.announced = null;
-    expect(announcementOf(d, LETTER_MS, fresh())).toMatchObject({ name: 'Ward', kind: 'stance' });
+    expect(announcementOf(d, LETTER_MS, fresh())).toMatchObject({ name: 'Vigil', kind: 'stance' });
+    d.enemy.announced = { attack: counter, at: d.clock, hitsAt: d.clock + 500 };
+    expect(announcementOf(d, LETTER_MS, fresh())).toMatchObject({ name: 'Riposte', kind: 'attack' });
   });
 
   it('announces nothing once the fight is over', () => {

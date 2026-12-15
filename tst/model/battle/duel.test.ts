@@ -734,7 +734,7 @@ describe("the enemy's techniques", () => {
 
   it('momentum stops at its most stacks', () => {
     const duel = duelWith({ techniques: [technique({ kind: 'momentum', perStack: 0.1, maxStacks: 2 })] });
-    for (let i = 0; i < 4; i++) duel.enemy.gainMomentum();
+    for (let i = 0; i < 4; i++) duel.enemy.hitLanded();
     expect(duel.enemy.momentum).toBe(2);
   });
 

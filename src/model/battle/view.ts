@@ -99,9 +99,9 @@ const byLimb = <T>(value: (limb: LimbId) => T): Record<LimbId, T> =>
 const round = (n: number): number => Math.round(n * 1000) / 1000;
 
 /**
- * The announcement at the top: the attack announced, else the stance or rest
- * (shown while it's up), else a hidden draw or a rush, none once the round is
- * over; its name typing out on the battle clock at `letterMs` a letter, or
+ * The announcement at the top: the attack announced, else a technique under
+ * way (a stance, a rest: its module's `shown`), else a hidden draw, else one
+ * shown between its attacks (a rush), none once the round is over; its name typing out on the battle clock at `letterMs` a letter, or
  * faster, so it's out within `ANNOUNCE_TYPING_SHARE` of its time.
  */
 export function announcementOf(duel: Duel, letterMs: number, into: Announcement): Announcement {
@@ -117,27 +117,28 @@ export function announcementOf(duel: Duel, letterMs: number, into: Announcement)
   if (enemy.announced) {
     into.name = enemy.announced.attack.name;
     at = enemy.announced.at;
-  } else if (enemy.stance) {
-    into.name = loadout[enemy.stance.index].name;
+  }
+  // a technique under way (a stance, a rest): shown for as long as it lasts
+  for (let i = 0; i < loadout.length && !into.name; i++) {
+    const shown = enemy.shown(i);
+    if (!shown || shown.between) continue;
+    into.name = loadout[i].name;
     into.kind = 'stance';
-    at = enemy.stance.at;
-  } else if (enemy.rest) {
-    // a rest: shown for as long as it lasts
-    into.name = loadout[enemy.rest.index].name;
+    at = shown.at;
+  }
+  // a draw: its name stays up, typed out, while its hit is hidden
+  const drawn = into.name ? null : hiddenHit(duel);
+  if (drawn) {
+    into.name = drawn.name;
+    at = drawn.shownAt - ms;
+  }
+  // one shown only between its attacks (a rush), for as long as it lasts
+  for (let i = 0; i < loadout.length && !into.name; i++) {
+    const shown = enemy.shown(i);
+    if (!shown) continue;
+    into.name = loadout[i].name;
     into.kind = 'stance';
-    at = enemy.rest.at;
-  } else {
-    // a draw: its name stays up, typed out, while its hit is hidden
-    const drawn = hiddenHit(duel);
-    if (drawn) {
-      into.name = drawn.name;
-      at = drawn.shownAt - def.behavior.announceMs;
-    } else if (enemy.rush) {
-      // a rush: shown between its attacks, for as long as it lasts
-      into.name = loadout[enemy.rush.index].name;
-      into.kind = 'stance';
-      at = enemy.rush.at;
-    }
+    at = shown.at;
   }
   if (!into.name) return into;
   const perLetter = Math.min(letterMs, (ms * ANNOUNCE_TYPING_SHARE) / into.name.length);
@@ -216,11 +217,11 @@ export class BattleViewModel {
     const stance = duel.enemy.stanceUp !== null;
     if (look.stance !== stance) changed = true;
     look.stance = stance;
-    // which thorns are online, as bits: their arcs are gathered again only when that changes
+    // which techniques with arcs on the ring (thorns) are online, as bits: their arcs are gathered again only when that changes
     const { enemy } = duel;
     let thorns = 0;
-    enemy.loadout.forEach((def, i) => {
-      if (def.effect.kind === 'thorns' && enemy.techniques[i].online) thorns |= 1 << i;
+    enemy.techniques.forEach((state, i) => {
+      if (state.arcs.length > 0 && state.online) thorns |= 1 << i;
     });
     if (thorns !== this.thornsOnline) {
       this.thornsOnline = thorns;
@@ -236,7 +237,7 @@ export class BattleViewModel {
     loadout.forEach((def, i) => {
       const badge = this.badges[i];
       badge.online = this.duel.enemy.techniques[i].online;
-      badge.stacks = def.effect.kind === 'momentum' ? this.duel.enemy.momentum : 0;
+      badge.stacks = this.duel.enemy.stacks(i);
       if (resized && width && height) {
         // several on one limb line up outward from the ring
         const nth = loadout.slice(0, i).filter((other) => other.limb === def.limb).length;

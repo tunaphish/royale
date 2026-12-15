@@ -10,8 +10,8 @@
  * heal. Winning the last round wins the fight; losing any round loses it.
  */
 import { Duel, type DuelResult, type DuelSetup } from './duel';
+import { isActiveEffect } from './effects';
 import {
-  isActiveEffect,
   LIMB_ORDER,
   type DuelRules,
   type EnemyDef,

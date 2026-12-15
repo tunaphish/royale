@@ -2,6 +2,11 @@
 
 Patch notes for the battle (`docs/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.4.3 (2026-12-15)
+
+**Changed**
+- **Every enemy effect is its own module** (`model/battle/effects/`: ward, armor, thorns, read, momentum, haste, attack, stance, rest, rush): its shape, what it does in a round, how it shows and its Boot check, in one file. The duel hands each blow to the enemy once (`meetBlow`), and the defences meet it in one listed order (`BLOW_ORDER`: stance, read, ward, armor). No change in play.
+
 ## 0.4.2 (2026-12-15)
 
 **Added**

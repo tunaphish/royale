@@ -2,7 +2,8 @@ import * as battle from '../../data/battle';
 import * as enemies from '../../data/enemies';
 import * as look from '../../data/battleLook';
 import type { ActionDef, EnemyAttackDef, EnemyDef, EnemyTechniqueDef, LimbDef, LimbId, Loadout, PassiveDef, PlayerTuning, TechniqueDef } from '../../model/battle/types';
-import { ACTIVE_EFFECTS, isActiveEffect, LIMB_ORDER } from '../../model/battle/types';
+import { ACTIVE_EFFECTS, effectModule, isActiveEffect, type Checks } from '../../model/battle/effects';
+import { LIMB_ORDER } from '../../model/battle/types';
 import { angleBetween } from '../../model/battle/ring';
 
 /** What battle data can point at, by key. */
@@ -243,6 +244,17 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
       if (hit.critWidth !== undefined && !(hit.critWidth >= 0 && hit.critWidth <= hit.width)) fail(`${where} hit ${i + 1}.critWidth`, `must be 0 to its width ${hit.width} (is ${hit.critWidth})`);
     }
   };
+  /** What an enemy effect's module checks its numbers with. */
+  const checks: Checks = {
+    fail,
+    positive,
+    notNegative,
+    range,
+    whole: (where, value, min, max) => {
+      if (!(Number.isInteger(value) && value >= min && value <= max)) fail(where, `must be a whole number, ${min} to ${max} (is ${value})`);
+    },
+    attack,
+  };
   /** A story told between rounds: it exists, with a knot `round_<n>` for every round after the first. */
   const roundStory = (where: string, key: string, rounds: number) => {
     const source = assets.stories[key];
@@ -306,50 +318,7 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
     if (!technique.icon) fail(`${t}.icon`, 'needs an icon');
     if (!technique.description.trim()) fail(`${t}.description`, "needs a description: the enemy's tab shows it");
     positive(`${t}.breakDamage`, technique.breakDamage);
-    const effect = technique.effect;
-    // never its own limb, so at most the other three
-    if (effect.kind === 'ward' && !(Number.isInteger(effect.limbs) && effect.limbs >= 1 && effect.limbs < LIMB_ORDER.length)) {
-      fail(`${t}.limbs`, `must be a whole number, 1 to ${LIMB_ORDER.length - 1} (is ${effect.limbs})`);
-    }
-    if (effect.kind === 'thorns') {
-      positive(`${t}.damagePerSecond`, effect.damagePerSecond);
-      if (!(Number.isInteger(effect.limbs) && effect.limbs >= 1 && effect.limbs <= LIMB_ORDER.length)) fail(`${t}.limbs`, `must be a whole number, 1 to ${LIMB_ORDER.length} (is ${effect.limbs})`);
-      range(`${t}.spread`, effect.spread);
-    }
-    if (effect.kind === 'haste') positive(`${t}.multiplier`, effect.multiplier);
-    if (effect.kind === 'armor') {
-      positive(`${t}.reduction`, effect.reduction);
-      if (!(Number.isInteger(effect.limbs) && effect.limbs >= 1 && effect.limbs <= LIMB_ORDER.length)) fail(`${t}.limbs`, `must be a whole number, 1 to ${LIMB_ORDER.length} (is ${effect.limbs})`);
-    }
-    if (effect.kind === 'stance') {
-      positive(`${t}.durationMs`, effect.durationMs);
-      notNegative(`${t}.cooldownMs`, effect.cooldownMs);
-      if (!(effect.breakCharge >= 0 && effect.breakCharge <= 1)) fail(`${t}.breakCharge`, `must be 0 to 1 (is ${effect.breakCharge})`);
-      attack(`${t} counter "${effect.counter.name}"`, effect.counter);
-    }
-    if (effect.kind === 'read') notNegative(`${t}.delayMs`, effect.delayMs);
-    if (effect.kind === 'rest') {
-      notNegative(`${t}.cooldownMs`, effect.cooldownMs);
-      positive(`${t}.durationMs`, effect.durationMs);
-      notNegative(`${t}.healPerSecond`, effect.healPerSecond);
-      notNegative(`${t}.maxHeal`, effect.maxHeal);
-      notNegative(`${t}.flusterMs`, effect.flusterMs);
-    }
-    if (effect.kind === 'rush') {
-      notNegative(`${t}.cooldownMs`, effect.cooldownMs);
-      positive(`${t}.durationMs`, effect.durationMs);
-      range(`${t}.gapMs`, effect.gapMs);
-      positive(`${t}.haste`, effect.haste);
-      notNegative(`${t}.restMs`, effect.restMs);
-    }
-    if (effect.kind === 'momentum') {
-      if (!(effect.perStack > 0 && effect.perStack * effect.maxStacks < 1)) fail(`${t}.perStack`, `must be over 0, and perStack × maxStacks under 1 (is ${effect.perStack} × ${effect.maxStacks})`);
-      if (!(Number.isInteger(effect.maxStacks) && effect.maxStacks >= 1)) fail(`${t}.maxStacks`, `must be a whole number, at least 1 (is ${effect.maxStacks})`);
-    }
-    if (effect.kind === 'attack') {
-      attack(`${t} "${effect.attack.name}"`, effect.attack);
-      notNegative(`${t}.cooldownMs`, effect.cooldownMs);
-    }
+    effectModule(technique.effect).check(technique.effect, t, checks);
   }
 
   return problems;

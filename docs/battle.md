@@ -183,7 +183,8 @@ The main menu's **Battle** lists every enemy in `ENEMIES`, with its rounds and H
   - `ring`: where a tap lands.
   - `match`: the fight (`Match`): the opening pick, preparing between rounds (the enemy's pick, the player's one technique, shattering), starting and ending rounds.
   - `duel`: one round, the player's side (`Duel`). It takes input and time and returns `DuelEvent`s, and says how the screen looks (`slotView`, `buttonMode`, `loadout`).
-  - `enemy`: the enemy's side of a round (`Enemy`).
+  - `enemy`: the enemy's side of a round (`Enemy`): its behaviour (when it acts, its priority, its rotation) and its techniques' state, running their effects' hooks.
+  - `effects/`: one module per enemy effect (`ward`, `stance`…): its shape, its hooks (a round starting, a blow meeting it, a hit landing, being countered or broken, haste, thorns, what shows), and its Boot check. `index.ts` lists them, with `BLOW_ORDER`, the order the defences meet a blow. A new effect is a module, a line there, and its techniques' data.
   - `view`: how the duel looks (`BattleViewModel`: the ring's geometry, countdowns, badges, the announcement, the limbs' look; it changes its objects in place, so a frame where nothing changed allocates nothing), and how the preparation looks (`prepareViewOf`).
 - **`scenes/battle/`**, one job each:
   - **`Battle`** (the scene) orchestrates: it moves the match between preparing and rounds (playing the enemy's talk and `BattleStage.reveal` between them), judges where the indicator was at each pointer event, feeds the duel input and time (holding still through hit-stops), hands the duel's events to the stage, and copies state to the store.

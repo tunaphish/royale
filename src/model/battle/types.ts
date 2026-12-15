@@ -2,6 +2,7 @@
  * The shapes of battle data (`data/battle.ts`) and of a fight in progress.
  * Angles are degrees clockwise from the top of the ring; times are ms.
  */
+import type { ActiveKind, EnemyEffect } from './effects';
 
 /** The four limbs, on the enemy's ring and as the player's technique quadrants. */
 export type LimbId = 'left-arm' | 'right-arm' | 'left-leg' | 'right-leg';
@@ -197,69 +198,8 @@ export interface EnemyAttackDef {
   turn?: { afterMs: number; by: number };
 }
 
-/** What an enemy technique does while it's online. */
-export type EnemyEffect =
-  /** `limbs` limbs, picked at random each round (never its own), take no damage, so their techniques can't be broken. */
-  | { kind: 'ward'; limbs: number }
-  /**
-   * Thorns on the ring: `limbs` limbs, picked at random each round, each
-   * with thorns over its zone and past its edges by `spread` degrees (a
-   * random amount each side). Holding the action button (guarding or
-   * charging) while the indicator is over them hurts, `damagePerSecond`.
-   */
-  | { kind: 'thorns'; damagePerSecond: number; limbs: number; spread: [number, number] }
-  /** A signature attack: used as soon as it's off its cooldown (from its last use), woven into the rotation. */
-  | { kind: 'attack'; attack: EnemyAttackDef; cooldownMs: number }
-  /** Wind-ups and rests take this many times as long (under 1 is faster). */
-  | { kind: 'haste'; multiplier: number }
-  /**
-   * Armor: `limbs` limbs, picked at random each time it's cast, take
-   * `reduction` less from every blow (never below 0), toward breaking too.
-   */
-  | { kind: 'armor'; reduction: number; limbs: number }
-  /**
-   * A counter stance, used as soon as it's off its cooldown (from its last
-   * use), in place of an attack: announced, then held for `durationMs`. Every
-   * blow that would land on a limb meanwhile is parried, no damage, and the
-   * enemy strikes back with `counter` where it landed (its hits' offsets are
-   * from there; one counter on the ring at a time). A charge let go at
-   * `breakCharge` or more (0 to 1) breaks the stance and lands.
-   */
-  | { kind: 'stance'; durationMs: number; cooldownMs: number; breakCharge: number; counter: EnemyAttackDef }
-  /**
-   * Momentum: every blow of the enemy's that isn't clashed or answered (it
-   * hurts or is blocked) is a stack, up to `maxStacks`; each makes wind-ups
-   * and rests `perStack` shorter (0.1: 10%). A clash, an answer, or breaking
-   * any of its techniques takes every stack away.
-   */
-  | { kind: 'momentum'; perStack: number; maxStacks: number }
-  /**
-   * Reading the player: a blow on the same limb as the blow before it is
-   * caught: no damage, and the player's actives are set back `delayMs` (the
-   * ones cooling down, and the one that struck when its cooldown starts).
-   */
-  | { kind: 'read'; delayMs: number }
-  /**
-   * A rush, started in place of an attack whenever it's off its cooldown:
-   * announced as `name`, then for `durationMs` attacks come back to back,
-   * `gapMs` apart with no rests, announced and wound up `haste` times as
-   * long (0.5: twice as fast); then a rest of `restMs`.
-   */
-  | { kind: 'rush'; cooldownMs: number; durationMs: number; gapMs: [number, number]; haste: number; restMs: number }
-  /**
-   * A rest, taken in place of an attack whenever it's off its cooldown:
-   * announced, then for `durationMs` the enemy doesn't attack and heals
-   * `healPerSecond`, up to `maxHeal` a rest. A blow that lands ends it: the
-   * enemy is flustered, its next attack `flusterMs` later.
-   */
-  | { kind: 'rest'; cooldownMs: number; durationMs: number; healPerSecond: number; maxHeal: number; flusterMs: number };
-
-/** Enemy effects that act (on their own cooldowns): the rest are passives, always on while their limb holds. */
-export const ACTIVE_EFFECTS = ['attack', 'stance', 'rest', 'rush'] as const;
-
-export type ActiveKind = (typeof ACTIVE_EFFECTS)[number];
-
-export const isActiveEffect = (effect: EnemyEffect): boolean => (ACTIVE_EFFECTS as readonly string[]).includes(effect.kind);
+/** What an enemy technique does: one of the effect modules' shapes (`model/battle/effects/`). */
+export type { ActiveKind, EnemyEffect };
 
 /**
  * An enemy technique, on a limb: an active (its effect acts: a signature

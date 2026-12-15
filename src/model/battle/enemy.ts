@@ -1,15 +1,16 @@
 /**
  * The enemy's side of one round, played by its `behavior`: its attacks (a
  * rotation, with its actives taken in their priority whenever one is off
- * cooldown: signature attacks, stances, rests and rushes), paced in bursts;
- * and the techniques it has this round, all online from the start, which
- * damage to a limb breaks (everything on that limb, until the round ends).
- * The duel keeps the hits on the ring and lands them; this decides what
- * comes, and when, and what its techniques do to blows (wards, armor, a
- * stance, momentum, a read).
+ * cooldown), paced in bursts; and the techniques it has this round, all
+ * online from the start, which damage to a limb breaks (everything on that
+ * limb, until the round ends). What each technique does is its effect's
+ * module (`effects/`): this runs their hooks. The duel keeps the hits on the
+ * ring and lands them, and tells the enemy what happened.
  */
-import { inArc, wrapAngle, type Arc } from './ring';
-import { LIMB_ORDER, type ActiveKind, type EnemyAttackDef, type EnemyDef, type EnemyTechniqueDef, type LimbDef, type LimbId } from './types';
+import { BLOW_ORDER, effectModule, type ActiveKind, type Blow, type EffectContext, type EnemyEffect, type EnemyEffectModule } from './effects';
+import { wrapAngle, type Arc } from './ring';
+import { randomBetween, randomCount } from './random';
+import { LIMB_ORDER, type EnemyAttackDef, type EnemyDef, type EnemyTechniqueDef, type LimbDef, type LimbId } from './types';
 
 /** An enemy blow on the ring. */
 export interface IncomingHit {
@@ -44,9 +45,9 @@ export interface EnemyTechniqueState {
   online: boolean;
   /** An active: when it's off cooldown, in battle time. */
   readyAt: number;
-  /** Armor and wards: the limbs they cover, picked when the round starts. */
+  /** The limbs it covers (armor, a ward), picked when the round starts. */
   limbs: LimbId[];
-  /** Thorns: where they are on the ring, picked each round. */
+  /** What it lays on the ring (thorns), picked when the round starts. */
   arcs: Arc[];
 }
 
@@ -71,43 +72,15 @@ export type EnemyEvent =
   /** The enemy rests: announced now, resting (and healing) from `from` until `until`. */
   | { kind: 'rest'; name: string; from: number; until: number }
   /** The rest is over: its time ran out, or a blow `interrupted` it. `healed`: HP it got back. */
-  | { kind: 'rest-end'; name: string; interrupted: boolean; healed: number };
-
-const randomBetween = (random: () => number, [min, max]: [number, number]): number => min + random() * (max - min);
-const randomCount = (random: () => number, [min, max]: [number, number]): number => min + Math.floor(random() * (max - min + 1));
-
-/** Shuffles in place (Fisher–Yates). */
-export const shuffle = <T>(random: () => number, items: T[]): T[] => {
-  for (let i = items.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1));
-    [items[i], items[j]] = [items[j], items[i]];
-  }
-  return items;
-};
-
-/**
- * Thorns' place on the ring: `count` limbs at random, each covered and
- * spilling past its edges by a random amount from `spread` on either side.
- */
-const thornArcs = (random: () => number, limbs: Record<LimbId, LimbDef>, count: number, spread: [number, number]): Arc[] =>
-  shuffle(random, [...LIMB_ORDER]).slice(0, count).map((limb) => {
-    const zone = limbs[limb];
-    const before = randomBetween(random, spread);
-    const after = randomBetween(random, spread);
-    const width = zone.width + before + after;
-    return { angle: wrapAngle(zone.angle - zone.width / 2 - before + width / 2), width };
-  });
-
-/**
- * The limbs armor or a ward covers this round, picked at random: a ward
- * never its own limb, or it could never be broken.
- */
-const coveredLimbs = (random: () => number, technique: EnemyTechniqueDef): LimbId[] => {
-  const { effect } = technique;
-  if (effect.kind === 'armor') return shuffle(random, [...LIMB_ORDER]).slice(0, effect.limbs);
-  if (effect.kind === 'ward') return shuffle(random, LIMB_ORDER.filter((limb) => limb !== technique.limb)).slice(0, effect.limbs);
-  return [];
-};
+  | { kind: 'rest-end'; name: string; interrupted: boolean; healed: number }
+  /** A blow on a warded limb: nothing. */
+  | { kind: 'warded'; limb: LimbId; arc: Arc }
+  /** A blow on a limb while the enemy's stance is up: parried, nothing (its counter comes in a `hits` event). */
+  | { kind: 'parried'; limb: LimbId; arc: Arc }
+  /** A blow on the same limb as the last, read and caught: no damage, and the player's actives set back `delayMs`. */
+  | { kind: 'caught'; limb: LimbId; arc: Arc; delayMs: number }
+  /** A limb broken: every enemy technique on it offline until the round ends. */
+  | { kind: 'enemy-broken'; limb: LimbId; names: string[] };
 
 /** How a round starts for the enemy. */
 export interface EnemyStart {
@@ -119,6 +92,17 @@ export interface EnemyStart {
   critScale?: number;
 }
 
+/** What a player's blow came to, once the enemy's defences met it. */
+export interface BlowResult {
+  events: EnemyEvent[];
+  /** It goes no further: parried, caught or warded. */
+  stopped: boolean;
+  /** What armor took off it. */
+  armored: number;
+}
+
+type Module = EnemyEffectModule<EnemyEffect>;
+
 export class Enemy {
   health: number;
   /** One per technique this round, in its order. */
@@ -127,25 +111,30 @@ export class Enemy {
   readonly limbDamage: Record<LimbId, number> = { 'left-arm': 0, 'right-arm': 0, 'left-leg': 0, 'right-leg': 0 };
   /** An announced attack whose hits aren't on the ring yet. */
   announced: { attack: EnemyAttackDef; at: number; hitsAt: number } | null = null;
-  /** A stance taken: announced, then up for a while. */
+  /** A stance taken: announced, then up for a while (`effects/stance.ts`). */
   stance: Stance | null = null;
-  /** Momentum stacks: blows of its that weren't clashed or answered. */
-  momentum = 0;
-  /** A rest taken: announced, then resting (healing) from `from` until `until`; `healed` so far. */
+  /** A rest taken: announced, then resting (healing) from `from` until `until`; `healed` so far (`effects/rest.ts`). */
   rest: (Stance & { healed: number }) | null = null;
-  /** A rush under way: attacks back to back until `until`. */
+  /** A rush under way: attacks back to back until `until` (`effects/rush.ts`). */
   rush: { index: number; at: number; until: number } | null = null;
-  /** The limb the player's last blow came down on, for reading them. */
+  /** Momentum stacks: blows of its that weren't clashed or answered (`effects/momentum.ts`). */
+  momentum = 0;
+  /** The limb the player's last blow came down on, for reading them (`effects/read.ts`). */
   lastLimb: LimbId | null = null;
+  /** When its next action is due, in battle time. */
+  nextAttackAt: number;
+  /** Battle time, as of the last update. */
+  clock = 0;
   /** Stagger owed: added to the wait before its next attack. */
   private stagger = 0;
-  private nextAttackAt: number;
   private actionsLeftInRound: number;
   /** The next attack in the rotation. */
   private rotation = 0;
   private nextHitId = 0;
-
   private readonly critScale: number;
+  /** Each technique's module and what its hooks are handed, made once. */
+  private readonly modules: Module[];
+  private readonly contexts: EffectContext[];
 
   constructor(
     readonly def: EnemyDef,
@@ -154,85 +143,84 @@ export class Enemy {
     private readonly limbs: Record<LimbId, LimbDef>,
     /** The crit zone at the centre of each hit's arc, in degrees. */
     private readonly critWidth: number,
-    private readonly random: () => number,
+    readonly random: () => number,
     start: EnemyStart = {},
   ) {
     this.health = def.health;
     this.critScale = start.critScale ?? 1;
-    this.techniques = loadout.map((technique) => ({
-      online: true,
-      // ambushed: its actives start on their cooldowns
-      readyAt: start.ambushed && 'cooldownMs' in technique.effect ? technique.effect.cooldownMs : 0,
-      limbs: coveredLimbs(random, technique),
-      arcs: technique.effect.kind === 'thorns' ? thornArcs(random, limbs, technique.effect.limbs, technique.effect.spread) : [],
-    }));
+    this.modules = loadout.map((technique) => effectModule(technique.effect));
+    this.techniques = loadout.map((technique, i) => {
+      const placed = this.modules[i].start?.(technique.effect, technique, random, limbs) ?? {};
+      return {
+        online: true,
+        // ambushed: its actives start on their cooldowns
+        readyAt: start.ambushed && 'cooldownMs' in technique.effect ? technique.effect.cooldownMs : 0,
+        limbs: placed.limbs ?? [],
+        arcs: placed.arcs ?? [],
+      };
+    });
+    this.contexts = loadout.map((def, index) => ({ enemy: this, index, def, state: this.techniques[index] }));
     this.actionsLeftInRound = randomCount(random, def.behavior.pacing.actions);
     this.nextAttackAt = start.attacksAtOnce ? 0 : randomBetween(random, def.behavior.openingMs);
   }
 
-  /** Whether an online ward covers `limb`. */
+  // ---- what its techniques add up to
+
+  /** Whether an online technique wards `limb`. */
   isWarded(limb: LimbId): boolean {
-    return this.loadout.some((def, i) => this.techniques[i].online && def.effect.kind === 'ward' && this.techniques[i].limbs.includes(limb));
+    for (let i = 0; i < this.loadout.length; i++) {
+      if (this.techniques[i].online && this.modules[i].wards?.(this.loadout[i].effect, this.contexts[i], limb)) return true;
+    }
+    return false;
+  }
+
+  /** How much less a blow on `limb` does: every online armor over it, added up. */
+  armor(limb: LimbId): number {
+    let sum = 0;
+    for (let i = 0; i < this.loadout.length; i++) {
+      if (this.techniques[i].online) sum += this.modules[i].armor?.(this.loadout[i].effect, this.contexts[i], limb) ?? 0;
+    }
+    return sum;
   }
 
   /** Damage a second the player takes holding the button with the indicator at `angle`: every online thorns over it. */
   thornsAt(angle: number): number {
     let sum = 0;
     for (let i = 0; i < this.loadout.length; i++) {
-      const { effect } = this.loadout[i];
-      const state = this.techniques[i];
-      if (effect.kind !== 'thorns' || !state.online) continue;
-      for (const arc of state.arcs) {
-        if (inArc(angle, arc)) {
-          sum += effect.damagePerSecond;
-          break;
-        }
-      }
+      if (this.techniques[i].online) sum += this.modules[i].holdDamage?.(this.loadout[i].effect, this.contexts[i], angle) ?? 0;
     }
     return sum;
   }
 
-  /** How long wind-ups and rests take, as a multiple: every online haste, momentum and a rush under way, multiplied together. */
+  /** How long wind-ups and rests take, as a multiple: every online technique's haste and a rush under way, multiplied together. */
   get haste(): number {
-    return this.rushHaste * this.loadout.reduce((m, def, i) => {
-      if (!this.techniques[i].online) return m;
-      if (def.effect.kind === 'haste') return m * def.effect.multiplier;
-      if (def.effect.kind === 'momentum') return m * Math.max(0, 1 - def.effect.perStack * this.momentum);
-      return m;
-    }, 1);
+    let multiple = this.announceHaste;
+    for (let i = 0; i < this.loadout.length; i++) {
+      if (this.techniques[i].online) multiple *= this.modules[i].haste?.(this.loadout[i].effect, this.contexts[i]) ?? 1;
+    }
+    return multiple;
   }
 
-  /** A rush under way speeds announcements and wind-ups up: its `haste`, else 1. */
-  private get rushHaste(): number {
-    const effect = this.rush ? this.loadout[this.rush.index].effect : null;
-    return effect?.kind === 'rush' ? effect.haste : 1;
+  /** How long announcements take, as a multiple: sped up by a rush under way. */
+  get announceHaste(): number {
+    let multiple = 1;
+    for (let i = 0; i < this.loadout.length; i++) multiple *= this.modules[i].announceHaste?.(this.loadout[i].effect, this.contexts[i]) ?? 1;
+    return multiple;
   }
 
-  /** How much less a blow on `limb` does: every online armor covering it, added up. */
-  armor(limb: LimbId): number {
-    return this.loadout.reduce((sum, def, i) => {
-      const state = this.techniques[i];
-      return state.online && def.effect.kind === 'armor' && state.limbs.includes(limb) ? sum + def.effect.reduction : sum;
-    }, 0);
+  /** The stacks a technique's badge shows. */
+  stacks(index: number): number {
+    return this.modules[index].stacks?.(this.loadout[index].effect, this.contexts[index]) ?? 0;
   }
 
-  /** The rest, once it's begun (past its announcement): a blow that lands ends it. */
+  /** What a technique under way shows at the top of the stage, from `at` (`between`: only between its attacks). */
+  shown(index: number): { at: number; between: boolean } | null {
+    return this.modules[index].shown?.(this.loadout[index].effect, this.contexts[index]) ?? null;
+  }
+
+  /** The rest, once it's begun (past its announcement). */
   get resting(): (Stance & { healed: number }) | null {
     return this.rest && this.clock >= this.rest.from ? this.rest : null;
-  }
-
-  /**
-   * A blow landed during the rest: it's over, the enemy flustered (its next
-   * attack later). The round goes on as after an attack.
-   */
-  interruptRest(clock: number): EnemyEvent[] {
-    const rest = this.resting;
-    if (!rest) return [];
-    const effect = this.loadout[rest.index].effect;
-    this.rest = null;
-    if (effect.kind === 'rest') this.staggerFor(effect.flusterMs);
-    this.attackOver(clock);
-    return [{ kind: 'rest-end', name: this.loadout[rest.index].name, interrupted: true, healed: rest.healed }];
   }
 
   /** The stance, once it's up (past its announcement): blows on limbs are parried. */
@@ -240,40 +228,68 @@ export class Enemy {
     return this.stance && this.clock >= this.stance.from ? this.stance : null;
   }
 
-  /** The online momentum's most stacks, or 0 if none is online. */
-  private get maxMomentum(): number {
-    return this.loadout.reduce((most, def, i) => (this.techniques[i].online && def.effect.kind === 'momentum' ? Math.max(most, def.effect.maxStacks) : most), 0);
+  // ---- what happens to it
+
+  /**
+   * A player's blow is about to land on a limb: its online techniques'
+   * defences meet it, in `BLOW_ORDER`, until one stops it.
+   */
+  meetBlow(blow: Blow): BlowResult {
+    const result: BlowResult = { events: [], stopped: false, armored: 0 };
+    for (const kind of BLOW_ORDER) {
+      for (let i = 0; i < this.loadout.length; i++) {
+        const { effect } = this.loadout[i];
+        if (effect.kind !== kind || !this.techniques[i].online) continue;
+        const outcome = this.modules[i].onBlow?.(effect, this.contexts[i], { ...blow, damage: blow.damage - result.armored });
+        if (!outcome) continue;
+        if (outcome.events) result.events.push(...outcome.events);
+        result.armored += outcome.armored ?? 0;
+        if (outcome.stop) {
+          result.stopped = true;
+          return result;
+        }
+      }
+    }
+    return result;
   }
 
   /**
-   * A blow comes down on `limb`: if an online read sees it's the same limb as
-   * the last, it's caught, and this is how long it sets the player's actives back (else null).
+   * A blow landed on a limb (and has been reported): what follows (a rest
+   * ended), and, if it broke the limb, the break and what that ends.
    */
-  reads(limb: LimbId): number | null {
-    const same = this.lastLimb === limb;
-    this.lastLimb = limb;
-    if (!same) return null;
-    const i = this.loadout.findIndex((t, j) => this.techniques[j].online && t.effect.kind === 'read');
-    const effect = i >= 0 ? this.loadout[i].effect : null;
-    return effect?.kind === 'read' ? effect.delayMs : null;
+  afterStrike(clock: number, broke: { limb: LimbId; names: string[] } | null): EnemyEvent[] {
+    const events: EnemyEvent[] = [];
+    for (let i = 0; i < this.loadout.length; i++) {
+      const after = this.modules[i].afterStrike?.(this.loadout[i].effect, this.contexts[i], clock);
+      if (after) events.push(...after);
+    }
+    if (!broke) return events;
+    events.push({ kind: 'enemy-broken', limb: broke.limb, names: broke.names });
+    this.countered();
+    for (let i = 0; i < this.loadout.length; i++) {
+      if (this.loadout[i].limb !== broke.limb) continue;
+      const after = this.modules[i].afterBreak?.(this.loadout[i].effect, this.contexts[i], clock);
+      if (after) events.push(...after);
+    }
+    return events;
+  }
+
+  /** The player got the better of it: a clash, an answer, a break. */
+  countered(): void {
+    for (let i = 0; i < this.loadout.length; i++) this.modules[i].countered?.(this.loadout[i].effect, this.contexts[i]);
+  }
+
+  /** One of its blows got through (it hurt, or was blocked). */
+  hitLanded(): void {
+    for (let i = 0; i < this.loadout.length; i++) {
+      if (this.techniques[i].online) this.modules[i].hitLanded?.(this.loadout[i].effect, this.contexts[i]);
+    }
   }
 
   /** Staggered: its next attack comes `ms` later. */
   staggerFor(ms: number): void {
     this.stagger += ms;
   }
-
-  /** One of its blows wasn't clashed or answered: a stack, if momentum is online. */
-  gainMomentum(): void {
-    this.momentum = Math.min(this.maxMomentum, this.momentum + 1);
-  }
-
-  /** A clash, an answer or a break: every stack gone. */
-  loseMomentum(): void {
-    this.momentum = 0;
-  }
-
-  private clock = 0;
 
   /** What it takes to break a limb: the most `breakDamage` of the online techniques on it (0: nothing to break). */
   breakDamage(limb: LimbId): number {
@@ -283,7 +299,7 @@ export class Enemy {
   /**
    * Damage dealt to a limb, counted toward breaking it if it has techniques
    * online. A broken limb takes every technique on it offline until the
-   * round ends. Returns their names if it broke.
+   * round ends (what they were doing stops). Returns their names if it broke.
    */
   damageLimb(limb: LimbId, damage: number): string[] | null {
     const breakAt = this.breakDamage(limb);
@@ -297,64 +313,25 @@ export class Enemy {
       state.online = false;
       state.limbs = [];
       names.push(def.name);
-      // a rush or rest whose technique broke is over: the round goes on as usual
-      if (this.rush?.index === i) this.rush = null;
-      if (this.rest?.index === i) this.rest = null;
+      this.modules[i].offline?.(def.effect, this.contexts[i]);
     });
     return names;
   }
 
-  /**
-   * The stance ends early: broken by a charge, or its technique broken. The
-   * round goes on as after an attack.
-   */
-  breakStance(clock: number): EnemyEvent[] {
-    const stance = this.stance;
-    if (!stance) return [];
-    this.stance = null;
-    this.attackOver(clock);
-    return [{ kind: 'stance-end', name: this.loadout[stance.index].name, broken: true }];
-  }
-
-  /** A stance's counter, struck back where a parried blow landed (`angle`). */
-  counterHits(angle: number): IncomingHit[] {
-    const stance = this.stanceUp;
-    const effect = stance ? this.loadout[stance.index].effect : null;
-    if (effect?.kind !== 'stance') return [];
-    return this.hitsOf(effect.counter, angle, true);
-  }
+  // ---- time
 
   /**
-   * Time passes: announced hits appear, a stance or rest runs its course.
-   * With the ring clear (`ringClear`), the next attack (or stance, rest,
-   * rush) comes when it's due. New hits come back in a `hits` event.
+   * Time passes: announced hits appear, whatever holds it (a stance, a rest)
+   * runs its course. With the ring clear (`ringClear`), its next action
+   * comes when it's due: the first of its `priority` with an active off
+   * cooldown, else the next attack in its rotation. New hits come back in a
+   * `hits` event.
    */
   update(clock: number, ms: number, ringClear: boolean): EnemyEvent[] {
     this.clock = clock;
-    const { def } = this;
-
-    if (this.rest) {
-      const rest = this.rest;
-      const effect = this.loadout[rest.index].effect;
-      // healing while it rests, up to its most a rest (and its health)
-      if (effect.kind === 'rest' && clock > rest.from) {
-        const heal = Math.min(effect.healPerSecond * (Math.min(ms, clock - rest.from) / 1000), effect.maxHeal - rest.healed, def.health - this.health);
-        if (heal > 0) {
-          this.health += heal;
-          rest.healed += heal;
-        }
-      }
-      if (clock < rest.until) return [];
-      this.rest = null;
-      this.attackOver(clock);
-      return [{ kind: 'rest-end', name: this.loadout[rest.index].name, interrupted: false, healed: rest.healed }];
-    }
-    if (this.stance) {
-      if (clock < this.stance.until) return [];
-      const { index } = this.stance;
-      this.stance = null;
-      this.attackOver(clock);
-      return [{ kind: 'stance-end', name: this.loadout[index].name, broken: false }];
+    for (let i = 0; i < this.loadout.length; i++) {
+      const held = this.modules[i].hold?.(this.loadout[i].effect, this.contexts[i], clock, ms);
+      if (held) return held;
     }
     if (this.announced) {
       if (clock < this.announced.hitsAt) return [];
@@ -362,56 +339,35 @@ export class Enemy {
       this.announced = null;
       return [{ kind: 'hits', hits }];
     }
-    if (!ringClear) return [];
-    if (clock < this.nextAttackAt) return [];
-    for (const kind of def.behavior.priority) {
+    if (!ringClear || clock < this.nextAttackAt) return [];
+    for (const kind of this.def.behavior.priority) {
       const index = this.readyActive(clock, kind);
-      if (index >= 0) return this.take(index, clock);
+      if (index < 0) continue;
+      const { effect } = this.loadout[index];
+      if ('cooldownMs' in effect) this.techniques[index].readyAt = clock + effect.cooldownMs;
+      return this.modules[index].take?.(effect, this.contexts[index], clock) ?? [];
     }
-    const attack = def.behavior.rotation[this.rotation % def.behavior.rotation.length];
+    const { rotation } = this.def.behavior;
+    const attack = rotation[this.rotation % rotation.length];
     this.rotation += 1;
     return this.announce(attack, clock);
   }
 
-  /** The first online active of `kind` off its cooldown (a rush not while one is under way), or -1. */
+  /** The first online active of `kind` off its cooldown and free to be taken, or -1. */
   private readyActive(clock: number, kind: ActiveKind): number {
-    if (kind === 'rush' && this.rush) return -1;
-    return this.loadout.findIndex((t, j) => this.techniques[j].online && t.effect.kind === kind && clock >= this.techniques[j].readyAt);
-  }
-
-  /**
-   * Takes an active, in place of an attack: its cooldown starts, and it's
-   * announced for `announceMs`. A signature attack's hits come then; a
-   * stance goes up, a rest begins, a rush's first attack comes.
-   */
-  private take(index: number, clock: number): EnemyEvent[] {
-    const { effect, name } = this.loadout[index];
-    const from = clock + this.def.behavior.announceMs;
-    switch (effect.kind) {
-      case 'attack':
-        this.techniques[index].readyAt = clock + effect.cooldownMs;
-        return this.announce(effect.attack, clock);
-      case 'stance':
-        this.techniques[index].readyAt = clock + effect.cooldownMs;
-        this.stance = { index, at: clock, from, until: from + effect.durationMs };
-        return [{ kind: 'stance', name, from, until: this.stance.until }];
-      case 'rest':
-        this.techniques[index].readyAt = clock + effect.cooldownMs;
-        this.rest = { index, at: clock, from, until: from + effect.durationMs, healed: 0 };
-        return [{ kind: 'rest', name, from, until: this.rest.until }];
-      case 'rush':
-        this.techniques[index].readyAt = clock + effect.cooldownMs;
-        this.rush = { index, at: clock, until: from + effect.durationMs };
-        this.nextAttackAt = from;
-        return [{ kind: 'rush', name, at: clock, until: this.rush.until }];
-      default:
-        return [];
+    for (let i = 0; i < this.loadout.length; i++) {
+      const { effect } = this.loadout[i];
+      const state = this.techniques[i];
+      if (effect.kind !== kind || !state.online || clock < state.readyAt) continue;
+      if (this.modules[i].blocked?.(effect, this.contexts[i])) continue;
+      return i;
     }
+    return -1;
   }
 
-  /** An attack is announced: its hits come `announceMs` later (sooner in a rush). */
-  private announce(attack: EnemyAttackDef, clock: number): EnemyEvent[] {
-    this.announced = { attack, at: clock, hitsAt: clock + this.def.behavior.announceMs * this.rushHaste };
+  /** For effects: an attack is announced, its hits coming `announceMs` later (sooner in a rush). */
+  announce(attack: EnemyAttackDef, clock: number): EnemyEvent[] {
+    this.announced = { attack, at: clock, hitsAt: clock + this.def.behavior.announceMs * this.announceHaste };
     return [{ kind: 'announce', attack }];
   }
 
@@ -421,8 +377,8 @@ export class Enemy {
     return this.hitsOf(attack, aim, false);
   }
 
-  /** An attack's hits on the ring, aimed at `aim`, sped up by haste. */
-  private hitsOf(attack: EnemyAttackDef, aim: number, counter: boolean): IncomingHit[] {
+  /** For effects: an attack's hits on the ring, aimed at `aim`, sped up by haste (`counter`: a stance's). */
+  hitsOf(attack: EnemyAttackDef, aim: number, counter: boolean): IncomingHit[] {
     const haste = this.haste;
     return attack.hits.map((hit) => {
       const landsAt = this.clock + hit.windupMs * haste;
@@ -448,36 +404,34 @@ export class Enemy {
     });
   }
 
-  /** The attack's last hit has landed: a short gap before the round's next, or a rest once the round is over. */
+  /**
+   * An attack (or a stance, a rest) is over: a short gap before the burst's
+   * next, or a rest once the burst is done, unless a technique paces it
+   * (a rush).
+   */
   attackOver(clock: number): void {
-    const { pacing } = this.def.behavior;
     const haste = this.haste;
     const stagger = this.stagger;
     this.stagger = 0;
-    // a rush: back to back until it's over, then its rest
-    const rush = this.rush;
-    const effect = rush ? this.loadout[rush.index].effect : null;
-    if (rush && effect?.kind === 'rush') {
-      if (clock < rush.until) {
-        // the gap is the rush's own, not sped up again by it
-        this.nextAttackAt = clock + randomBetween(this.random, effect.gapMs) * (haste / effect.haste) + stagger;
-        return;
-      }
-      this.rush = null;
-      this.actionsLeftInRound = randomCount(this.random, pacing.actions);
-      this.nextAttackAt = clock + effect.restMs * (haste / effect.haste) + stagger;
-      return;
+    for (let i = 0; i < this.loadout.length; i++) {
+      if (this.modules[i].pace?.(this.loadout[i].effect, this.contexts[i], clock, haste, stagger)) return;
     }
+    const { pacing } = this.def.behavior;
     this.actionsLeftInRound -= 1;
     if (this.actionsLeftInRound > 0) {
       this.nextAttackAt = clock + randomBetween(this.random, pacing.gapMs) * haste + stagger;
       return;
     }
-    this.actionsLeftInRound = randomCount(this.random, pacing.actions);
+    this.newBurst();
     this.nextAttackAt = clock + randomBetween(this.random, pacing.restMs) * haste + stagger;
   }
 
-  /** The round is over: nothing more is announced. */
+  /** For effects: a new burst, its number of actions picked. */
+  newBurst(): void {
+    this.actionsLeftInRound = randomCount(this.random, this.def.behavior.pacing.actions);
+  }
+
+  /** The round is over: nothing more is announced or under way. */
   stop(): void {
     this.announced = null;
     this.stance = null;
