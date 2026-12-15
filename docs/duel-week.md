@@ -131,7 +131,7 @@ The smallest version that plays the whole loop: Sunday, a generated week, Saturd
 ### As built
 
 - **Code:** `model/week/` (`generate`, `run`, `view`, `types`; tested in `tst/model/week/`), `data/week/` (`tuning`, `content`, `text`), `scenes/week/` (`Week`, `weekStore`, `WeekView`, `weekMap`). The main menu's **Duel week** and `?scene=Week` (dev) start or continue a run.
-- **Battle got four optional inputs** (`BattleData`: `rounds`, `maxHp`, `owned`, `passives`), narrowing its content and the enemy's rounds; without them it fights as before. `OPENING_PASSIVES` itself is unchanged: the week passes `passives: 1`.
+- **Battle got three optional inputs** (`BattleData`: `rounds`, `maxHp`, `owned`), narrowing its content and the enemy's rounds; without them it fights as before. (A fourth, `passives`, went with battle 0.6.0's mana: the player fields what they own, with no limit but mana.)
 - **Relics and potions work outside fights only** (max HP, healing and gold after fights, the infirmary, shop prices, technique offers; potions drunk from the menu). Ones that act in a fight wait for the new combat.
 - **The map is drawn down the stage:** days down the side, the 7 lanes across. Camps are bands; drop-ins are single nodes.
 - **Events** are four placeholder ink stories (`week-event-*.ink`); Sunday's reveal is `week-sunday.ink`, the lines around activities `week-news.ink`. New ink functions: `max_hp`, `add_max_hp`, `add_technique`, `add_relic`, `add_potion`; in a week `hp`, `add_hp`, `gold` and `add_gold` are the run's.
@@ -148,7 +148,7 @@ The smallest version that plays the whole loop: Sunday, a generated week, Saturd
 Battle already fights in rounds with picked loadouts. The PoC uses it rather than waiting for the new combat:
 
 - **Rounds by activity:** training is round 1 only, an elite rounds 1–2, the duel all 3. The enemy's escalation between rounds stays.
-- **Loadouts from what you own:** the opening loadout and the technique taken between rounds come from the player's techniques, not every technique. The loadout is **2 actives and 1 passive** (`OPENING_PASSIVES` goes from 2 to 1).
+- **Loadouts from what you own:** every round's loadout is fielded from the player's techniques, not every technique, with mana (battle 0.6.0: no opening limits, no shattering).
 - **HP comes in and goes out:** Battle starts at the run's HP and hands back what's left (as the royale's fights do with `returnTo` and a `FightOutcome`).
 - **A loss ends the run.** Fleeing is off.
 

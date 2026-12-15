@@ -2,6 +2,25 @@
 
 Patch notes for the battle (`docs/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.6.0 (2026-12-15)
+
+Mana: what each side fields is bought a round at a time, and what isn't spent carries over.
+
+**Added**
+- **Mana** (`PLAYER.income`, `EnemyDef.income`): each round's income is added before it; what's fielded is paid for when the round starts; the rest carries over in full. Player income 6, 7, 8.
+- **Costs** on every active, passive and enemy technique (`cost`). Player: Evade, Sunder, Triple Strike, Deathblow, Shield 2; Charge, Parry, Flurry, Riposte 3; Sweep 4. Iron Skin, Focus, Second Wind 2; Quick Hands 3. Basics free. Enemy: Thousand Cuts, Crescent Cleave, Swallow Return, Maul, Vigil, Tea Time, Frenzy, Iron Ward, Mind's Eye 3; Oathblade, Iai 4; Bramble Skin, Bristle, Plate Armor, Momentum, Quickstep 2.
+- **The enemy fields what it can afford** from what it owns, newest pick first, then the costliest; a saver (`behavior.save`) holds back a share of each round's income before its last round. Thief income 11, 12, 13 and beast 10, 11, 12, spenders; knight 10, 11, 12 saving 30%; Rena 11, 12, 13 saving 20%.
+- **Preparing shows mana:** the player's (what there is, what the loadout costs, what carries over), each technique's cost, and in the enemy's tab its mana, what it fields and what it holds back. Fight is closed while the loadout costs more than the mana.
+
+**Removed**
+- **Shattering** a quadrant between rounds for HP, and `PLAYER.shatterHeal` (20). Second Wind is the only heal.
+- **The opening limits** (`OPENING_ACTIVES` 2, `OPENING_PASSIVES` 2) and the duel week's `passives` narrowing: mana is the only limit.
+- **Taking one technique between rounds.** The player owns everything in a test fight (a duel week, what it owns) and fields from it every round.
+
+**Changed**
+- **Every round is prepared the same way:** the loadout carries over from the last round, and any of it can be changed.
+- **The enemy no longer fields everything it owns:** in round 1 the knight fields 7 of its 11, and the thief and Rena field everything they open with.
+
 ## 0.5.1 (2026-12-15)
 
 **Added**

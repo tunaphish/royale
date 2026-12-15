@@ -11,6 +11,8 @@ export const KNIGHT: EnemyDef = {
   pose: 'knight-pose',
   music: 'knight',
   techniques: ['oathblade', 'vigil', 'plate-armor', 'momentum'],
+  // a saver: holds back for the last round, when she fields everything
+  income: [10, 11, 12],
   behavior: {
     openingMs: [5000, 6000],
     // bursts: two or three heavy blows in quick succession, then a long wait
@@ -24,5 +26,6 @@ export const KNIGHT: EnemyDef = {
     // she takes her stance against a player who isn't holding a charge back
     moves: [{ use: 'vigil', when: { playerHolding: false }, weight: 2 }],
     picks: { pool: ['iron-ward', 'maul', 'quickstep', 'frenzy', 'minds-eye'], weights: { 'iron-ward': 2 } },
+    save: 0.3,
   },
 };

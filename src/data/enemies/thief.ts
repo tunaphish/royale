@@ -11,6 +11,8 @@ export const THIEF: EnemyDef = {
   pose: 'thief-pose',
   music: 'knight',
   techniques: ['thousand-cuts', 'crescent-cleave', 'iron-ward', 'bramble-skin'],
+  // a spender: everything it can, every round
+  income: [11, 12, 13],
   behavior: {
     openingMs: [4000, 5000],
     // busy: long runs of actions close together, short breathers

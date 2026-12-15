@@ -31,8 +31,13 @@ export interface PlayerTuning {
   holdMs: number;
   /** The crit zone at the centre of every enemy hit's arc, in degrees (at most the whole arc). */
   attackCritWidth: number;
-  /** Between rounds, shattering a limb (everything the player has on it) heals this much (up to the most). */
-  shatterHeal: number;
+  /**
+   * Mana income: what's added to the player's mana before each round, by
+   * round (the first for round 1; the last repeats). Mana fields techniques
+   * for a round (each active's and passive's `cost`), is spent when the round
+   * starts, and what isn't spent carries over.
+   */
+  income: number[];
 }
 
 /**
@@ -124,6 +129,8 @@ export type UsesDef =
 export interface TechniqueDef extends ActionDef {
   /** What it does, for the player picking it: a line, in plain words. */
   description: string;
+  /** Mana to field it for a round (0 for the basics). */
+  cost: number;
   cooldownMs: number;
   uses: UsesDef;
 }
@@ -151,6 +158,8 @@ export interface PassiveDef {
   description: string;
   limb: LimbId;
   icon: string;
+  /** Mana to field it for a round. */
+  cost: number;
   effect: PassiveEffect;
 }
 
@@ -221,6 +230,8 @@ export interface EnemyTechniqueDef {
   limb: LimbId;
   /** Shown beside its limb on the ring while it's online, in place of its name. */
   icon: string;
+  /** Mana for the enemy to field it for a round. */
+  cost: number;
   breakDamage: number;
   effect: EnemyEffect;
   /** The player's techniques and passives it answers (IDs): an enemy picking by `counter` favours it against them. */
@@ -256,6 +267,12 @@ export interface EnemyBehavior {
   aim?: Aim;
   /** How it picks a technique between rounds. */
   picks: PickRule;
+  /**
+   * How it spends its mana: before its last round it holds back this share
+   * of the round's income (0, a spender, if left out); in the last it fields
+   * all it can.
+   */
+  save?: number;
 }
 
 /** A rule for some of an enemy's actives: when it may take them, and how much it favours them. */
@@ -312,6 +329,12 @@ export interface EnemyDef {
   rounds: number;
   /** What it opens the fight with: IDs in `ENEMY_TECHNIQUES`, two actives (on different limbs) and two passives. */
   techniques: string[];
+  /**
+   * Its mana income, by round (the last repeats), like the player's: it
+   * fields what it owns with it, newest pick first, then the costliest, and
+   * carries what it doesn't spend (see `behavior.save`).
+   */
+  income: number[];
   /**
    * What it says between rounds: a story (`battle-<enemy>.ink`) with a knot
    * `round_<n>` for each round after the first, played before that round's

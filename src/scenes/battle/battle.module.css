@@ -299,6 +299,16 @@
   font-size: 14px;
 }
 
+/* the mana line, when the loadout costs more than there is */
+.overBudget {
+  color: #ff6b6b;
+}
+
+/* an enemy technique it owns but holds back this round */
+.held {
+  opacity: 0.55;
+}
+
 /* an active's description, under its name in the pick */
 .description {
   display: block;

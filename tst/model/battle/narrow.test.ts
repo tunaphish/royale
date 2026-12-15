@@ -5,11 +5,11 @@ import { prepareViewOf } from '../../../src/model/battle/view';
 import { MATCH_CONTENT } from '../../../src/data/battle';
 import { ENEMIES } from '../../../src/data/enemies';
 
-/** A duel week's training: its owned techniques, 1 passive, its max HP, one round. */
-const narrowing = { owned: ['charge', 'parry', 'iron-skin'], maxHp: 70, passives: 1, rounds: 1 };
+/** A duel week's training: its owned techniques, its max HP, one round. */
+const narrowing = { owned: ['charge', 'parry', 'iron-skin'], maxHp: 70, rounds: 1 };
 
 describe('a narrowed fight', () => {
-  it('lists only what the player owns, with their max HP and one passive', () => {
+  it('lists only what the player owns, with their max HP', () => {
     const content = narrowContent(MATCH_CONTENT, narrowing);
     const match = new Match(content, narrowEnemy(ENEMIES.thief, narrowing), { health: 40 }, () => 0);
     const view = prepareViewOf(match);
@@ -17,7 +17,6 @@ describe('a narrowed fight', () => {
     expect(view.passives.map((p) => p.id)).toEqual(['iron-skin']);
     expect(match.health).toBe(40);
     expect(match.content.player.health).toBe(70);
-    expect(match.content.openingPassives).toBe(1);
   });
 
   it('ends after the rounds asked for', () => {

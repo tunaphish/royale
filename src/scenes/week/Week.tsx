@@ -295,7 +295,6 @@ export class Week extends Phaser.Scene {
       maxHp: this.run.maxHp,
       rounds: fight.rounds,
       owned: [...this.run.techniques],
-      passives: 1,
       place: WEEK_PLACES[fight.stakes],
       returnTo: 'Week',
     };

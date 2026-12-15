@@ -59,13 +59,12 @@ describe('checkBattleData', () => {
     expect(problems).toEqual(['LIMBS.right-arm: overlaps "left-arm"']);
   });
 
-  it("catches an opening with too many actives, an active twice, or one that isn't there, and an enemy's two actives on one limb", () => {
+  it("catches an opening with an active twice, or one that isn't there, and an enemy's two actives on one limb", () => {
     const problems = problemsWith((c) => {
       c.opening.actives = { 'left-arm': 'evade', 'right-arm': 'evade', 'left-leg': 'nope' };
       c.enemies.thief.techniques = ['crescent-cleave', 'oathblade', 'iron-ward', 'bramble-skin'];
     });
     expect(problems).toEqual([
-      'OPENING_LOADOUT.actives: 3 actives, more than OPENING_ACTIVES (2)',
       'OPENING_LOADOUT.actives.right-arm: "evade" is on two quadrants',
       'OPENING_LOADOUT.actives.left-leg: no active "nope" in TECHNIQUES',
       'ENEMIES.thief.techniques: two actives on "right-arm"; one per limb',
@@ -106,6 +105,27 @@ describe('checkBattleData', () => {
     ]);
   });
 
+  it('catches costs and incomes out of range', () => {
+    const problems = problemsWith((c) => {
+      c.techniques.charge.cost = -1;
+      c.basics['right-arm'].cost = 1;
+      c.passives.focus.cost = 1.5;
+      c.player.income = [];
+      c.enemies.thief.income = [5, -2];
+      c.enemies.thief.behavior.save = 2;
+      c.enemyTechniques.maul.cost = -3;
+    });
+    expect(problems).toEqual([
+      "PLAYER.income: needs at least one round's income",
+      'BASICS.right-arm.cost: basics are free (is 1)',
+      'TECHNIQUES.charge.cost: must be a whole number, at least 0 (is -1)',
+      'PASSIVES.focus.cost: must be a whole number, at least 0 (is 1.5)',
+      'ENEMIES.thief.income[1]: must be a whole number, at least 0 (is -2)',
+      'ENEMIES.thief.behavior.save: must be 0 to 1 (is 2)',
+      'ENEMY_TECHNIQUES.maul.cost: must be a whole number, at least 0 (is -3)',
+    ]);
+  });
+
   it('checks stored techniques too, and catches one that is also in TECHNIQUES', () => {
     const problems = problemsWith((c) => {
       c.stored.sunder = { ...c.techniques.sunder, cooldownMs: -1 };
@@ -128,7 +148,7 @@ describe('checkBattleData', () => {
 
   it('catches an action that does nothing, uses that need a tap it lacks, and a guard out of range', () => {
     const problems = problemsWith((c) => {
-      c.techniques.charge = { name: 'Nothing', description: 'Nothing.', cooldownMs: 1000, uses: { kind: 'taps', count: 2 } };
+      c.techniques.charge = { name: 'Nothing', description: 'Nothing.', cost: 2, cooldownMs: 1000, uses: { kind: 'taps', count: 2 } };
       c.techniques.shield.hold = { kind: 'guard', takes: 2, maxMs: 0, counter: false };
     });
     expect(problems).toEqual([

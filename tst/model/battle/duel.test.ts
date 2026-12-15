@@ -14,23 +14,23 @@ import {
 } from '../../../src/model/battle/types';
 
 /** Every kind of technique, so the rules are tested beyond the data's. */
-const CHARGE: PlacedTechnique = { name: 'Charge', description: '', limb: 'right-arm', cooldownMs: 3000, uses: { kind: 'once' }, hold: { kind: 'charge', chargeMs: 1200, damage: 12, maxDamage: 30, critBonus: 12, clashFactor: 1, maxIndicatorSpeed: 360 } };
-const PARRY: PlacedTechnique = { name: 'Parry', description: '', limb: 'left-arm', cooldownMs: 4000, uses: { kind: 'once' }, indicatorSpeed: 280, tap: { kind: 'answer', all: false, refund: 'always', look: 'parry' } };
-const EVADE: PlacedTechnique = { name: 'Evade', description: '', limb: 'left-leg', cooldownMs: 2000, uses: { kind: 'once' }, indicatorSpeed: 200, tap: { kind: 'answer', all: false, refund: 'crit', look: 'evade' } };
-const TRIPLE: PlacedTechnique = { name: 'Triple Strike', description: '', limb: 'right-leg', cooldownMs: 3000, uses: { kind: 'taps', count: 3 }, tap: { kind: 'blow', blow: { damage: 4, critDamage: 8, clashFactor: 3 } } };
-const FLURRY: PlacedTechnique = { name: 'Flurry', description: '', limb: 'right-leg', cooldownMs: 3000, uses: { kind: 'zone', indicatorSpeed: 30 }, tap: { kind: 'blow', blow: { damage: 3, critDamage: 6, clashFactor: 0 } } };
-const SUNDER: PlacedTechnique = { name: 'Sunder', description: '', limb: 'right-leg', cooldownMs: 0, uses: { kind: 'once' }, tap: { kind: 'blow', blow: { damage: 4, critDamage: 8, clashFactor: 0, breakMultiplier: 3 } } };
-const DEATHBLOW: PlacedTechnique = { name: 'Deathblow', description: '', limb: 'right-leg', cooldownMs: 3000, uses: { kind: 'once' }, indicatorSpeed: 80, tap: { kind: 'blow', blow: { damage: 0, critDamage: 28, clashFactor: 0, critOnly: true } } };
-const SHIELD: PlacedTechnique = { name: 'Shield', description: '', limb: 'left-arm', cooldownMs: 3000, uses: { kind: 'once' }, hold: { kind: 'guard', takes: 0, maxMs: 2000, counter: false } };
-const RIPOSTE: PlacedTechnique = { name: 'Riposte', description: '', limb: 'right-leg', cooldownMs: 3000, uses: { kind: 'once' }, hold: { kind: 'guard', takes: 0.5, maxMs: 2000, counter: true } };
-const SWEEP: PlacedTechnique = { name: 'Sweep', description: '', limb: 'left-leg', cooldownMs: 3000, uses: { kind: 'once' }, tap: { kind: 'answer', all: true, refund: 'never', look: 'sweep' } };
+const CHARGE: PlacedTechnique = { name: 'Charge', description: '', cost: 0, limb: 'right-arm', cooldownMs: 3000, uses: { kind: 'once' }, hold: { kind: 'charge', chargeMs: 1200, damage: 12, maxDamage: 30, critBonus: 12, clashFactor: 1, maxIndicatorSpeed: 360 } };
+const PARRY: PlacedTechnique = { name: 'Parry', description: '', cost: 0, limb: 'left-arm', cooldownMs: 4000, uses: { kind: 'once' }, indicatorSpeed: 280, tap: { kind: 'answer', all: false, refund: 'always', look: 'parry' } };
+const EVADE: PlacedTechnique = { name: 'Evade', description: '', cost: 0, limb: 'left-leg', cooldownMs: 2000, uses: { kind: 'once' }, indicatorSpeed: 200, tap: { kind: 'answer', all: false, refund: 'crit', look: 'evade' } };
+const TRIPLE: PlacedTechnique = { name: 'Triple Strike', description: '', cost: 0, limb: 'right-leg', cooldownMs: 3000, uses: { kind: 'taps', count: 3 }, tap: { kind: 'blow', blow: { damage: 4, critDamage: 8, clashFactor: 3 } } };
+const FLURRY: PlacedTechnique = { name: 'Flurry', description: '', cost: 0, limb: 'right-leg', cooldownMs: 3000, uses: { kind: 'zone', indicatorSpeed: 30 }, tap: { kind: 'blow', blow: { damage: 3, critDamage: 6, clashFactor: 0 } } };
+const SUNDER: PlacedTechnique = { name: 'Sunder', description: '', cost: 0, limb: 'right-leg', cooldownMs: 0, uses: { kind: 'once' }, tap: { kind: 'blow', blow: { damage: 4, critDamage: 8, clashFactor: 0, breakMultiplier: 3 } } };
+const DEATHBLOW: PlacedTechnique = { name: 'Deathblow', description: '', cost: 0, limb: 'right-leg', cooldownMs: 3000, uses: { kind: 'once' }, indicatorSpeed: 80, tap: { kind: 'blow', blow: { damage: 0, critDamage: 28, clashFactor: 0, critOnly: true } } };
+const SHIELD: PlacedTechnique = { name: 'Shield', description: '', cost: 0, limb: 'left-arm', cooldownMs: 3000, uses: { kind: 'once' }, hold: { kind: 'guard', takes: 0, maxMs: 2000, counter: false } };
+const RIPOSTE: PlacedTechnique = { name: 'Riposte', description: '', cost: 0, limb: 'right-leg', cooldownMs: 3000, uses: { kind: 'once' }, hold: { kind: 'guard', takes: 0.5, maxMs: 2000, counter: true } };
+const SWEEP: PlacedTechnique = { name: 'Sweep', description: '', cost: 0, limb: 'left-leg', cooldownMs: 3000, uses: { kind: 'once' }, tap: { kind: 'answer', all: true, refund: 'never', look: 'sweep' } };
 
-const SPRINT: PlacedTechnique = { name: 'Sprint', description: '', limb: 'left-leg', cooldownMs: 0, uses: { kind: 'gauge', ms: 1000, refillMs: 4000 }, hold: { kind: 'sprint', indicatorSpeed: 300 } };
+const SPRINT: PlacedTechnique = { name: 'Sprint', description: '', cost: 0, limb: 'left-leg', cooldownMs: 0, uses: { kind: 'gauge', ms: 1000, refillMs: 4000 }, hold: { kind: 'sprint', indicatorSpeed: 300 } };
 
 /** The loadout most tests use: one of each, a quadrant each. */
 const LOADOUT = [CHARGE, PARRY, EVADE, TRIPLE];
 
-const passive = (effect: PassiveDef['effect']): PassiveDef => ({ name: 'Test', description: '', limb: 'left-arm', icon: '?', effect });
+const passive = (effect: PassiveDef['effect']): PassiveDef => ({ name: 'Test', description: '', cost: 0, limb: 'left-arm', icon: '?', effect });
 
 /**
  * A small enemy, on the real player tuning: two light attacks in rotation.
@@ -48,6 +48,7 @@ const enemy = (change: (def: EnemyDef) => void = () => {}): EnemyDef => {
     rounds: 1,
     music: 'knight',
     techniques: [],
+    income: [0],
     behavior: {
       pacing: { actions: [1, 1], gapMs: [1000, 1000], restMs: [5000, 5000] },
       openingMs: [1000, 1000],
@@ -65,7 +66,7 @@ const enemy = (change: (def: EnemyDef) => void = () => {}): EnemyDef => {
 };
 
 /** An enemy technique, on the right leg unless said, breaking at 10. */
-const technique = (effect: EnemyEffect, limb: LimbId = 'right-leg', breakDamage = 10, name = 'Test'): EnemyTechniqueDef => ({ name, description: '', icon: '?', limb, breakDamage, effect });
+const technique = (effect: EnemyEffect, limb: LimbId = 'right-leg', breakDamage = 10, name = 'Test'): EnemyTechniqueDef => ({ name, description: '', icon: '?', cost: 0, limb, breakDamage, effect });
 
 /** A signature attack, Big Swing (30 damage, 12s cooldown): online from the start, so it's the first attack (1s). */
 const bigSwing = (change: (attack: EnemyAttackDef) => void = () => {}): EnemyTechniqueDef => {

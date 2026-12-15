@@ -57,10 +57,8 @@ export type BattleData = {
   rounds?: number;
   /** The player's max HP, if not `PLAYER.health` (a duel week's run). */
   maxHp?: number;
-  /** The techniques and passives the player can pick from, by ID (a duel week's run); every one if left out. */
+  /** The techniques and passives the player owns, to field from, by ID (a duel week's run); every one if left out. */
   owned?: string[];
-  /** How many passives the opening takes, if not `OPENING_PASSIVES`. */
-  passives?: number;
 };
 
 /** How long the screen fades in and out, like School's. */
@@ -213,32 +211,18 @@ export class Battle extends Phaser.Scene {
     this.syncPrepare();
   }
 
-  /** Picks an active for the quadrant being placed: put there in the opening, taken there between rounds. */
+  /** Picks an active for the quadrant being placed: on, moved, swapped or off. */
   choose(id: string): void {
-    const opening = this.match.opening;
+    this.sound.play('choice-select');
     this.match.choose(id);
-    if (opening) this.sound.play('choice-select');
-    else if (this.match.taken) this.battleStage.took();
     this.syncLoadout();
     this.syncPrepare();
   }
 
-  /** Picks a passive: on or off in the opening, taken between rounds. */
+  /** Puts a passive on, or takes it off. */
   choosePassive(id: string): void {
-    const opening = this.match.opening;
+    this.sound.play('choice-select');
     this.match.choosePassive(id);
-    if (opening) this.sound.play('choice-select');
-    else if (this.match.taken) this.battleStage.took();
-    this.syncLoadout();
-    this.syncPrepare();
-  }
-
-  /** Between rounds: shatters a limb to heal. */
-  shatter(limb: LimbId): void {
-    const healed = this.match.shatter(limb);
-    this.battleStage.shattered(healed);
-    this.store.setHealth(this.match.health, this.match.content.player.health);
-    this.store.healed();
     this.syncLoadout();
     this.syncPrepare();
   }

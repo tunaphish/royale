@@ -20,21 +20,25 @@ export const BATTLE_TEXT = {
 
   /** Preparing before a round, in the message box. */
   prepare: {
-    /** Before the first round. */
-    opening: (actives: number, passives: number) => `Put up to ${actives} actives over your basics (pick a quadrant, then an active), and take up to ${passives} passives.`,
+    /** Before the first round: how mana works. */
+    opening: 'Field what your mana covers. What you don\'t spend carries over to the next round.',
+    /** The player's mana: what there is, what the loadout costs, and what carries over (or how much too much it costs). */
+    mana: (mana: number, cost: number, left: number) =>
+      left >= 0 ? `Mana ${mana}: fielding ${cost}, ${left} carries over.` : `Mana ${mana}: fielding ${cost}, ${-left} too much.`,
+    /** The enemy's mana, in its tab: what it fields, and what it holds back for later. */
+    enemyMana: (mana: number, cost: number, left: number) => `Mana ${mana}: fielding ${cost}, holding back ${left}.`,
+    /** Above what the enemy owns but isn't fielding this round. */
+    held: 'Held back:',
+    /** A technique's cost, on the right of its line. */
+    cost: (cost: number) => `${cost} mana`,
     /** The tabs: the player's loadout, and the enemy's techniques (by its name). */
     tabs: (enemy: string) => ({ loadout: 'Loadout', enemy }),
     /** An enemy technique's limb, beside its name. */
     limb: (limb: string) => `(${limb})`,
-    /** Between rounds: one technique to take, any: an active onto the quadrant picked, or a passive. */
-    take: (quadrant: string) => `Take one technique: an active onto your ${quadrant}, or a passive.`,
-    /** Above the passives. Each sits on its own quadrant, and goes if it's shattered. */
+    /** Above the passives. Each sits on its own quadrant. */
     passives: 'Passives:',
-    /** The opening: where the next pick goes. */
+    /** Where the next pick goes. */
     placing: (quadrant: string) => `On your ${quadrant}:`,
-    /** Shattering a limb: everything on it gone, HP back. */
-    shatter: (limb: string, heal: number) => `Shatter ${limb} (+${heal} HP)`,
-    shatterNote: (names: string[]) => `(${names.join(', ')})`,
     fight: 'Fight',
   },
 
@@ -69,7 +73,5 @@ export const BATTLE_TEXT = {
     interrupted: (name: string) => `${name} interrupted!`,
     /** HP the enemy got back resting, shown when the rest is over. */
     enemyHealed: (hp: number) => `+${Math.round(hp)}`,
-    healed: (hp: number) => `+${Math.round(hp)}`,
-    shattered: 'shattered',
   },
 };

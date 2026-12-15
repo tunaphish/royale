@@ -10,6 +10,8 @@ export const BEAST: EnemyDef = {
   rounds: 3,
   music: 'knight',
   techniques: ['maul', 'thousand-cuts', 'bristle', 'momentum'],
+  // a spender: everything it can, every round
+  income: [10, 11, 12],
   behavior: {
     openingMs: [3000, 4000],
     // restless: uneven bursts, uneven gaps

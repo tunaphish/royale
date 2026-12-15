@@ -144,36 +144,41 @@ const PlayerBars = observer(({ battle }: { battle: Battle }): React.JSX.Element 
 });
 
 /**
- * Before a round: the quadrants, one picked (where the next active goes),
- * then the actives. The opening lists every one, a tap putting it on the
- * picked quadrant; between rounds, what the enemy took up, the offers (one
- * to take, onto the picked quadrant), each with what it does, and the
- * quadrants that can be shattered for HP. Fight is pinned below it (`BattleView`).
+ * Before a round: the mana (what there is, what the loadout costs, what
+ * carries over), the quadrants, one picked (where the next active goes),
+ * then every active and passive the player owns, each with its cost and what
+ * it does. The enemy's tab shows what it fields and what it holds back.
+ * Fight is pinned below it (`BattleView`), closed while the loadout costs
+ * more than the mana.
  */
 const Prepare = observer(({ battle, prepare }: { battle: Battle; prepare: PrepareView }): React.JSX.Element => {
   const T = BATTLE_TEXT.prepare;
   const { enemyName, prepareTab } = battle.store;
-  const { player } = battle.match.content;
   const tabs = <MenuTabs tabs={PREPARE_TABS} names={T.tabs(enemyName)} current={prepareTab} onPick={(tab) => battle.store.setPrepareTab(tab)} />;
   if (prepareTab === 'enemy') {
+    const fielded = prepare.enemy.filter((technique) => technique.fielded);
+    const held = prepare.enemy.filter((technique) => !technique.fielded);
+    const { mana, cost, left } = prepare.enemyMana;
     return (
       <div className={styles.prepare}>
         {tabs}
-        <ul className={styles.enemyList}>
-          {prepare.enemy.map((technique) => (
-            <li key={technique.name}>
-              <span className={styles.enemyName}>{technique.icon} {technique.name}</span> <span className={styles.enemyLimb}>{T.limb(technique.limb)}</span>
-              <span className={styles.description}>{technique.description}</span>
-            </li>
-          ))}
-        </ul>
+        <p className={styles.prepareLine}>{T.enemyMana(mana, cost, left)}</p>
+        <EnemyTechniques techniques={fielded} />
+        {held.length > 0 && (
+          <>
+            <p className={styles.prepareLine}>{T.held}</p>
+            <EnemyTechniques techniques={held} />
+          </>
+        )}
       </div>
     );
   }
+  const { mana, cost, left } = prepare.mana;
   return (
     <div className={styles.prepare}>
       {tabs}
-      {prepare.opening && <p className={styles.prepareLine}>{T.opening(prepare.openingActives, prepare.openingPassives)}</p>}
+      {prepare.opening && <p className={styles.prepareLine}>{T.opening}</p>}
+      <p className={`${styles.prepareLine} ${left < 0 ? styles.overBudget : ''}`}>{T.mana(mana, cost, left)}</p>
       <div className={styles.slots}>
         {prepare.quadrants.map((quadrant) => (
           <button
@@ -188,9 +193,7 @@ const Prepare = observer(({ battle, prepare }: { battle: Battle; prepare: Prepar
           </button>
         ))}
       </div>
-      {!(prepare.taken && !prepare.opening) && (
-        <p className={styles.prepareLine}>{prepare.opening ? T.placing(prepare.placing) : T.take(prepare.placing)}</p>
-      )}
+      <p className={styles.prepareLine}>{T.placing(prepare.placing)}</p>
       <ChoiceList>
         {prepare.choices.map((choice) => (
           <Choice
@@ -198,6 +201,7 @@ const Prepare = observer(({ battle, prepare }: { battle: Battle; prepare: Prepar
             highlight={choice.on !== null}
             disabled={choice.disabled}
             onPick={() => battle.choose(choice.id)}
+            aside={T.cost(choice.cost)}
           >
             {choice.name}
             <span className={styles.description}>{choice.description}</span>
@@ -212,23 +216,35 @@ const Prepare = observer(({ battle, prepare }: { battle: Battle; prepare: Prepar
             highlight={passive.on}
             disabled={passive.disabled}
             onPick={() => battle.choosePassive(passive.id)}
+            aside={T.cost(passive.cost)}
           >
             {passive.icon} {passive.name} <span className={styles.enemyLimb}>{T.limb(passive.limb)}</span>
             <span className={styles.description}>{passive.description}</span>
           </Choice>
         ))}
       </ChoiceList>
-      <ChoiceList>
-        {prepare.shatter.map((limb) => (
-          <Choice key={limb.limb} onPick={() => battle.shatter(limb.limb)} note={T.shatterNote(limb.names)}>
-            {T.shatter(limb.limbName, player.shatterHeal)}
-          </Choice>
-        ))}
-        {battle.fleeable && <Choice onPick={() => battle.flee()} note={BATTLE_TEXT.flee.note}>{BATTLE_TEXT.flee.label}</Choice>}
-      </ChoiceList>
+      {battle.fleeable && (
+        <ChoiceList>
+          <Choice onPick={() => battle.flee()} note={BATTLE_TEXT.flee.note}>{BATTLE_TEXT.flee.label}</Choice>
+        </ChoiceList>
+      )}
     </div>
   );
 });
+
+/** Enemy techniques as its tab lists them: icon, name, limb, cost and what each does. */
+const EnemyTechniques = ({ techniques }: { techniques: PrepareView['enemy'] }): React.JSX.Element => (
+  <ul className={styles.enemyList}>
+    {techniques.map((technique) => (
+      <li key={technique.name} className={technique.fielded ? undefined : styles.held}>
+        <span className={styles.enemyName}>{technique.icon} {technique.name}</span> <span className={styles.enemyLimb}>{T_LIMB(technique.limb)} {BATTLE_TEXT.prepare.cost(technique.cost)}</span>
+        <span className={styles.description}>{technique.description}</span>
+      </li>
+    ))}
+  </ul>
+);
+
+const T_LIMB = BATTLE_TEXT.prepare.limb;
 
 /** The technique slots, flee, and the action button. */
 const Controls = observer(({ battle }: { battle: Battle }): React.JSX.Element => (

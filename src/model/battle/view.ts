@@ -273,15 +273,17 @@ export class BattleViewModel {
   }
 }
 
-/** An active as the preparation lists it: to pick for the opening, or offered between rounds. */
+/** An active as the preparation lists it: every one the player owns, to field. */
 export interface PrepareChoice {
   id: string;
   name: string;
   /** What it does, in plain words. */
   description: string;
+  /** Mana to field it. */
+  cost: number;
   /** The quadrant it's on, by name, if it's in the loadout. */
   on: string | null;
-  /** Can't be picked now: the opening has its actives, or this round's technique has been taken (or it's already in the loadout). */
+  /** Can't be picked now: the mana doesn't cover it on the picked quadrant. */
   disabled: boolean;
 }
 
@@ -291,11 +293,12 @@ export interface PreparePassive {
   name: string;
   icon: string;
   description: string;
+  cost: number;
   /** The quadrant it sits on, by name. */
   limb: string;
   /** In the loadout. */
   on: boolean;
-  /** Can't be picked now: the opening has its passives, or this round's technique has been taken (or it's already on). */
+  /** Can't be put on now: the mana doesn't cover it. */
   disabled: boolean;
 }
 
@@ -304,8 +307,11 @@ export interface PrepareEnemyTechnique {
   name: string;
   icon: string;
   description: string;
+  cost: number;
   /** Its limb, by name. */
   limb: string;
+  /** Fielded this round; else it owns it but holds it back. */
+  fielded: boolean;
 }
 
 /** A quadrant as the preparation shows it: what's on it, and whether the next pick goes there. */
@@ -320,26 +326,32 @@ export interface PrepareQuadrant {
   placing: boolean;
 }
 
+/** Mana as the preparation shows it: what there is, what the loadout costs, and what's left to carry over. */
+export interface PrepareMana {
+  mana: number;
+  cost: number;
+  /** Carried into the next round (negative: the loadout costs too much). */
+  left: number;
+}
+
 /** What the preparation before a round shows. */
 export interface PrepareView {
-  /** Before the first round: up to `openingActives` actives over the basics and `openingPassives` passives, picked from everything. */
+  /** Before the first round. */
   opening: boolean;
-  openingActives: number;
-  openingPassives: number;
-  /** The enemy's techniques, as it goes into the round: what each does, and the limb it's on. */
+  /** The player's mana. */
+  mana: PrepareMana;
+  /** The enemy's mana, as the player's: what it has, what its field costs, what it holds back. */
+  enemyMana: PrepareMana;
+  /** The enemy's techniques, fielded first: what each does, and the limb it's on. */
   enemy: PrepareEnemyTechnique[];
   /** The quadrants, in quadrant order. */
   quadrants: PrepareQuadrant[];
   /** The quadrant the next pick goes on, by name. */
   placing: string;
-  /** Every active, to put on the picked quadrant (one a round between rounds). */
+  /** Every active the player owns, to put on the picked quadrant. */
   choices: PrepareChoice[];
-  /** Every passive: on or off in the opening, one to take between rounds. */
+  /** Every passive the player owns, on or off. */
   passives: PreparePassive[];
-  /** An offer has been taken: no more this time. */
-  taken: boolean;
-  /** Quadrants that can be shattered, with what's on them. */
-  shatter: { limb: LimbId; limbName: string; names: string[] }[];
   canStart: boolean;
 }
 
@@ -347,29 +359,23 @@ export interface PrepareView {
 export function prepareViewOf(match: Match): PrepareView {
   const { content } = match;
   const limbName = (limb: LimbId | undefined): string | null => (limb ? content.limbs[limb].name : null);
-  const choice = (id: string): PrepareChoice => ({
-    id,
-    name: content.techniques[id].name,
-    description: content.techniques[id].description,
-    on: limbName(match.limbOf(id)),
-    disabled: match.opening ? !match.canPlace(id) : !match.canTake(id),
-  });
+  const choice = (id: string): PrepareChoice => {
+    const def = content.techniques[id];
+    return { id, name: def.name, description: def.description, cost: def.cost, on: limbName(match.limbOf(id)), disabled: !match.canPlace(id) };
+  };
   const passive = (id: string): PreparePassive => {
     const def = content.passives[id];
-    return { id, name: def.name, icon: def.icon, description: def.description, limb: content.limbs[def.limb].name, on: match.hasPassive(id), disabled: !match.canPickPassive(id) };
+    return { id, name: def.name, icon: def.icon, description: def.description, cost: def.cost, limb: content.limbs[def.limb].name, on: match.hasPassive(id), disabled: !match.canPickPassive(id) };
   };
-  const activeName = (limb: LimbId): string | null => {
-    const id = match.activeOn(limb);
-    return id === undefined ? null : content.techniques[id].name;
-  };
+  const enemy = match.enemyLoadout.map((id) => {
+    const def = content.enemyTechniques[id];
+    return { name: def.name, icon: def.icon, description: def.description, cost: def.cost, limb: content.limbs[def.limb].name, fielded: match.enemyField.includes(id) };
+  });
   return {
     opening: match.opening,
-    openingActives: match.content.openingActives,
-    openingPassives: match.content.openingPassives,
-    enemy: match.enemyLoadout.map((id) => {
-      const def = content.enemyTechniques[id];
-      return { name: def.name, icon: def.icon, description: def.description, limb: content.limbs[def.limb].name };
-    }),
+    mana: { mana: match.mana, cost: match.cost, left: match.left },
+    enemyMana: { mana: match.enemyMana, cost: match.enemyCost, left: match.enemyMana - match.enemyCost },
+    enemy: [...enemy.filter((t) => t.fielded), ...enemy.filter((t) => !t.fielded)],
     quadrants: LIMB_ORDER.map((limb) => ({
       limb,
       name: match.techniqueOn(limb).name,
@@ -380,12 +386,6 @@ export function prepareViewOf(match: Match): PrepareView {
     placing: content.limbs[match.placing].name,
     choices: Object.keys(content.techniques).map(choice),
     passives: Object.keys(content.passives).map(passive),
-    taken: !!match.taken,
-    shatter: LIMB_ORDER.filter((limb) => match.canShatter(limb)).map((limb) => ({
-      limb,
-      limbName: content.limbs[limb].name,
-      names: [activeName(limb), ...match.passivesOn(limb).map((id) => content.passives[id].name)].filter((n): n is string => n !== null),
-    })),
     canStart: match.canStart,
   };
 }

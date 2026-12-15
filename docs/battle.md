@@ -1,18 +1,19 @@
 # Battle: escalating duels
 
-The ring battle, built around one idea: **fights escalate like an anime fight.** A fight is a run of rounds; between them both sides take up another technique, and the power climbs.
+The ring battle, built around one idea: **fights escalate like an anime fight.** A fight is a run of rounds; between them both sides take up more, and the power climbs. How much each side fields in a round is bought with mana, and mana saved now is power later, so the climb can ebb.
 
 The royale calls it through `BattleData`.
 
 ## Scope
 
 - **A fight is rounds:** every enemy is beaten in 3 rounds of 80 HP. Each round is a duel on the ring from the enemy's full HP; the player's HP carries across. Losing any round loses the fight; winning the last wins it.
-- **Loadouts, picked:** every quadrant has a basic action (Block, Punch, Sprint, Kick); before the first round the player puts up to two actives over them and takes up to two passives, picked from everything; the enemy opens with its own two actives and two passives. Between rounds each side gets one more.
+- **Loadouts, fielded with mana:** every quadrant has a basic action (Block, Punch, Sprint, Kick), free. Before every round each side gets its mana income and fields what it can afford from what it owns: the player puts actives over the basics and passives on (every technique in a test fight; a duel week's own); the enemy owns its opening two actives and two passives and takes up one more between rounds. What isn't spent carries over.
+- **No healing between rounds** but Second Wind: a duel week's HP is the run's.
 - **Cooldowns:** every active cools down once it's used, and the button does only what the active on it does.
 - Four test enemies (the thief, the knight, Rena, the beast).
 - Tuning in `data/battle.ts`, enemies in `data/enemies/` (one file each, and a table of their techniques); rules in plain modules under `model/battle/`.
 - `BattleData` (HP, ambush, flee, `returnTo`) is how the royale starts a fight.
-- Not in it yet: potions and investing while preparing, enemies picking by personality, what each technique does shown while picking.
+- Not in it yet: potions while preparing, upgraded techniques (Charge+, a passive+) unlocked by a build, enemies picking by personality.
 
 ## The ring
 
@@ -37,11 +38,11 @@ Each zone has a small crit band (3°) at its **centre**.
 - **There are no weights:** a blow's damage is what makes it big. Big blows are drawn thicker and darker (`BIG_HIT`, 20 damage or more).
 - **Crit zones:** every enemy hit has one, a pale gold band down the middle of its arc, 3° wide like a limb's crit band (`attackCritWidth`). A clash there spills nothing; an answer there can skip its cooldown (Evade).
 
-**Player limbs:** enemies don't target a limb on the player. The player's quadrants are the parallel to the enemy's limbs: each holds the one active the player put there (and passives, when they're back).
+**Player limbs:** enemies don't target a limb on the player. The player's quadrants are the parallel to the enemy's limbs: each holds the one active the player put there, and the passives that sit on it.
 
 ## Actives (the player)
 
-Above the action button are the **slots**, one per quadrant (arms on top, legs below), each showing the active the player put there, else the quadrant's **basic action**. **Actives have no limb of their own:** any can go on any quadrant, over its basic; when an active goes (shattered), the basic comes back.
+Above the action button are the **slots**, one per quadrant (arms on top, legs below), each showing the active the player put there, else the quadrant's **basic action**. **Actives have no limb of their own:** any can go on any quadrant, over its basic; when it's taken off, the basic comes back.
 
 | Basic | Quadrant | What it does | Cooldown |
 | --- | --- | --- | --- |
@@ -50,7 +51,7 @@ Above the action button are the **slots**, one per quadrant (arms on top, legs b
 | **Sprint** | left leg | Hold: the indicator at 300°/s. A gauge, not a cooldown: 2s of sprinting, refilling empty to full in 8s; full at the start of a round. It stays on the button until switched off; holding over thorns still hurts. | gauge |
 | **Kick** | right leg | A blow, 10 (20 on a crit), clashing at its damage. | 6s |
 
-Basics are in `BASICS` (`data/battle.ts`), never offered.
+Basics are in `BASICS` (`data/battle.ts`), free and never picked.
 
 1. **Tap a ready slot** to put its active on the button: the button's next tap (or hold) is the technique. Tap it again to take it off, unused; tap another ready one to switch (the one given up isn't used).
 2. **Once it's used** (its taps, its hold, its zone), it's off the button and **cools down** for its `cooldownMs`; the slot darkens and drains. Some answers skip the cooldown when they land (`refund`).
@@ -58,53 +59,69 @@ Basics are in `BASICS` (`data/battle.ts`), never offered.
 - **No blocking with a technique on the button** unless it's a guard; holding does only what the technique says.
 - Some techniques change the indicator's speed while they're on the button.
 
-| Active | Indicator | What it does | Cooldown |
-| --- | --- | --- | --- |
-| **Evade** | 200°/s | Tap inside an attack's arc and that blow misses, however hard it hits; in its crit zone it's ready again at once. No damage. Outside any arc it's a miss. | 3.5s |
-| **Sunder** | normal | A light blow on a limb, 6 (12 on a crit), that counts triple toward breaking it. Passes through arcs. | 4s |
-| **Triple Strike** | normal | 3 taps, anywhere: each a light blow on a limb (4, 8 on a crit) or a clash at three times its damage. | 4.5s |
-| **Deathblow** | 80°/s | Tap on a crit band: 28. Anywhere else is a miss. | 5s |
-| **Charge** | speeds up | Hold to charge (2s to full), let go to strike: 8–40 (+10 on a crit), building exponentially; the indicator speeds up the same way, 120 to 360°/s. | 6s |
-| **Parry** | 280°/s | Tap inside an attack's arc: cancels it outright, no damage; one that lands is ready again at once. A miss is a long wait. | 6s |
-| **Shield** | normal | Hold: up the moment the button goes down, every blow blocked whole, for up to 2s. | 7s |
-| **Flurry** | 30°/s once it lands | Tap a limb: 3 (6 on a crit), and every tap while the indicator's still in that zone hits again. Ends when it leaves. | 8s |
-| **Riposte** | normal | Hold, up to 2s: blows take half, and each strikes back at the limb nearest it for its damage. | 8s |
-| **Sweep** | normal | Tap: clears every attack on the ring. | 12s |
+| Active | Cost | Indicator | What it does | Cooldown |
+| --- | --- | --- | --- | --- |
+| **Evade** | 2 | 200°/s | Tap inside an attack's arc and that blow misses, however hard it hits; in its crit zone it's ready again at once. No damage. Outside any arc it's a miss. | 3.5s |
+| **Sunder** | 2 | normal | A light blow on a limb, 6 (12 on a crit), that counts triple toward breaking it. Passes through arcs. | 4s |
+| **Triple Strike** | 2 | normal | 3 taps, anywhere: each a light blow on a limb (4, 8 on a crit) or a clash at three times its damage. | 4.5s |
+| **Deathblow** | 2 | 80°/s | Tap on a crit band: 28. Anywhere else is a miss. | 5s |
+| **Charge** | 3 | speeds up | Hold to charge (2s to full), let go to strike: 8–40 (+10 on a crit), building exponentially; the indicator speeds up the same way, 120 to 360°/s. | 6s |
+| **Parry** | 3 | 280°/s | Tap inside an attack's arc: cancels it outright, no damage; one that lands is ready again at once. A miss is a long wait. | 6s |
+| **Shield** | 2 | normal | Hold: up the moment the button goes down, every blow blocked whole, for up to 2s. | 7s |
+| **Flurry** | 3 | 30°/s once it lands | Tap a limb: 3 (6 on a crit), and every tap while the indicator's still in that zone hits again. Ends when it leaves. | 8s |
+| **Riposte** | 3 | normal | Hold, up to 2s: blows take half, and each strikes back at the limb nearest it for its damage. | 8s |
+| **Sweep** | 4 | normal | Tap: clears every attack on the ring. | 12s |
 
-**Stored actives** (`STORED_TECHNIQUES`) still work and are checked at Boot but are never offered. There are none right now: every active can be picked.
+**Stored actives** (`STORED_TECHNIQUES`) still work and are checked at Boot but are never offered. There are none right now: every active can be fielded.
 
 ## Passives (the player)
 
-Up to two in the opening (`OPENING_PASSIVES`), tapped on and off, and any one between rounds as that round's technique. Always on while they're in the loadout; each sits on its own quadrant (its icon on the slot), several can share one, and it goes if that quadrant is shattered.
+Fielded like actives, for their cost, tapped on and off while preparing. Always on while they're in the loadout; each sits on its own quadrant (its icon on the slot), and several can share one.
 
-| Passive | Quadrant | What it does |
+| Passive | Cost | Quadrant | What it does |
+| --- | --- | --- | --- |
+| **Iron Skin** | 2 | left arm | Blows that hurt (a guard's share, a clash's spill) do 2 less. |
+| **Quick Hands** | 3 | right arm | Cooldowns 20% shorter. |
+| **Focus** | 2 | right leg | Crit bands twice as wide: the enemy's limbs' and its hits'. |
+| **Second Wind** | 2 | left leg | 8 HP back at the start of every round after the first. |
+
+## Mana
+
+**Mana fields techniques, a round at a time.** It's rent, not a purchase: what's fielded is paid for when the round starts and is gone after it, and the next round's loadout is paid for again.
+
+- **Income:** before each round, each side's income for that round is added (`PLAYER.income`: 6, 7, 8; `EnemyDef.income`). The list is by round; its last number repeats.
+- **Cost:** every active, passive and enemy technique has one (`cost`); basics are free.
+- **Banking:** what isn't spent carries over in full. A light round (fewer actives, more hits taken, so HP lost) buys a heavier one later.
+- **Fight is closed** while the loadout costs more than the mana (a loadout carried over from a richer round); taking something off opens it.
+
+| Enemy | Income | Spends |
 | --- | --- | --- |
-| **Iron Skin** | left arm | Blows that hurt (a guard's share, a clash's spill) do 2 less. |
-| **Quick Hands** | right arm | Cooldowns 20% shorter. |
-| **Focus** | right leg | Crit bands twice as wide: the enemy's limbs' and its hits'. |
-| **Second Wind** | left leg | 8 HP back at the start of every round after the first. |
+| **Thief** | 11, 12, 13 | everything it can (opens with 11) |
+| **Knight** | 10, 11, 12 | holds back 30% of each round's income before the last (opens with 11, so round 1 is light) |
+| **Rena** | 11, 12, 13 | holds back 20% before the last (opens with 12) |
+| **Beast** | 10, 11, 12 | everything it can (opens with 10) |
+
+**What the enemy fields:** from what it owns, its newest pick first, then the costliest (in the order it got them, on a tie), each that fits. Before its last round it spends its mana less `behavior.save` of the round's income; in the last, all of it. It decides when preparing starts, so its tab shows what it fields, what it holds back and its mana.
 
 ## Preparing
 
-**Before the first round** the player puts up to two actives (`OPENING_ACTIVES`) over the basics: the four quadrants show as slots (an active filled, a basic plain), one picked (gold), and every active is listed below with a line on what it does (`description`), those in the loadout highlighted. Picking an active puts it on the picked quadrant, and the next quadrant on its basic is picked; one already on another quadrant swaps with what's there; picking the one already there takes it off, back to the basic. Once two are on, a new one can only replace one. Fight is open from the start.
+**Before every round** the player fields their loadout: the mana line (what there is, what the loadout costs, what carries over), the four quadrants as slots (an active filled, a basic plain), one picked (gold), then every active and passive they own, each with its cost and a line on what it does (`description`), those in the loadout highlighted. Picking an active puts it on the picked quadrant, and the next quadrant on its basic is picked; one already on another quadrant swaps with what's there; picking the one already there takes it off, back to the basic. A new active or passive the mana doesn't cover (counting what it would replace) can't be picked. The first round starts on the basics; every round after starts on the last one's loadout.
 
 **Between rounds**, first the enemy:
 
 1. **It talks:** its story's knot for the round coming (`EnemyDef.story`, `battle-<enemy>.ink`, knots `round_2`, `round_3`…) plays in the message box: trash talk, and the player may answer. An enemy dressed as someone else (a royale student) plays `battle-rounds` instead, narration about `them`.
 2. **It shows the technique it took up:** the name types out at the top in its voice, it strikes its pose (its own art; not when dressed as someone else) with the pick's sound and a burst on the limb, then goes back to its plain art (`REVEAL` in `battleLook.ts`). Pageantry before it (a light, an FX, a sound) is the knot's, with tags.
 
-Then preparing, in the message box, in two tabs: **Loadout** (below) and **the enemy's**, which lists every technique it has, its limb and what it does (`description`). The round isn't shown while preparing.
+Then preparing, in the message box, in two tabs: **Loadout** (above) and **the enemy's**: its mana, then what it fields, then what it holds back (dimmed), each with its limb, cost and what it does. The round isn't shown while preparing.
 
-- **The enemy took up a technique**, at random from every enemy technique it doesn't have (in its tab). An active replaces the active on its limb.
-- **One technique to take**, any the player doesn't have: an active, onto the quadrant they pick (replacing what's there), or a passive, onto its own quadrant. Or none.
-- **Shatter a quadrant** for **20 HP** (up to the most): its active is lost, and its basic comes back. A quadrant on its basic can't be shattered. Any number, any order; the next pick goes on the one shattered, so an offer can fill it.
+- **The enemy took up a technique** (by its `picks`, in its tab). An active replaces the active on its limb.
 - **Fight**, a fixed button at the bottom of the box (the list scrolls above it), starts the next round.
 
-**The player has 60 HP**, carried across every round; shattering and Second Wind are the only heals.
+**The player has 60 HP**, carried across every round; Second Wind is the only heal.
 
 ## The enemy
 
-- **An enemy opens with two actives and two passives** (`EnemyDef.techniques`, IDs in `ENEMY_TECHNIQUES`), all online from the start of every round.
+- **An enemy opens with two actives and two passives** (`EnemyDef.techniques`, IDs in `ENEMY_TECHNIQUES`); what it fields of what it owns is online from the start of the round (see Mana).
 - **Its behaviour** (`EnemyDef.behavior`, in its own file) says how it fights:
   - **Cadence** (`openingMs`, `pacing`): when it first acts, then bursts of actions `gapMs` apart and a rest after each burst. The thief is fast and busy, the knight comes in bursts with long waits, Rena is calm, the beast uneven.
   - **Moves** (`moves`): when it's due to act, it takes one of its actives that's off cooldown and allowed now, picked at random by weight; with none, the next of its plain attacks (`rotation`, no cooldowns). A rule names a technique (by ID, or every one of a kind) with a condition (`when`: its HP below or above a share, the player holding the button, the player's HP below a share) and a weight; the first rule naming it whose condition holds counts, and none holding means not now. An active no rule names is always allowed, at weight 1.
@@ -128,24 +145,24 @@ What the effects do:
 
 ### Enemy techniques
 
-| Technique | Limb | Kind | Does | Breaks at |
-| --- | --- | --- | --- | --- |
-| **Thousand Cuts** | left leg | active | Three quick 7-damage cuts around the ring, every 8s. | 24 |
-| **Crescent Cleave** | right arm | active | A 30-damage blow, every 10s. | 30 |
-| **Oathblade** | right arm | active | A 24-damage blow with super armor, every 11s. | 30 |
-| **Swallow Return** | left arm | active | An 18-damage turning cut, every 9s. | 24 |
-| **Iai: Severing Draw** | right arm | active | A 28-damage draw with a 9° crit zone that staggers 2.5s, every 14s. | 30 |
-| **Maul** | right arm | active | An 18-damage wide blow, every 12s. | 24 |
-| **Vigil** | right leg | active | A counter stance (Riposte, 12), every 14s. | 24 |
-| **Tea Time** | left leg | active | A heal: a slow mark away from the indicator; unless clashed or answered, it heals 14 (a guard doesn't stop it), every 16s. | 24 |
-| **Frenzy** | left arm | active | A rush: 4s of attacks back to back and 30% faster, then a 6s rest, every 18s. | 24 |
-| **Iron Ward** | left arm | passive | Wards one other limb, picked each round. | 24 |
-| **Bramble Skin** | right leg | passive | Thorns over two limbs, 5–25° past them: 24 a second. | 24 |
-| **Bristle** | right leg | passive | Thorns over two limbs, 10–35° past them: 16 a second. | 24 |
-| **Plate Armor** | left arm | passive | Armor on two limbs. | 24 |
-| **Momentum** | left leg | passive | Momentum, up to 3 stacks. | 24 |
-| **Mind's Eye** | right leg | passive | A read. | 24 |
-| **Quickstep** | left leg | passive | Haste: wind-ups and rests 15% shorter. | 24 |
+| Technique | Cost | Limb | Kind | Does | Breaks at |
+| --- | --- | --- | --- | --- | --- |
+| **Thousand Cuts** | 3 | left leg | active | Three quick 7-damage cuts around the ring, every 8s. | 24 |
+| **Crescent Cleave** | 3 | right arm | active | A 30-damage blow, every 10s. | 30 |
+| **Oathblade** | 4 | right arm | active | A 24-damage blow with super armor, every 11s. | 30 |
+| **Swallow Return** | 3 | left arm | active | An 18-damage turning cut, every 9s. | 24 |
+| **Iai: Severing Draw** | 4 | right arm | active | A 28-damage draw with a 9° crit zone that staggers 2.5s, every 14s. | 30 |
+| **Maul** | 3 | right arm | active | An 18-damage wide blow, every 12s. | 24 |
+| **Vigil** | 3 | right leg | active | A counter stance (Riposte, 12), every 14s. | 24 |
+| **Tea Time** | 3 | left leg | active | A heal: a slow mark away from the indicator; unless clashed or answered, it heals 14 (a guard doesn't stop it), every 16s. | 24 |
+| **Frenzy** | 3 | left arm | active | A rush: 4s of attacks back to back and 30% faster, then a 6s rest, every 18s. | 24 |
+| **Iron Ward** | 3 | left arm | passive | Wards one other limb, picked each round. | 24 |
+| **Bramble Skin** | 2 | right leg | passive | Thorns over two limbs, 5–25° past them: 24 a second. | 24 |
+| **Bristle** | 2 | right leg | passive | Thorns over two limbs, 10–35° past them: 16 a second. | 24 |
+| **Plate Armor** | 2 | left arm | passive | Armor on two limbs. | 24 |
+| **Momentum** | 2 | left leg | passive | Momentum, up to 3 stacks. | 24 |
+| **Mind's Eye** | 3 | right leg | passive | A read. | 24 |
+| **Quickstep** | 2 | left leg | passive | Haste: wind-ups and rests 15% shorter. | 24 |
 
 ### The enemies (demo)
 
@@ -170,7 +187,7 @@ The main menu's **Battle** lists every enemy in `ENEMIES`, with its rounds and H
 
 ## How it's built
 
-**One shape for every active.** Player actives are `TechniqueDef`s (`model/battle/types.ts`): an `ActionDef` plus a limb, a `cooldownMs` and `uses`.
+**One shape for every active.** Player actives are `TechniqueDef`s (`model/battle/types.ts`): an `ActionDef` plus a `cost`, a `cooldownMs` and `uses`.
 - **A tap:** a **blow** (`damage`, `critDamage`, `clashFactor` (0 passes through arcs), `breakMultiplier`, `critOnly`) or an **answer** (cancel one attack or `all`; skip its cooldown `always`, on a `crit`, or `never`; `look` is only presentation).
 - **A hold:** a **guard** (`takes` a share of each blow, up for `maxMs`, `counter`) or a **charge**.
 - **An optional `indicatorSpeed`.**
@@ -180,12 +197,12 @@ The main menu's **Battle** lists every enemy in `ENEMIES`, with its rounds and H
 **Passives** are `PassiveDef`s (`armor`, `cooldown`, `focus`, `second-wind`); enemy techniques are `EnemyTechniqueDef`s, active or passive by their effect (`isActiveEffect`). All three are data by ID.
 
 **Where things are:**
-- **`data/battle.ts`** holds what the game is: `PLAYER` (health, indicator speed, `attackCritWidth`, `shatterHeal`), `LIMBS`, `TECHNIQUES` and `STORED_TECHNIQUES`, `PASSIVES`, `OPENING_LOADOUT`, `OPENING_ACTIVES`, `OPENING_PASSIVES`, `MATCH_CONTENT` (what a match reads) and `HIT_STOP_MS`. Every field is documented in `model/battle/types.ts`.
+- **`data/battle.ts`** holds what the game is: `PLAYER` (health, indicator speed, `attackCritWidth`, mana `income`), `LIMBS`, `TECHNIQUES` and `STORED_TECHNIQUES`, `PASSIVES`, `OPENING_LOADOUT`, `MATCH_CONTENT` (what a match reads) and `HIT_STOP_MS`. Every field is documented in `model/battle/types.ts`.
 - **`data/enemies/`** holds the enemies: one file each (`thief.ts`, `knight.ts`…, an `EnemyDef` with its `behavior`), `ENEMY_TECHNIQUES` (`techniques.ts`: signature and shared techniques alike, referenced by ID) and `ENEMIES` with `DRESSED_ROUND_STORY` (`index.ts`).
 - **`data/battleLook.ts`** holds how it looks and sounds; **`data/battleText.ts`** every word on screen (`BATTLE_TEXT`). The font draws `·` and `×` as hearts and has no `−`.
 - **`model/battle/`** holds the rules, as plain modules tested in `tst/model/battle/`:
   - `ring`: where a tap lands.
-  - `match`: the fight (`Match`): the opening pick, preparing between rounds (the enemy's pick, the player's one technique, shattering), starting and ending rounds.
+  - `match`: the fight (`Match`): mana, preparing before each round (the player's loadout, the enemy's pick and what it fields), starting and ending rounds.
   - `duel`: one round, the player's side (`Duel`). It takes input and time and returns `DuelEvent`s, and says how the screen looks (`slotView`, `buttonMode`, `loadout`).
   - `enemy`: the enemy's side of a round (`Enemy`): its behaviour (when it acts, its priority, its rotation) and its techniques' state, running their effects' hooks.
   - `effects/`: one module per enemy effect (`ward`, `stance`…): its shape, its hooks (a round starting, a blow meeting it, a hit landing, being countered or broken, haste, thorns, what shows), and its Boot check. `index.ts` lists them, with `BLOW_ORDER`, the order the defences meet a blow. A new effect is a module, a line there, and its techniques' data.
@@ -203,14 +220,15 @@ pointer/keys → Battle (scene) ⇄ Match → Duel + Enemy (rules)
 Battle → state each frame (Duel + BattleViewModel, prepareViewOf) → BattleStore → BattleView (React) · BattleStage (Phaser)
 Battle → moments (events) → BattleStage
 ```
-- **`battleValidate.ts`** checks the data at Boot: every technique's parts, passives, openings (two and two, one active a limb), enemy techniques.
+- **`battleValidate.ts`** checks the data at Boot: every technique's parts, costs and incomes, passives, openings (enemies: two and two, one active a limb), enemy techniques.
 - **Desktop keys:** space is the action button, 1–4 the quadrants (left arm, right arm, left leg, right leg).
 
 ### Design decisions
 
 - **Crits are luck for now, on purpose.** The 3° band is too small to hit by skill at the normal speed; Focus and builds bring skill into it.
 - **Techniques changing the indicator's speed is the point:** each one is its own rhythm. Don't flatten them.
-- **Cooldowns are the one price**, and they're the balance: the stronger the active, the longer it waits. Answers that land cleanly can skip theirs.
+- **Two prices: mana to field, cooldowns to use.** The stronger the active, the more of both. Answers that land cleanly can skip their cooldown.
+- **Mana is rent, and it carries over:** power ebbs and flows by when each side spends, not by healing. Banking costs HP, which a duel week prices.
 - **Breaking is by limb:** a limb with several techniques on it breaks once, all of them together, at the most any of them needs.
 - **The enemy's picks are random for now**, and shown; personality or a nemesis may decide them later, and they may be hidden.
 
@@ -220,4 +238,4 @@ Battle → moments (events) → BattleStage
 - A guard held as long as it can be drops while still held, and cools down.
 - A tap still waiting to be told from a hold goes off as a tap the moment an attack is about to land.
 - Thorns hurt while the button is held as a guard or a charge with the indicator over them (not during the short wait before a hold is recognised).
-- Taking an offer is final; shattering is final.
+- A loadout carried over that costs more than the mana closes Fight rather than being trimmed.

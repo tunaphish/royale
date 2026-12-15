@@ -12,7 +12,6 @@ import {
   POPUPS,
   POSE_FADE_MS,
   REVEAL,
-  SHATTER_JUICE,
   SOUNDS,
   STAGGER_JUICE,
   STRIKE_JUICE,
@@ -30,8 +29,6 @@ import { Ring } from './Ring';
 
 /** How far inside the ring a blow's popup appears, in stage pixels. */
 const POPUP_INSET = 30;
-/** Where FX on the player's side play (a shatter): low in the middle of the stage. */
-const PLAYER_SPOT = { x: 0.5, y: 0.9 };
 /** Where a popup with no place of its own appears: low in the middle. */
 const LOW_MIDDLE = { x: 0.5, y: 0.8 };
 /** Popups' font: the game's. */
@@ -151,17 +148,6 @@ export class BattleStage {
   /** Resolves after `ms` on the scene's clock (it holds while the game is hidden, like everything else on the stage). */
   private wait(ms: number): Promise<void> {
     return new Promise((resolve) => this.scene.time.delayedCall(ms, resolve));
-  }
-
-  /** The player took an offered technique. */
-  took(): void {
-    this.scene.sound.play(SOUNDS.took);
-  }
-
-  /** The player shattered a limb to heal. */
-  shattered(healed: number): void {
-    this.juice(SHATTER_JUICE, PLAYER_SPOT);
-    this.popup(healed > 0 ? BATTLE_TEXT.popup.healed(healed) : BATTLE_TEXT.popup.shattered, 'heal', { x: 0.5, y: 0.75 });
   }
 
   /** A round starts: no pose is left up. */

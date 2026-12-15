@@ -41,9 +41,6 @@ export const DEFEND_JUICE: Record<'clash' | 'parry' | 'evade' | 'sweep', Juice> 
   sweep: { fx: 'parry-clash', sound: 'bomb', shakePx: 12, shakeMs: 350 },
 };
 
-/** What shattering a limb between rounds looks like: an FX on the player's side (low in the stage), a sound. */
-export const SHATTER_JUICE: Juice = { fx: 'heal-burst', sound: 'vow-broken' };
-
 /** The enemy picking a technique between rounds: an FX on its limb. */
 export const CAST_JUICE: Juice = { fx: 'rank-up' };
 
@@ -61,8 +58,6 @@ export const SOUNDS = {
   sprintEnd: 'stamina-depleted',
   /** A blow on a warded limb. */
   warded: 'block',
-  /** Taking a technique offered between rounds. */
-  took: 'charged',
   /** A technique taking over the action button, and being unselected. */
   commit: 'action-ready',
   uncommit: 'menu-exit',

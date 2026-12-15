@@ -3,8 +3,7 @@ import type { EnemyDef } from './types';
 
 /**
  * A fight narrowed to what a run has (the duel week, `docs/duel-week.md`):
- * the player's own techniques and passives, their max HP, fewer passives in
- * the opening, and fewer rounds. Battle reads it from its optional inputs;
+ * the player's own techniques and passives, their max HP, and fewer rounds. Battle reads it from its optional inputs;
  * with none set, a fight is as it always was.
  */
 export type Narrowing = {
@@ -12,14 +11,12 @@ export type Narrowing = {
   owned?: readonly string[];
   /** The player's max HP, if not the content's. */
   maxHp?: number;
-  /** How many passives the opening takes, if not the content's. */
-  passives?: number;
   /** At most this many rounds, if fewer than the enemy's own. */
   rounds?: number;
 };
 
 /** The fight's content, narrowed: only owned techniques and passives listed, and the run's max HP. */
-export const narrowContent = (content: MatchContent, { owned, maxHp, passives }: Narrowing): MatchContent => {
+export const narrowContent = (content: MatchContent, { owned, maxHp }: Narrowing): MatchContent => {
   const keep = <T>(all: Record<string, T>): Record<string, T> =>
     owned ? Object.fromEntries(Object.entries(all).filter(([id]) => owned.includes(id))) : all;
   return {
@@ -27,7 +24,6 @@ export const narrowContent = (content: MatchContent, { owned, maxHp, passives }:
     player: maxHp && maxHp > 0 ? { ...content.player, health: maxHp } : content.player,
     techniques: keep(content.techniques),
     passives: keep(content.passives),
-    openingPassives: passives ?? content.openingPassives,
   };
 };
 
