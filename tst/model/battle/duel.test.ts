@@ -56,7 +56,8 @@ const enemy = (change: (def: EnemyDef) => void = () => {}): EnemyDef => {
         { name: 'Poke', hits: [{ offset: 0, width: 30, windupMs: 1000, damage: 10 }] },
         { name: 'Prod', hits: [{ offset: 0, width: 30, windupMs: 1000, damage: 10 }] },
       ],
-      priority: ['rush', 'stance', 'rest', 'attack'],
+      moves: [],
+      picks: {},
     },
   };
   change(def);
@@ -678,15 +679,90 @@ describe("the enemy's techniques", () => {
     expect(announced(run(duel, 5100))).toEqual(['Poke']);
   });
 
-  it("takes its ready actives in its behavior's priority", () => {
-    // both ready at 1s: the stance comes first by default, the signature when it's listed first
-    const first = (priority: EnemyDef['behavior']['priority']): string[] => {
-      const foe = enemy((def) => (def.behavior.priority = priority));
-      const events = run(duelWith({ foe, techniques: [technique(VIGIL, 'right-leg', 10, 'Vigil'), bigSwing()] }), 1100);
-      return events.flatMap((e) => (e.kind === 'stance' ? [e.name] : e.kind === 'announce' ? [e.attack.name] : []));
+  describe('its moves', () => {
+    /** What it does first at 1s, with Vigil and Big Swing both ready, `random` rolling `roll`. */
+    const first = (moves: EnemyDef['behavior']['moves'], roll = 0, change: (duel: Duel) => void = () => {}): string[] => {
+      const foe = enemy((def) => (def.behavior.moves = moves));
+      const duel = new Duel({ ...rules({ foe, techniques: [technique(VIGIL, 'right-leg', 10, 'Vigil'), bigSwing()] }), enemyTechniqueIds: ['vigil', 'big-swing'] }, {}, () => roll);
+      change(duel);
+      return run(duel, 1100).flatMap((e) => (e.kind === 'stance' ? [e.name] : e.kind === 'announce' ? [e.attack.name] : []));
     };
-    expect(first(['rush', 'stance', 'rest', 'attack'])).toEqual(['Vigil']);
-    expect(first(['attack', 'rush', 'stance', 'rest'])).toEqual(['Big Swing']);
+
+    it('picks among its ready actives by weight', () => {
+      // equal weights: the roll decides, in loadout order
+      expect(first([], 0)).toEqual(['Vigil']);
+      expect(first([], 0.6)).toEqual(['Big Swing']);
+      // Vigil weighed 4 to 1: a roll of 0.6 still lands on it
+      expect(first([{ use: 'vigil', weight: 4 }], 0.6)).toEqual(['Vigil']);
+    });
+
+    it('takes an active only while its condition holds, by ID or by kind', () => {
+      expect(first([{ use: 'stance', when: { hpBelow: 0.5 } }])).toEqual(['Big Swing']);
+      expect(first([{ use: 'vigil', when: { hpBelow: 0.5 } }], 0, (d) => (d.enemy.health = 40))).toEqual(['Vigil']);
+      expect(first([{ use: 'vigil', when: { playerHpBelow: 0.5 } }])).toEqual(['Big Swing']);
+      // a later rule naming it is its fallback
+      expect(first([{ use: 'vigil', when: { hpBelow: 0.5 } }, { use: 'vigil', weight: 1 }])).toEqual(['Vigil']);
+    });
+
+    it('sees the player holding the button', () => {
+      // a charge held from the start
+      const holding = first([{ use: 'vigil', when: { playerHolding: true } }], 0, (d) => {
+        d.readyAt['right-arm'] = 0;
+        d.tapSlot('right-arm');
+        d.pressButton(0);
+      });
+      expect(holding).toEqual(['Vigil']);
+      expect(first([{ use: 'vigil', when: { playerHolding: true } }])).toEqual(['Big Swing']);
+    });
+
+    it('falls back on its rotation when no active is allowed', () => {
+      expect(first([{ use: 'stance', when: { hpBelow: 0.1 } }, { use: 'attack', when: { hpBelow: 0.1 } }])).toEqual(['Poke']);
+    });
+  });
+
+  describe('its aim', () => {
+    const aimed = (aim: EnemyAttackDef['aim'], change: (duel: Duel) => void = () => {}): number => {
+      const duel = duelWith({ foe: enemy((def) => (def.behavior.rotation[0].aim = aim)) });
+      change(duel);
+      const hits = run(duel, 1600).find((e) => e.kind === 'hits');
+      return hits?.kind === 'hits' ? hits.hits[0].angle : NaN;
+    };
+
+    it('at the indicator, away from it, at random, or at the limb last struck', () => {
+      // the hits go up at 1.5s: where the indicator is then
+      const duel = duelWith();
+      run(duel, 1500);
+      expect(aimed('indicator')).toBeCloseTo(duel.indicator, 5);
+      expect(aimed('away')).toBeCloseTo((duel.indicator + 180) % 360, 5);
+      // random at 0: the first limb
+      expect(aimed('random')).toBe(LIMBS['left-arm'].angle);
+      expect(aimed('last', (d) => {
+        d.tapSlot('right-leg');
+        tap(d, RIGHT_ARM);
+      })).toBe(LIMBS['right-arm'].angle);
+    });
+  });
+
+  it('a heal lands unless it is answered: the enemy gets HP back, the player takes nothing', () => {
+    const tea = (change: (duel: Duel) => void = () => {}) => {
+      const foe = enemy((def) => (def.behavior.rotation = [{ name: 'Tea', heal: 14, hits: [{ offset: 0, width: 30, windupMs: 1000, damage: 0 }] }]));
+      const duel = duelWith({ foe });
+      duel.enemy.health = 50;
+      change(duel);
+      return { duel, events: run(duel, 2600) };
+    };
+    const drunk = tea();
+    expect(drunk.events.find((e) => e.kind === 'enemy-heal')).toMatchObject({ heal: 14 });
+    expect(drunk.duel.enemy.health).toBe(64);
+    expect(drunk.duel.health).toBe(PLAYER.health);
+    // evaded: nothing
+    const evaded = tea((d) => {
+      run(d, 1600);
+      d.tapSlot('left-leg');
+      tap(d, LIMBS['left-arm'].angle);
+    });
+    expect(evaded.events.some((e) => e.kind === 'enemy-heal')).toBe(false);
+    expect(evaded.duel.enemy.health).toBe(50);
   });
 
   it('blows before the stance is up land as usual', () => {

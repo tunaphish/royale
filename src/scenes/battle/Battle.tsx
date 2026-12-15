@@ -9,6 +9,7 @@ import ReactOverlay from '../../plugins/ReactOverlay';
 import type { FxSystem } from '../../fx/FxSystem';
 import { Stage } from '../../stage/Stage';
 import { HIT_STOP_MS, MATCH_CONTENT } from '../../data/battle';
+import { narrowContent, narrowEnemy } from '../../model/battle/narrow';
 import { DRESSED_ROUND_STORY, ENEMIES } from '../../data/enemies';
 import type { Duel, DuelEvent } from '../../model/battle/duel';
 import { Match } from '../../model/battle/match';
@@ -52,6 +53,14 @@ export type BattleData = {
   dark?: boolean | string;
   /** The scene to go back to when the fight ends, handed a `{ fight: FightOutcome }`. */
   returnTo?: string;
+  /** At most this many rounds, if fewer than the enemy's own (a duel week's training is 1, an elite 2). */
+  rounds?: number;
+  /** The player's max HP, if not `PLAYER.health` (a duel week's run). */
+  maxHp?: number;
+  /** The techniques and passives the player can pick from, by ID (a duel week's run); every one if left out. */
+  owned?: string[];
+  /** How many passives the opening takes, if not `OPENING_PASSIVES`. */
+  passives?: number;
 };
 
 /** How long the screen fades in and out, like School's. */
@@ -129,6 +138,7 @@ export class Battle extends Phaser.Scene {
     const enemy = ENEMIES[data.enemy ?? 'thief'];
     if (!enemy) throw new Error(`[Battle] no enemy "${data.enemy}" in data/battle.ts`);
     this.enemy = data.dressAs ? { ...enemy, name: characterName(data.dressAs), character: data.dressAs } : enemy;
+    this.enemy = narrowEnemy(this.enemy, { rounds: Number(data.rounds) || undefined });
     this.setup = data;
     this.exit = new SceneExit(this);
   }
@@ -157,7 +167,7 @@ export class Battle extends Phaser.Scene {
     this.exit.fadeIn();
 
     const hp = Number(this.setup.hp);
-    this.match = new Match(MATCH_CONTENT, this.enemy, {
+    this.match = new Match(narrowContent(MATCH_CONTENT, this.setup), this.enemy, {
       health: Number.isFinite(hp) && hp > 0 ? hp : undefined,
       ambush: this.setup.ambush,
     });

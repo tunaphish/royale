@@ -25,7 +25,8 @@ const enemy = (): EnemyDef => ({
     openingMs: [1000, 1000],
     announceMs: 500,
     rotation: [{ name: 'Poke', hits: [{ offset: 0, width: 30, windupMs: 1000, damage: 10 }] }],
-    priority: ['rush', 'stance', 'rest', 'attack'],
+    moves: [],
+    picks: {},
   },
 });
 

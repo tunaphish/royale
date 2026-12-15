@@ -229,6 +229,10 @@ export class BattleStage {
           this.popup(BATTLE_TEXT.popup.interrupted(event.name), 'broken');
         } else if (event.healed >= 1) this.popup(BATTLE_TEXT.popup.enemyHealed(event.healed), 'heal', this.ringCentre());
         return;
+      case 'enemy-heal':
+        this.scene.sound.play(SOUNDS.rest);
+        if (event.heal >= 1) this.popup(BATTLE_TEXT.popup.enemyHealed(event.heal), 'heal', this.ringCentre());
+        return;
       case 'turn':
         // the cut doubles back: a flash where it was and where it is now
         this.ring.flash(event.from, event.hit.width, FLASH.clash, clock);

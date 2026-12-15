@@ -15,16 +15,21 @@ export const RENA: EnemyDef = {
   pose: 'rena-pose',
   announceStyle: 'ink',
   music: 'knight',
-  techniques: ['swallow-return', 'tea-break', 'minds-eye', 'iron-ward'],
+  techniques: ['swallow-return', 'tea-time', 'minds-eye', 'iron-ward'],
   behavior: {
     openingMs: [5000, 6000],
-    pacing: { actions: [1, 2], gapMs: [700, 1200], restMs: [5500, 7000] },
+    // calm: one or two cuts, unhurried, then she waits
+    pacing: { actions: [1, 2], gapMs: [900, 1400], restMs: [5500, 7000] },
     announceMs: 1000,
     rotation: [
-      { name: 'Draw Cut', hits: [{ offset: 0, width: 26, windupMs: 1600, damage: 8 }] },
+      // the draw meets you where you are
+      { name: 'Draw Cut', aim: 'indicator', hits: [{ offset: 0, width: 26, windupMs: 1600, damage: 8 }] },
       // two cuts on the same arc, half a second apart: clash twice
       { name: 'Kesa Slash', hits: [{ offset: 0, width: 28, windupMs: 2000, damage: 7 }, { offset: 0, width: 28, windupMs: 2500, damage: 7 }] },
     ],
-    priority: ['rush', 'stance', 'rest', 'attack'],
+    // tea once she's been hurt
+    moves: [{ use: 'tea-time', when: { hpBelow: 0.75 } }],
+    // the draw, always before the last round; otherwise what answers you
+    picks: { pool: ['iai', 'quickstep', 'vigil', 'plate-armor'], style: 'counter', rounds: { 3: 'iai' } },
   },
 };

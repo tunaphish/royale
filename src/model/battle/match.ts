@@ -151,6 +151,7 @@ export class Match {
       passives: this.loadout.passives.map((id) => content.passives[id]),
       enemy: this.enemy,
       enemyTechniques: this.enemyLoadout.map((id) => content.enemyTechniques[id]),
+      enemyTechniqueIds: [...this.enemyLoadout],
     };
   }
 
@@ -308,12 +309,19 @@ export class Match {
     this.result = 'fled';
   }
 
-  /** The enemy picks one technique it doesn't have, at random; an active replaces the one on its limb. */
+  /**
+   * The enemy picks one technique it doesn't have, by its `picks`: a set
+   * pick for this round, else one from its pool at random by weight (and,
+   * picking by `counter`, three times as likely for each of the player's
+   * techniques it answers). An active replaces the one on its limb.
+   */
   private enemyPicks(): void {
     const { enemyTechniques } = this.content;
-    const pool = Object.keys(enemyTechniques).filter((id) => !this.enemyLoadout.includes(id));
-    if (pool.length === 0) return;
-    const id = pool[Math.floor(this.random() * pool.length)];
+    const { picks } = this.enemy.behavior;
+    const free = (id: string) => !!enemyTechniques[id] && !this.enemyLoadout.includes(id);
+    const set = picks.rounds?.[this.round];
+    const id = set && free(set) ? set : this.pickFrom((picks.pool ?? Object.keys(enemyTechniques)).filter(free));
+    if (!id) return;
     const def = enemyTechniques[id];
     let replaced: string | null = null;
     if (isActiveEffect(def.effect)) {
@@ -322,5 +330,22 @@ export class Match {
     }
     this.enemyLoadout.push(id);
     this.enemyPick = { id, replaced };
+  }
+
+  /** One of `pool` at random, by the enemy's weights (and what it counters of the player's): null if it's empty. */
+  private pickFrom(pool: string[]): string | null {
+    if (pool.length === 0) return null;
+    const { picks } = this.enemy.behavior;
+    const theirs = new Set<string>([...Object.values(this.loadout.actives).filter((id): id is string => !!id), ...this.loadout.passives]);
+    const weights = pool.map((id) => {
+      const answers = picks.style === 'counter' ? (this.content.enemyTechniques[id].counters ?? []).filter((other) => theirs.has(other)).length : 0;
+      return (picks.weights?.[id] ?? 1) * 3 ** answers;
+    });
+    let roll = this.random() * weights.reduce((sum, w) => sum + w, 0);
+    for (let i = 0; i < pool.length; i++) {
+      roll -= weights[i];
+      if (roll < 0) return pool[i];
+    }
+    return pool[pool.length - 1];
   }
 }

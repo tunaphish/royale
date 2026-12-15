@@ -6,5 +6,6 @@ import { FxLab } from './fx-lab/FxLab';
 import { School } from './school/School';
 import { MainMenu } from './main-menu/MainMenu';
 import { Royale } from './royale/Royale';
+import { Week } from './week/Week';
 
-export default [Boot, MainMenu, Battle, DialogueList, Dialogue, FxLab, School, Royale];
+export default [Boot, MainMenu, Battle, DialogueList, Dialogue, FxLab, School, Royale, Week];

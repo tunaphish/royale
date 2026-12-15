@@ -18,6 +18,7 @@ export const newGameState = (): GameStateData => ({
   inventory: {},
   knowledge: [],
   royale: null,
+  week: null,
 });
 
 /** A game's random seed, fixed for the whole game. */

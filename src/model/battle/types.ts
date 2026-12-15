@@ -186,6 +186,13 @@ export interface EnemyAttackDef {
    * the hit still comes. Answers (Evade, Parry, Sweep) and guards work as usual.
    */
   superArmor?: number;
+  /** Where it aims: the enemy's `aim` if left out. */
+  aim?: Aim;
+  /**
+   * A heal: its hits do no damage; each that lands without being clashed or
+   * answered heals the enemy this much (a guard doesn't stop it).
+   */
+  heal?: number;
   /** A draw: its hits stay hidden until this long before they land (no arc, no countdown). */
   hiddenMs?: number;
   /** A crit clash or a crit answer on it staggers the enemy: its next attack comes this much later. */
@@ -216,6 +223,8 @@ export interface EnemyTechniqueDef {
   icon: string;
   breakDamage: number;
   effect: EnemyEffect;
+  /** The player's techniques and passives it answers (IDs): an enemy picking by `counter` favours it against them. */
+  counters?: string[];
 }
 
 /**
@@ -232,10 +241,62 @@ export interface EnemyBehavior {
   pacing: { actions: [number, number]; gapMs: [number, number]; restMs: [number, number] };
   /** How long an action (an attack, a stance, a rest, a rush) is announced before it starts. */
   announceMs: number;
-  /** Its plain attacks, used in turn every round whenever none of its actives is ready. */
+  /** Its plain attacks, no cooldowns: used in turn whenever none of its actives is ready (or allowed). */
   rotation: EnemyAttackDef[];
-  /** With several actives off cooldown, which kind it takes first: every active kind, once, first to last. */
-  priority: ActiveKind[];
+  /**
+   * When it may take each of its actives, and how much it favours it. When
+   * an action is due it takes one of its actives that are off cooldown and
+   * allowed now, picked at random by weight; else the next of its rotation.
+   * An active's rules are those naming it by technique ID (else by its
+   * effect's kind): the first whose `when` holds gives its weight, and if
+   * none holds it isn't taken now. One no rule names is always allowed, at weight 1.
+   */
+  moves: MoveRule[];
+  /** Where its attacks aim, unless an attack says otherwise: `random` if left out. */
+  aim?: Aim;
+  /** How it picks a technique between rounds. */
+  picks: PickRule;
+}
+
+/** A rule for some of an enemy's actives: when it may take them, and how much it favours them. */
+export interface MoveRule {
+  /** A technique ID (`ENEMY_TECHNIQUES`), or an active kind (`stance`, `rest`…) for every technique of it. */
+  use: string;
+  /** Allowed only while this holds; always if left out. */
+  when?: MoveCondition;
+  /** How much it favours them among its ready actives: 1 if left out. */
+  weight?: number;
+}
+
+/** What must hold for a move: every part given. HP shares are 0 to 1. */
+export interface MoveCondition {
+  /** Its own HP is under this share of its round's. */
+  hpBelow?: number;
+  /** Its own HP is at least this share. */
+  hpAbove?: number;
+  /** The player is (or isn't) holding the button: guarding, charging, sprinting. */
+  playerHolding?: boolean;
+  /** The player's HP is under this share of their full HP. */
+  playerHpBelow?: number;
+}
+
+/**
+ * Where an attack aims (its hits' offsets are from there): a `random` limb,
+ * the `indicator` where it is, `away` from it (the far side of the ring), or
+ * the limb the player `last` struck (random until they have).
+ */
+export type Aim = 'random' | 'indicator' | 'away' | 'last';
+
+/** How an enemy picks its technique between rounds. */
+export interface PickRule {
+  /** What it picks from: technique IDs (`ENEMY_TECHNIQUES`); every technique if left out. Never one it has. */
+  pool?: string[];
+  /** How much it favours some, by ID: 1 for the rest. */
+  weights?: Record<string, number>;
+  /** `counter`: it favours techniques that answer the player's loadout (`EnemyTechniqueDef.counters`), three times as much for each. `random` if left out. */
+  style?: 'random' | 'counter';
+  /** Set picks for some rounds, by the round they're for (`2`: before round 2), in place of the rest: for story fights. */
+  rounds?: Record<number, string>;
 }
 
 /** An enemy: one file each in `data/enemies/`, its techniques referenced from `ENEMY_TECHNIQUES`. */
@@ -278,4 +339,6 @@ export interface DuelRules {
   enemy: EnemyDef;
   /** The enemy's techniques this round. */
   enemyTechniques: EnemyTechniqueDef[];
+  /** Their IDs, in order, for the enemy's move rules (which match by kind alone without them). */
+  enemyTechniqueIds?: string[];
 }

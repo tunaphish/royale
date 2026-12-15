@@ -1,6 +1,7 @@
 import { makeAutoObservable, toJS } from 'mobx';
 import { clampDisposition } from '../model/disposition';
 import type { RunState } from '../model/royale/types';
+import type { WeekRun } from '../model/week/types';
 
 /** How one student stands with the player. Students nobody has touched yet aren't stored. */
 export type StudentState = {
@@ -50,6 +51,8 @@ export type GameStateData = {
   knowledge: string[];
   /** Friday's royale while it's being played, saved after every action; null the rest of the week. */
   royale: RunState | null;
+  /** A duel week in progress (`docs/duel-week.md`), saved after every step; null outside one. */
+  week: WeekRun | null;
 };
 
 /** The live, observable game state for the current save slot. */
@@ -66,6 +69,7 @@ export class GameState {
   inventory: Record<string, number>;
   knowledge: string[];
   royale: RunState | null;
+  week: WeekRun | null;
 
   constructor(data: GameStateData) {
     this.gold = data.gold;
@@ -80,6 +84,7 @@ export class GameState {
     this.inventory = data.inventory;
     this.knowledge = data.knowledge;
     this.royale = data.royale;
+    this.week = data.week;
     makeAutoObservable(this);
   }
 
@@ -98,6 +103,7 @@ export class GameState {
       inventory: this.inventory,
       knowledge: this.knowledge,
       royale: this.royale,
+      week: this.week,
     });
   }
 
@@ -202,6 +208,11 @@ export class GameState {
   /** Starts Friday's royale, or ends it with null. */
   setRoyale(run: RunState | null): void {
     this.royale = run;
+  }
+
+  /** Starts a duel week, or ends it with null. */
+  setWeek(run: WeekRun | null): void {
+    this.week = run;
   }
 
   setTime(time: number): void {

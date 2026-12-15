@@ -18,6 +18,22 @@ export type InkHooks = {
   onAnswer?: (answer: InkAnswer) => void;
   /** The royale's functions, while a royale storylet plays. Without it they read as nothing and do nothing. */
   royale?: RoyaleInk;
+  /** The duel week's functions, while a week story plays: HP, gold and the build are the run's. */
+  week?: WeekInk;
+};
+
+/** What ink reads and does in a duel week (`scenes/week/Week.tsx` gives it): the run's HP, gold and build. */
+export type WeekInk = {
+  hp(): number;
+  maxHp(): number;
+  addHp(amount: number): void;
+  addMaxHp(amount: number): void;
+  gold(): number;
+  addGold(amount: number): void;
+  /** A random new technique with "", or that one. */
+  addTechnique(id: string): void;
+  addRelic(id: string): void;
+  addPotion(id: string): void;
 };
 
 /** What ink reads and does in a royale run (`scenes/royale/Royale.tsx` gives it). */
@@ -128,7 +144,7 @@ export const bindGameFunctions = (story: Story, state: GameState, hooks: InkHook
 
   story.BindExternalFunction(
     'add_gold',
-    (amount: number) => reward(applyEffects(state, [{ kind: 'gold', amount }])),
+    (amount: number) => (hooks.week ? hooks.week.addGold(amount) : reward(applyEffects(state, [{ kind: 'gold', amount }]))),
     false,
   );
 
@@ -182,7 +198,7 @@ export const bindGameFunctions = (story: Story, state: GameState, hooks: InkHook
     applyEffects(state, [{ kind: 'loseSlots', count }]);
   }, false);
 
-  story.BindExternalFunction('gold', () => state.gold, true);
+  story.BindExternalFunction('gold', () => hooks.week?.gold() ?? state.gold, true);
 
   story.BindExternalFunction('add_item', (item: string, amount: number) => {
     applyEffects(state, [{ kind: 'item', item, amount }]);
@@ -196,18 +212,29 @@ export const bindGameFunctions = (story: Story, state: GameState, hooks: InkHook
     true,
   );
 
-  bindRoyaleFunctions(story, state, hooks.royale);
+  bindRoyaleFunctions(story, state, hooks.royale, hooks.week);
+  bindWeekFunctions(story, hooks.week);
+};
+
+/** The duel week's own functions (game.ink, "The duel week"). Outside a week they read as nothing and do nothing. */
+const bindWeekFunctions = (story: Story, week: WeekInk | undefined): void => {
+  story.BindExternalFunction('max_hp', () => week?.maxHp() ?? 0, true);
+  story.BindExternalFunction('add_max_hp', (amount: number) => week?.addMaxHp(amount), false);
+  story.BindExternalFunction('add_technique', (id: string) => week?.addTechnique(id), false);
+  story.BindExternalFunction('add_relic', (id: string) => week?.addRelic(id), false);
+  story.BindExternalFunction('add_potion', (id: string) => week?.addPotion(id), false);
 };
 
 /** The royale's functions (game.ink, "The royale"). Arena knowledge is the game's; the rest is the run's, through `royale`. */
-const bindRoyaleFunctions = (story: Story, state: GameState, royale: RoyaleInk | undefined): void => {
+const bindRoyaleFunctions = (story: Story, state: GameState, royale: RoyaleInk | undefined, week: WeekInk | undefined): void => {
   story.BindExternalFunction('name_of', (who: string) => characterName(who), true);
   story.BindExternalFunction('knows', (key: string) => state.knows(key), true);
   story.BindExternalFunction('learn', (key: string) => state.learn(key), false);
   story.BindExternalFunction('thread', (student: string) => royale?.thread(student) ?? '', true);
   story.BindExternalFunction('set_thread', (student: string, kind: string) => royale?.setThread(student, kind), false);
-  story.BindExternalFunction('hp', () => royale?.hp() ?? 0, true);
-  story.BindExternalFunction('add_hp', (amount: number) => royale?.addHp(amount), false);
+  // HP is a royale's or a duel week's, whichever is playing
+  story.BindExternalFunction('hp', () => royale?.hp() ?? week?.hp() ?? 0, true);
+  story.BindExternalFunction('add_hp', (amount: number) => (royale ? royale.addHp(amount) : week?.addHp(amount)), false);
   story.BindExternalFunction('add_loot', (id: string) => royale?.addLoot(id), false);
   story.BindExternalFunction('alive', (student: string) => royale?.alive(student) ?? false, true);
   story.BindExternalFunction('standing', () => royale?.standing() ?? '', true);

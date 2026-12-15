@@ -1,6 +1,6 @@
 import type { EnemyDef } from '../../model/battle/types';
 
-/** The knight: a wall. Light blows and clashing don't work on her; big blows and answers do. */
+/** The knight: a wall. Light blows and clashing don't work on her; big blows and answers do. She comes in bursts, then waits behind her shield. */
 export const KNIGHT: EnemyDef = {
   name: 'Knight',
   character: 'knight',
@@ -13,13 +13,16 @@ export const KNIGHT: EnemyDef = {
   techniques: ['oathblade', 'vigil', 'plate-armor', 'momentum'],
   behavior: {
     openingMs: [5000, 6000],
-    // slower than the thief: fewer, heavier blows, longer rests
-    pacing: { actions: [1, 2], gapMs: [900, 1400], restMs: [5000, 7000] },
+    // bursts: two or three heavy blows in quick succession, then a long wait
+    pacing: { actions: [2, 3], gapMs: [500, 800], restMs: [6500, 8000] },
     announceMs: 1000,
     rotation: [
       { name: 'Pommel Strike', hits: [{ offset: 0, width: 28, windupMs: 2200, damage: 10 }] },
-      { name: 'Shield Bash', hits: [{ offset: 0, width: 34, windupMs: 2600, damage: 14 }] },
+      // the bash answers the limb you hit last
+      { name: 'Shield Bash', aim: 'last', hits: [{ offset: 0, width: 34, windupMs: 2600, damage: 14 }] },
     ],
-    priority: ['rush', 'stance', 'rest', 'attack'],
+    // she takes her stance against a player who isn't holding a charge back
+    moves: [{ use: 'vigil', when: { playerHolding: false }, weight: 2 }],
+    picks: { pool: ['iron-ward', 'maul', 'quickstep', 'frenzy', 'minds-eye'], weights: { 'iron-ward': 2 } },
   },
 };

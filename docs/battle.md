@@ -105,8 +105,12 @@ Then preparing, in the message box, in two tabs: **Loadout** (below) and **the e
 ## The enemy
 
 - **An enemy opens with two actives and two passives** (`EnemyDef.techniques`, IDs in `ENEMY_TECHNIQUES`), all online from the start of every round.
-- **Its behaviour** (`EnemyDef.behavior`, in its own file) says how it fights: when it first acts (`openingMs`), its bursts (`pacing`), how long it announces (`announceMs`), its plain attacks used in turn (`rotation`), and which ready active it takes first (`priority`).
-- **Actives** act on their own cooldowns, at most one per limb: when it's due to act, it takes the first kind in its `priority` with one off cooldown (a **rush**, a **stance**, a **rest**, a **signature attack**), else the next attack in its rotation.
+- **Its behaviour** (`EnemyDef.behavior`, in its own file) says how it fights:
+  - **Cadence** (`openingMs`, `pacing`): when it first acts, then bursts of actions `gapMs` apart and a rest after each burst. The thief is fast and busy, the knight comes in bursts with long waits, Rena is calm, the beast uneven.
+  - **Moves** (`moves`): when it's due to act, it takes one of its actives that's off cooldown and allowed now, picked at random by weight; with none, the next of its plain attacks (`rotation`, no cooldowns). A rule names a technique (by ID, or every one of a kind) with a condition (`when`: its HP below or above a share, the player holding the button, the player's HP below a share) and a weight; the first rule naming it whose condition holds counts, and none holding means not now. An active no rule names is always allowed, at weight 1.
+  - **Aim** (`aim`, or an attack's own): `random` (a random limb), `indicator` (where it is when the hits go up), `away` (the far side of the ring), `last` (the limb the player last struck).
+  - **Picks between rounds** (`picks`): from its `pool` (every technique if left out), never one it has, at random by `weights`; picking by `counter`, three times as likely for each of the player's techniques it answers (`EnemyTechniqueDef.counters`); `rounds` sets a pick for a round, for story fights.
+- **Actives** act on their own cooldowns, at most one per limb: a **signature attack**, a **heal** (an attack whose hits heal it if they land unanswered), a **stance**, a **rest**, a **rush**.
 - **Passives** are always on: a **ward**, **thorns**, **armor**, **haste**, **momentum**, a **read**.
 - Online techniques show as icons beside their limbs, further out for each on the same limb.
 - **Breaking:** damage to a limb with techniques on it counts toward breaking it; at the most `breakDamage` of theirs, **every technique on that limb goes offline until the round ends**. A ward stops damage to the limb it covers, so its techniques can't break until the ward does.
@@ -133,7 +137,7 @@ What the effects do:
 | **Iai: Severing Draw** | right arm | active | A 28-damage draw with a 9° crit zone that staggers 2.5s, every 14s. | 30 |
 | **Maul** | right arm | active | An 18-damage wide blow, every 12s. | 24 |
 | **Vigil** | right leg | active | A counter stance (Riposte, 12), every 14s. | 24 |
-| **Tea Break** | left leg | active | A rest, every 16s. | 24 |
+| **Tea Time** | left leg | active | A heal: a slow mark away from the indicator; unless clashed or answered, it heals 14 (a guard doesn't stop it), every 16s. | 24 |
 | **Frenzy** | left arm | active | A rush: 4s of attacks back to back and 30% faster, then a 6s rest, every 18s. | 24 |
 | **Iron Ward** | left arm | passive | Wards one other limb, picked each round. | 24 |
 | **Bramble Skin** | right leg | passive | Thorns over two limbs, 5–25° past them: 24 a second. | 24 |
@@ -147,12 +151,12 @@ What the effects do:
 
 Every enemy: 3 rounds of 80 HP.
 
-| Enemy | Rotation | Opens with |
-| --- | --- | --- |
-| **Thief** | Needle Jab (10) | Thousand Cuts, Crescent Cleave, Iron Ward, Bramble Skin |
-| **Knight** | Pommel Strike (10), Shield Bash (14); fewer, heavier blows | Oathblade, Vigil, Plate Armor, Momentum: a wall, big blows and answers work on her |
-| **Rena** | Draw Cut (8), Kesa Slash (7 + 7); ink announcements | Swallow Return, Tea Break, Mind's Eye, Iron Ward |
-| **Beast** | Snap (7), Swipe (10); no pose | Maul, Thousand Cuts, Bristle, Momentum |
+| Enemy | Cadence | Rotation | Moves | Opens with | Picks |
+| --- | --- | --- | --- | --- | --- |
+| **Thief** | busy: 3–5 actions 0.4–0.7s apart, 3–4s rests | Needle Jab (10) at the indicator | Thousand Cuts favoured; Crescent Cleave favoured once you're under 60% | Thousand Cuts, Crescent Cleave, Iron Ward, Bramble Skin | Frenzy, Quickstep, Swallow Return, Plate Armor, Mind's Eye, by counter |
+| **Knight** | bursts: 2–3 actions 0.5–0.8s apart, 6.5–8s rests | Pommel Strike (10), Shield Bash (14) at the limb you last struck | Vigil only while you aren't holding the button, favoured | Oathblade, Vigil, Plate Armor, Momentum | Iron Ward (favoured), Maul, Quickstep, Frenzy, Mind's Eye |
+| **Rena** | calm: 1–2 actions 0.9–1.4s apart, 5.5–7s rests; ink announcements | Draw Cut (8) at the indicator, Kesa Slash (7 + 7) | Tea Time only once she's under 75% | Swallow Return, Tea Time, Mind's Eye, Iron Ward | Iai always before round 3; else Quickstep, Vigil, Plate Armor, by counter |
+| **Beast** | uneven: 2–4 actions 0.5–1.2s apart, 3.5–6s rests; no pose | Snap (7), Swipe (10) | Maul favoured | Maul, Thousand Cuts, Bristle, Momentum | Frenzy, Quickstep, Plate Armor, Bramble Skin |
 
 The main menu's **Battle** lists every enemy in `ENEMIES`, with its rounds and HP. `?scene=Battle&enemy=knight` (or `rena`, `beast`) in dev. In the royale, the knight and Rena fight with their own.
 

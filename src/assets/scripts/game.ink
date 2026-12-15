@@ -125,6 +125,11 @@ EXTERNAL show_gold()
 EXTERNAL way_to()
 EXTERNAL way_dark()
 EXTERNAL way_secret()
+EXTERNAL max_hp()
+EXTERNAL add_max_hp(amount)
+EXTERNAL add_technique(id)
+EXTERNAL add_relic(id)
+EXTERNAL add_potion(id)
 
 // The student in a royale situation (their key, "thief"), set by the game before it plays.
 VAR them = ""
@@ -325,3 +330,24 @@ VAR them = ""
     ~ go_here()
 * [Not now]
 - -> END
+
+// The duel week (docs/duel-week.md). In a week, hp(), add_hp(), gold() and add_gold() are the run's.
+//   max_hp()                       -> the run's max HP
+//   ~ add_max_hp(5)                raises max HP (and HP with it)
+//   ~ add_technique("")            a random technique the player doesn't have; or name one ("sunder")
+//   ~ add_relic("")                a random relic; or name one (data/week/content.ts)
+//   ~ add_potion("")               a random potion, if there's a free slot; or name one
+=== function max_hp() ===
+~ return 60
+
+=== function add_max_hp(amount) ===
+~ return
+
+=== function add_technique(id) ===
+~ return
+
+=== function add_relic(id) ===
+~ return
+
+=== function add_potion(id) ===
+~ return

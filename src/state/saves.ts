@@ -20,7 +20,7 @@ export const localStorageStorage: SaveStorage = {
 };
 
 /** Bump this whenever GameStateData changes shape, and add a migration below. */
-export const SAVE_VERSION = 12;
+export const SAVE_VERSION = 13;
 
 /**
  * Upgrades a save from version N to N + 1. To change the save format:
@@ -88,6 +88,8 @@ const MIGRATIONS: Record<number, (state: any) => any> = {
   10: (state) => (state.calendar ? { ...state, calendar: { ...state.calendar, lostWhy: {} } } : state),
   // v12 gave the royale an intro; a run already under way has had it
   11: (state) => (state.royale ? { ...state, royale: { ...(state.royale as object), introduced: true } } : state),
+  // v13 added the duel week in progress
+  12: (state) => ({ ...state, week: null }),
 };
 
 export type SaveFile = { version: number; savedAt: number; state: GameStateData };

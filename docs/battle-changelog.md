@@ -2,6 +2,29 @@
 
 Patch notes for the battle (`docs/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.5.1 (2026-12-15)
+
+**Added**
+- **Narrowed fights** (`BattleData`: `rounds`, `maxHp`, `owned`, `passives`; `model/battle/narrow.ts`): a fight can end after fewer rounds than the enemy's own, use a run's max HP, list only the techniques and passives the player owns, and take fewer passives in the opening. The duel week uses it (training 1 round, elites 2, the duel 3; 1 passive). Without them, no change in play.
+
+## 0.5.0 (2026-12-15)
+
+**Added**
+- **Moves** (`behavior.moves`): an enemy takes one of its ready actives at random by weight, each allowed by conditions (its HP, the player's HP, the player holding the button). Replaces `priority`, the fixed order by kind.
+- **Aim** (`behavior.aim`, or an attack's `aim`): `random`, `indicator`, `away`, `last` (the limb the player last struck).
+- **Picks** (`behavior.picks`): a pool, weights, a `counter` style (favouring what answers the player's loadout, through each technique's `counters`), and set picks for story rounds.
+- **Heals**: an attack with `heal` heals the enemy when its hits land unanswered, and does no damage.
+- **Tea Time** (Rena, left leg, active): every 16s, a slow mark (3s) away from the indicator; unless clashed or answered, it heals her 14. A guard doesn't stop it. Breaks at 24.
+
+**Removed**
+- **Tea Break** (the rest that healed 4 a second until a blow landed): replaced by Tea Time. The `rest` effect stays, unused.
+
+**Changed**
+- **Cadence:** thief 2–3 actions 0.6–1.2s apart with 5–7s rests → 3–5 actions 0.4–0.7s apart, 3–4s rests, first action 5–6s → 4–5s; knight 1–2 actions 0.9–1.4s apart → 2–3 actions 0.5–0.8s apart, rests 5–7s → 6.5–8s; Rena's gaps 0.7–1.2s → 0.9–1.4s; beast 1–2 actions 0.8–1.4s apart, 5–7s rests → 2–4 actions 0.5–1.2s apart, 3.5–6s rests.
+- **Moves:** the thief favours Thousand Cuts (2), and Crescent Cleave (3) once you're under 60%; the knight takes Vigil only while you aren't holding the button (2); Rena takes Tea Time only once she's under 75%; the beast favours Maul (2).
+- **Aim:** the thief's Needle Jab and Rena's Draw Cut aim at the indicator; the knight's Shield Bash at the limb you last struck; Tea Time away from the indicator. The rest stay random.
+- **Picks:** each enemy picks from its own pool (listed in `docs/battle.md`); the thief and Rena by counter; the knight favours Iron Ward (2); Rena always takes Iai before round 3.
+
 ## 0.4.3 (2026-12-15)
 
 **Changed**

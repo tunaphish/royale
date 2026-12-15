@@ -224,6 +224,7 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
     });
     if (def.superArmor !== undefined && !(def.superArmor >= 0 && def.superArmor <= 1)) fail(`${where}.superArmor`, `must be 0 to 1 (is ${def.superArmor})`);
     if (def.staggerMs !== undefined) notNegative(`${where}.staggerMs`, def.staggerMs);
+    if (def.heal !== undefined) positive(`${where}.heal`, def.heal);
     if (def.hiddenMs !== undefined) {
       notNegative(`${where}.hiddenMs`, def.hiddenMs);
       // something has to show: a draw is hidden only until its last moments
@@ -282,8 +283,28 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
     if (!(Number.isInteger(fewest) && Number.isInteger(most) && fewest >= 1 && fewest <= most)) {
       fail(`${where}.behavior.pacing.actions`, `must be whole numbers, at least 1, min no more than max (is [${fewest}, ${most}])`);
     }
-    const kinds = [...behavior.priority].sort().join(', ');
-    if (kinds !== [...ACTIVE_EFFECTS].sort().join(', ')) fail(`${where}.behavior.priority`, `must list every active kind once (${ACTIVE_EFFECTS.join(', ')}); has ${behavior.priority.join(', ') || 'none'}`);
+    // its moves: real techniques or active kinds, weights over 0, shares 0 to 1
+    behavior.moves.forEach((rule, i) => {
+      const m = `${where}.behavior.moves[${i}]`;
+      if (!content.enemyTechniques[rule.use] && !(ACTIVE_EFFECTS as readonly string[]).includes(rule.use)) fail(`${m}.use`, `"${rule.use}" is neither a technique in ENEMY_TECHNIQUES nor an active kind (${ACTIVE_EFFECTS.join(', ')})`);
+      if (rule.weight !== undefined) positive(`${m}.weight`, rule.weight);
+      for (const key of ['hpBelow', 'hpAbove', 'playerHpBelow'] as const) {
+        const share = rule.when?.[key];
+        if (share !== undefined && !(share >= 0 && share <= 1)) fail(`${m}.when.${key}`, `must be 0 to 1 (is ${share})`);
+      }
+    });
+    // its picks: real techniques, weights over 0, set picks for rounds it has
+    const { picks } = behavior;
+    for (const id of picks.pool ?? []) if (!content.enemyTechniques[id]) fail(`${where}.behavior.picks.pool`, `no technique "${id}" in ENEMY_TECHNIQUES`);
+    for (const [id, weight] of Object.entries(picks.weights ?? {})) {
+      if (!content.enemyTechniques[id]) fail(`${where}.behavior.picks.weights`, `no technique "${id}" in ENEMY_TECHNIQUES`);
+      positive(`${where}.behavior.picks.weights.${id}`, weight);
+    }
+    for (const [round, id] of Object.entries(picks.rounds ?? {})) {
+      const n = Number(round);
+      if (!(Number.isInteger(n) && n >= 2 && n <= enemy.rounds)) fail(`${where}.behavior.picks.rounds`, `round ${round}: picks come before rounds 2 to ${enemy.rounds}`);
+      if (!content.enemyTechniques[id]) fail(`${where}.behavior.picks.rounds`, `no technique "${id}" in ENEMY_TECHNIQUES`);
+    }
     if (!(Number.isInteger(enemy.rounds) && enemy.rounds >= 1)) fail(`${where}.rounds`, `must be a whole number, at least 1 (is ${enemy.rounds})`);
     if (behavior.rotation.length === 0) fail(`${where}.behavior.rotation`, 'needs at least one attack');
     for (const def of behavior.rotation) attack(`${where} "${def.name}"`, def);
@@ -318,6 +339,7 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
     if (!technique.icon) fail(`${t}.icon`, 'needs an icon');
     if (!technique.description.trim()) fail(`${t}.description`, "needs a description: the enemy's tab shows it");
     positive(`${t}.breakDamage`, technique.breakDamage);
+    for (const id of technique.counters ?? []) if (!content.techniques[id] && !content.stored[id] && !content.passives[id]) fail(`${t}.counters`, `no technique or passive "${id}" of the player's`);
     effectModule(technique.effect).check(technique.effect, t, checks);
   }
 

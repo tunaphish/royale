@@ -1,0 +1,219 @@
+# The Duel Week — Design Proposal
+
+**Status: the proof of concept is built** ("The proof of concept", with what differs as built); the rest is the design. It replaces Friday's royale with a duel and turns the school week into a Slay the Spire–style run that builds toward it. Numbers are starting points for tuning, not decisions. Open questions are at the end.
+
+**Scope for now: the core loop only.** One week and one duel is the whole run, and everything resets after it. Meta-progression (social stats, the constellation, bond and relationships, anything week over week) is set aside until the loop itself is fun.
+
+## Why
+
+- **The week should build toward one fight.** Slay the Spire works because every choice on the map is weighed against the boss: get stronger, but arrive with enough HP to win. The duel is that boss.
+- **A calendar alone doesn't make choices.** A Persona-style calendar says what's on each day, and you pick the best thing each time: fight when HP is high, rest when it's low. Nothing is committed, so nothing builds tension.
+- **Pathing doesn't need space.** What StS's map gives is commitment (a route closes other routes), lookahead (you plan several nodes out) and known risk (an elite costs HP, a campfire restores it). **The week is an StS map in disguise:** a route graph, 15 nodes deep, drawn as a calendar. Camps are stretches of it.
+
+## The run
+
+| Day | Slots | What happens | StS parallel |
+|---|---|---|---|
+| **Sunday** | — | You learn **who you're dueling.** Pick **1 of 3 random boons.** The week's camp board is posted. | Neow |
+| **Monday–Friday** | Morning, afternoon, evening | **15 slots,** every one in a camp | The act's map |
+| **Saturday** | Morning | **Infirmary, always** | The campfire before the boss |
+| | Afternoon | **The duel** | The boss |
+
+There's no Saturday evening. Sunday is mostly filler for the meta-progression that's set aside; for now it's only the boon and the board.
+
+## Your build
+
+The player builds toward beating one opponent.
+
+| Resource | What it is | StS parallel |
+|---|---|---|
+| **Techniques** | Active and passive. Won as rewards, shown as cards. | Cards |
+| **Relics** | Always equipped, varied effects | Relics |
+| **Potions** | At most 3. Used between fights or between rounds. | Potions |
+| **Health** | Carries from fight to fight across the week; what you bring into the duel | HP |
+| **Gold** | Won in fights | Gold |
+
+## Activities
+
+Every slot is one activity.
+
+| Activity | What it is | Rewards | StS parallel |
+|---|---|---|---|
+| **Training** | A quick fight, **one round.** You bring 2 techniques and 1 passive. | Gold, **pick 1 of 3 techniques** (cards) | Fight |
+| **Elite** | A stronger fight, **two rounds:** sparring a student in the camp (for now). | As training, **plus a random relic** | Elite |
+| **Event** | A situation with options to choose from (ink) | Anything | ? room |
+| **Treasure** | **Wednesday afternoon, always,** whatever camp you're in (a camp running then has the treasure in that slot) | A relic | Treasure chest |
+| **Shop** | Spend gold | Techniques, relics, potions | Merchant |
+| **Infirmary** | Heal. Maybe upgrade a technique instead. | HP, or an upgrade | Campfire (rest or smith) |
+
+**Losing any fight ends the run,** as in StS. The duel is **three rounds** (for now), with the same loadout as training: 2 techniques and 1 passive.
+
+## Camps
+
+It's a war academy. Instructors leave to fight on the front lines, and when they come back they hold camps: a run of activities over several slots.
+
+**The calendar is the flavour; underneath, it's a route graph.** Each of the 15 slots is a floor of an StS map, and a camp is a stretch of floors. There's no dead time: every slot belongs to some camp, and wherever a camp ends, the camps you can join next start in the very next slot.
+
+- **Forks are where camps end.** When your camp ends, you pick one of the camps starting next. That's StS's fork: the whole map is visible from Sunday, but you commit one camp at a time, and how the last one went (HP left, what you picked up) decides whether you take the safer or the riskier one.
+- **Commitment.** You're in until the camp ends. No quitting.
+- **No choices inside.** A camp is a stretch of the map with only one way forward, so once you've joined, its activities play in order. You can see them before you join. All the choosing happens where camps end.
+- **Drop-ins.** A one-slot stretch is a drop-in session rather than a camp: a single activity between camps.
+- **The instructor and the students shape the camp.** The students who signed up decide which fights and events come up. Later, an instructor's flavour may set their camp's generation rules (a drill instructor's is fight-heavy, a field medic's has more infirmary).
+- **Fixed floors.** Wednesday afternoon is always treasure, in whatever camp is running (StS's floor 9). Saturday morning's infirmary sits after the map, like the campfire before the boss.
+
+### Generating the week
+
+**All of route generation is here, and only here.** Everything else in this doc (and later in the code) reads the finished week (camps, their nodes, the edges between them) and never how it was made, so generation can be swapped out without touching the rest. In code: one pure module that builds the week from a seed, and one tuning file with every number below.
+
+The numbers are Slay the Spire's (Act 1, from memory: check before relying on them), mapped onto the week. Saturday morning's infirmary plays StS's floor 15 campfire, so the 15 slots stand in for its floors 1–14 plus one.
+
+**1. Draw the paths,** as StS does, with two settings changed so the map has long stretches without forks.
+
+| Setting | Value | StS |
+|---|---|---|
+| Floors | 15 (Mon morning to Fri evening) | 15 |
+| Columns | **5** | 7 |
+| Paths | **4** | 6 |
+| Straight bias | **40%** | none |
+
+Each path starts in a random column on Monday morning (the first two in different columns) and climbs one floor at a time. With the straight bias it keeps its column 40% of the time when it can; otherwise it picks at random among up-left, straight up and up-right. A path can't cross an edge already drawn. Where paths land on the same node they merge; where they leave one node by different edges, it's a fork. Nodes no path touches aren't on the map.
+
+**2. Find the camps.** No extra step: **a camp is a maximal stretch with only one way through,** where each node has one way out and the next has one way in. It starts after a fork or merge and ends at the next one. Each camp gets an instructor and the students who signed up, who set its fights and events. A one-slot stretch is a drop-in.
+
+In a simulation of 2,000 maps, StS's own settings (6 paths, no bias) give camps of 1.6 slots on average, 70% of them a single slot: it plays like StS with no camps. 4 paths and a 70% straight bias give about 4 slots on average, a third of them drop-ins and 40% four slots or longer. Fewer paths and a stronger bias make camps longer (4 paths at 85%: about 6 slots).
+
+In play, 70% made camps too long: 77% of weeks had a camp of 10 slots or more, and half had one running the whole week (a path that never meets another). **The bias is 40%:** camps of 4.2 slots on average, about half the stretches drop-ins, 57% of weeks with a 10-slot camp and 26% with a whole-week one. The bias alone can't fix it (even with none, 12% of weeks have a whole-week camp): 4 paths over 7 columns leave room for a path to run alone. Fewer columns do: **the map has 5 columns,** and with 4 paths at 40% camps average 3.5 slots, about 55% of stretches are drop-ins, 29% of weeks have a 10-slot camp and 7% a whole-week one.
+
+**3. Roll the activities.**
+
+| Activity | Weight | From StS |
+|---|---|---|
+| Event | 22% | ? room |
+| Infirmary | 12% | Rest site |
+| Elite | 8% (16% on harder runs later) | Elite |
+| Shop | 5% | Merchant |
+| Training | the rest (about 53%) | Monster |
+
+Fixed floors, set before the roll:
+
+| Slot | Always | From StS |
+|---|---|---|
+| Monday morning | Training | Floor 1: monsters |
+| Wednesday afternoon | Treasure | Floor 9: treasure |
+| Saturday morning (after the map) | Infirmary | Floor 15: rest |
+
+Rules (a rolled activity that breaks one is rerolled):
+
+- **No elites or infirmary in the first five slots** (Monday morning to Tuesday afternoon).
+- **No infirmary on Friday evening,** the slot before Saturday's.
+- **No elite, infirmary or shop right after the same kind** along a path.
+- **Branches out of one node can't both be an elite, infirmary or shop of the same kind,** so a fork is always a real choice.
+
+## Where the tension comes from
+
+- **Health against power.** Training and elites make you stronger and cost HP; the infirmary heals and costs a slot. Healing is scarce because it's placed on the map: some camps have no infirmary, and you can only reach the ones on your route.
+- **Commitment.** Camps lock you in, so you plan several slots ahead and live with what you picked. Each camp's result decides the next pick.
+- **Losing ends the run.** Every fight is a risk to the whole week, not only to HP.
+- **The opponent.** You know who you're dueling from the start, so everything you pick is weighed against them.
+
+## What changes in the game as it is
+
+- **The royale goes.** Friday's royale (`docs/royale-arena.md`, `model/royale/`, `scenes/royale/`) is replaced by Saturday's duel. Whether any of it survives (storylets as events, the Rewards display) is still open.
+- **The calendar changes shape:** from Sat–Thu at one slot a day then Friday, to Sunday, Mon–Fri at three slots a day, then Saturday.
+- **School's slot flow mostly survives:** conditions, scenes in ink, the pure `nextSlotStep`, cards, stories in the box.
+- **Battle becomes the duel, training and elites,** and combat changes significantly (separate design). Rounds (one for training, two for elites, three for the duel), a loadout of techniques and passives, and potions between rounds are new.
+- **Set aside, not deleted:** social stats, the constellation, bond, hangouts, gifts.
+
+## The proof of concept
+
+The smallest version that plays the whole loop: Sunday, a generated week, Saturday's duel, a win or a loss. Defaults are Slay the Spire's where it has one (from memory: check before tuning around them). Everything here is a starting point to mark up.
+
+### As built
+
+- **Code:** `model/week/` (`generate`, `run`, `view`, `types`; tested in `tst/model/week/`), `data/week/` (`tuning`, `content`, `text`), `scenes/week/` (`Week`, `weekStore`, `WeekView`, `weekMap`). The main menu's **Duel week** and `?scene=Week` (dev) start or continue a run.
+- **Battle got four optional inputs** (`BattleData`: `rounds`, `maxHp`, `owned`, `passives`), narrowing its content and the enemy's rounds; without them it fights as before. `OPENING_PASSIVES` itself is unchanged: the week passes `passives: 1`.
+- **Relics and potions work outside fights only** (max HP, healing and gold after fights, the infirmary, shop prices, technique offers; potions drunk from the menu). Ones that act in a fight wait for the new combat.
+- **The map is drawn down the stage:** days down the side, the 7 lanes across. Camps are bands; drop-ins are single nodes.
+- **Events** are four placeholder ink stories (`week-event-*.ink`); Sunday's reveal is `week-sunday.ink`, the lines around activities `week-news.ink`. New ink functions: `max_hp`, `add_max_hp`, `add_technique`, `add_relic`, `add_potion`; in a week `hp`, `add_hp`, `gold` and `add_gold` are the run's.
+- **Found in play: long camps.** At a 70% straight bias half the weeks had a camp running the whole week; the bias is now 40% (see "Generating the week").
+
+### Where it lives
+
+- **A new scene, `Week`** (`scenes/week/`), with its rules in `model/week/` (pure and tested: `generate` for the map, `run` for the rules, `flow` for the order of steps) and its data in `data/week/` (generation tuning, rewards, content, `WEEK_TEXT`). Built like School and the royale: scene, store, views, a stage.
+- **School and the royale stay as they are** until the PoC proves the loop. The main menu gets a "Duel week" entry (and `?scene=Week` in dev). What to remove is decided afterwards.
+- **The run is plain data in the save** (`GameStateData.week`, null outside a run; bump `SAVE_VERSION`), saved after every activity, so a reload goes straight back to where the player was, a fight included.
+
+### Combat: Battle, as it is, with four changes
+
+Battle already fights in rounds with picked loadouts. The PoC uses it rather than waiting for the new combat:
+
+- **Rounds by activity:** training is round 1 only, an elite rounds 1–2, the duel all 3. The enemy's escalation between rounds stays.
+- **Loadouts from what you own:** the opening loadout and the technique taken between rounds come from the player's techniques, not every technique. The loadout is **2 actives and 1 passive** (`OPENING_PASSIVES` goes from 2 to 1).
+- **HP comes in and goes out:** Battle starts at the run's HP and hands back what's left (as the royale's fights do with `returnTo` and a `FightOutcome`).
+- **A loss ends the run.** Fleeing is off.
+
+Potions used between rounds need a hook in Battle's between-rounds screen. Relics need hooks wherever their effects apply.
+
+### Starting state
+
+| | Value | StS (Ironclad) |
+|---|---|---|
+| HP | 60 (Battle's `PLAYER.health`), max 60 | 80 |
+| Techniques | 2 actives and 1 passive: exactly a loadout | 10 cards |
+| Gold | 99 | 99 |
+| Potion slots | 3, all empty | 3 |
+| Relics | none | Burning Blood |
+
+### Enemies
+
+Only four enemies have scripts (the thief, the knight, Rena, the beast). In the PoC they fight **dressed as students** (Battle's existing `them` dressing), so camps can still name their students.
+
+- **The duel:** the opponent, revealed on Sunday, picked from the knight, Rena and the thief.
+- **Elites:** the strongest of the rest, dressed as a student in the camp.
+- **Training:** the others, dressed as students. Easier ones before Wednesday, harder after (StS's first three fights come from an easy pool).
+
+### Rewards and prices
+
+| | Value | StS |
+|---|---|---|
+| Training gold | 10–20 | 10–20 |
+| Elite gold | 25–35 | 25–35 |
+| Technique offer after a fight | pick 1 of 3, or skip | pick 1 of 3, or skip |
+| Potion after a fight | 40% chance (down 10% after each drop, up 10% after each miss) | the same |
+| Infirmary | heal 30% of max HP | 30% |
+| Shop | 3 techniques (50–80), 2 relics (150–250), 2 potions (50–75) | 5 cards, 3 relics, 3 potions, card removal |
+| Treasure | a relic | a relic |
+
+### Content
+
+| | PoC | Notes |
+|---|---|---|
+| Techniques | the 9 actives and 4 passives in `data/battle.ts`, as cards | No rarities. Shown as cards (name, limb, what it does). |
+| Relics | about 6, simplest hooks first | Examples: +10 max HP; heal 6 after each fight; +10 gold after each fight; start every round with one active ready. |
+| Potions | about 4 | Examples: heal 20; the next round's opening active starts ready; take one extra technique between rounds. |
+| Boons (Sunday) | pick 1 of 3 from about 5 | Examples: +10 max HP; a random relic; 100 gold; a random technique; full potions. |
+| Events | 3–4, in ink | New ink functions: `add_hp`, `max_hp`, `add_technique`, `add_relic`, `add_potion`, on top of `add_gold` and `gold`. |
+
+### Screens
+
+All on a phone, in the shared UI pieces (`ChoiceList`, `GameMenu`, `HpBar`, `RewardView`):
+
+- **Sunday:** the opponent revealed (a story), then the boon (pick 1 of 3).
+- **The week map:** the calendar (days across, morning to evening down each), the route graph on it, camps as bands, where you are. Picking a camp shows its activities, its instructor and students, then "Join" or "Not now".
+- **Each activity:** a fight goes to Battle and back to the reward (gold, maybe a potion, pick 1 of 3 techniques); an event plays its story; the shop, the infirmary and the treasure are their own screens.
+- **The menu:** HP, gold, techniques, relics, potions (drunk here, outside fights).
+- **The end:** the duel won or lost, or a fight lost earlier: what the run came to, then back to the main menu.
+
+### Left out of the PoC
+
+- Instructors' own generation rules: instructors and students are names on camps.
+- Technique upgrades at the infirmary (it only heals).
+- Rarities, card removal and transforms.
+- Scouting and intel.
+- Meta-progression, and real writing for events and stories (placeholders).
+- New combat (Battle as it is, changed as above).
+
+## Open questions
+
+- **Scouting and intel** are a later feature.
+- **Paths, columns and straight bias:** tune in play, for camp length and how often you get to choose (now 4 paths, 5 columns, 40%).

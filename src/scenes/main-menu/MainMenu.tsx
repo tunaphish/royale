@@ -21,7 +21,7 @@ const sceneConfig: Phaser.Types.Scenes.SettingsConfig = {
 };
 
 /** Where each menu item goes. */
-type Destination = 'continue' | 'new-game' | 'stories' | 'fx-lab';
+type Destination = 'continue' | 'new-game' | 'week' | 'stories' | 'fx-lab';
 
 /** What shows under the title: the menu's items, or a panel in their place (the settings, the opponents to fight). */
 type Panel = 'items' | 'settings' | 'battle';
@@ -103,6 +103,11 @@ export class MainMenu extends Phaser.Scene {
         session.save();
         this.exit.to('School');
         return;
+      case 'week':
+        // the duel week (docs/duel-week.md), in this slot's save: a run in progress picks up where it was
+        if (!session.loadSlot(session.slotId)) session.newGame(session.slotId);
+        this.exit.to('Week');
+        return;
       case 'stories':
         this.exit.to('DialogueList');
         return;
@@ -150,6 +155,7 @@ const MainMenuView = observer(({ menu }: { menu: MainMenu }) => {
           <ChoiceList>
             {item('continue', T.main.continue, !menu.hasSave)}
             {item('new-game', menu.confirmingNewGame.get() ? T.main.confirmNewGame : T.main.newGame)}
+            {item('week', T.main.week)}
             {item('stories', T.main.stories)}
             <Choice onPick={() => menu.show('battle')}>{T.main.battle}</Choice>
             {item('fx-lab', T.main.fxLab)}

@@ -12,7 +12,7 @@ import { CHARACTER_PARTS, parseSpeaker, parseTag, PLAYER_SPEAKER, type Speaker, 
 import type GameSession from '../../plugins/GameSession';
 import { STAGE_COLOR, type Stage } from '../../stage/Stage';
 import { parseMarkup, plainText } from '../ui/markup';
-import { bindGameFunctions, type InkAnswer, type RoyaleInk } from './inkBindings';
+import { bindGameFunctions, type InkAnswer, type RoyaleInk, type WeekInk } from './inkBindings';
 import type { Change } from '../../model/school';
 import { LOCATIONS } from '../../data/school/locations';
 import { ARENA, DARK_LOOK } from '../../data/royale/arena';
@@ -126,6 +126,8 @@ export class StoryPlayer {
 
   /** The royale's ink functions, set by the Royale scene while it plays its storylets. */
   royale?: RoyaleInk;
+  /** The duel week's ink functions, set by the Week scene. */
+  week?: WeekInk;
 
   constructor(private scene: StoryHost, readonly stage: Stage, store = new StoryStore()) {
     this.store = store;
@@ -174,6 +176,7 @@ export class StoryPlayer {
       onRankUp: (student) => this.onRankUp?.(student),
       onAnswer: (answer) => this.onAnswer?.(answer),
       royale: this.royale,
+      week: this.week,
     });
     if (them !== undefined) this.story.variablesState['them'] = them;
     if (knot) this.story.ChoosePathString(knot);

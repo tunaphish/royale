@@ -1,0 +1,351 @@
+import * as Phaser from 'phaser';
+import * as React from 'react';
+import { runInAction } from 'mobx';
+import { SceneExit } from '../common/sceneExit';
+import { SceneSong } from '../common/sceneSong';
+import ReactOverlay from '../../plugins/ReactOverlay';
+import GameSession from '../../plugins/GameSession';
+import type { FxSystem } from '../../fx/FxSystem';
+import { Stage } from '../../stage/Stage';
+import { WEEK } from '../../data/week';
+import { WEEK_MUSIC, WEEK_PLACES } from '../../data/week/content';
+import { WEEK_TEXT as T } from '../../data/week/text';
+import { ENEMIES } from '../../data/enemies';
+import { characterName } from '../../data/characters';
+import {
+  addHp, addMaxHp, addPotion, addRelic, addRunGold, addTechnique, buy, choices, drink, enter, finishStory, isOver, join, leaveShop,
+  newWeekRun, nextStep, pickBoon, resolveFight, restSaturday, startDuel, takeReward,
+} from '../../model/week/run';
+import { newSeed } from '../../data/new-game';
+import type { WeekEvent, WeekFightOutcome, WeekRun } from '../../model/week/types';
+import { weekView } from '../../model/week/view';
+import type { BattleData } from '../battle/Battle';
+import { StoryPlayer, type PlayOptions } from '../story/StoryPlayer';
+import type { WeekInk } from '../story/inkBindings';
+import { Rewards } from '../ui/Rewards';
+import type { Settings } from '../../state/saves';
+import { WeekStore, type MenuTab } from './weekStore';
+import { WeekView } from './WeekView';
+
+const sceneConfig: Phaser.Types.Scenes.SettingsConfig = {
+  active: false,
+  visible: false,
+  key: 'Week',
+};
+
+/** Battle hands back `{ fight }` when a week's fight ends. */
+export type WeekSceneData = { fight?: WeekFightOutcome };
+
+/** The news story: a knot for each thing that happens (`week-news.ink`). */
+const NEWS = 'week-news';
+
+/**
+ * The duel week (`docs/duel-week.md`), orchestrated: the rules are
+ * `model/week/` (the run is plain data in the save, `state.week`, saved after
+ * every step), what comes next is `nextStep`, how it looks is `weekView`.
+ * This scene runs the steps (`settle`), calls the rules in actions, saves,
+ * and shows what happened. Fights go to Battle and come back with `{ fight }`;
+ * the scene rebuilds from the run whenever it starts.
+ */
+export class Week extends Phaser.Scene {
+  reactOverlay: ReactOverlay;
+  session: GameSession;
+  fx: FxSystem;
+  store: WeekStore;
+  exit: SceneExit;
+  player: StoryPlayer;
+  rewards: Rewards;
+
+  private song: SceneSong;
+  private settling = false;
+
+  constructor() {
+    super(sceneConfig);
+  }
+
+  init(): void {
+    this.exit = new SceneExit(this);
+    this.store = new WeekStore(this.exit);
+    this.settling = false;
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.session.save());
+  }
+
+  create(data: WeekSceneData): void {
+    // the main menu's "Duel week", `?scene=Week`, or a run that ended: a new run
+    if (!this.state.week || isOver(this.state.week)) {
+      this.state.setWeek(newWeekRun(newSeed(), WEEK));
+      this.session.save();
+    }
+    this.player = new StoryPlayer(this, new Stage(this, this.fx));
+    this.player.week = this.ink;
+    this.rewards = new Rewards(this, this.player.stage);
+    this.song = new SceneSong(this, WEEK_MUSIC, { play: true }).pauseFor(this.player);
+    this.sync();
+    this.reactOverlay.create(<WeekView week={this} />, this);
+
+    if (data?.fight && this.run.pending?.kind === 'fight') {
+      const stakes = this.run.pending.stakes;
+      this.player.showPlace(WEEK_PLACES[stakes]);
+      this.exit.fadeIn();
+      this.show(runInAction(() => resolveFight(this.run, WEEK, data.fight!)));
+    } else {
+      this.player.showPlace(WEEK_PLACES.map);
+      this.exit.fadeIn();
+    }
+    void this.settle();
+  }
+
+  // #region The run
+  get state() {
+    return this.session.state;
+  }
+
+  /** The run. Always set while this scene runs. */
+  get run(): WeekRun {
+    return this.state.week!;
+  }
+
+  private name = (character: string): string => characterName(character);
+  // #endregion
+
+  // #region Called by the view
+
+  toggleMenu(): void {
+    this.openMenu(this.store.menu ? null : this.store.lastTab);
+  }
+
+  openMenu(tab: MenuTab | null): void {
+    if (!this.store.canPick || tab === this.store.menu) return;
+    this.sound.play(tab ? 'choice-select' : 'menu-exit');
+    this.store.setMenu(tab);
+  }
+
+  /** Picks a camp on the map or in the list: it shows what it holds, to join or not. */
+  pickCamp(camp: string | null): void {
+    if (this.store.screen !== 'pick' && this.store.screen !== 'camp') return;
+    if (camp && !choices(this.run).some((c) => c.id === camp)) return;
+    this.sound.play(camp ? 'choice-select' : 'menu-exit');
+    this.store.setPicked(camp);
+    this.store.setScreen(camp ? 'camp' : 'pick');
+    this.sync();
+  }
+
+  /** Joins the picked camp; its slots play in order. */
+  join(): void {
+    const camp = this.store.picked;
+    if (this.store.screen !== 'camp' || !camp) return;
+    if (!runInAction(() => join(this.run, camp))) return;
+    this.sound.play('window-advance');
+    this.store.setPicked(null);
+    this.session.save();
+    void this.settle();
+  }
+
+  pickBoon(id: string): void {
+    if (this.store.screen !== 'boon') return;
+    this.sound.play('choice-select');
+    this.show(runInAction(() => pickBoon(this.run, WEEK, id)));
+    void this.settle();
+  }
+
+  /** Takes an offered technique, or skips with null. */
+  takeReward(id: string | null): void {
+    if (this.store.screen !== 'reward') return;
+    this.sound.play('choice-select');
+    this.show(runInAction(() => takeReward(this.run, WEEK, id)));
+    void this.settle();
+  }
+
+  buy(index: number): void {
+    if (this.store.screen !== 'shop') return;
+    const events = runInAction(() => buy(this.run, WEEK, index));
+    if (events.length === 0) return;
+    this.show(events);
+  }
+
+  leaveShop(): void {
+    if (this.store.screen !== 'shop') return;
+    this.sound.play('menu-exit');
+    runInAction(() => leaveShop(this.run, WEEK));
+    this.session.save();
+    void this.settle();
+  }
+
+  /** Drinks a potion from the menu's Bag tab. */
+  drink(index: number): void {
+    if (!this.store.canPick) return;
+    const events = runInAction(() => drink(this.run, WEEK, index));
+    this.sound.play('hangout');
+    this.show(events);
+  }
+
+  updateSettings(changes: Partial<Settings>): void {
+    this.session.updateSettings(changes);
+    this.fx.quality = this.session.settings.fxQuality;
+    this.fx.reducedMotion = this.session.settings.reducedMotion;
+    this.sound.play('choice-hover');
+  }
+
+  /** Saves (on shutdown) and goes to the main menu; the run picks up where it was. */
+  quitToMenu(): void {
+    if (this.exit.leaving) return;
+    this.sound.play('menu-exit');
+    this.exit.to('MainMenu');
+  }
+
+  /** The run is over: it's cleared, and back to the main menu. */
+  finish(): void {
+    if (!isOver(this.run) || this.exit.leaving) return;
+    this.sound.play('choice-select');
+    runInAction(() => this.state.setWeek(null));
+    this.session.save();
+    this.exit.to('MainMenu');
+  }
+  // #endregion
+
+  /** Plays out everything that happens without the player picking, until it's their move. */
+  private async settle(): Promise<void> {
+    if (this.settling) return;
+    this.settling = true;
+    this.store.setScreen('busy');
+    try {
+      for (let guard = 0; guard < 50 && !this.exit.leaving; guard++) {
+        const step = nextStep(this.run);
+        if (step === 'over') {
+          await this.tellEnd();
+          this.store.setScreen('over');
+          break;
+        }
+        if (step === 'boon' || step === 'reward' || step === 'shop') {
+          this.store.setScreen(step);
+          break;
+        }
+        if (step === 'pick') {
+          this.toMap();
+          this.store.setScreen(this.store.picked ? 'camp' : 'pick');
+          break;
+        }
+        if (step === 'fight') {
+          await this.faceFight();
+          break;
+        }
+        if (step === 'story') await this.playPending();
+        else if (step === 'enter') await this.enterSlot();
+        else if (step === 'rest') {
+          this.player.showPlace(WEEK_PLACES.infirmary);
+          await this.playStory(NEWS, { knot: 'saturday' });
+          this.show(runInAction(() => restSaturday(this.run, WEEK)));
+        } else if (step === 'duel') {
+          runInAction(() => startDuel(this.run, WEEK));
+          this.session.save();
+        }
+      }
+    } finally {
+      this.settling = false;
+      if (this.store.screen === 'busy' && !this.exit.leaving) this.store.setScreen(isOver(this.run) ? 'over' : 'pick');
+      this.sync();
+    }
+  }
+
+  /** The stage behind the map: the place the map is drawn over, with nobody on it. */
+  private toMap(): void {
+    this.player.reset();
+    this.player.store.setPortrait(null);
+    this.player.showPlace(WEEK_PLACES.map);
+    this.song.resume();
+  }
+
+  /** The waiting story: Sunday's reveal (about the opponent), or an event. */
+  private async playPending(): Promise<void> {
+    const { pending } = this.run;
+    if (pending?.kind !== 'story') return;
+    await this.playStory(pending.story, { them: this.run.opponent });
+    runInAction(() => finishStory(this.run, WEEK));
+    this.player.reset();
+    this.session.save();
+  }
+
+  /** The camp's next slot: its place, and what it holds. */
+  private async enterSlot(): Promise<void> {
+    const events = runInAction(() => enter(this.run, WEEK));
+    const node = this.run.map.nodes[this.run.done[this.run.done.length - 1]];
+    this.session.save();
+    if (!node) return;
+    const place = WEEK_PLACES[node.activity];
+    this.player.reset();
+    this.player.store.setPortrait(null);
+    this.player.showPlace(place);
+    if (node.activity === 'infirmary' || node.activity === 'treasure') await this.playStory(NEWS, { knot: node.activity });
+    this.show(events);
+  }
+
+  /** A fight waiting: who it is on the stage, a line, then into Battle, which comes back here. */
+  private async faceFight(): Promise<void> {
+    const fight = this.run.pending;
+    if (fight?.kind !== 'fight' || this.exit.leaving) return;
+    const who = fight.dressAs ?? ENEMIES[fight.enemy]?.character ?? fight.enemy;
+    this.player.showPlace(WEEK_PLACES[fight.stakes]);
+    this.player.store.setPortrait({ character: who });
+    await this.playStory(NEWS, { knot: fight.stakes, them: who });
+    this.sound.play('battle-start');
+    const data: BattleData = {
+      enemy: fight.enemy,
+      dressAs: fight.dressAs ?? undefined,
+      hp: this.run.hp,
+      maxHp: this.run.maxHp,
+      rounds: fight.rounds,
+      owned: [...this.run.techniques],
+      passives: 1,
+      place: WEEK_PLACES[fight.stakes],
+      returnTo: 'Week',
+    };
+    this.exit.to('Battle', data);
+  }
+
+  /** The end: the duel won, or a fight lost. */
+  private async tellEnd(): Promise<void> {
+    await this.playStory(NEWS, { knot: this.run.phase === 'won' ? 'won' : 'lost', them: this.run.opponent });
+  }
+
+  private async playStory(key: string, options: PlayOptions = {}): Promise<void> {
+    this.store.setScreen('story');
+    await this.player.play(key, options);
+    this.store.setScreen('busy');
+  }
+
+  /** Saves, and shows what happened: gold, healing and finds as rewards. */
+  private show(events: WeekEvent[]): void {
+    this.session.save();
+    for (const event of events) {
+      if (event.kind === 'gold') this.rewards.showGoldChange(event.amount, this.run.gold);
+      else if (event.kind === 'heal') this.rewards.announce(T.banners.heal(event.amount));
+      else if (event.kind === 'maxHp') this.rewards.announce(T.banners.maxHp(event.amount));
+      else {
+        const def = event.what === 'technique' ? WEEK.techniques[event.id] : event.what === 'relic' ? WEEK.relics[event.id] : WEEK.potions[event.id];
+        this.rewards.announce(T.banners.got(def?.name ?? event.id));
+      }
+    }
+    this.sync();
+  }
+
+  /** Copies how the run looks to the store, for the views. */
+  private sync(): void {
+    this.store.setView(weekView(this.run, WEEK, { picked: this.store.picked, name: this.name }));
+  }
+
+  /** What a week's ink reads and does: the run's HP, gold and build. */
+  private get ink(): WeekInk {
+    const act = (change: () => WeekEvent[]) => this.show(runInAction(change));
+    return {
+      hp: () => this.run.hp,
+      maxHp: () => this.run.maxHp,
+      gold: () => this.run.gold,
+      addHp: (amount) => act(() => addHp(this.run, amount)),
+      addMaxHp: (amount) => act(() => addMaxHp(this.run, amount)),
+      addGold: (amount) => act(() => addRunGold(this.run, amount)),
+      addTechnique: (id) => act(() => addTechnique(this.run, WEEK, id)),
+      addRelic: (id) => act(() => addRelic(this.run, WEEK, id)),
+      addPotion: (id) => act(() => addPotion(this.run, WEEK, id)),
+    };
+  }
+}

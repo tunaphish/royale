@@ -7,10 +7,10 @@
  * module (`effects/`): this runs their hooks. The duel keeps the hits on the
  * ring and lands them, and tells the enemy what happened.
  */
-import { BLOW_ORDER, effectModule, type ActiveKind, type Blow, type EffectContext, type EnemyEffect, type EnemyEffectModule } from './effects';
+import { BLOW_ORDER, effectModule, type Blow, type EffectContext, type EnemyEffect, type EnemyEffectModule } from './effects';
 import { wrapAngle, type Arc } from './ring';
 import { randomBetween, randomCount } from './random';
-import { LIMB_ORDER, type EnemyAttackDef, type EnemyDef, type EnemyTechniqueDef, type LimbDef, type LimbId } from './types';
+import { LIMB_ORDER, type EnemyAttackDef, type EnemyDef, type EnemyTechniqueDef, type LimbDef, type LimbId, type MoveCondition } from './types';
 
 /** An enemy blow on the ring. */
 export interface IncomingHit {
@@ -30,6 +30,8 @@ export interface IncomingHit {
   superArmor: number;
   /** A stance's counter: it isn't one of the round's attacks. */
   counter: boolean;
+  /** A heal: landing unanswered, it heals the enemy this much instead of hurting (0: it hurts). */
+  heal: number;
   /** When it shows on the ring: `shownAt`, or later for a draw (hidden until the last `hiddenMs`). */
   revealAt: number;
   /** A crit clash or answer on it staggers the enemy this long (0: it doesn't). */
@@ -82,6 +84,16 @@ export type EnemyEvent =
   /** A limb broken: every enemy technique on it offline until the round ends. */
   | { kind: 'enemy-broken'; limb: LimbId; names: string[] };
 
+/** What the enemy sees of the player, each frame. */
+export interface EnemySees {
+  /** The indicator's angle. */
+  indicator: number;
+  /** Holding the button: guarding, charging, sprinting. */
+  holding: boolean;
+  /** The player's HP, as a share of their full HP (0 to 1). */
+  health: number;
+}
+
 /** How a round starts for the enemy. */
 export interface EnemyStart {
   /** Ambushed by the player: its actives start on their cooldowns. */
@@ -121,6 +133,10 @@ export class Enemy {
   momentum = 0;
   /** The limb the player's last blow came down on, for reading them (`effects/read.ts`). */
   lastLimb: LimbId | null = null;
+  /** The limb the player last struck (whatever met it), for attacks aimed at it. */
+  lastStruck: LimbId | null = null;
+  /** What it sees of the player, as of the last update. */
+  sees: EnemySees = { indicator: 0, holding: false, health: 1 };
   /** When its next action is due, in battle time. */
   nextAttackAt: number;
   /** Battle time, as of the last update. */
@@ -145,6 +161,8 @@ export class Enemy {
     private readonly critWidth: number,
     readonly random: () => number,
     start: EnemyStart = {},
+    /** Its techniques' IDs, in order, for its move rules (which then match by kind alone without them). */
+    private readonly ids: readonly string[] = [],
   ) {
     this.health = def.health;
     this.critScale = start.critScale ?? 1;
@@ -236,6 +254,7 @@ export class Enemy {
    */
   meetBlow(blow: Blow): BlowResult {
     const result: BlowResult = { events: [], stopped: false, armored: 0 };
+    this.lastStruck = blow.limb;
     for (const kind of BLOW_ORDER) {
       for (let i = 0; i < this.loadout.length; i++) {
         const { effect } = this.loadout[i];
@@ -327,8 +346,9 @@ export class Enemy {
    * cooldown, else the next attack in its rotation. New hits come back in a
    * `hits` event.
    */
-  update(clock: number, ms: number, ringClear: boolean): EnemyEvent[] {
+  update(clock: number, ms: number, ringClear: boolean, sees?: EnemySees): EnemyEvent[] {
     this.clock = clock;
+    if (sees) this.sees = sees;
     for (let i = 0; i < this.loadout.length; i++) {
       const held = this.modules[i].hold?.(this.loadout[i].effect, this.contexts[i], clock, ms);
       if (held) return held;
@@ -340,9 +360,8 @@ export class Enemy {
       return [{ kind: 'hits', hits }];
     }
     if (!ringClear || clock < this.nextAttackAt) return [];
-    for (const kind of this.def.behavior.priority) {
-      const index = this.readyActive(clock, kind);
-      if (index < 0) continue;
+    const index = this.chooseActive(clock);
+    if (index >= 0) {
       const { effect } = this.loadout[index];
       if ('cooldownMs' in effect) this.techniques[index].readyAt = clock + effect.cooldownMs;
       return this.modules[index].take?.(effect, this.contexts[index], clock) ?? [];
@@ -353,16 +372,61 @@ export class Enemy {
     return this.announce(attack, clock);
   }
 
-  /** The first online active of `kind` off its cooldown and free to be taken, or -1. */
-  private readyActive(clock: number, kind: ActiveKind): number {
+  /**
+   * Which active it takes now: of those online, off cooldown, free to be
+   * taken and allowed by their rule (`behavior.moves`), one at random by
+   * weight; -1 for none.
+   */
+  private chooseActive(clock: number): number {
+    let total = 0;
+    let only = -1;
+    let count = 0;
     for (let i = 0; i < this.loadout.length; i++) {
-      const { effect } = this.loadout[i];
-      const state = this.techniques[i];
-      if (effect.kind !== kind || !state.online || clock < state.readyAt) continue;
-      if (this.modules[i].blocked?.(effect, this.contexts[i])) continue;
-      return i;
+      const weight = this.moveWeight(i, clock);
+      if (weight <= 0) continue;
+      total += weight;
+      only = i;
+      count += 1;
     }
-    return -1;
+    // one choice needs no roll
+    if (count <= 1) return only;
+    let roll = this.random() * total;
+    for (let i = 0; i < this.loadout.length; i++) {
+      const weight = this.moveWeight(i, clock);
+      if (weight <= 0) continue;
+      roll -= weight;
+      if (roll < 0) return i;
+    }
+    return only;
+  }
+
+  /** How much it favours a technique as its next action now: 0 if it isn't an active ready and allowed. */
+  private moveWeight(i: number, clock: number): number {
+    const { effect } = this.loadout[i];
+    const state = this.techniques[i];
+    if (!this.modules[i].take || !state.online || clock < state.readyAt) return 0;
+    if (this.modules[i].blocked?.(effect, this.contexts[i])) return 0;
+    // the rules naming it (by ID, else by kind): the first that holds now says how much; if none holds, not now
+    const { moves } = this.def.behavior;
+    const id = this.ids[i];
+    const byId = moves.some((rule) => rule.use === id);
+    let named = false;
+    for (const rule of moves) {
+      if (rule.use !== (byId ? id : effect.kind)) continue;
+      named = true;
+      if (!rule.when || this.holds(rule.when)) return rule.weight ?? 1;
+    }
+    return named ? 0 : 1;
+  }
+
+  /** Whether a move's condition holds now. */
+  private holds(when: MoveCondition): boolean {
+    const share = this.health / this.def.health;
+    if (when.hpBelow !== undefined && !(share < when.hpBelow)) return false;
+    if (when.hpAbove !== undefined && !(share >= when.hpAbove)) return false;
+    if (when.playerHolding !== undefined && this.sees.holding !== when.playerHolding) return false;
+    if (when.playerHpBelow !== undefined && !(this.sees.health < when.playerHpBelow)) return false;
+    return true;
   }
 
   /** For effects: an attack is announced, its hits coming `announceMs` later (sooner in a rush). */
@@ -371,10 +435,17 @@ export class Enemy {
     return [{ kind: 'announce', attack }];
   }
 
-  /** An attack's hits on the ring, aimed at a random limb. */
+  /** An attack's hits on the ring, aimed by its `aim` (else the enemy's). */
   private placeHits(attack: EnemyAttackDef): IncomingHit[] {
-    const aim = this.limbs[LIMB_ORDER[Math.floor(this.random() * LIMB_ORDER.length)]].angle;
-    return this.hitsOf(attack, aim, false);
+    return this.hitsOf(attack, this.aimAt(attack.aim ?? this.def.behavior.aim ?? 'random'), false);
+  }
+
+  /** Where an aim points on the ring now. */
+  private aimAt(aim: NonNullable<EnemyAttackDef['aim']>): number {
+    if (aim === 'indicator') return this.sees.indicator;
+    if (aim === 'away') return wrapAngle(this.sees.indicator + 180);
+    if (aim === 'last' && this.lastStruck) return this.limbs[this.lastStruck].angle;
+    return this.limbs[LIMB_ORDER[Math.floor(this.random() * LIMB_ORDER.length)]].angle;
   }
 
   /** For effects: an attack's hits on the ring, aimed at `aim`, sped up by haste (`counter`: a stance's). */
@@ -395,6 +466,7 @@ export class Enemy {
         landed: false,
         superArmor: attack.superArmor ?? 0,
         counter,
+        heal: attack.heal ?? 0,
         revealAt: attack.hiddenMs ? Math.max(this.clock, landsAt - attack.hiddenMs) : this.clock,
         staggerMs: attack.staggerMs ?? 0,
         turnAt: attack.turn ? this.clock + attack.turn.afterMs * haste : Infinity,

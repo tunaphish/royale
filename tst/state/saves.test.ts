@@ -28,7 +28,7 @@ describe('save migrations', () => {
 
     const state = new SaveManager(storage).load('main');
 
-    expect(SAVE_VERSION).toBe(12);
+    expect(SAVE_VERSION).toBe(13);
     expect(state).toEqual({
       gold: 12,
       elo: 1000,
@@ -45,6 +45,7 @@ describe('save migrations', () => {
       inventory: {},
       knowledge: [],
       royale: null,
+      week: null,
     });
   });
 
@@ -58,6 +59,7 @@ describe('save migrations', () => {
       students: { rena: { disposition: 2, bond: 0 } },
       knowledge: [],
       royale: null,
+      week: null,
     });
   });
 
@@ -66,13 +68,13 @@ describe('save migrations', () => {
     const v6 = { gold: 0, students: { rena: { disposition: 2, moods: [{ mood: 'grateful', until: 4 }], bond: 1 } } };
     storage.set('royale:save:main', JSON.stringify({ version: 6, savedAt: 0, state: v6 }));
 
-    expect(new SaveManager(storage).load('main')).toEqual({ gold: 0, students: { rena: { disposition: 2, bond: 1 } }, knowledge: [], royale: null });
+    expect(new SaveManager(storage).load('main')).toEqual({ gold: 0, students: { rena: { disposition: 2, bond: 1 } }, knowledge: [], royale: null, week: null });
   });
 
   it('gives a v7 save no royale in progress', () => {
     const storage = memoryStorage();
     storage.set('royale:save:main', JSON.stringify({ version: 7, savedAt: 0, state: { gold: 3 } }));
-    expect(new SaveManager(storage).load('main')).toEqual({ gold: 3, knowledge: [], royale: null });
+    expect(new SaveManager(storage).load('main')).toEqual({ gold: 3, knowledge: [], royale: null, week: null });
   });
 
   it('turns a v8 save\'s slot times into days', () => {
@@ -90,13 +92,14 @@ describe('save migrations', () => {
       history: [{ time: 2, student: 'thief', event: 'beaten' }],
       knowledge: [],
       royale: null,
+      week: null,
     });
   });
 
   it('gives a v9 save arena knowledge, and drops a royale on the old map', () => {
     const storage = memoryStorage();
     storage.set('royale:save:main', JSON.stringify({ version: 9, savedAt: 0, state: { gold: 3, royale: { tick: 4 } } }));
-    expect(new SaveManager(storage).load('main')).toEqual({ gold: 3, knowledge: [], royale: null });
+    expect(new SaveManager(storage).load('main')).toEqual({ gold: 3, knowledge: [], royale: null, week: null });
   });
 
   it('takes a v1 save all the way up', () => {

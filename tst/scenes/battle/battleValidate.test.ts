@@ -170,9 +170,22 @@ describe('checkBattleData', () => {
     expect(problemsWith((c) => (byId(c, 'iron-ward').effect = { kind: 'ward', limbs: 4 }))).toEqual(['ENEMY_TECHNIQUES.iron-ward.limbs: must be a whole number, 1 to 3 (is 4)']);
   });
 
-  it("catches a priority that doesn't list every active kind once", () => {
-    expect(problemsWith((c) => (c.enemies.thief.behavior.priority = ['attack', 'attack', 'rest', 'stance']))).toEqual([
-      'ENEMIES.thief.behavior.priority: must list every active kind once (attack, stance, rest, rush); has attack, attack, rest, stance',
+  it('catches moves and picks that name nothing, and numbers out of range', () => {
+    const problems = problemsWith((c) => {
+      const { behavior } = c.enemies.thief;
+      behavior.moves = [{ use: 'nope' }, { use: 'stance', weight: 0, when: { hpBelow: 2 } }];
+      behavior.picks = { pool: ['nope'], weights: { frenzy: 0 }, rounds: { 1: 'frenzy', 3: 'nope' } };
+      byId(c, 'frenzy').counters = ['nope'];
+    });
+    expect(problems).toEqual([
+      'ENEMIES.thief.behavior.moves[0].use: "nope" is neither a technique in ENEMY_TECHNIQUES nor an active kind (attack, stance, rest, rush)',
+      'ENEMIES.thief.behavior.moves[1].weight: must be > 0 (is 0)',
+      'ENEMIES.thief.behavior.moves[1].when.hpBelow: must be 0 to 1 (is 2)',
+      'ENEMIES.thief.behavior.picks.pool: no technique "nope" in ENEMY_TECHNIQUES',
+      'ENEMIES.thief.behavior.picks.weights.frenzy: must be > 0 (is 0)',
+      'ENEMIES.thief.behavior.picks.rounds: round 1: picks come before rounds 2 to 3',
+      'ENEMIES.thief.behavior.picks.rounds: no technique "nope" in ENEMY_TECHNIQUES',
+      `ENEMY_TECHNIQUES.frenzy.counters: no technique or passive "nope" of the player's`,
     ]);
   });
 
@@ -216,8 +229,8 @@ describe('checkBattleData', () => {
       }
       const swallow = byId(c, 'swallow-return').effect;
       if (swallow.kind === 'attack') swallow.attack.turn = { afterMs: 2600, by: 360 };
-      const tea = byId(c, 'tea-break').effect;
-      if (tea.kind === 'rest') tea.durationMs = 0;
+      const tea = byId(c, 'tea-time').effect;
+      if (tea.kind === 'attack') tea.attack.heal = 0;
       byId(c, 'minds-eye').effect = { kind: 'read', delayMs: -1 };
     });
     expect(problems).toEqual(expect.arrayContaining([
@@ -225,7 +238,7 @@ describe('checkBattleData', () => {
       'ENEMY_TECHNIQUES.iai "Severing Draw" hit 1.critWidth: must be 0 to its width 30 (is 40)',
       'ENEMY_TECHNIQUES.swallow-return "Swallow Return".turn.by: must be over 0 and under 360 (is 360)',
       'ENEMY_TECHNIQUES.swallow-return "Swallow Return".turn.afterMs: 2600 turns hit 1 only once it has landed (2600)',
-      'ENEMY_TECHNIQUES.tea-break.durationMs: must be > 0 (is 0)',
+      'ENEMY_TECHNIQUES.tea-time "Tea Time".heal: must be > 0 (is 0)',
       "ENEMY_TECHNIQUES.minds-eye.delayMs: can't be negative (is -1)",
     ]));
   });

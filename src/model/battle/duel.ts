@@ -7,7 +7,7 @@
  * `Enemy` (`enemy.ts`); the fight around the rounds is `Match` (`match.ts`).
  * The scene feeds this input and time and plays the events it returns.
  */
-import { Enemy, type EnemyEvent, type IncomingHit } from './enemy';
+import { Enemy, type EnemyEvent, type EnemySees, type IncomingHit } from './enemy';
 import { angleBetween, critArc, exponential, inArc, strikeAt, wrapAngle, type Arc } from './ring';
 import {
   LIMB_ORDER,
@@ -87,6 +87,8 @@ export type DuelEvent =
   | { kind: 'clash'; hit: IncomingHit; spill: number; crit: boolean }
   /** An answer: these attacks cancelled. `refund`: its cooldown skipped. `look` is how it's shown. */
   | { kind: 'answer'; hits: IncomingHit[]; crit: boolean; refund: boolean; look: 'parry' | 'evade' | 'sweep' }
+  /** An enemy heal landed unanswered: it got `heal` HP back. */
+  | { kind: 'enemy-heal'; hit: IncomingHit; heal: number }
   /** A blow landed on the player: `damage` taken, after a guard (`blocked`) and armor. */
   | { kind: 'hurt'; hit: IncomingHit; damage: number; blocked: boolean }
   /** A guard raised (`counter`: it strikes back). */
@@ -134,6 +136,8 @@ export class Duel {
   press: Press | null = null;
   /** Holding the button over thorns, last frame: the event is sent as it comes over them. */
   private inThorns = false;
+  /** What the enemy sees of the player, brought up to date each frame. */
+  private readonly sees: EnemySees = { indicator: 0, holding: false, health: 1 };
   committed: Committed | null = null;
 
   readonly enemy: Enemy;
@@ -178,7 +182,7 @@ export class Duel {
       ambushed: setup.ambush === 'you',
       attacksAtOnce: setup.ambush === 'them',
       critScale: focus,
-    });
+    }, rules.enemyTechniqueIds);
   }
 
   // ---- what the view asks
@@ -352,7 +356,10 @@ export class Duel {
     this.updateTurns(events);
     this.updateGauges(ms, events);
     this.updatePress(seconds, events);
-    const enemyEvents = this.enemy.update(this.clock, ms, this.hits.length === 0);
+    this.sees.indicator = this.indicator;
+    this.sees.holding = this.press?.mode === 'hold';
+    this.sees.health = this.health / this.rules.player.health;
+    const enemyEvents = this.enemy.update(this.clock, ms, this.hits.length === 0, this.sees);
     for (const event of enemyEvents) if (event.kind === 'hits') this.hits.push(...event.hits);
     events.push(...enemyEvents);
     this.landHits(events);
@@ -676,6 +683,13 @@ export class Duel {
    * it (a countering guard strikes back).
    */
   private takeHit(hit: IncomingHit, events: DuelEvent[]): void {
+    // a heal: the enemy gets it back, whatever the player's guard
+    if (hit.heal > 0) {
+      const heal = Math.min(hit.heal, this.rules.enemy.health - this.enemy.health);
+      this.enemy.health += heal;
+      events.push({ kind: 'enemy-heal', hit, heal });
+      return;
+    }
     const guard = this.guard;
     const damage = Math.max(0, hit.damage * (guard ? guard.takes : 1) - this.armor);
     if (damage > 0) this.lastBlow = damage;

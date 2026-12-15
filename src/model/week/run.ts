@@ -1,0 +1,456 @@
+import { seededRoll } from '../random';
+import { generateWeek } from './generate';
+import type {
+  Camp, PotionDef, RelicEffect, ShopItem, WeekData, WeekEvent, WeekFight, WeekFightOutcome, WeekNode, WeekRun,
+} from './types';
+
+/**
+ * The duel week's rules, without Phaser (`docs/duel-week.md`). They change
+ * the run in place and return what happened (`WeekEvent[]`) for the scene to
+ * show; `nextStep` says what comes next. Every roll is `seededRoll` on the
+ * run's seed, so a reload rolls the same.
+ */
+
+/** What the scene does next. */
+export type WeekStep =
+  | 'story' // a story is waiting (Sunday's, an event)
+  | 'boon' // Sunday: pick a boon
+  | 'pick' // between camps: pick the next one
+  | 'enter' // in a camp: on to its next slot
+  | 'fight' // a fight is waiting
+  | 'reward' // after a won fight: pick a technique
+  | 'shop' // at a shop
+  | 'rest' // Saturday morning's infirmary
+  | 'duel' // Saturday afternoon
+  | 'over'; // won or lost
+
+/** The last slot of the week (Friday evening). */
+const lastSlot = (data: WeekData): number => data.tuning.generation.floors - 1;
+
+const roll = (run: WeekRun, ...keys: (string | number)[]): number => seededRoll(run.seed, ...keys);
+
+const pickOne = <T>(items: readonly T[], r: number): T | undefined => items[Math.floor(r * items.length)];
+
+/** Some of a list, in a seeded order. */
+const pickSome = <T>(items: readonly T[], count: number, run: WeekRun, ...keys: (string | number)[]): T[] =>
+  [...items]
+    .map((item, i) => ({ item, r: roll(run, ...keys, i) }))
+    .sort((a, b) => a.r - b.r)
+    .slice(0, count)
+    .map(({ item }) => item);
+
+const between = ([low, high]: [number, number], r: number): number => low + Math.floor(r * (high - low + 1));
+
+// #region Starting
+
+/** A new run from a seed: the opponent, the week's map, the starting build, Sunday's story waiting. */
+export const newWeekRun = (seed: number, data: WeekData): WeekRun => {
+  const opponent = pickOne(data.enemies.duel, seededRoll(seed, 'opponent')) ?? data.enemies.duel[0];
+  const map = generateWeek(seed, data.tuning.generation, {
+    instructors: Object.keys(data.instructors),
+    students: data.students.filter((s) => s !== opponent),
+    studentsPerCamp: 2,
+  });
+  return {
+    seed,
+    map,
+    opponent,
+    phase: 'sunday',
+    hp: data.start.hp,
+    maxHp: data.start.hp,
+    gold: data.start.gold,
+    techniques: [...data.start.techniques],
+    relics: [],
+    potions: [],
+    potionChance: data.tuning.potionChance.start,
+    insight: 0,
+    camp: null,
+    done: [],
+    pending: { kind: 'story', story: 'week-sunday' },
+    rested: false,
+    events: [],
+  };
+};
+// #endregion
+
+// #region Where the run is
+
+export const campOf = (run: WeekRun, id: string): Camp | undefined => run.map.camps.find((camp) => camp.id === id);
+
+/** The camp a node is in. */
+export const campWith = (run: WeekRun, node: string): Camp | undefined => run.map.camps.find((camp) => camp.nodes.includes(node));
+
+/** The node the player is at: the last one played. */
+export const here = (run: WeekRun): WeekNode | undefined => {
+  const id = run.done[run.done.length - 1];
+  return id ? run.map.nodes[id] : undefined;
+};
+
+/** The camps the player can join now: those starting where their last node leads (any on Monday morning at first). */
+export const choices = (run: WeekRun): Camp[] => {
+  if (run.phase !== 'week' || run.camp || run.pending) return [];
+  const at = here(run);
+  return run.map.camps.filter((camp) => {
+    const first = run.map.nodes[camp.nodes[0]];
+    return at ? at.next.includes(first.id) : first.slot === 0;
+  });
+};
+
+/** The camp's next node to play, if it has one left. */
+const nextInCamp = (run: WeekRun): WeekNode | undefined => {
+  const camp = run.camp ? campOf(run, run.camp) : undefined;
+  const id = camp?.nodes.find((n) => !run.done.includes(n));
+  return id ? run.map.nodes[id] : undefined;
+};
+
+export const isOver = (run: WeekRun): boolean => run.phase === 'won' || run.phase === 'lost';
+
+/** What happens next. Pure: the scene calls the rule that goes with it. */
+export const nextStep = (run: WeekRun): WeekStep => {
+  if (isOver(run)) return 'over';
+  switch (run.pending?.kind) {
+    case 'story':
+      return 'story';
+    case 'boon':
+      return 'boon';
+    case 'fight':
+      return 'fight';
+    case 'reward':
+      return 'reward';
+    case 'shop':
+      return 'shop';
+  }
+  if (run.phase === 'saturday') return run.rested ? 'duel' : 'rest';
+  if (run.camp && nextInCamp(run)) return 'enter';
+  return 'pick';
+};
+
+/** After every change: a finished camp is left, and the week ends on Saturday once Friday evening is done. */
+const tidy = (run: WeekRun, data: WeekData): void => {
+  if (run.pending) return;
+  if (run.camp && !nextInCamp(run)) run.camp = null;
+  if (run.phase === 'week' && !run.camp && (here(run)?.slot ?? -1) >= lastSlot(data)) run.phase = 'saturday';
+};
+// #endregion
+
+// #region Sunday
+
+/** A story has been told. Sunday's reveal leads to the boons. */
+export const finishStory = (run: WeekRun, data: WeekData): void => {
+  if (run.pending?.kind !== 'story') return;
+  run.pending = run.phase === 'sunday' ? { kind: 'boon', offer: pickSome(Object.keys(data.boons), 3, run, 'boons') } : null;
+  tidy(run, data);
+};
+
+/** Takes Sunday's boon; the week begins. */
+export const pickBoon = (run: WeekRun, data: WeekData, id: string): WeekEvent[] => {
+  if (run.pending?.kind !== 'boon' || !run.pending.offer.includes(id)) return [];
+  const boon = data.boons[id];
+  const events: WeekEvent[] = [];
+  switch (boon.effect.kind) {
+    case 'maxHp':
+      events.push(...raiseMaxHp(run, boon.effect.amount));
+      break;
+    case 'gold':
+      events.push(addGold(run, boon.effect.amount));
+      break;
+    case 'relic': {
+      const relic = randomRelic(run, data, 'boon');
+      if (relic) events.push(...gainRelic(run, data, relic));
+      break;
+    }
+    case 'technique': {
+      const technique = pickSome(unowned(run, data), 1, run, 'boon-technique')[0];
+      if (technique) events.push(gainTechnique(run, technique));
+      break;
+    }
+    case 'potions':
+      while (run.potions.length < data.tuning.potionSlots) {
+        const potion = randomPotion(run, data, 'boon', run.potions.length);
+        run.potions.push(potion);
+        events.push({ kind: 'got', what: 'potion', id: potion });
+      }
+      break;
+  }
+  run.pending = null;
+  run.phase = 'week';
+  return events;
+};
+// #endregion
+
+// #region The week
+
+/** Joins a camp that starts where the player is. */
+export const join = (run: WeekRun, camp: string): boolean => {
+  if (!choices(run).some((c) => c.id === camp)) return false;
+  run.camp = camp;
+  return true;
+};
+
+/** Plays the camp's next slot: a fight or shop waits; the infirmary and treasure happen at once. */
+export const enter = (run: WeekRun, data: WeekData): WeekEvent[] => {
+  const node = nextInCamp(run);
+  if (!node || run.pending) return [];
+  run.done.push(node.id);
+  const events: WeekEvent[] = [];
+  switch (node.activity) {
+    case 'training':
+    case 'elite':
+      run.pending = fightAt(run, data, node);
+      break;
+    case 'event': {
+      const left = data.events.filter((e) => !run.events.includes(e));
+      const story = pickOne(left.length > 0 ? left : data.events, roll(run, 'event', node.id)) ?? data.events[0];
+      run.events.push(story);
+      run.pending = { kind: 'story', story };
+      break;
+    }
+    case 'infirmary':
+      events.push(...rest(run, data));
+      break;
+    case 'shop':
+      run.pending = { kind: 'shop', stock: shopStock(run, data, node.id) };
+      break;
+    case 'treasure': {
+      const relic = randomRelic(run, data, node.id);
+      if (relic) events.push(...gainRelic(run, data, relic));
+      break;
+    }
+  }
+  tidy(run, data);
+  return events;
+};
+
+/** Who's fought at a node: training from the easy or hard pool, an elite from the elites, dressed as a student in the camp. */
+const fightAt = (run: WeekRun, data: WeekData, node: WeekNode): WeekFight => {
+  const elite = node.activity === 'elite';
+  const pool = elite ? data.enemies.elite : node.slot < data.tuning.hardFrom ? data.enemies.easy : data.enemies.hard;
+  const choices = pool.filter((e) => e !== run.opponent);
+  const enemy = pickOne(choices.length > 0 ? choices : pool, roll(run, 'enemy', node.id)) ?? pool[0];
+  const students = campWith(run, node.id)?.students ?? [];
+  const dressAs = pickOne(students, roll(run, 'student', node.id)) ?? null;
+  return { kind: 'fight', enemy, dressAs, rounds: elite ? data.tuning.rounds.elite : data.tuning.rounds.training, stakes: elite ? 'elite' : 'training' };
+};
+
+/** The infirmary: heals a share of max HP (more with a relic). */
+const rest = (run: WeekRun, data: WeekData): WeekEvent[] => {
+  const share = Math.max(data.tuning.infirmary, ...relicEffects(run, data, 'infirmary').map((e) => e.share));
+  return heal(run, Math.ceil(run.maxHp * share));
+};
+
+/** Saturday morning: the infirmary, always. */
+export const restSaturday = (run: WeekRun, data: WeekData): WeekEvent[] => {
+  if (run.phase !== 'saturday' || run.rested) return [];
+  run.rested = true;
+  return rest(run, data);
+};
+
+/** Saturday afternoon: the duel, against the opponent, in full. */
+export const startDuel = (run: WeekRun, data: WeekData): void => {
+  if (run.phase !== 'saturday' || !run.rested || run.pending) return;
+  run.pending = { kind: 'fight', enemy: run.opponent, dressAs: null, rounds: data.tuning.rounds.duel, stakes: 'duel' };
+};
+// #endregion
+
+// #region Fights and rewards
+
+/** How the fight went: a loss ends the run; a win gives gold, maybe a potion and a relic, and a technique to pick. */
+export const resolveFight = (run: WeekRun, data: WeekData, outcome: WeekFightOutcome): WeekEvent[] => {
+  const fight = run.pending;
+  if (fight?.kind !== 'fight') return [];
+  if (outcome.outcome !== 'won') {
+    run.hp = 0;
+    run.pending = null;
+    run.phase = 'lost';
+    return [];
+  }
+  run.hp = Math.max(1, Math.min(run.maxHp, Math.round(outcome.hp)));
+  if (fight.stakes === 'duel') {
+    run.pending = null;
+    run.phase = 'won';
+    return [];
+  }
+  const key = `fight-${run.done.length}`;
+  const events: WeekEvent[] = [];
+  const range = data.tuning.gold[fight.stakes];
+  const bonus = relicEffects(run, data, 'goldAfterFight').reduce((sum, e) => sum + e.amount, 0);
+  events.push(addGold(run, between(range, roll(run, key, 'gold')) + bonus));
+  const healing = relicEffects(run, data, 'healAfterFight').reduce((sum, e) => sum + e.amount, 0);
+  if (healing > 0) events.push(...heal(run, healing));
+  // StS's potion odds: a drop makes the next less likely, a miss more
+  const { step } = data.tuning.potionChance;
+  if (roll(run, key, 'potion') < run.potionChance) {
+    run.potionChance = Math.max(0, run.potionChance - step);
+    if (run.potions.length < data.tuning.potionSlots) {
+      const potion = randomPotion(run, data, key, 0);
+      run.potions.push(potion);
+      events.push({ kind: 'got', what: 'potion', id: potion });
+    }
+  } else {
+    run.potionChance = Math.min(1, run.potionChance + step);
+  }
+  if (fight.stakes === 'elite') {
+    const relic = randomRelic(run, data, key);
+    if (relic) events.push(...gainRelic(run, data, relic));
+  }
+  const size = data.tuning.offer + run.insight + relicEffects(run, data, 'offer').reduce((sum, e) => sum + e.extra, 0);
+  run.insight = 0;
+  const offer = pickSome(unowned(run, data), size, run, key, 'offer');
+  run.pending = offer.length > 0 ? { kind: 'reward', offer } : null;
+  tidy(run, data);
+  return events;
+};
+
+/** Takes one of the offered techniques, or none (null: skip). */
+export const takeReward = (run: WeekRun, data: WeekData, id: string | null): WeekEvent[] => {
+  if (run.pending?.kind !== 'reward') return [];
+  if (id !== null && !run.pending.offer.includes(id)) return [];
+  run.pending = null;
+  const events = id ? [gainTechnique(run, id)] : [];
+  tidy(run, data);
+  return events;
+};
+// #endregion
+
+// #region The shop
+
+const shopStock = (run: WeekRun, data: WeekData, key: string): ShopItem[] => {
+  const { shop } = data.tuning;
+  const discount = Math.max(0, ...relicEffects(run, data, 'shopDiscount').map((e) => e.share));
+  const price = (kind: ShopItem['kind'], i: number) => Math.round(between(shop.prices[kind], roll(run, key, kind, 'price', i)) * (1 - discount));
+  const relics = Object.keys(data.relics).filter((r) => !run.relics.includes(r));
+  return [
+    ...pickSome(unowned(run, data), shop.techniques, run, key, 'techniques').map((id, i) => ({ kind: 'technique' as const, id, price: price('technique', i) })),
+    ...pickSome(relics, shop.relics, run, key, 'relics').map((id, i) => ({ kind: 'relic' as const, id, price: price('relic', i) })),
+    ...pickSome(Object.keys(data.potions), shop.potions, run, key, 'potions').map((id, i) => ({ kind: 'potion' as const, id, price: price('potion', i) })),
+  ];
+};
+
+/** Whether a shop item can be bought: enough gold, and a free potion slot for a potion. */
+export const canBuy = (run: WeekRun, data: WeekData, item: ShopItem): boolean =>
+  run.gold >= item.price && (item.kind !== 'potion' || run.potions.length < data.tuning.potionSlots);
+
+/** Buys the shop's item at this index. */
+export const buy = (run: WeekRun, data: WeekData, index: number): WeekEvent[] => {
+  if (run.pending?.kind !== 'shop') return [];
+  const item = run.pending.stock[index];
+  if (!item || !canBuy(run, data, item)) return [];
+  run.pending.stock.splice(index, 1);
+  const events: WeekEvent[] = [addGold(run, -item.price)];
+  if (item.kind === 'technique') events.push(gainTechnique(run, item.id));
+  else if (item.kind === 'relic') events.push(...gainRelic(run, data, item.id));
+  else {
+    run.potions.push(item.id);
+    events.push({ kind: 'got', what: 'potion', id: item.id });
+  }
+  return events;
+};
+
+export const leaveShop = (run: WeekRun, data: WeekData): void => {
+  if (run.pending?.kind !== 'shop') return;
+  run.pending = null;
+  tidy(run, data);
+};
+// #endregion
+
+// #region The build
+
+/** Drinks the potion at this index (outside fights, from the menu). */
+export const drink = (run: WeekRun, data: WeekData, index: number): WeekEvent[] => {
+  const id = run.potions[index];
+  const def: PotionDef | undefined = id ? data.potions[id] : undefined;
+  if (!def || isOver(run)) return [];
+  run.potions.splice(index, 1);
+  switch (def.effect.kind) {
+    case 'heal':
+      return heal(run, def.effect.amount);
+    case 'healShare':
+      return heal(run, Math.ceil(run.maxHp * def.effect.share));
+    case 'maxHp':
+      return raiseMaxHp(run, def.effect.amount);
+    case 'insight':
+      run.insight += def.effect.extra;
+      return [];
+  }
+};
+
+/** Techniques and passives the player doesn't have yet. */
+const unowned = (run: WeekRun, data: WeekData): string[] => Object.keys(data.techniques).filter((t) => !run.techniques.includes(t));
+
+const randomRelic = (run: WeekRun, data: WeekData, key: string): string | undefined =>
+  pickSome(Object.keys(data.relics).filter((r) => !run.relics.includes(r)), 1, run, key, 'relic')[0];
+
+const randomPotion = (run: WeekRun, data: WeekData, key: string, i: number): string => {
+  const ids = Object.keys(data.potions);
+  return pickOne(ids, roll(run, key, 'potion-kind', i)) ?? ids[0];
+};
+
+/** The effects of the relics the player has, of one kind. */
+const relicEffects = <K extends RelicEffect['kind']>(run: WeekRun, data: WeekData, kind: K): Extract<RelicEffect, { kind: K }>[] =>
+  run.relics.map((id) => data.relics[id]?.effect).filter((e): e is Extract<RelicEffect, { kind: K }> => e?.kind === kind);
+
+const gainTechnique = (run: WeekRun, id: string): WeekEvent => {
+  if (!run.techniques.includes(id)) run.techniques.push(id);
+  return { kind: 'got', what: 'technique', id };
+};
+
+const gainRelic = (run: WeekRun, data: WeekData, id: string): WeekEvent[] => {
+  if (run.relics.includes(id)) return [];
+  run.relics.push(id);
+  const events: WeekEvent[] = [{ kind: 'got', what: 'relic', id }];
+  const effect = data.relics[id]?.effect;
+  if (effect?.kind === 'maxHp') events.push(...raiseMaxHp(run, effect.amount));
+  return events;
+};
+
+const addGold = (run: WeekRun, amount: number): WeekEvent => {
+  run.gold = Math.max(0, run.gold + amount);
+  return { kind: 'gold', amount };
+};
+
+const heal = (run: WeekRun, amount: number): WeekEvent[] => {
+  const healed = Math.min(amount, run.maxHp - run.hp);
+  run.hp += healed;
+  return healed > 0 ? [{ kind: 'heal', amount: healed }] : [];
+};
+
+const raiseMaxHp = (run: WeekRun, amount: number): WeekEvent[] => {
+  run.maxHp += amount;
+  run.hp += amount;
+  return [{ kind: 'maxHp', amount }];
+};
+
+/** Ink's `add_hp`: heals, or hurts with a negative amount (never below 1: events don't end runs). */
+export const addHp = (run: WeekRun, amount: number): WeekEvent[] => {
+  if (amount >= 0) return heal(run, amount);
+  run.hp = Math.max(1, run.hp + amount);
+  return [];
+};
+
+/** Ink's `add_max_hp`. */
+export const addMaxHp = (run: WeekRun, amount: number): WeekEvent[] => raiseMaxHp(run, amount);
+
+/** Ink's `add_gold`, in a run: the run's own gold. */
+export const addRunGold = (run: WeekRun, amount: number): WeekEvent[] => [addGold(run, amount)];
+
+/** Ink's `add_technique`: a random new one with "", or that one. */
+export const addTechnique = (run: WeekRun, data: WeekData, id: string): WeekEvent[] => {
+  const pick = id || pickSome(unowned(run, data), 1, run, 'ink-technique', run.done.length)[0];
+  return pick && data.techniques[pick] ? [gainTechnique(run, pick)] : [];
+};
+
+/** Ink's `add_relic`: a random new one with "", or that one. */
+export const addRelic = (run: WeekRun, data: WeekData, id: string): WeekEvent[] => {
+  const pick = id || randomRelic(run, data, `ink-${run.done.length}`);
+  return pick && data.relics[pick] ? gainRelic(run, data, pick) : [];
+};
+
+/** Ink's `add_potion`: a random one with "", or that one, if there's a free slot. */
+export const addPotion = (run: WeekRun, data: WeekData, id: string): WeekEvent[] => {
+  if (run.potions.length >= data.tuning.potionSlots) return [];
+  const pick = id || randomPotion(run, data, `ink-${run.done.length}`, run.potions.length);
+  if (!data.potions[pick]) return [];
+  run.potions.push(pick);
+  return [{ kind: 'got', what: 'potion', id: pick }];
+};
+// #endregion

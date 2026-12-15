@@ -5,9 +5,9 @@ import { MATCH_CONTENT, PLAYER } from '../../../src/data/battle';
 import { ENEMIES } from '../../../src/data/enemies';
 import type { EnemyDef } from '../../../src/model/battle/types';
 
-/** The thief, three rounds of 10 HP. */
+/** The thief, three rounds of 10 HP, picking from every technique. */
 const thief = (change: (def: EnemyDef) => void = () => {}): EnemyDef => {
-  const def: EnemyDef = { ...ENEMIES.thief, health: 10, rounds: 3, techniques: [...ENEMIES.thief.techniques] };
+  const def: EnemyDef = { ...ENEMIES.thief, health: 10, rounds: 3, techniques: [...ENEMIES.thief.techniques], behavior: { ...ENEMIES.thief.behavior, picks: {} } };
   change(def);
   return def;
 };
@@ -124,6 +124,38 @@ describe('a match', () => {
     expect(match.enemyLoadout).toContain(match.enemyPick!.id);
     for (const id of Object.keys(MATCH_CONTENT.techniques)) expect(match.canTake(id)).toBe(!match.has(id));
     for (const id of Object.keys(MATCH_CONTENT.passives)) expect(match.canTake(id)).toBe(true);
+  });
+
+  describe("the enemy's pick", () => {
+    const pickWith = (picks: EnemyDef['behavior']['picks'], roll = 0, content: MatchContent = FULL): string | undefined => {
+      const match = new Match(content, thief((def) => (def.behavior.picks = picks)), {}, () => roll);
+      winRound(match);
+      return match.enemyPick?.id;
+    };
+
+    it('comes from its pool, never one it has', () => {
+      expect(pickWith({ pool: ['crescent-cleave', 'frenzy', 'quickstep'] })).toBe('frenzy');
+      expect(pickWith({ pool: ['crescent-cleave'] })).toBeUndefined();
+    });
+
+    it('favours techniques by weight', () => {
+      // a roll of 0.5: frenzy and quickstep even, quickstep; weighed 3 to 1, frenzy
+      expect(pickWith({ pool: ['frenzy', 'quickstep'] }, 0.5)).toBe('quickstep');
+      expect(pickWith({ pool: ['frenzy', 'quickstep'], weights: { frenzy: 3 } }, 0.5)).toBe('frenzy');
+    });
+
+    it('picking by counter, favours what answers the player: three times for each', () => {
+      // the player has a charge and a shield: Bristle answers both (9 to 1), Quickstep neither.
+      // A roll of 0.2 lands on Quickstep at even odds, on Bristle at 9 to 1
+      expect(pickWith({ pool: ['quickstep', 'bristle'] }, 0.2)).toBe('quickstep');
+      expect(pickWith({ pool: ['quickstep', 'bristle'], style: 'counter' }, 0.2)).toBe('bristle');
+    });
+
+    it('takes a set pick for its round, unless it has it', () => {
+      expect(pickWith({ pool: ['frenzy'], rounds: { 2: 'iai' } })).toBe('iai');
+      expect(pickWith({ pool: ['frenzy'], rounds: { 3: 'iai' } })).toBe('frenzy');
+      expect(pickWith({ pool: ['frenzy'], rounds: { 2: 'crescent-cleave' } })).toBe('frenzy');
+    });
   });
 
   it("the enemy's active replaces the one on its limb; a passive is added", () => {
