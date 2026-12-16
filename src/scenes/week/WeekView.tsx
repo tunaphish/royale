@@ -30,7 +30,7 @@ export const WeekView = observer(({ week }: Props): React.JSX.Element => {
     <SceneFade leaving={week.exit.leaving} className={story.container}>
       <StageView player={week.player}>
         {store.showingMap && view && <WeekMap week={week} map={view.map} />}
-        {store.screen === 'reward' && store.menu === null && view && <Cards week={week} view={view} />}
+        {store.screen === 'cards' && store.menu === null && view && <Cards week={week} view={view} />}
         <RewardView rewards={week.rewards.store} gold={null} />
       </StageView>
       <div className={`${story.menu} ${styles.box}`}>
@@ -83,10 +83,33 @@ const BoxContent = observer(({ week, view }: ViewProps) => {
     case 'reward':
       return (
         <>
+          <Status view={view} />
           <Lines lines={[T.reward.title]} dim />
           <ChoiceList>
-            {view.reward.map(({ id, name, kind }) => <Choice key={id} onPick={() => week.takeReward(id)} note={kind}>{name}</Choice>)}
-            <Choice onPick={() => week.takeReward(null)}>{T.reward.skip}</Choice>
+            {view.rewards.map(({ index, label, note, disabled }) => (
+              <Choice key={`${index}-${label}`} onPick={() => week.claim(index)} note={note} disabled={disabled}>{label}</Choice>
+            ))}
+            <Choice onPick={() => week.leaveRewards()}>{T.reward.leave}</Choice>
+          </ChoiceList>
+        </>
+      );
+    case 'cards':
+      return (
+        <>
+          <Lines lines={[T.reward.pick]} dim />
+          <ChoiceList>
+            {view.cards.map(({ id, name, kind }) => <Choice key={id} onPick={() => week.pickCard(id)} note={kind}>{name}</Choice>)}
+            <Choice onPick={() => week.closeCards()}>{T.reward.back}</Choice>
+          </ChoiceList>
+        </>
+      );
+    case 'results':
+      return (
+        <>
+          <Status view={view} />
+          <Lines lines={[T.results.title, ...week.store.results]} />
+          <ChoiceList>
+            <Choice onPick={() => week.continueOn()}>{T.results.continue}</Choice>
           </ChoiceList>
         </>
       );
@@ -122,11 +145,11 @@ const Status = ({ view }: { view: WeekViewModel }) => (
   </div>
 );
 
-/** The offered techniques as cards over the stage; the box lists them too, with Skip. */
+/** The open technique offer as cards over the stage; the box lists them too, with Back. */
 const Cards = ({ week, view }: ViewProps) => (
   <div className={styles.cards}>
-    {view.reward.map(({ id, name, description, kind }) => (
-      <button key={id} className={styles.card} onClick={() => week.takeReward(id)}>
+    {view.cards.map(({ id, name, description, kind }) => (
+      <button key={id} className={styles.card} onClick={() => week.pickCard(id)}>
         <span className={styles.cardName}>{name}</span>
         <span className={styles.cardKind}>{kind}</span>
         <span className={styles.cardText}>{description}</span>

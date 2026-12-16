@@ -6,7 +6,7 @@ export const KNIGHT: EnemyDef = {
   character: 'knight',
   story: 'battle-knight',
   background: 'forest',
-  health: 80,
+  health: 1,
   rounds: 3,
   pose: 'knight-pose',
   music: 'knight',

@@ -28,7 +28,7 @@ describe('save migrations', () => {
 
     const state = new SaveManager(storage).load('main');
 
-    expect(SAVE_VERSION).toBe(13);
+    expect(SAVE_VERSION).toBe(14);
     expect(state).toEqual({
       gold: 12,
       elo: 1000,
@@ -100,6 +100,16 @@ describe('save migrations', () => {
     const storage = memoryStorage();
     storage.set('royale:save:main', JSON.stringify({ version: 9, savedAt: 0, state: { gold: 3, royale: { tick: 4 } } }));
     expect(new SaveManager(storage).load('main')).toEqual({ gold: 3, knowledge: [], royale: null, week: null });
+  });
+
+  it('turns a v13 week waiting on a technique pick into spoils with that one offer', () => {
+    const storage = memoryStorage();
+    const week = { phase: 'week', pending: { kind: 'reward', offer: ['parry', 'shield'] } };
+    storage.set('royale:save:main', JSON.stringify({ version: 13, savedAt: 0, state: { gold: 3, week } }));
+    expect(new SaveManager(storage).load('main')).toEqual({
+      gold: 3,
+      week: { phase: 'week', pending: { kind: 'reward', items: [{ kind: 'technique', offer: ['parry', 'shield'] }] } },
+    });
   });
 
   it('takes a v1 save all the way up', () => {

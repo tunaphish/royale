@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { WEEK } from '../../../src/data/week';
 import {
-  buy, choices, drink, enter, finishStory, here, join, leaveShop, newWeekRun, nextStep, pickBoon, resolveFight, restSaturday, startDuel, takeReward,
+  addHp, buy, choices, claimReward, drink, enter, finishStory, here, join, leaveRewards, leaveShop, newWeekRun, nextStep, pickBoon, resolveFight, restSaturday,
+  startDuel,
 } from '../../../src/model/week/run';
 import type { WeekRun } from '../../../src/model/week/types';
 
@@ -17,7 +18,7 @@ const playThrough = (run: WeekRun): string[] => {
     else if (step === 'pick') join(run, choices(run)[0].id);
     else if (step === 'enter') enter(run, WEEK);
     else if (step === 'fight') resolveFight(run, WEEK, { outcome: 'won', hp: run.hp });
-    else if (step === 'reward' && run.pending?.kind === 'reward') takeReward(run, WEEK, run.pending.offer[0]);
+    else if (step === 'reward') leaveRewards(run, WEEK);
     else if (step === 'shop') leaveShop(run, WEEK);
     else if (step === 'rest') restSaturday(run, WEEK);
     else if (step === 'duel') startDuel(run, WEEK);
@@ -66,7 +67,7 @@ describe('a duel week', () => {
         join(run, choices(run)[choices(run).length - 1].id);
       } else if (step === 'enter') enter(run, WEEK);
       else if (step === 'fight') resolveFight(run, WEEK, { outcome: 'won', hp: run.hp });
-      else if (step === 'reward') takeReward(run, WEEK, null);
+      else if (step === 'reward') leaveRewards(run, WEEK);
       else if (step === 'shop') leaveShop(run, WEEK);
       else if (step === 'story') finishStory(run, WEEK);
     }
@@ -81,22 +82,92 @@ describe('a duel week', () => {
     expect(nextStep(run)).toBe('over');
   });
 
-  it('rewards a won fight: gold, HP as it ended, a technique to pick', () => {
+  it('rewards a won fight with spoils taken one at a time: gold, then a technique picked from three', () => {
     const run = newWeekRun(5, WEEK);
     run.phase = 'week';
     run.pending = { kind: 'fight', enemy: 'thief', dressAs: null, rounds: 1, stakes: 'training' };
     const gold = run.gold;
-    resolveFight(run, WEEK, { outcome: 'won', hp: 41 });
+    expect(resolveFight(run, WEEK, { outcome: 'won', hp: 41 })).toEqual([]);
     expect(run.hp).toBe(41);
+    // nothing given yet: it all waits on the spoils
+    expect(run.gold).toBe(gold);
+    const spoils = () => (run.pending as WeekRun['pending'])?.kind === 'reward' ? (run.pending as { items: { kind: string }[] }).items : [];
+    expect(spoils()[0]).toMatchObject({ kind: 'gold' });
+    expect(spoils()[spoils().length - 1]).toMatchObject({ kind: 'technique' });
+    claimReward(run, WEEK, 0);
     expect(run.gold - gold).toBeGreaterThanOrEqual(10);
     expect(run.gold - gold).toBeLessThanOrEqual(20);
-    expect(run.pending?.kind).toBe('reward');
-    const pending = run.pending as WeekRun['pending'];
-    const offer = pending?.kind === 'reward' ? pending.offer : [];
+    const index = spoils().length - 1;
+    const offer = (spoils()[index] as unknown as { offer: string[] }).offer;
     expect(offer).toHaveLength(3);
     for (const id of offer) expect(run.techniques).not.toContain(id);
-    takeReward(run, WEEK, offer[1]);
+    // a technique needs one of its offer
+    expect(claimReward(run, WEEK, index)).toEqual([]);
+    expect(claimReward(run, WEEK, index, 'nope')).toEqual([]);
+    claimReward(run, WEEK, index, offer[1]);
     expect(run.techniques).toContain(offer[1]);
+  });
+
+  it('closes the spoils once they are all taken, or on leaving, skipping the rest', () => {
+    const run = newWeekRun(5, WEEK);
+    run.phase = 'week';
+    run.pending = { kind: 'reward', items: [{ kind: 'gold', amount: 10 }, { kind: 'potion', id: 'draught' }] };
+    claimReward(run, WEEK, 0);
+    expect(run.pending).toMatchObject({ kind: 'reward', items: [{ kind: 'potion', id: 'draught' }] });
+    claimReward(run, WEEK, 0);
+    expect(run.potions).toEqual(['draught']);
+    expect(run.pending).toBeNull();
+
+    run.pending = { kind: 'reward', items: [{ kind: 'relic', id: 'fallen-purse' }] };
+    leaveRewards(run, WEEK);
+    expect(run.pending).toBeNull();
+    expect(run.relics).not.toContain('fallen-purse');
+  });
+
+  it('keeps a potion in the spoils while every slot is full', () => {
+    const run = newWeekRun(5, WEEK);
+    run.phase = 'week';
+    run.potions = ['draught', 'draught', 'draught'];
+    run.pending = { kind: 'reward', items: [{ kind: 'potion', id: 'tonic' }] };
+    expect(claimReward(run, WEEK, 0)).toEqual([]);
+    expect(run.pending).toMatchObject({ kind: 'reward' });
+    run.potions.pop();
+    claimReward(run, WEEK, 0);
+    expect(run.potions).toContain('tonic');
+  });
+
+  it('never repeats an event; once they have all played, an event slot heals instead', () => {
+    const run = newWeekRun(3, WEEK);
+    run.phase = 'week';
+    run.pending = null;
+    const played: string[] = [];
+    const eventAt = (slot: number) => {
+      const id = `e${slot}`;
+      run.map.nodes[id] = { id, slot, column: 0, activity: 'event', next: [] };
+      run.map.camps.push({ id: `camp-${id}`, nodes: [id], instructor: null, students: [] });
+      run.camp = `camp-${id}`;
+      return enter(run, WEEK);
+    };
+    for (let i = 0; i < WEEK.events.length; i++) {
+      eventAt(i);
+      const pending = run.pending as WeekRun['pending'];
+      expect(pending?.kind).toBe('story');
+      played.push(pending?.kind === 'story' ? pending.story : '');
+      finishStory(run, WEEK);
+    }
+    expect(new Set(played).size).toBe(WEEK.events.length);
+    run.hp = 10;
+    expect(eventAt(WEEK.events.length)).toEqual([{ kind: 'heal', amount: WEEK.tuning.noEvents }]);
+    expect(run.pending).toBeNull();
+    expect(run.hp).toBe(10 + WEEK.tuning.noEvents);
+  });
+
+  it('says how much HP an event took', () => {
+    const run = newWeekRun(3, WEEK);
+    run.hp = 30;
+    expect(addHp(run, -12)).toEqual([{ kind: 'hurt', amount: 12 }]);
+    expect(addHp(run, -100)).toEqual([{ kind: 'hurt', amount: 17 }]);
+    expect(run.hp).toBe(1);
   });
 
   it('sells at the shop while there’s gold, and drinks potions', () => {

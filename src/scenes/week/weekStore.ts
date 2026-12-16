@@ -8,11 +8,13 @@ import type { WeekViewModel } from '../../model/week/view';
  * - `boon`: Sunday's boons.
  * - `pick`: between camps: the map, and the camps to join.
  * - `camp`: a camp picked on the map: what it holds, Join or Not now.
- * - `reward`: after a won fight: a technique to pick.
+ * - `reward`: after a won fight: the spoils, one tap each.
+ * - `cards`: a technique offer from the spoils, to pick one or go back.
+ * - `results`: what an event came to, after its story.
  * - `shop`: at a shop.
  * - `over`: the run is won or lost.
  */
-export type Screen = 'busy' | 'story' | 'boon' | 'pick' | 'camp' | 'reward' | 'shop' | 'over';
+export type Screen = 'busy' | 'story' | 'boon' | 'pick' | 'camp' | 'reward' | 'cards' | 'results' | 'shop' | 'over';
 
 export const MENU_TABS = ['build', 'bag', 'settings'] as const;
 export type MenuTab = (typeof MENU_TABS)[number];
@@ -24,6 +26,10 @@ export class WeekStore {
   lastTab: MenuTab = 'build';
   /** The camp picked on the map, before joining. */
   picked: string | null = null;
+  /** The spoils' technique offer open on `cards` (its index in the spoils). */
+  cards: number | null = null;
+  /** What the last event came to, in words, on `results`. */
+  results: string[] = [];
   view: WeekViewModel | null = null;
 
   constructor(private readonly exit: { readonly leaving: boolean }) {
@@ -32,7 +38,7 @@ export class WeekStore {
 
   /** The player's move: the menu can open. */
   get canPick(): boolean {
-    return ['boon', 'pick', 'camp', 'reward', 'shop'].includes(this.screen) && !this.exit.leaving;
+    return ['boon', 'pick', 'camp', 'reward', 'cards', 'shop'].includes(this.screen) && !this.exit.leaving;
   }
 
   /** The week's map is over the stage. */
@@ -48,6 +54,14 @@ export class WeekStore {
   setMenu(tab: MenuTab | null): void {
     this.menu = tab;
     if (tab) this.lastTab = tab;
+  }
+
+  setCards(index: number | null): void {
+    this.cards = index;
+  }
+
+  setResults(lines: string[]): void {
+    this.results = lines;
   }
 
   setPicked(camp: string | null): void {

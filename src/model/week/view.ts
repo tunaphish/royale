@@ -1,6 +1,6 @@
 import { WEEK_TEXT as T } from '../../data/week/text';
-import { campOf, canBuy, choices, here, isOver } from './run';
-import type { Activity, Camp, WeekData, WeekNode, WeekRun } from './types';
+import { campOf, canBuy, canClaim, choices, here, isOver } from './run';
+import type { Activity, Camp, WeekData, WeekEvent, WeekNode, WeekRun } from './types';
 
 /**
  * How the duel week looks, worked out from the run with every word filled
@@ -47,7 +47,10 @@ export type WeekViewModel = {
   /** The picked camp, before joining. */
   preview: { title: string; lines: string[] } | null;
   boons: { id: string; label: string }[];
-  reward: { id: string; name: string; description: string; kind: string }[];
+  /** A won fight's spoils, one tap each. */
+  rewards: { index: number; label: string; note?: string; disabled: boolean; technique: boolean }[];
+  /** The technique offer open from the spoils (`cards`), as cards to pick one from. */
+  cards: { id: string; name: string; description: string; kind: string }[];
   shop: { title: string; items: { index: number; label: string; note: string; disabled: boolean }[] } | null;
   build: {
     techniques: { name: string; description: string; kind: string }[];
@@ -78,7 +81,10 @@ const campSpan = (camp: Camp, run: WeekRun): string => {
   return T.camp.span(slotName(first.slot), slotName(last.slot), camp.nodes.length);
 };
 
-export const weekView = (run: WeekRun, data: WeekData, { picked, name }: { picked: string | null; name: (character: string) => string }): WeekViewModel => {
+/** Options the view model needs from the screen: the camp picked on the map, the spoils' technique offer open, and names. */
+export type ViewOptions = { picked: string | null; cards?: number | null; name: (character: string) => string };
+
+export const weekView = (run: WeekRun, data: WeekData, { picked, cards = null, name }: ViewOptions): WeekViewModel => {
   const options = choices(run);
   const current = here(run);
   const nodes = run.map.nodes;
@@ -128,9 +134,26 @@ export const weekView = (run: WeekRun, data: WeekData, { picked, name }: { picke
       }
       : null,
     boons: pending?.kind === 'boon' ? pending.offer.map((id) => ({ id, label: data.boons[id]?.name ?? id })) : [],
-    reward: pending?.kind === 'reward'
-      ? pending.offer.map((id) => ({ id, name: data.techniques[id].name, description: data.techniques[id].description, kind: data.techniques[id].passive ? T.reward.passive : T.reward.active }))
+    rewards: pending?.kind === 'reward'
+      ? pending.items.map((item, index) => {
+        const full = !canClaim(run, data, item);
+        switch (item.kind) {
+          case 'gold':
+            return { index, label: T.reward.gold(item.amount), disabled: false, technique: false };
+          case 'potion':
+            return { index, label: T.reward.potion(data.potions[item.id]?.name ?? item.id), note: full ? T.reward.potionsFull : undefined, disabled: full, technique: false };
+          case 'relic':
+            return { index, label: T.reward.relic(data.relics[item.id]?.name ?? item.id), disabled: false, technique: false };
+          case 'technique':
+            return { index, label: T.reward.technique, disabled: false, technique: true };
+        }
+      })
       : [],
+    cards: (() => {
+      const item = pending?.kind === 'reward' && cards !== null ? pending.items[cards] : undefined;
+      if (item?.kind !== 'technique') return [];
+      return item.offer.map((id) => ({ id, name: data.techniques[id].name, description: data.techniques[id].description, kind: data.techniques[id].passive ? T.reward.passive : T.reward.active }));
+    })(),
     shop: shopping
       ? {
         title: T.shop.title(run.gold),
@@ -152,3 +175,22 @@ export const weekView = (run: WeekRun, data: WeekData, { picked, name }: { picke
     },
   };
 };
+
+/** What an event came to, one line per change, in words (`WEEK_TEXT.results`). */
+export const resultLines = (events: WeekEvent[], data: WeekData): string[] =>
+  events.map((event) => {
+    switch (event.kind) {
+      case 'gold':
+        return T.results.gold(event.amount);
+      case 'heal':
+        return T.results.heal(event.amount);
+      case 'hurt':
+        return T.results.hurt(event.amount);
+      case 'maxHp':
+        return T.results.maxHp(event.amount);
+      case 'got': {
+        const def = event.what === 'technique' ? data.techniques[event.id] : event.what === 'relic' ? data.relics[event.id] : data.potions[event.id];
+        return T.results.got(T.shop.kinds[event.what], def?.name ?? event.id);
+      }
+    }
+  });

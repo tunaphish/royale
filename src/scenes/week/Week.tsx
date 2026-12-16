@@ -13,12 +13,12 @@ import { WEEK_TEXT as T } from '../../data/week/text';
 import { ENEMIES } from '../../data/enemies';
 import { characterName } from '../../data/characters';
 import {
-  addHp, addMaxHp, addPotion, addRelic, addRunGold, addTechnique, buy, choices, drink, enter, finishStory, isOver, join, leaveShop,
-  newWeekRun, nextStep, pickBoon, resolveFight, restSaturday, startDuel, takeReward,
+  addHp, addMaxHp, addPotion, addRelic, addRunGold, addTechnique, buy, choices, claimReward, drink, enter, finishStory, isOver, join,
+  leaveRewards, leaveShop, newWeekRun, nextStep, pickBoon, resolveFight, restSaturday, startDuel,
 } from '../../model/week/run';
 import { newSeed } from '../../data/new-game';
 import type { WeekEvent, WeekFightOutcome, WeekRun } from '../../model/week/types';
-import { weekView } from '../../model/week/view';
+import { resultLines, weekView } from '../../model/week/view';
 import type { BattleData } from '../battle/Battle';
 import { StoryPlayer, type PlayOptions } from '../story/StoryPlayer';
 import type { WeekInk } from '../story/inkBindings';
@@ -58,6 +58,8 @@ export class Week extends Phaser.Scene {
 
   private song: SceneSong;
   private settling = false;
+  /** What's happened during an event's story, for its results afterwards; null outside one. */
+  private collecting: WeekEvent[] | null = null;
 
   constructor() {
     super(sceneConfig);
@@ -148,12 +150,66 @@ export class Week extends Phaser.Scene {
     void this.settle();
   }
 
-  /** Takes an offered technique, or skips with null. */
-  takeReward(id: string | null): void {
+  /** Takes one of the spoils; a technique opens its offer as cards instead. */
+  claim(index: number): void {
+    if (this.store.screen !== 'reward' || this.run.pending?.kind !== 'reward') return;
+    const item = this.run.pending.items[index];
+    if (!item) return;
+    if (item.kind === 'technique') {
+      this.sound.play('choice-select');
+      this.store.setCards(index);
+      this.store.setScreen('cards');
+      this.sync();
+      return;
+    }
+    const events = runInAction(() => claimReward(this.run, WEEK, index));
+    if (events.length === 0) return;
+    this.sound.play('hangout');
+    this.afterClaim(events);
+  }
+
+  /** Picks a card from the open offer. */
+  pickCard(id: string): void {
+    const index = this.store.cards;
+    if (this.store.screen !== 'cards' || index === null) return;
+    const events = runInAction(() => claimReward(this.run, WEEK, index, id));
+    if (events.length === 0) return;
+    this.sound.play('hangout');
+    this.store.setCards(null);
+    this.afterClaim(events);
+  }
+
+  /** Back from the cards to the spoils, the offer still there. */
+  closeCards(): void {
+    if (this.store.screen !== 'cards') return;
+    this.sound.play('menu-exit');
+    this.store.setCards(null);
+    this.store.setScreen('reward');
+    this.sync();
+  }
+
+  /** Leaves the spoils; what wasn't taken is skipped. */
+  leaveRewards(): void {
     if (this.store.screen !== 'reward') return;
-    this.sound.play('choice-select');
-    this.show(runInAction(() => takeReward(this.run, WEEK, id)));
+    this.sound.play('menu-exit');
+    runInAction(() => leaveRewards(this.run, WEEK));
+    this.session.save();
     void this.settle();
+  }
+
+  /** After an event's results: on with the week. */
+  continueOn(): void {
+    if (this.store.screen !== 'results') return;
+    this.sound.play('choice-select');
+    this.store.setResults([]);
+    void this.settle();
+  }
+
+  /** A reward taken: shown; once the spoils are empty, on with the week. */
+  private afterClaim(events: WeekEvent[]): void {
+    this.show(events);
+    if (this.run.pending?.kind === 'reward') this.store.setScreen('reward');
+    else void this.settle();
   }
 
   buy(index: number): void {
@@ -229,7 +285,13 @@ export class Week extends Phaser.Scene {
           await this.faceFight();
           break;
         }
-        if (step === 'story') await this.playPending();
+        if (step === 'story') {
+          // an event's results wait for the player; Sunday's story goes straight on
+          if (await this.playPending()) {
+            this.store.setScreen('results');
+            break;
+          }
+        }
         else if (step === 'enter') await this.enterSlot();
         else if (step === 'rest') {
           this.player.showPlace(WEEK_PLACES.infirmary);
@@ -255,14 +317,23 @@ export class Week extends Phaser.Scene {
     this.song.resume();
   }
 
-  /** The waiting story: Sunday's reveal (about the opponent), or an event. */
-  private async playPending(): Promise<void> {
+  /** The waiting story: Sunday's reveal (about the opponent), or an event. True for an event, whose results are then on the store. */
+  private async playPending(): Promise<boolean> {
     const { pending } = this.run;
-    if (pending?.kind !== 'story') return;
-    await this.playStory(pending.story, { them: this.run.opponent });
+    if (pending?.kind !== 'story') return false;
+    const event = this.run.phase === 'week';
+    this.collecting = event ? [] : null;
+    try {
+      await this.playStory(pending.story, { them: this.run.opponent });
+    } finally {
+      if (event) this.store.setResults(this.collecting?.length ? resultLines(this.collecting, WEEK) : [T.results.nothing]);
+      this.collecting = null;
+    }
     runInAction(() => finishStory(this.run, WEEK));
-    this.player.reset();
+    // Sunday's story clears for the boons; an event stays on stage behind its results
+    if (!event) this.player.reset();
     this.session.save();
+    return event;
   }
 
   /** The camp's next slot: its place, and what it holds. */
@@ -276,6 +347,8 @@ export class Week extends Phaser.Scene {
     this.player.store.setPortrait(null);
     this.player.showPlace(place);
     if (node.activity === 'infirmary' || node.activity === 'treasure') await this.playStory(NEWS, { knot: node.activity });
+    // an event slot with every event already played: say so, and rest
+    else if (node.activity === 'event' && this.run.pending?.kind !== 'story') await this.playStory(NEWS, { knot: 'no_events' });
     this.show(events);
   }
 
@@ -315,9 +388,11 @@ export class Week extends Phaser.Scene {
   /** Saves, and shows what happened: gold, healing and finds as rewards. */
   private show(events: WeekEvent[]): void {
     this.session.save();
+    this.collecting?.push(...events);
     for (const event of events) {
       if (event.kind === 'gold') this.rewards.showGoldChange(event.amount, this.run.gold);
       else if (event.kind === 'heal') this.rewards.announce(T.banners.heal(event.amount));
+      else if (event.kind === 'hurt') this.rewards.announce(T.banners.hurt(event.amount));
       else if (event.kind === 'maxHp') this.rewards.announce(T.banners.maxHp(event.amount));
       else {
         const def = event.what === 'technique' ? WEEK.techniques[event.id] : event.what === 'relic' ? WEEK.relics[event.id] : WEEK.potions[event.id];
@@ -329,7 +404,7 @@ export class Week extends Phaser.Scene {
 
   /** Copies how the run looks to the store, for the views. */
   private sync(): void {
-    this.store.setView(weekView(this.run, WEEK, { picked: this.store.picked, name: this.name }));
+    this.store.setView(weekView(this.run, WEEK, { picked: this.store.picked, cards: this.store.cards, name: this.name }));
   }
 
   /** What a week's ink reads and does: the run's HP, gold and build. */

@@ -165,10 +165,10 @@ export class Duel {
     this.armor = effectsOf(rules, 'armor').reduce((sum, e) => sum + e.reduction, 0);
     this.cooldownScale = effectsOf(rules, 'cooldown').reduce((m, e) => m * e.multiplier, 1);
     // every active starts the round on its cooldown, unless the player ambushed the enemy: then they're ready
-    // (a gauge starts full instead)
+    // (a gauge starts at its `startMs` instead, full if it has none, and full in an ambush)
     for (const technique of rules.techniques) {
       this.readyAt[technique.limb] = setup.ambush === 'you' ? 0 : technique.cooldownMs * this.cooldownScale;
-      if (technique.uses.kind === 'gauge') this.gauge[technique.limb] = technique.uses.ms;
+      if (technique.uses.kind === 'gauge') this.gauge[technique.limb] = setup.ambush === 'you' ? technique.uses.ms : (technique.uses.startMs ?? technique.uses.ms);
     }
     const focus = effectsOf(rules, 'focus').reduce((m, e) => m * e.multiplier, 1);
     this.limbs = Object.fromEntries(

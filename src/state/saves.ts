@@ -20,7 +20,7 @@ export const localStorageStorage: SaveStorage = {
 };
 
 /** Bump this whenever GameStateData changes shape, and add a migration below. */
-export const SAVE_VERSION = 13;
+export const SAVE_VERSION = 14;
 
 /**
  * Upgrades a save from version N to N + 1. To change the save format:
@@ -90,6 +90,12 @@ const MIGRATIONS: Record<number, (state: any) => any> = {
   11: (state) => (state.royale ? { ...state, royale: { ...(state.royale as object), introduced: true } } : state),
   // v13 added the duel week in progress
   12: (state) => ({ ...state, week: null }),
+  // v14 made a won fight's rewards a list to take from: a technique offer waiting becomes its one item
+  13: (state) => {
+    const week = state.week as { pending?: { kind: string; offer?: string[] } } | null | undefined;
+    if (week?.pending?.kind !== 'reward' || !week.pending.offer) return state;
+    return { ...state, week: { ...week, pending: { kind: 'reward', items: [{ kind: 'technique', offer: week.pending.offer }] } } };
+  },
 };
 
 export type SaveFile = { version: number; savedAt: number; state: GameStateData };

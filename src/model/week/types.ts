@@ -66,11 +66,18 @@ export type WeekFight = {
   stakes: 'training' | 'elite' | 'duel';
 };
 
-/** What a won fight gives, waiting for the player to take the technique (gold, potions and relics are given at once). */
+/** One thing a won fight gives, taken with a tap. */
+export type RewardItem =
+  | { kind: 'gold'; amount: number }
+  | { kind: 'potion'; id: string }
+  | { kind: 'relic'; id: string }
+  /** Techniques or passives to pick one from. */
+  | { kind: 'technique'; offer: string[] };
+
+/** What a won fight gives: a list the player takes from one at a time, then leaves (what's left is skipped). */
 export type WeekReward = {
   kind: 'reward';
-  /** Techniques or passives to pick one from. */
-  offer: string[];
+  items: RewardItem[];
 };
 
 /** A shop's stock: what's left to buy, and at what price. */
@@ -147,6 +154,8 @@ export type WeekTuning = {
   potionChance: { start: number; step: number };
   /** The infirmary heals this share of max HP. */
   infirmary: number;
+  /** An event slot with every event played heals this much instead. */
+  noEvents: number;
   shop: {
     techniques: number;
     relics: number;
@@ -192,5 +201,7 @@ export type WeekFightOutcome = { outcome: 'won' | 'lost' | 'fled'; hp: number };
 export type WeekEvent =
   | { kind: 'gold'; amount: number }
   | { kind: 'heal'; amount: number }
+  /** HP lost (an event's `add_hp` below 0). */
+  | { kind: 'hurt'; amount: number }
   | { kind: 'maxHp'; amount: number }
   | { kind: 'got'; what: 'technique' | 'relic' | 'potion'; id: string };

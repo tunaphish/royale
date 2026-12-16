@@ -23,6 +23,10 @@ The infirmary smells of soap and iron. Someone sees to your bruises.
 Midweek, the instructors hand out what came back from the front.
 -> END
 
+=== no_events ===
+Nothing's going on this time: every event this week has already happened. You take the slot to rest.
+-> END
+
 === saturday ===
 Saturday morning. The infirmary patches you up for the afternoon.
 -> END

@@ -1,7 +1,7 @@
 import { seededRoll } from '../random';
 import { generateWeek } from './generate';
 import type {
-  Camp, PotionDef, RelicEffect, ShopItem, WeekData, WeekEvent, WeekFight, WeekFightOutcome, WeekNode, WeekRun,
+  Camp, PotionDef, RelicEffect, RewardItem, ShopItem, WeekData, WeekEvent, WeekFight, WeekFightOutcome, WeekNode, WeekRun,
 } from './types';
 
 /**
@@ -199,10 +199,13 @@ export const enter = (run: WeekRun, data: WeekData): WeekEvent[] => {
       run.pending = fightAt(run, data, node);
       break;
     case 'event': {
+      // events don't repeat: once they've all played, the slot only heals
       const left = data.events.filter((e) => !run.events.includes(e));
-      const story = pickOne(left.length > 0 ? left : data.events, roll(run, 'event', node.id)) ?? data.events[0];
-      run.events.push(story);
-      run.pending = { kind: 'story', story };
+      const story = pickOne(left, roll(run, 'event', node.id));
+      if (story) {
+        run.events.push(story);
+        run.pending = { kind: 'story', story };
+      } else events.push(...heal(run, data.tuning.noEvents));
       break;
     }
     case 'infirmary':
@@ -272,43 +275,74 @@ export const resolveFight = (run: WeekRun, data: WeekData, outcome: WeekFightOut
   }
   const key = `fight-${run.done.length}`;
   const events: WeekEvent[] = [];
-  const range = data.tuning.gold[fight.stakes];
-  const bonus = relicEffects(run, data, 'goldAfterFight').reduce((sum, e) => sum + e.amount, 0);
-  events.push(addGold(run, between(range, roll(run, key, 'gold')) + bonus));
+  // a relic's healing happens at once; everything else waits on the reward screen, one tap each
   const healing = relicEffects(run, data, 'healAfterFight').reduce((sum, e) => sum + e.amount, 0);
   if (healing > 0) events.push(...heal(run, healing));
+  const items: RewardItem[] = [];
+  const range = data.tuning.gold[fight.stakes];
+  const bonus = relicEffects(run, data, 'goldAfterFight').reduce((sum, e) => sum + e.amount, 0);
+  items.push({ kind: 'gold', amount: between(range, roll(run, key, 'gold')) + bonus });
   // StS's potion odds: a drop makes the next less likely, a miss more
   const { step } = data.tuning.potionChance;
   if (roll(run, key, 'potion') < run.potionChance) {
     run.potionChance = Math.max(0, run.potionChance - step);
-    if (run.potions.length < data.tuning.potionSlots) {
-      const potion = randomPotion(run, data, key, 0);
-      run.potions.push(potion);
-      events.push({ kind: 'got', what: 'potion', id: potion });
-    }
+    items.push({ kind: 'potion', id: randomPotion(run, data, key, 0) });
   } else {
     run.potionChance = Math.min(1, run.potionChance + step);
   }
   if (fight.stakes === 'elite') {
     const relic = randomRelic(run, data, key);
-    if (relic) events.push(...gainRelic(run, data, relic));
+    if (relic) items.push({ kind: 'relic', id: relic });
   }
   const size = data.tuning.offer + run.insight + relicEffects(run, data, 'offer').reduce((sum, e) => sum + e.extra, 0);
   run.insight = 0;
   const offer = pickSome(unowned(run, data), size, run, key, 'offer');
-  run.pending = offer.length > 0 ? { kind: 'reward', offer } : null;
+  if (offer.length > 0) items.push({ kind: 'technique', offer });
+  run.pending = { kind: 'reward', items };
   tidy(run, data);
   return events;
 };
 
-/** Takes one of the offered techniques, or none (null: skip). */
-export const takeReward = (run: WeekRun, data: WeekData, id: string | null): WeekEvent[] => {
+/** Whether a reward can be taken now: a potion needs a free slot. */
+export const canClaim = (run: WeekRun, data: WeekData, item: RewardItem): boolean =>
+  item.kind !== 'potion' || run.potions.length < data.tuning.potionSlots;
+
+/**
+ * Takes one reward from the list (gold, a potion, a relic); a technique takes
+ * the one picked from its offer (`pick`). Once nothing's left, the reward screen
+ * is done.
+ */
+export const claimReward = (run: WeekRun, data: WeekData, index: number, pick?: string): WeekEvent[] => {
   if (run.pending?.kind !== 'reward') return [];
-  if (id !== null && !run.pending.offer.includes(id)) return [];
-  run.pending = null;
-  const events = id ? [gainTechnique(run, id)] : [];
-  tidy(run, data);
+  const item = run.pending.items[index];
+  if (!item || !canClaim(run, data, item)) return [];
+  if (item.kind === 'technique' && (!pick || !item.offer.includes(pick))) return [];
+  const events: WeekEvent[] = [];
+  switch (item.kind) {
+    case 'gold':
+      events.push(addGold(run, item.amount));
+      break;
+    case 'potion':
+      run.potions.push(item.id);
+      events.push({ kind: 'got', what: 'potion', id: item.id });
+      break;
+    case 'relic':
+      events.push(...gainRelic(run, data, item.id));
+      break;
+    case 'technique':
+      events.push(gainTechnique(run, pick!));
+      break;
+  }
+  run.pending.items.splice(index, 1);
+  if (run.pending.items.length === 0) leaveRewards(run, data);
   return events;
+};
+
+/** Leaves the reward screen; whatever wasn't taken is skipped. */
+export const leaveRewards = (run: WeekRun, data: WeekData): void => {
+  if (run.pending?.kind !== 'reward') return;
+  run.pending = null;
+  tidy(run, data);
 };
 // #endregion
 
@@ -423,8 +457,9 @@ const raiseMaxHp = (run: WeekRun, amount: number): WeekEvent[] => {
 /** Ink's `add_hp`: heals, or hurts with a negative amount (never below 1: events don't end runs). */
 export const addHp = (run: WeekRun, amount: number): WeekEvent[] => {
   if (amount >= 0) return heal(run, amount);
+  const before = run.hp;
   run.hp = Math.max(1, run.hp + amount);
-  return [];
+  return before > run.hp ? [{ kind: 'hurt', amount: before - run.hp }] : [];
 };
 
 /** Ink's `add_max_hp`. */

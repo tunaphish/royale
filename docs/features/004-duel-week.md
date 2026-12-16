@@ -230,7 +230,19 @@ Built before this workflow: the proof of concept went in as one pass (see Decisi
 
 ## Playtests
 
-None logged yet with `/feature-5-playtest`; earlier findings from play are under Decisions.
+Earlier findings from play are under Decisions.
+
+### 2026-12-16
+
+- **Played:** the proof of concept, with battle 0.6.2 (enemies at 1 HP, Punch 0.3s, for testing).
+- **Notes:**
+  - Too many rewards at once. Make a reward screen where you tap each reward (gold, a potion, the technique reward), and each one triggers when tapped.
+  - Events: you need to be able to see the results of your choices (for now).
+  - Events shouldn't repeat. When they run out, say there are no more events and heal 12 HP.
+- **So:**
+  - **Spoils (feel, as asked):** a won fight no longer gives anything by itself. It ends on a list, one tap each: the gold, a potion if one dropped, the elite's relic, and "Pick a technique", which opens the three cards (with Back). "Move on" skips what's left; taking the last one moves on by itself. A potion can't be taken while every slot is full. A relic's healing after a fight still happens at once. (`RewardItem`, `claimReward`, `leaveRewards`; screens `reward` and `cards`; save v14 turns a waiting technique pick into spoils.)
+  - **Event results (feel, as asked):** after an event's story, a box lists what it came to ("-30 gold", "Got potion: Iron Tonic", "-12 HP"), or "Nothing changed.", then Continue. HP lost in an event now shows too (a `hurt` event and banner). Only for events; not saved, so a reload skips it.
+  - **Events don't repeat (rule, as asked):** once every event has played, an event slot plays `week-news`'s `no_events` line and heals 12 (`tuning.noEvents`).
 
 ## Decisions
 

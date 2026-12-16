@@ -169,6 +169,7 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
     if (uses.kind === 'gauge') {
       positive(`${where}.uses.ms`, uses.ms);
       positive(`${where}.uses.refillMs`, uses.refillMs);
+      if (uses.startMs !== undefined && !(uses.startMs >= 0 && uses.startMs <= uses.ms)) fail(`${where}.uses.startMs`, `must be from 0 to ms (${uses.ms}) (is ${uses.startMs})`);
       if (def.hold?.kind !== 'sprint') fail(`${where}.uses`, 'a gauge is drained by a sprint: it needs a sprint to hold');
     } else if (uses.kind !== 'once' && !def.tap) fail(`${where}.uses`, `"${uses.kind}" counts taps, but it has no tap`);
     if (def.hold?.kind === 'sprint') {

@@ -114,11 +114,11 @@ export type UsesDef =
   | { kind: 'zone'; indicatorSpeed: number }
   /**
    * A gauge in place of a cooldown: it stays on the button until it's taken
-   * off. Its hold drains the gauge (`ms` of it, full at the start of a round),
-   * and the gauge refills when it isn't held, empty to full in `refillMs`.
-   * Ready while there's any left.
+   * off. Its hold drains the gauge (`ms` of it, `startMs` at the start of a
+   * round, full if left out), and the gauge refills when it isn't held, empty
+   * to full in `refillMs`. Ready while there's any left.
    */
-  | { kind: 'gauge'; ms: number; refillMs: number };
+  | { kind: 'gauge'; ms: number; refillMs: number; startMs?: number };
 
 /**
  * A player active. It has no limb of its own: the player puts it on a

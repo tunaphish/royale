@@ -225,6 +225,15 @@ describe('sprint', () => {
     expect(duel.cooldown('left-leg')).toBe(0);
   });
 
+  it('starts at its startMs, not ready while empty, and refills', () => {
+    const duel = duelWith({ loadout: [{ ...SPRINT, uses: { kind: 'gauge', ms: 1000, refillMs: 4000, startMs: 0 } }], cooling: true });
+    expect(duel.gauge['left-leg']).toBe(0);
+    expect(duel.isReady('left-leg')).toBe(false);
+    run(duel, 400);
+    expect(duel.gauge['left-leg']).toBe(100);
+    expect(duel.isReady('left-leg')).toBe(true);
+  });
+
   it('goes on the button like any active, and speeds the indicator while held, draining its gauge', () => {
     const duel = sprinter();
     duel.tapSlot('left-leg');

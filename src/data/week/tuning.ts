@@ -28,6 +28,8 @@ export const WEEK_TUNING: WeekTuning = {
   offer: 3,
   potionChance: { start: 0.4, step: 0.1 },
   infirmary: 0.3,
+  // an event slot once every event has played: nothing happens but rest
+  noEvents: 12,
   shop: {
     techniques: 3,
     relics: 2,

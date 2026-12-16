@@ -2,6 +2,23 @@
 
 Patch notes for the battle (`docs/living/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.6.2 (2026-12-16)
+
+**Added**
+- **A gauge's start** (`uses.startMs`): what it holds at the start of a round; full if left out (and full in an ambush).
+
+**Buff**
+- **Punch:** cooldown 2.5s → 0.3s, for testing.
+
+**Nerf**
+- **Enemy HP, for testing:** every enemy's rounds 10 → 1 HP.
+- **Sprint:** starts each round empty (2s → 0s), refilling as before (8s empty to full).
+
+## 0.6.1 (2026-12-16)
+
+**Nerf**
+- **Enemy HP, for testing:** every enemy's rounds 80 → 10 HP (thief, knight, Rena, beast).
+
 ## 0.6.0 (2026-12-15)
 
 Mana: what each side fields is bought a round at a time, and what isn't spent carries over.

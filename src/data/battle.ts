@@ -11,7 +11,7 @@ import type { LimbDef, LimbId, Loadout, PassiveDef, PlayerTuning, TechniqueDef }
  * The battle's version. Bump the patch number with every change to the battle
  * (the minor for a restructuring) and add its notes to `docs/living/battle-changelog.md`.
  */
-export const BATTLE_VERSION = '0.6.0';
+export const BATTLE_VERSION = '0.6.2';
 
 /** The patch notes, rendered on GitHub; the main menu links to them. */
 export const PATCH_NOTES_URL = 'https://github.com/tunaphish/royale/blob/main/docs/living/battle-changelog.md';
@@ -207,17 +207,17 @@ export const BASICS: Record<LimbId, TechniqueDef> = {
     name: 'Punch',
     description: 'A light blow, or a clash inside an attack.',
     cost: 0,
-    cooldownMs: 2500,
+    cooldownMs: 300,
     uses: { kind: 'once' },
     tap: { kind: 'blow', blow: { damage: 5, critDamage: 10, clashFactor: 1 } },
   },
   'left-leg': {
-    // a gauge, not a cooldown: 2s of sprinting, refilling empty to full in 8s
+    // a gauge, not a cooldown: 2s of sprinting, empty at the start of a round, refilling empty to full in 8s
     name: 'Sprint',
     description: 'Hold to spin the ring much faster, for as long as its gauge lasts. It refills slowly.',
     cost: 0,
     cooldownMs: 0,
-    uses: { kind: 'gauge', ms: 2000, refillMs: 8000 },
+    uses: { kind: 'gauge', ms: 2000, refillMs: 8000, startMs: 0 },
     hold: { kind: 'sprint', indicatorSpeed: 300 },
   },
   'right-leg': {

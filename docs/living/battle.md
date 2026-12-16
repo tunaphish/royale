@@ -8,7 +8,7 @@ The royale calls it through `BattleData`.
 
 ## Scope
 
-- **A fight is rounds:** every enemy is beaten in 3 rounds of 80 HP. Each round is a duel on the ring from the enemy's full HP; the player's HP carries across. Losing any round loses the fight; winning the last wins it.
+- **A fight is rounds:** every enemy is beaten in 3 rounds of 1 HP (80 before 0.6.1; lowered for testing). Each round is a duel on the ring from the enemy's full HP; the player's HP carries across. Losing any round loses the fight; winning the last wins it.
 - **Loadouts, fielded with mana:** every quadrant has a basic action (Block, Punch, Sprint, Kick), free. Before every round each side gets its mana income and fields what it can afford from what it owns: the player puts actives over the basics and passives on (every technique in a test fight; a duel week's own); the enemy owns its opening two actives and two passives and takes up one more between rounds. What isn't spent carries over.
 - **No healing between rounds** but Second Wind: a duel week's HP is the run's.
 - **Cooldowns:** every active cools down once it's used, and the button does only what the active on it does.
@@ -49,8 +49,8 @@ Above the action button are the **slots**, one per quadrant (arms on top, legs b
 | Basic | Quadrant | What it does | Cooldown |
 | --- | --- | --- | --- |
 | **Block** | left arm | Hold: every blow blocked whole, for up to 0.6s. No damage. | 1.5s |
-| **Punch** | right arm | A blow, 5 (10 on a crit), clashing at its damage. | 2.5s |
-| **Sprint** | left leg | Hold: the indicator at 300°/s. A gauge, not a cooldown: 2s of sprinting, refilling empty to full in 8s; full at the start of a round. It stays on the button until switched off; holding over thorns still hurts. | gauge |
+| **Punch** | right arm | A blow, 5 (10 on a crit), clashing at its damage. | 0.3s (for testing) |
+| **Sprint** | left leg | Hold: the indicator at 300°/s. A gauge, not a cooldown: 2s of sprinting, refilling empty to full in 8s; empty at the start of a round (a gauge's `startMs`), full in an ambush. It stays on the button until switched off; holding over thorns still hurts. | gauge |
 | **Kick** | right leg | A blow, 10 (20 on a crit), clashing at its damage. | 6s |
 
 Basics are in `BASICS` (`data/battle.ts`), free and never picked.
@@ -168,7 +168,7 @@ What the effects do:
 
 ### The enemies (demo)
 
-Every enemy: 3 rounds of 80 HP.
+Every enemy: 3 rounds of 1 HP (lowered for testing; 80 before 0.6.1).
 
 | Enemy | Cadence | Rotation | Moves | Opens with | Picks |
 | --- | --- | --- | --- | --- | --- |
