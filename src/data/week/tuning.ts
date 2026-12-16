@@ -1,7 +1,7 @@
 import type { WeekTuning } from '../../model/week/types';
 
 /**
- * Every number in the duel week (`docs/duel-week.md`). Most are Slay the
+ * Every number in the duel week (`docs/features/004-duel-week.md`). Most are Slay the
  * Spire's Act 1, from memory: check them before tuning around them.
  */
 export const WEEK_TUNING: WeekTuning = {

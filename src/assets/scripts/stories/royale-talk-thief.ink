@@ -1,5 +1,5 @@
 // Placeholder for the royale: talking with the thief when you run into them.
-// How to write stories (lines, tags, effects, game state): src/assets/scripts/AUTHORING.md
+// How to write stories (lines, tags, effects, game state): docs/living/AUTHORING.md
 // Royale scenes are casual, like hangouts: they can shift disposition with `~ add_disposition`.
 
 INCLUDE game.ink

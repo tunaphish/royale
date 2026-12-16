@@ -1,6 +1,6 @@
 /**
  * Battle tuning, as plain data: the escalating duel, fought in rounds
- * (`docs/battle.md`). Shapes and what every field means:
+ * (`docs/living/battle.md`). Shapes and what every field means:
  * `model/battle/types.ts`. Angles are degrees clockwise from the top of the
  * ring; speeds are degrees per second; times are ms.
  */
@@ -9,12 +9,12 @@ import type { LimbDef, LimbId, Loadout, PassiveDef, PlayerTuning, TechniqueDef }
 
 /**
  * The battle's version. Bump the patch number with every change to the battle
- * (the minor for a restructuring) and add its notes to `docs/battle-changelog.md`.
+ * (the minor for a restructuring) and add its notes to `docs/living/battle-changelog.md`.
  */
 export const BATTLE_VERSION = '0.6.0';
 
 /** The patch notes, rendered on GitHub; the main menu links to them. */
-export const PATCH_NOTES_URL = 'https://github.com/tunaphish/royale/blob/main/docs/battle-changelog.md';
+export const PATCH_NOTES_URL = 'https://github.com/tunaphish/royale/blob/main/docs/living/battle-changelog.md';
 
 /**
  * The player's side: the button does what the active on it does, and every

@@ -1,5 +1,5 @@
 // Placeholder for the school sim: a hangout with the knight. Replace with the real scene.
-// How to write stories (lines, tags, effects, game state): src/assets/scripts/AUTHORING.md
+// How to write stories (lines, tags, effects, game state): docs/living/AUTHORING.md
 // Hangouts play once each and give their bond in ink: `~ add_bond`, then the student's reaction.
 
 INCLUDE game.ink

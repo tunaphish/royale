@@ -1,7 +1,7 @@
 // Writes the mood and FX tables in the writers' guide from the doc comments in
 // src/data/lighting.ts and src/data/fx.ts, so the guide can't fall behind the data.
 //
-//   npm run docs              rewrite the tables in src/assets/scripts/AUTHORING.md
+//   npm run docs              rewrite the tables in docs/living/AUTHORING.md
 //   npm run docs -- --check   only warn if they're out of date (the build runs this)
 //
 // Each table sits between markers in the guide; everything else is left alone:
@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const GUIDE = resolve(root, 'src/assets/scripts/AUTHORING.md');
+const GUIDE = resolve(root, 'docs/living/AUTHORING.md');
 const MOODS = resolve(root, 'src/data/lighting.ts');
 const FX = resolve(root, 'src/data/fx.ts');
 
@@ -113,5 +113,5 @@ if (updated === guide) {
   console.warn('[docs] the writers\' guide tables are out of date with src/data; run `npm run docs`');
 } else {
   writeFileSync(GUIDE, updated);
-  console.log('[docs] updated the mood and FX tables in src/assets/scripts/AUTHORING.md');
+  console.log('[docs] updated the mood and FX tables in docs/living/AUTHORING.md');
 }

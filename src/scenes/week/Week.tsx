@@ -40,7 +40,7 @@ export type WeekSceneData = { fight?: WeekFightOutcome };
 const NEWS = 'week-news';
 
 /**
- * The duel week (`docs/duel-week.md`), orchestrated: the rules are
+ * The duel week (`docs/features/004-duel-week.md`), orchestrated: the rules are
  * `model/week/` (the run is plain data in the save, `state.week`, saved after
  * every step), what comes next is `nextStep`, how it looks is `weekView`.
  * This scene runs the steps (`settle`), calls the rules in actions, saves,

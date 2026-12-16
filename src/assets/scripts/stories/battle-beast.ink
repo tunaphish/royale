@@ -1,5 +1,5 @@
 // Battle: the beast between rounds, a knot for each round after the first (round_2, round_3).
-// How to write stories (lines, tags, effects, game state): src/assets/scripts/AUTHORING.md
+// How to write stories (lines, tags, effects, game state): docs/living/AUTHORING.md
 // The beast doesn't talk: narration, and you may say something.
 // When it ends, Battle shows the technique it picked: its name, its pose and its sound. Lead into it.
 

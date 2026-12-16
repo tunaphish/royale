@@ -1,5 +1,5 @@
 // Placeholder for the school sim: The witch, star "Debt". Replace with the real scene.
-// How to write stories (lines, tags, effects, game state): src/assets/scripts/AUTHORING.md
+// How to write stories (lines, tags, effects, game state): docs/living/AUTHORING.md
 
 INCLUDE game.ink
 

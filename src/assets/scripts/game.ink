@@ -29,7 +29,7 @@
 //   ~ add_item("sweet-bun", 1)     gives an item (a negative amount takes it)
 //   price("sweet-bun")             -> what an item costs
 //
-// The royale (src/assets/scripts/AUTHORING.md, "Royale storylets"). Outside a royale they do nothing:
+// The royale (docs/living/AUTHORING.md, "Royale storylets"). Outside a royale they do nothing:
 //   {them}                         the student in a situation ("thief"), set before it plays ("" if none)
 //   name_of(them)                  -> a character's name ("The thief"), in any story
 //   thread("thief")                -> "owes-you", "grudge", "ally", "wary", or "" if none
@@ -331,7 +331,7 @@ VAR them = ""
 * [Not now]
 - -> END
 
-// The duel week (docs/duel-week.md). In a week, hp(), add_hp(), gold() and add_gold() are the run's.
+// The duel week (docs/features/004-duel-week.md). In a week, hp(), add_hp(), gold() and add_gold() are the run's.
 //   max_hp()                       -> the run's max HP
 //   ~ add_max_hp(5)                raises max HP (and HP with it)
 //   ~ add_technique("")            a random technique the player doesn't have; or name one ("sunder")

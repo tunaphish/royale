@@ -1,5 +1,5 @@
 // Placeholder for the royale: a visit to the thief's tent.
-// How to write stories (lines, tags, effects, game state): src/assets/scripts/AUTHORING.md
+// How to write stories (lines, tags, effects, game state): docs/living/AUTHORING.md
 
 INCLUDE game.ink
 

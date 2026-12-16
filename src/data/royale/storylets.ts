@@ -1,7 +1,7 @@
 import type { StoryletDef } from '../../model/royale/types';
 
 /**
- * Everything that can happen at a place in the Old Campus (`docs/royale-arena.md`).
+ * Everything that can happen at a place in the Old Campus (`docs/features/003-royale-arena.md`).
  * Everything a storylet does is in its ink (rewards, HP, threads, knowledge,
  * fights); the data only says where and when. Placeholders for the PoC.
  * Each plays once a run. Their names in the box are in `ROYALE_TEXT.storylets`.

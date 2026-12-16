@@ -1,5 +1,5 @@
 // Battle: the thief between rounds, a knot for each round after the first (round_2, round_3).
-// How to write stories (lines, tags, effects, game state): src/assets/scripts/AUTHORING.md
+// How to write stories (lines, tags, effects, game state): docs/living/AUTHORING.md
 // Each knot is the trash talk before the next round: they talk, you may answer.
 // When it ends, Battle shows the technique they picked: its name, their pose and its sound. Lead into it.
 

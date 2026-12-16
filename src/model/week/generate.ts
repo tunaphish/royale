@@ -1,7 +1,7 @@
 import type { Activity, Camp, GenerationTuning, WeekMap, WeekNode } from './types';
 
 /**
- * Generating the week ("Generating the week" in `docs/duel-week.md`), and
+ * Generating the week ("Generating the week" in `docs/features/004-duel-week.md`), and
  * only here: everything else reads the finished `WeekMap`, so this can be
  * swapped out without touching the rest.
  *

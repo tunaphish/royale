@@ -86,7 +86,7 @@ const hitStopFor = (event: DuelEvent): number => {
 };
 
 /**
- * The escalating duel in rounds (`docs/battle.md`), orchestrated. The rules
+ * The escalating duel in rounds (`docs/living/battle.md`), orchestrated. The rules
  * are the match (`model/battle/match.ts`: preparing, the rounds) and each
  * round's duel (`duel.ts`), and how they look is worked out by
  * `BattleViewModel` and `prepareViewOf` (`view.ts`); what's drawn is

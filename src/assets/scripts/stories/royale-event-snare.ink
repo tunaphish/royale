@@ -1,5 +1,5 @@
 // Placeholder royale event: a snare that hurts, with a purse left in it (the HP and gold are in data/royale/content.ts).
-// How to write stories (lines, tags, effects, game state): src/assets/scripts/AUTHORING.md
+// How to write stories (lines, tags, effects, game state): docs/living/AUTHORING.md
 
 INCLUDE game.ink
 

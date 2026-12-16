@@ -41,7 +41,7 @@ export type RoyaleData = { fight?: FightOutcome };
 
 
 /**
- * Friday's royale on the Old Campus (`docs/royale-arena.md`), orchestrated,
+ * Friday's royale on the Old Campus (`docs/features/003-royale-arena.md`), orchestrated,
  * the way Battle is. The rules are `model/royale/` (the run is plain data in
  * the save, `state.royale`, saved after every beat); the order things play
  * out at a place is `nextStep` (`model/royale/flow.ts`), and how the box and

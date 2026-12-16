@@ -1,6 +1,6 @@
 // A day lost (`lose_days`), played after the day's card for each day lost.
 // The first day starts at the top; the days after it start at `again`.
-// How to write stories (lines, tags, effects, game state): src/assets/scripts/AUTHORING.md
+// How to write stories (lines, tags, effects, game state): docs/living/AUTHORING.md
 
 INCLUDE game.ink
 

@@ -104,7 +104,7 @@ export class MainMenu extends Phaser.Scene {
         this.exit.to('School');
         return;
       case 'week':
-        // the duel week (docs/duel-week.md), in this slot's save: a run in progress picks up where it was
+        // the duel week (docs/features/004-duel-week.md), in this slot's save: a run in progress picks up where it was
         if (!session.loadSlot(session.slotId)) session.newGame(session.slotId);
         this.exit.to('Week');
         return;

@@ -1,7 +1,7 @@
 import type { Arena } from '../../model/royale/types';
 
 /**
- * The Old Campus (`docs/royale-arena.md`): the school's sealed original
+ * The Old Campus (`docs/features/003-royale-arena.md`): the school's sealed original
  * grounds, where every royale is fought. Twelve places in four wings, joined
  * by passages; which passages are lit changes week to week, and wings go dark
  * at the bells. The footbridge is the only way across the river, unless you

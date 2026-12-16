@@ -9,7 +9,7 @@ import type { FxDef } from '../fx/types';
  * right played without `at`, i.e. from the middle of the stage.
  *
  * The doc comment above each FX is its description in the writers' guide
- * (`npm run docs` copies them into src/assets/scripts/AUTHORING.md), so write it
+ * (`npm run docs` copies them into docs/living/AUTHORING.md), so write it
  * for writers: what it looks like, and where to play it if that matters.
  */
 export const FX: Record<string, FxDef> = {

@@ -211,6 +211,7 @@ Options combine: `#fx heal-burst 800 at thief`.
 | `impact` | Screen hit: a short shake and white flash. |
 | `strike-spark` | A blade connecting: a quick spray of white-hot sparks and a brief glow. Play it `at` the spot that's hit. |
 | `crit-burst` | A critical hit: a big burst of gold sparks and crosses, a flash of light, and a hard shake. Play it `at` the spot that's hit. |
+| `petal-burst` | Sakura petals scattering from a point, drifting down and fading: a draw cut off clean (Rena staggered). Play it `at` the spot. |
 | `player-hurt` | Taking a hard hit: a red flash, a jolt, and a spray of red sparks. Play it `at` where the blow lands. |
 | `guard-hit` | A blow caught on a guard: a small jolt and a spray of blue sparks. Play it `at` where the blow lands. |
 | `evade-dash` | Slipping a blow: green afterimages scattering wide and a soft green glow. Play it `at` where the blow would have landed. |
@@ -394,7 +395,7 @@ the fades to and from the school are automatic.
 
 ## Royale storylets
 
-Friday's royale is fought on the Old Campus (`docs/royale-arena.md`): twelve
+Friday's royale is fought on the Old Campus (`docs/features/003-royale-arena.md`): twelve
 places, each holding a few **storylets** that the player picks from. Every
 storylet is a story, `royale-<id>.ink`, listed in `STORYLETS`
 (`src/data/royale/storylets.ts`), which only says where it can turn up:

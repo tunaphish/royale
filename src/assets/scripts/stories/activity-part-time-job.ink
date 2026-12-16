@@ -1,5 +1,5 @@
 // Placeholder for the school sim: activity "Part-time job". Replace with the real scene.
-// How to write stories (lines, tags, effects, game state): src/assets/scripts/AUTHORING.md
+// How to write stories (lines, tags, effects, game state): docs/living/AUTHORING.md
 // Its pay is given here, in ink, so the pop-up shows with the line after it.
 
 INCLUDE game.ink

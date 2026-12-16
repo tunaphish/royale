@@ -1,5 +1,5 @@
 // Royale signature storylet (the bell tower): the lookout. Teaches the roof walk; once known, shows who's standing.
-// How to write stories (lines, tags, effects, game state): src/assets/scripts/AUTHORING.md
+// How to write stories (lines, tags, effects, game state): docs/living/AUTHORING.md
 // Royale storylets: they play on the place as it is (lit, or dark with a lantern), with `them` on stage.
 
 INCLUDE game.ink

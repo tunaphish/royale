@@ -1,5 +1,5 @@
 /**
- * The duel week (`docs/duel-week.md`): a Slay the Spire–style run through one
+ * The duel week (`docs/features/004-duel-week.md`): a Slay the Spire–style run through one
  * school week, toward Saturday's duel. Everything here is plain data, so the
  * run goes straight into the save (`GameStateData.week`).
  */

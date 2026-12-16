@@ -1,6 +1,6 @@
 // Battle: between rounds when the enemy is dressed as someone (a royale student fighting as the thief),
 // a knot for each round after the first (round_2, round_3). `them` is who it is.
-// How to write stories (lines, tags, effects, game state): src/assets/scripts/AUTHORING.md
+// How to write stories (lines, tags, effects, game state): docs/living/AUTHORING.md
 // When it ends, Battle shows the technique they picked: its name and its sound. Lead into it.
 
 INCLUDE game.ink

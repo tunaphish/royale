@@ -5,7 +5,7 @@ import type { Duration, StagePoint } from '../fx/types';
  * Dialogue scene, the startup check of every story and tests all read tags
  * the same way.
  *
- * The rules writers see (`src/assets/scripts/AUTHORING.md`):
+ * The rules writers see (`docs/living/AUTHORING.md`):
  * - Pictures are removed with `none`: `#bg none`, `#enter none`, `#foreground none`, `#still none`.
  * - Sounds and effects are stopped with `stop`: `#music stop`, `#ambience stop`, `#fx stop`.
  */

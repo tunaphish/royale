@@ -1,5 +1,5 @@
 // Royale: what just happened, one knot each, played in the box on the place as it is.
-// How to write stories (lines, tags, effects, game state): src/assets/scripts/AUTHORING.md
+// How to write stories (lines, tags, effects, game state): docs/living/AUTHORING.md
 // The scene picks the knot (`newsOf` and `fightNews` in model/royale/narrate.ts); `them` is who it's about.
 // Gold and loot show by themselves as rewards, and HP is in the menu: say what happened, not the numbers.
 

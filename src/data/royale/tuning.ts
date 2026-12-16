@@ -2,7 +2,7 @@ import type { Tuning } from '../../model/royale/types';
 
 /**
  * The royale's numbers, for the Old Campus PoC. Starting points to tune by
- * playing (`docs/royale-arena.md`, "Tuning").
+ * playing (`docs/features/003-royale-arena.md`, "Tuning").
  */
 export const TUNING: Tuning = {
   studentHp: 100,

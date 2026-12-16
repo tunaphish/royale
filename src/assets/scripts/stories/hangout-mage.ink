@@ -1,5 +1,5 @@
 // Placeholder for the school sim: hanging out with the mage once their hangout scenes are used up. Replace with the real scene.
-// How to write stories (lines, tags, effects, game state): src/assets/scripts/AUTHORING.md
+// How to write stories (lines, tags, effects, game state): docs/living/AUTHORING.md
 // Plays every time, so keep it short. Its bond is given here: 2 when they're Warm or better, else 1.
 
 INCLUDE game.ink

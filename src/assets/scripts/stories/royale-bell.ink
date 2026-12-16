@@ -1,5 +1,5 @@
 // Royale: a bell. Plays on the place as it is, between storylets: the bell, each student who has fallen since the last one (a toll each), and what goes dark next.
-// How to write stories (lines, tags, effects, game state): src/assets/scripts/AUTHORING.md
+// How to write stories (lines, tags, effects, game state): docs/living/AUTHORING.md
 // Reads the bell being heard: bell_number(), bell_fallen(i), bell_next(), final_place().
 
 INCLUDE game.ink

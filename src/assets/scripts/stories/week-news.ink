@@ -1,5 +1,5 @@
 // Duel week: what's happening, one knot each, played in the box on the stage as it is.
-// How to write stories (lines, tags, effects, game state): src/assets/scripts/AUTHORING.md
+// How to write stories (lines, tags, effects, game state): docs/living/AUTHORING.md
 // The scene picks the knot (scenes/week/Week.tsx); `them` is who it's about.
 // HP, gold and finds show by themselves: say what happened, not the numbers.
 

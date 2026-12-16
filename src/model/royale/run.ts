@@ -4,7 +4,7 @@ import { alive, castPlace, fall, fallAtBell, pickArrival } from './director';
 import type { Dealt, Enemy, FightOutcome, RunContext, RunEvent, RunState, StoryletDef, Thread } from './types';
 
 /**
- * A royale run's rules on the Old Campus (`docs/royale-arena.md`). Time is
+ * A royale run's rules on the Old Campus (`docs/features/003-royale-arena.md`). Time is
  * beats: going through a passage or playing a storylet takes one, then the
  * world moves (bells ring, wings go dark, the dark wears at the player). Every
  * function mutates the run in place and returns what happened, for the

@@ -1,6 +1,6 @@
 // Royale: the results, once the run is over. One thing to a line, in words, never numbers; the gold made shows
 // as the gold pop-up (show_gold). Reads royale_result(...), result_event(i), result_with(i).
-// How to write stories (lines, tags, effects, game state): src/assets/scripts/AUTHORING.md
+// How to write stories (lines, tags, effects, game state): docs/living/AUTHORING.md
 
 INCLUDE game.ink
 

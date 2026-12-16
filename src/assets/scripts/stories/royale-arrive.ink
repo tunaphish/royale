@@ -1,5 +1,5 @@
 // Royale: arriving at a place. The scene has lit it (or left it dark) before this plays; a storylet there plays next.
-// How to write stories (lines, tags, effects, game state): src/assets/scripts/AUTHORING.md
+// How to write stories (lines, tags, effects, game state): docs/living/AUTHORING.md
 // One line, picked at random, for where the player is. Placeholder writing.
 
 INCLUDE game.ink

@@ -1,5 +1,5 @@
 // Royale: a place picked on the menu's map, one passage away. The map has zoomed to it; this says how the way there looks, then asks.
-// How to write stories (lines, tags, effects, game state): src/assets/scripts/AUTHORING.md
+// How to write stories (lines, tags, effects, game state): docs/living/AUTHORING.md
 // Reads the way: way_to() (the place's name), way_dark(), way_secret(). Ends in "Go here" / "Not now" (ask_to_go_here, in game.ink).
 
 INCLUDE game.ink

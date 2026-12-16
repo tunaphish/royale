@@ -9,7 +9,7 @@ import type { LightingMood } from '../fx/types';
  * `flat` shows art exactly as drawn and is every scene's default.
  *
  * The doc comment above each mood is its description in the writers' guide
- * (`npm run docs` copies them into src/assets/scripts/AUTHORING.md), so write it
+ * (`npm run docs` copies them into docs/living/AUTHORING.md), so write it
  * for writers: where you'd use the mood.
  */
 export const LIGHTING: Record<string, LightingMood> = {

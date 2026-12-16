@@ -1,5 +1,5 @@
 // Royale: a student walks in on the player, after a beat at a place. Brings `them` on itself (`enters` in its data).
-// How to write stories (lines, tags, effects, game state): src/assets/scripts/AUTHORING.md
+// How to write stories (lines, tags, effects, game state): docs/living/AUTHORING.md
 // off_guard() says who was caught: "you" (they found the player) or "them" (the player saw them first).
 // A fight started while the player is caught off guard is their ambush.
 

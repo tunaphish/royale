@@ -1,5 +1,5 @@
 // Placeholder for the school sim: activity "Work the room". Replace with the real scene.
-// How to write stories (lines, tags, effects, game state): src/assets/scripts/AUTHORING.md
+// How to write stories (lines, tags, effects, game state): docs/living/AUTHORING.md
 // Its stat is given here, in ink, so the banner shows with the line after it.
 
 INCLUDE game.ink

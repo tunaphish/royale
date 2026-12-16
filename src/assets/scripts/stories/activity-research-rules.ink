@@ -1,5 +1,5 @@
 // Placeholder for the school sim: activity "Research Friday's match rules". Replace with the real scene.
-// How to write stories (lines, tags, effects, game state): src/assets/scripts/AUTHORING.md
+// How to write stories (lines, tags, effects, game state): docs/living/AUTHORING.md
 // What it learns about Friday is a data effect (data/school/activities.ts), applied after it.
 
 INCLUDE game.ink

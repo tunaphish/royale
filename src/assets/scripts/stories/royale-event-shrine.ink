@@ -1,5 +1,5 @@
 // Placeholder royale event: a shrine that heals (the HP is in data/royale/content.ts).
-// How to write stories (lines, tags, effects, game state): src/assets/scripts/AUTHORING.md
+// How to write stories (lines, tags, effects, game state): docs/living/AUTHORING.md
 
 INCLUDE game.ink
 

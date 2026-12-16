@@ -2,7 +2,7 @@ import type { MatchContent } from './match';
 import type { EnemyDef } from './types';
 
 /**
- * A fight narrowed to what a run has (the duel week, `docs/duel-week.md`):
+ * A fight narrowed to what a run has (the duel week, `docs/features/004-duel-week.md`):
  * the player's own techniques and passives, their max HP, and fewer rounds. Battle reads it from its optional inputs;
  * with none set, a fight is as it always was.
  */

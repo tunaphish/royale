@@ -1,5 +1,5 @@
 // Duel week: Sunday. Who you're dueling on Saturday (`them`), before the boon.
-// How to write stories (lines, tags, effects, game state): src/assets/scripts/AUTHORING.md
+// How to write stories (lines, tags, effects, game state): docs/living/AUTHORING.md
 // Placeholder: replace with the real scene.
 
 INCLUDE game.ink

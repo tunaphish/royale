@@ -51,7 +51,7 @@ export type GameStateData = {
   knowledge: string[];
   /** Friday's royale while it's being played, saved after every action; null the rest of the week. */
   royale: RunState | null;
-  /** A duel week in progress (`docs/duel-week.md`), saved after every step; null outside one. */
+  /** A duel week in progress (`docs/features/004-duel-week.md`), saved after every step; null outside one. */
   week: WeekRun | null;
 };
 

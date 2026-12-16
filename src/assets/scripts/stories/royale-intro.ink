@@ -1,7 +1,7 @@
 // Royale: the intro. Plays once a run, before the first place, with the stage still black: being brought in,
 // not knowing where. The first place lights up after it ends.
 // The first time is told in full; after that (knows("the-drop")), a shorter version.
-// How to write stories (lines, tags, effects, game state): src/assets/scripts/AUTHORING.md
+// How to write stories (lines, tags, effects, game state): docs/living/AUTHORING.md
 
 INCLUDE game.ink
 

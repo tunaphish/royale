@@ -1,6 +1,6 @@
 # Battle changelog
 
-Patch notes for the battle (`docs/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
+Patch notes for the battle (`docs/living/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
 ## 0.6.0 (2026-12-15)
 
@@ -42,7 +42,7 @@ Mana: what each side fields is bought a round at a time, and what isn't spent ca
 - **Cadence:** thief 2–3 actions 0.6–1.2s apart with 5–7s rests → 3–5 actions 0.4–0.7s apart, 3–4s rests, first action 5–6s → 4–5s; knight 1–2 actions 0.9–1.4s apart → 2–3 actions 0.5–0.8s apart, rests 5–7s → 6.5–8s; Rena's gaps 0.7–1.2s → 0.9–1.4s; beast 1–2 actions 0.8–1.4s apart, 5–7s rests → 2–4 actions 0.5–1.2s apart, 3.5–6s rests.
 - **Moves:** the thief favours Thousand Cuts (2), and Crescent Cleave (3) once you're under 60%; the knight takes Vigil only while you aren't holding the button (2); Rena takes Tea Time only once she's under 75%; the beast favours Maul (2).
 - **Aim:** the thief's Needle Jab and Rena's Draw Cut aim at the indicator; the knight's Shield Bash at the limb you last struck; Tea Time away from the indicator. The rest stay random.
-- **Picks:** each enemy picks from its own pool (listed in `docs/battle.md`); the thief and Rena by counter; the knight favours Iron Ward (2); Rena always takes Iai before round 3.
+- **Picks:** each enemy picks from its own pool (listed in `docs/living/battle.md`); the thief and Rena by counter; the knight favours Iron Ward (2); Rena always takes Iai before round 3.
 
 ## 0.4.3 (2026-12-15)
 
@@ -385,4 +385,4 @@ A restructuring, ahead of technique tiers: the rules play the same, except for t
 
 ## 0.1.0
 
-The escalating duel as it stood before versioning: one action button (tap to strike or clash, hold to block), the ATB gauge with exhaustion, four player techniques (Charge, Parry, Evade, Deathblow), technique slots infused with mana and shattered to heal, and the thief's scripted escalation (Thousand Cuts, Iron Ward, Crescent Cleave). See `docs/battle.md`.
+The escalating duel as it stood before versioning: one action button (tap to strike or clash, hold to block), the ATB gauge with exhaustion, four player techniques (Charge, Parry, Evade, Deathblow), technique slots infused with mana and shattered to heal, and the thief's scripted escalation (Thousand Cuts, Iron Ward, Crescent Cleave). See `docs/living/battle.md`.

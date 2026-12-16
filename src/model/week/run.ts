@@ -5,7 +5,7 @@ import type {
 } from './types';
 
 /**
- * The duel week's rules, without Phaser (`docs/duel-week.md`). They change
+ * The duel week's rules, without Phaser (`docs/features/004-duel-week.md`). They change
  * the run in place and return what happened (`WeekEvent[]`) for the scene to
  * show; `nextStep` says what comes next. Every roll is `seededRoll` on the
  * run's seed, so a reload rolls the same.

@@ -3,7 +3,7 @@ import type { DispositionBand } from '../disposition';
 /**
  * The royale's shapes: its content (`RoyaleData`, from `data/royale/`) and a
  * run in progress (`RunState`), which is plain data and lives in the save.
- * The arena is the Old Campus (`docs/royale-arena.md`): hand-made places
+ * The arena is the Old Campus (`docs/features/003-royale-arena.md`): hand-made places
  * joined by passages, lit or dark.
  */
 
