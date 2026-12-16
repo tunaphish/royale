@@ -1,12 +1,12 @@
 ---
-name: feature-5-wrap
+name: feature-6-wrap
 description: Close out a built feature - move what lasts into the living docs, record what was built differently, and freeze its doc in docs/features/. Use when the owner says a feature is done, shipped or ready to wrap up.
 argument-hint: <feature>
 ---
 
 # Wrap a feature
 
-Read `docs/README.md` for the workflow first, then `docs/features/NNN-<feature>.md`. Skip its **Brain dump** section: it isn't current, and nothing in this stage reads or changes it. Every slice in its Plan should be done; if some aren't, list them and ask whether to wrap anyway (they go under Decisions as left out).
+Read `docs/README.md` for the workflow first, then `docs/features/NNN-<feature>.md`. Skip its **Brain dump** section: it isn't current, and nothing in this stage reads or changes it. Every slice in its Plan should be done, and its last **Playtests** entry should have the owner calling it done; if some aren't, list them and ask whether to wrap anyway (they go under Decisions as left out).
 
 ## Check it against the code
 

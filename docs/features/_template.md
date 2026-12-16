@@ -57,7 +57,13 @@ Thin slices. Each one plays end to end, ends green (`npm run typecheck`, `npm te
 1. **<Slice>:** what it adds. **Checked by:** tests, and what to play.
 2. …
 
-Each slice is built in passes: **works** (with its tests), **habitable** (cleaned up, reviewed), **fast** (only if the slice needs it).
+Each slice is built in passes: **works** (with its tests), **habitable** (cleaned up, reviewed), **fast** (only if the slice needs it). Once a slice is playable, the owner plays it (Playtests) before the next.
+
+## Playtests
+
+Dated, newest last. The owner plays; `/feature-5-playtest` logs it and iterates.
+
+- **YYYY-MM-DD.** **Played:** … **Notes:** … **So:** …
 
 ## Decisions
 

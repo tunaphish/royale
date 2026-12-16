@@ -31,4 +31,4 @@ It will. **Don't silently diverge, and don't rewrite the Design.**
 ## Finish
 
 - Mark the slice done in the Plan (`✓` and the date), and update the system's living doc (and AUTHORING.md, or CLAUDE.md for what every session needs) if the slice changed how things work.
-- Tell the owner what the slice does, how it was checked (with a screenshot where it shows), and what's next. Don't commit: the owner commits between slices. If it was the last slice, `/feature-5-wrap <feature>` is next.
+- Tell the owner what the slice does, how it was checked (with a screenshot where it shows), and what's next. Don't commit: the owner commits between slices. Once it's playable, the owner plays it and `/feature-5-playtest <feature>` takes their notes; after the last slice, that's what decides whether it's done.

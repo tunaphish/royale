@@ -228,6 +228,10 @@ Potions used between rounds need a hook in Battle's between-rounds screen. Relic
 
 Built before this workflow: the proof of concept went in as one pass (see Decisions). Slices after it aren't planned yet; the open questions come first.
 
+## Playtests
+
+None logged yet with `/feature-5-playtest`; earlier findings from play are under Decisions.
+
 ## Decisions
 
 - **2026-12-15, the proof of concept as built:**

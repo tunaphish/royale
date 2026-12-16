@@ -321,6 +321,10 @@ Each step ends green (typecheck, lint, tests) and played in the browser where it
 
 After the PoC: students' plans, intel and quests, Old Campus art, per-student knots.
 
+## Playtests
+
+None logged yet with `/feature-5-playtest`; earlier findings from play are under Decisions.
+
 ## Decisions
 
 - **2026-12-13, before building:**
