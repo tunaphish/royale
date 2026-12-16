@@ -1,0 +1,2 @@
+- who you're dueling
+- what techniques they plan on using

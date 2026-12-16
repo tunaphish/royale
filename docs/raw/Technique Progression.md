@@ -1,0 +1,16 @@
+- I'm currently thinking through power progressions between rounds.
+	- Currently, it's quite linear as each round allows 1 additional technique per side. 
+	- Also Limb breaking represents another way that power shifts between rounds
+		- Limb breaking provides a sub goal within rounds to make the round easier. But enemies retain techniques for the rest of the match
+		- Conversely players can "shatter" limbs to heal, providing a parallel to limb breaking for enemies 
+			- This was done for two reasons
+			- To avoid limb targeting for enemies which was too much mental overload during combat
+			- A little additional agency and decision making for players
+		- However, it represents a loss of power for players that isn't reflected in enemies
+- I was thinking through ways of playing with the ebbing and flowing of power between rounds
+	- if it'd be worth it from a game design and fun perspective for the additional ruleset and complexity.
+- Some ideation
+	- Temporary Power Spikes, pulling power now for a key round or something
+	- Limited Usages "I can use Kamui Twice per combat "
+	- Metascaling?
+	- Using potions or other temporary items in between rounds

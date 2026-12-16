@@ -1,0 +1,146 @@
+---
+date: 2026-12-13
+tags:
+  - royale
+---
+
+# Royale Loop
+- Players are spawned in a random location on a battle royale map
+	- Goal is to be last student standing and defeat other students
+	- Maps use areas around Rest Sites as safe areas
+	- As matches progress rest sites will mark for extinguishing and players outside safe zones will take damage, forcing them into small zones and interacting with each other
+	- Students will navigate around the map from node to node (kind of like Slay the Spire navigation except they can go to any adjacent nodes including ones they've already visited), fighting fauna, gathering resources and information to accumulate power and defeat other students for bigger spikes in power for higher risk battles
+	- Maps will have Variations that differ from Run to Run
+		- Biomes - (like StS Acts)
+			- Loot
+			- Fauna
+			- Events
+			- Relics
+			- Information of location for above
+		- Archetype Availability (like StS archetypes)
+		- Match Rules
+			- "2 cost Attacks do more damage"
+			- "Shielded fauna"
+		- End Zones 
+		- Clan Sponsors - The high level clan members who are watching the match and granting boons (like boss relics)
+			- Quests
+		- Teacher (Starting Relics?)
+		- Participating Students (with their own list of Variations)
+	- Map nodes will have various interactions
+- Map Nodes
+	- Traveling to nodes and performing actions cost time during which other students will also be taking actions
+		- Investigate area which yields resources, perhaps you can do this multiple times with lower chances. Can have traits that affect these chances or find rare resources
+		- Hide 
+			- Ambush other Students
+			- Avoid them
+		- Scout surrounding areas
+			- Reveal what to expect at neighboring nodes
+		- Set a trap?
+	- Combat
+		- Slay the Spire style combat
+		- Build a deck and use energy to bring enemy to 0 HP
+	- Events // Rest Sites
+		- Interact with Students 
+		- Trade
+			- Relics
+			- Cards
+			- Potions
+		- Quests
+			- Kill this guy 
+			- Get these potions
+		- Caches
+			- Potions
+			- Cash
+			- Etc
+		- Mini Game?
+			- Like StS spin the wheel or reveal the tiles 
+		- Visit their Tent
+		- Form a bet
+		- Rest
+		- Lose HP / Heal HP 
+		- Upgrade Cards
+		- Remove Cards / Curses
+- Output to School Loop
+	- Leftover gold for gifts
+	- Student interactions and relationships
+		- Win/Lose
+		- What cards or effects were interesting in battle
+		- Events, collaborations, quests
+	- Win or Lose and ELO updates
+
+# Node Options
+- When selecting routes
+	- Descriptions of routes
+	- Select and confirm. It changes the image during selection. And then you confirm. 
+- Sneak into zone. 
+- Enter zone carefully
+- Rush to zone. 
+- If they hate and get the jump on you combat starts immediately into an ATB without any input from you. 
+
+- Events where you lose a card or powers etc... events in general
+
+# Forward Style Thinking
+- rethinking node navigation in royale scene
+- Okay so the original concept was designed around the Battle Royale concept so it gave a lot of freedom of movement and options.
+	- I'm thinking I gave too many options and too much movement.
+	- Ideally players would have only a few options at any given moment in terms of navigating nodes. Like two or three sometimes four including how they'd navigate it
+	- I wanted the presentation more like the rest of the game.. school life.
+	- Basically, you'd pick a node. You'd arrive at the node and there'd be the presentation of the scene. The stage would reveal itself lighting and all and there'd be some narration.
+	- Like "you find another student. they're stuck in a trap. they're asking for help."
+		- cut them loose
+		- take a bribe
+		- finish them
+- stuff like that. 
+- I was wondering if we had like a slay the spire style where you're just constantly moving forward. to limit choices to whats actually interesting and give the nodes their style so you're not revisiting..
+	- or maybe like FTL how it advances you forward because the galatic is coming. it could be similarly the circle is closing in and pushing you to fighting other students etc etc. 
+- I'm wondering if this solution gets too far removed from the battle royale theming though.
+	- part of the battle royale is forming mini stories and sequences from the royale. like letting go of that student from earlier means they help you out later (or even betray??)
+- what you think
+
+# Issues
+
+- I do like the mystique around the darkening school grounds instead of the firepits.. 
+ - okay here's how I'm thinking it should work
+ - You immediately get dropped into the location
+	 - it goes through intro story with location where it lights up and music starts playing like all other school events with some like randomly selected flavor text that provides 
+	 - it goes through available storylet/events and picks one and you immediately go through it
+	 - story let gets resolved 
+	 - during storylet resolution it should have the similar pageantry that school scenes have. 
+		 - if you get gold it should have the same UI/UX as school scenes where it makes noise, the UI POPs up etc. 
+		 - same for getting an item, the potion
+	 - after the storylet gets resolved you are still within the location/place stage presentation
+		 - beats get resolved.
+		 - so bells pop off here
+			 - and you listen for the bell tolls, similar to how rewards in other story sections have their own pageantry. 
+			- For each fallen it will play the bell sound. And then text will reveal each person.
+			- one at a time
+		- if somebody should be arriving at your location it should happen here and they fade in from darkness
+			- the options presented (if they catch you off guard or if you catch them off guard, etc)
+		- if that doesn't happen here's where other potential storylets get presented (unless you exhausted them all) as well as the option to leave
+		- if you select leave this is when the node select screen finally appears
+ - there should be a menu and inventory you only access from node select screen
+	 - you can view gold, inventory., drink your potion here. 
+	 - move the node UI off the stage and into this menu entirely. 
+- - - 
+- fights should play out on the location they were encountered on with the student you encountered
+	- if the student doesn't have a test fight yet, default to thief
+- I got injured badly and lost the weekend to the infirmary
+- how it should play out is that you go through each day. so it's like 6 days until the royale. then it informs you that you're injured. you can't event move. and the day fades out into the 5 days. so have each day play by play. don't just skip
+- after those changes provide me some visualizations so I can understand the code and architecture you've just implemented
+- - - 
+- currently doing a refactor for stage
+- [x] next thing is I don't want to jump straight straight into a storylet
+	- there should be some kind of intro about the royale itself.. 
+	- like you're blindfolded and handcuffed and transported. 
+	- (you don't know where yet)
+	- the handcuffs are unlocked, blindfold removed 
+	- etc etc
+- similarly apply the same pageantry we've been applying to rewards to the end of the royale. 
+	- each thing to note is it's own line. 
+	- You placed fourth. Low. It stings.
+	- Your elo lowered a considerable amount. 
+	- etc etc
+	- the gold that you get, is the same UX we use throughout the game. the window popping up. gold get noise etc. 
+- - - 
+- (n/a)
+- current setup is pretty clean... I'll go with this for now and iterate
