@@ -1,5 +1,5 @@
 ---
-name: feature-design
+name: feature-2-design
 description: Write the Design section of a specced feature doc in docs/features/ - how the feature fits the code. Use when the owner says to design a feature, or after a spec is approved.
 argument-hint: <feature>
 ---
@@ -31,4 +31,4 @@ Keep it as short as the feature allows: a medium feature's design fits on a scre
 ## Finish
 
 - Set the status to `designed` and append a dated line to **Decisions** for each choice made.
-- Tell the owner the shape of the design in a few lines, especially anything structural, anything removed and every open question, and that `/feature-plan <feature>` is next once they approve it. Wait for the go-ahead; don't plan or code.
+- Tell the owner the shape of the design in a few lines, especially anything structural, anything removed and every open question, and that `/feature-3-plan <feature>` is next once they approve it. Wait for the go-ahead; don't plan or code.

@@ -1,5 +1,5 @@
 ---
-name: feature-wrap
+name: feature-5-wrap
 description: Close out a built feature - move what lasts into the living docs, record what was built differently, and freeze its doc in docs/features/. Use when the owner says a feature is done, shipped or ready to wrap up.
 argument-hint: <feature>
 ---

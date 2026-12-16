@@ -1,5 +1,5 @@
 ---
-name: feature-slice
+name: feature-4-slice
 description: Build the next slice of a feature doc's Plan in docs/features/ - make it work with tests, play it, make it habitable, then performance if needed. Use when the owner says to build, continue or do the next slice of a planned feature.
 argument-hint: <feature> [slice number]
 ---
@@ -31,4 +31,4 @@ It will. **Don't silently diverge, and don't rewrite the Design.**
 ## Finish
 
 - Mark the slice done in the Plan (`✓` and the date), and update the system's living doc (and AUTHORING.md, or CLAUDE.md for what every session needs) if the slice changed how things work.
-- Tell the owner what the slice does, how it was checked (with a screenshot where it shows), and what's next. Don't commit: the owner commits between slices. If it was the last slice, `/feature-wrap <feature>` is next.
+- Tell the owner what the slice does, how it was checked (with a screenshot where it shows), and what's next. Don't commit: the owner commits between slices. If it was the last slice, `/feature-5-wrap <feature>` is next.

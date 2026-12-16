@@ -1,5 +1,5 @@
 ---
-name: feature-plan
+name: feature-3-plan
 description: Write the Plan section of a designed feature doc in docs/features/ - thin, end-to-end slices, each with how it's checked. Use when the owner says to plan a feature, or after its design is approved.
 argument-hint: <feature>
 ---
@@ -28,4 +28,4 @@ Put the living-doc updates (the system's doc, AUTHORING.md, CLAUDE.md where it a
 ## Finish
 
 - Set the status to `building` and append a dated line to **Decisions** if planning changed anything.
-- Tell the owner the slices in a few lines and that `/feature-slice <feature>` builds the first. Don't start building.
+- Tell the owner the slices in a few lines and that `/feature-4-slice <feature>` builds the first. Don't start building.

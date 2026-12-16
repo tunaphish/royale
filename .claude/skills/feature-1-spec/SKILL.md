@@ -1,5 +1,5 @@
 ---
-name: feature-spec
+name: feature-1-spec
 description: Turn a raw idea (a brain dump in docs/raw/) into a feature doc's Spec in docs/features/. Use when the owner says to spec, shape up or take up an idea from raw/, or names a raw file to start a feature from.
 argument-hint: raw/<idea>.md
 ---
@@ -39,4 +39,4 @@ A brain dump has holes and contradictions. **Don't fill them by inventing.**
 ## Finish
 
 - Append a dated line to **Decisions** for anything the owner decided while speccing.
-- Tell the owner in a few lines what the spec says and what's still open, and that `/feature-design <feature>` is next once they're happy with it. Don't start the design.
+- Tell the owner in a few lines what the spec says and what's still open, and that `/feature-2-design <feature>` is next once they're happy with it. Don't start the design.

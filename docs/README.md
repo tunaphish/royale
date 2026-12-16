@@ -20,15 +20,15 @@ raw/<idea>.md  →  spec  →  design  →  plan  →  build, slice by slice  �
                   └──────── features/NNN-<feature>.md ─────────┘
 ```
 
-Each stage is a skill, and each ends with the owner's go-ahead before the next starts. Skills take the feature's name without its number (`/feature-design duel-week` finds `004-duel-week.md`).
+Each stage is a skill, and each ends with the owner's go-ahead before the next starts. Skills take the feature's name without its number (`/feature-2-design duel-week` finds `004-duel-week.md`).
 
 | Stage | Skill | What it does | Status after |
 |---|---|---|---|
-| **Spec** | `/feature-spec <raw file>` | Turns a brain dump into the doc's **Spec**: what it is for the player, why, what it isn't, and what's true when it's done. Asks about the gaps; doesn't invent answers. Moves the raw file's text into the doc's **Brain dump** section. | `specced` |
-| **Design** | `/feature-design <feature>` | Writes the **Design**: how it fits the code (modules, data, save, ink, screens), what changes and what goes, open questions. The main review point. | `designed` |
-| **Plan** | `/feature-plan <feature>` | Writes the **Plan**: thin slices that each play end to end, each with how it's checked. | `building` |
-| **Build** | `/feature-slice <feature>` | Builds the next slice: make it work with its tests, play it, make it habitable, then performance if the slice needs it. One slice at a time; the owner commits between them. | `building` |
-| **Wrap** | `/feature-wrap <feature>` | Moves what lasts into the living docs (and CLAUDE.md, only for what every session needs), writes what was built differently from the doc, and freezes it. | `shipped` |
+| **Spec** | `/feature-1-spec <raw file>` | Turns a brain dump into the doc's **Spec**: what it is for the player, why, what it isn't, and what's true when it's done. Asks about the gaps; doesn't invent answers. Moves the raw file's text into the doc's **Brain dump** section. | `specced` |
+| **Design** | `/feature-2-design <feature>` | Writes the **Design**: how it fits the code (modules, data, save, ink, screens), what changes and what goes, open questions. The main review point. | `designed` |
+| **Plan** | `/feature-3-plan <feature>` | Writes the **Plan**: thin slices that each play end to end, each with how it's checked. | `building` |
+| **Build** | `/feature-4-slice <feature>` | Builds the next slice: make it work with its tests, play it, make it habitable, then performance if the slice needs it. One slice at a time; the owner commits between them. | `building` |
+| **Wrap** | `/feature-5-wrap <feature>` | Moves what lasts into the living docs (and CLAUDE.md, only for what every session needs), writes what was built differently from the doc, and freezes it. | `shipped` |
 
 **Scale the stages to the feature:**
 
