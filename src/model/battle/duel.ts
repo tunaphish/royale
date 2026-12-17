@@ -2,11 +2,12 @@
  * One round's rules, without Phaser. The core: one button, which does what
  * the active on it does (its tap and hold: `model/battle/types.ts`); the
  * player's actives, one on each quadrant, each tapped onto the button and
- * cooling down once used; and the passives, always on. With nothing on the
+ * spending from its own gauge once used; and the passives, always on. With nothing on the
  * button, it does nothing. The enemy's side is
  * `Enemy` (`enemy.ts`); the fight around the rounds is `Match` (`match.ts`).
  * The scene feeds this input and time and plays the events it returns.
  */
+import { HOLD_MIN_SPEND } from '../../data/battle';
 import { Enemy, type EnemyEvent, type EnemySees, type IncomingHit } from './enemy';
 import { angleBetween, critArc, exponential, inArc, strikeAt, wrapAngle, type Arc } from './ring';
 import {
@@ -20,6 +21,7 @@ import {
   type PassiveEffect,
   type TapDef,
   type PlacedTechnique,
+  type TechniqueDef,
 } from './types';
 
 export type { IncomingHit } from './enemy';
@@ -46,20 +48,21 @@ export interface Committed {
   usesLeft: number;
   /** For `zone` uses: the limb its first blow landed on, once it has. */
   zone: LimbId | null;
-  /** Added to its cooldown when it starts: what a read set it back while it was on the button. */
-  penalty: number;
 }
 
 /** How a technique slot looks. */
 export interface SlotView {
-  /** Off cooldown, and it can go on the button now. */
+  /** A whole use in its gauge, and it can go on the button now. */
   ready: boolean;
   /** On the button. */
   committed: boolean;
   /** Taps left on it, for a technique with several. */
   taps: number;
-  /** How much of its cooldown is left, 1 (just started) to 0 (ready). */
+  /** How far it is from its next use, 1 (none in it) to 0 (a use ready, or full). */
   cooldown: number;
+  /** Whole uses in its gauge, and how many it holds (shown as pips when it holds more than one). */
+  charges: number;
+  maxCharges: number;
 }
 
 /** What the button is doing: nothing on it (`idle`), a technique on it, or its hold under way. */
@@ -119,6 +122,12 @@ export interface DuelSetup {
   ambush?: 'you' | 'them';
 }
 
+/** How many uses an active's gauge holds. */
+export const chargesOf = (technique: TechniqueDef): number => technique.charges ?? 1;
+
+/** Slack for adding up refills frame by frame. */
+const EPSILON = 1e-6;
+
 /** Every passive effect of a kind, in the loadout. */
 const effectsOf = <K extends PassiveEffect['kind']>(rules: DuelRules, kind: K): Extract<PassiveEffect, { kind: K }>[] =>
   rules.passives.flatMap((p) => (p.effect.kind === kind ? [p.effect as Extract<PassiveEffect, { kind: K }>] : []));
@@ -129,8 +138,8 @@ export class Duel {
   indicator = 0;
   /** The player's HP. Down at 0. */
   health: number;
-  /** When each active comes off cooldown, by its limb, in battle time. */
-  readonly readyAt: Partial<Record<LimbId, number>> = {};
+  /** What's in each active's gauge, by its limb, in uses (`TechniqueDef.charges`); not a sprint's. */
+  readonly stock: Partial<Record<LimbId, number>> = {};
   /** What's left in each gauge (actives with `gauge` uses, like Sprint), by its limb, in ms of holding. */
   readonly gauge: Partial<Record<LimbId, number>> = {};
   press: Press | null = null;
@@ -153,7 +162,8 @@ export class Duel {
   private readonly limbList: (LimbDef & { id: LimbId })[];
   /** What the passives add up to. */
   private readonly armor: number;
-  private readonly cooldownScale: number;
+  /** Refill times, multiplied (Quick Hands). */
+  private readonly refillScale: number;
 
   constructor(
     readonly rules: DuelRules,
@@ -163,11 +173,11 @@ export class Duel {
     const { player } = rules;
     this.health = setup.health !== undefined && setup.health > 0 ? Math.min(setup.health, player.health) : player.health;
     this.armor = effectsOf(rules, 'armor').reduce((sum, e) => sum + e.reduction, 0);
-    this.cooldownScale = effectsOf(rules, 'cooldown').reduce((m, e) => m * e.multiplier, 1);
-    // every active starts the round on its cooldown, unless the player ambushed the enemy: then they're ready
-    // (a gauge starts at its `startMs` instead, full if it has none, and full in an ambush)
+    this.refillScale = effectsOf(rules, 'cooldown').reduce((m, e) => m * e.multiplier, 1);
+    // every active starts the round with its gauge empty, unless the player ambushed the enemy: then it's full
+    // (a sprint's gauge starts at its `startMs` instead, full if it has none, and full in an ambush)
     for (const technique of rules.techniques) {
-      this.readyAt[technique.limb] = setup.ambush === 'you' ? 0 : technique.cooldownMs * this.cooldownScale;
+      this.stock[technique.limb] = setup.ambush === 'you' ? chargesOf(technique) : 0;
       if (technique.uses.kind === 'gauge') this.gauge[technique.limb] = setup.ambush === 'you' ? technique.uses.ms : (technique.uses.startMs ?? technique.uses.ms);
     }
     const focus = effectsOf(rules, 'focus').reduce((m, e) => m * e.multiplier, 1);
@@ -240,20 +250,26 @@ export class Duel {
     return this.action?.indicatorSpeed ?? base;
   }
 
-  /** Off cooldown (or, with a gauge, some left in it). */
+  /** A whole use in its gauge (a sprint: some left in it). */
   isReady(limb: LimbId): boolean {
-    if (this.technique(limb)?.uses.kind === 'gauge') return (this.gauge[limb] ?? 0) > 0;
-    const at = this.readyAt[limb];
-    return at !== undefined && this.clock >= at;
+    const def = this.technique(limb);
+    if (!def) return false;
+    if (def.uses.kind === 'gauge') return (this.gauge[limb] ?? 0) > 0;
+    return (this.stock[limb] ?? 0) >= 1 - EPSILON;
   }
 
-  /** How much of a slot's cooldown is left, 0 to 1 (with a gauge, how much of it is spent). */
+  /** How far a slot is from its next use, 0 to 1 (a sprint: how much of its gauge is spent). */
   cooldown(limb: LimbId): number {
     const def = this.technique(limb);
-    if (def?.uses.kind === 'gauge') return 1 - (this.gauge[limb] ?? 0) / def.uses.ms;
-    const at = this.readyAt[limb];
-    if (!def || at === undefined || this.clock >= at) return 0;
-    return Math.min(1, (at - this.clock) / Math.max(1, def.cooldownMs * this.cooldownScale));
+    if (!def) return 0;
+    if (def.uses.kind === 'gauge') return 1 - (this.gauge[limb] ?? 0) / def.uses.ms;
+    const stock = this.stock[limb] ?? 0;
+    return stock >= 1 - EPSILON ? 0 : 1 - stock;
+  }
+
+  /** Whole uses in a slot's gauge. */
+  charges(limb: LimbId): number {
+    return Math.floor((this.stock[limb] ?? 0) + EPSILON);
   }
 
   /** The committed technique is mid-use: a hold under way, or a zone running. It can't be swapped then. */
@@ -275,6 +291,11 @@ export class Duel {
       committed: !!committed,
       taps: committed && committed.def.uses.kind === 'taps' ? committed.usesLeft : 0,
       cooldown: this.cooldown(limb),
+      charges: this.charges(limb),
+      maxCharges: (() => {
+        const def = this.technique(limb);
+        return def && def.uses.kind !== 'gauge' ? chargesOf(def) : 0;
+      })(),
     };
   }
 
@@ -312,9 +333,10 @@ export class Duel {
     }
     const hold = this.hold;
     if (hold?.kind === 'charge') return this.releaseCharge(angle);
+    // a guard is used up when it's let go, spending what it was held for
+    const spend = this.holdSpend();
     this.press = null;
-    // a guard is used up when it's let go
-    if (hold?.kind === 'guard') this.useUp();
+    if (hold?.kind === 'guard') this.useUp(false, spend);
     return [];
   }
 
@@ -333,7 +355,7 @@ export class Duel {
     const def = this.technique(limb);
     if (!def || !this.canCommit(limb)) return [];
     const switchedFrom = this.committed?.limb ?? null;
-    this.committed = { limb, def, usesLeft: def.uses.kind === 'taps' ? def.uses.count : 1, zone: null, penalty: 0 };
+    this.committed = { limb, def, usesLeft: def.uses.kind === 'taps' ? def.uses.count : 1, zone: null };
     return [{ kind: 'commit', limb, name: def.name, switchedFrom }];
   }
 
@@ -355,6 +377,7 @@ export class Duel {
     this.updateZone(events);
     this.updateTurns(events);
     this.updateGauges(ms, events);
+    this.refill(ms);
     this.updatePress(seconds, events);
     this.sees.indicator = this.indicator;
     this.sees.holding = this.press?.mode === 'hold';
@@ -401,6 +424,30 @@ export class Duel {
     }
   }
 
+  /** Every active's gauge refills (a sprint's has its own, above), up to what it holds. */
+  private refill(ms: number): void {
+    for (const technique of this.rules.techniques) {
+      if (technique.uses.kind === 'gauge') continue;
+      const { limb } = technique;
+      const max = chargesOf(technique);
+      const time = technique.refillMs * this.refillScale;
+      this.stock[limb] = time <= 0 ? max : Math.min(max, (this.stock[limb] ?? 0) + ms / time);
+    }
+  }
+
+  /**
+   * What the hold under way spends: its share of a whole use, held for its
+   * guard's `maxMs` or its charge's `chargeMs`, at least `HOLD_MIN_SPEND`.
+   */
+  private holdSpend(): number {
+    const hold = this.hold;
+    const press = this.press;
+    if (!hold || !press || hold.kind === 'sprint') return 1;
+    const full = hold.kind === 'guard' ? hold.maxMs : hold.chargeMs;
+    const share = full > 0 ? (this.clock - press.holdAt) / full : 1;
+    return Math.min(1, Math.max(HOLD_MIN_SPEND, share));
+  }
+
   /** A zone technique ends when the indicator leaves its limb's zone. */
   private updateZone(events: DuelEvent[]): void {
     const committed = this.committed;
@@ -429,7 +476,7 @@ export class Duel {
     const guard = this.guard;
     if (guard && this.clock - press.holdAt >= guard.maxMs) {
       press.mode = 'held';
-      this.useUp();
+      this.useUp(false, 1);
       events.push({ kind: 'guard-end' });
     }
   }
@@ -454,14 +501,16 @@ export class Duel {
   // ---- the player's taps and holds
 
   /**
-   * The committed technique is spent: off the button, cooling down (plus
-   * anything a read set it back), or ready again at once if it was `refund`ed.
+   * The committed technique is spent: off the button, `spend` of a use out
+   * of its gauge (a hold's share), or nothing if it was `refund`ed.
    */
-  private useUp(refund = false): void {
+  private useUp(refund = false, spend = 1): void {
     const committed = this.committed;
     if (!committed) return;
     this.committed = null;
-    this.readyAt[committed.limb] = refund ? this.clock : this.clock + committed.def.cooldownMs * this.cooldownScale + committed.penalty;
+    // a refund, a sprint (its own gauge), or one that refills at once spends nothing
+    if (refund || committed.def.uses.kind === 'gauge' || committed.def.refillMs <= 0) return;
+    this.stock[committed.limb] = Math.max(0, (this.stock[committed.limb] ?? 0) - spend);
   }
 
   /** One use of the committed technique done; it's spent when it has none left. */
@@ -569,8 +618,9 @@ export class Duel {
   private releaseCharge(angle: number): DuelEvent[] {
     const hold = this.hold;
     const built = this.charge ?? 1;
+    const spend = this.holdSpend();
     this.press = null;
-    this.useUp();
+    this.useUp(false, spend);
     if (hold?.kind !== 'charge') return [];
     // exponential: weak if let go early, steep at the end
     const damage = Math.round(hold.damage + (hold.maxDamage - hold.damage) * exponential(built));
@@ -623,13 +673,20 @@ export class Duel {
     return limb;
   }
 
-  /** A read caught a blow: every active cooling down waits `ms` more, and the one on the button will when it starts. */
+  /**
+   * A read caught a blow: every active refilling, and the one on the button,
+   * loses `ms` of refilling from its gauge (a full one not on the button keeps it).
+   */
   private setBack(ms: number): void {
-    for (const limb of LIMB_ORDER) {
-      const at = this.readyAt[limb];
-      if (at !== undefined && at > this.clock) this.readyAt[limb] = at + ms;
+    for (const technique of this.rules.techniques) {
+      if (technique.uses.kind === 'gauge') continue;
+      const { limb } = technique;
+      const stock = this.stock[limb] ?? 0;
+      const full = stock >= chargesOf(technique) - EPSILON;
+      if (full && this.committed?.limb !== limb) continue;
+      const time = technique.refillMs * this.refillScale;
+      this.stock[limb] = time <= 0 ? stock : Math.max(0, stock - ms / time);
     }
-    if (this.committed) this.committed.penalty += ms;
   }
 
   /**

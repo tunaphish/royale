@@ -2,6 +2,18 @@
 
 Patch notes for the battle (`docs/living/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.8.0 (2026-12-17)
+
+Every active has its own gauge, like Sprint's, in place of its cooldown.
+
+**Changed**
+- **Gauges, not cooldowns:** each active holds `charges` uses (1 if left out), each refilling over `refillMs` (was `cooldownMs`). It's ready with a whole use in it; a use spends one. Gauges start a round empty (full in an ambush), like the cooldowns did. A slot holding two shows a pip for each.
+- **A hold spends what it was held for:** a guard or charge spends its share of a whole use (held for its `maxMs` or `chargeMs`), at least `HOLD_MIN_SPEND`, 0.4. A guard held until it drops spends a whole one.
+- **Refunds** (Parry landing, Evade on a crit) spend nothing.
+- **A read** takes 2s of refilling from every gauge refilling and the one on the button (was: 2s more on every cooldown running, and on the button's when it started).
+- **Quick Hands:** "Techniques refill 20% sooner" (the same 0.8 on refill times).
+- **The numbers** (uses, refill each): Evade 2, 4.5s (was a 3.5s cooldown); Sunder 2, 4.5s (4s); Triple Strike 2, 6s (4.5s); Punch 2, 2.5s (2.5s). The rest hold one use, refilling over their old cooldown: Charge 6s, Parry 6s, Deathblow 5s, Shield 7s, Flurry 8s, Riposte 8s, Sweep 12s, Block 1.5s, Kick 6s. Sprint is unchanged.
+
 ## 0.7.1 (2026-12-17)
 
 Room to react, and no explanations on screen.

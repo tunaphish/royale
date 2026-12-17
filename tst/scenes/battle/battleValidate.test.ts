@@ -137,12 +137,12 @@ describe('checkBattleData', () => {
 
   it('checks stored techniques too, and catches one that is also in TECHNIQUES', () => {
     const problems = problemsWith((c) => {
-      c.stored.sunder = { ...c.techniques.sunder, cooldownMs: -1 };
+      c.stored.sunder = { ...c.techniques.sunder, refillMs: -1 };
       c.stored.charge = c.techniques.charge;
       delete c.techniques.sunder;
     });
     expect(problems).toEqual([
-      expect.stringContaining('STORED_TECHNIQUES.sunder.cooldownMs'),
+      expect.stringContaining('STORED_TECHNIQUES.sunder.refillMs'),
       'STORED_TECHNIQUES.charge: is in TECHNIQUES too',
     ]);
   });
@@ -157,7 +157,7 @@ describe('checkBattleData', () => {
 
   it('catches an action that does nothing, uses that need a tap it lacks, and a guard out of range', () => {
     const problems = problemsWith((c) => {
-      c.techniques.charge = { name: 'Nothing', description: 'Nothing.', cost: 2, cooldownMs: 1000, uses: { kind: 'taps', count: 2 } };
+      c.techniques.charge = { name: 'Nothing', description: 'Nothing.', cost: 2, refillMs: 1000, uses: { kind: 'taps', count: 2 } };
       c.techniques.shield.hold = { kind: 'guard', takes: 2, maxMs: 0, counter: false };
     });
     expect(problems).toEqual([

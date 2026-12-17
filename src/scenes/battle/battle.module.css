@@ -149,7 +149,7 @@
   -webkit-user-select: none;
 }
 
-.slot > span:not(.slotName):not(.slotTaps):not(.slotPassives) {
+.slot > span:not(.slotName):not(.slotTaps):not(.slotPassives):not(.slotCharges) {
   position: absolute;
   inset: 0;
   transform-origin: left;
@@ -193,6 +193,26 @@
 /* preparing: a quadrant on its basic, plain (gold when it's the one picked) */
 .slotBasic { color: var(--paper-offwhite); }
 .slotBasic.slotCommitted { background: #ffd25e; color: var(--ink-black); }
+
+/* an active holding several uses: a pip each, lit for those in its gauge */
+.slotCharges {
+  position: absolute;
+  left: 6px;
+  bottom: 5px;
+  display: flex;
+  gap: 3px;
+  pointer-events: none;
+}
+
+.chargeFull,
+.chargeEmpty {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  border: 1px solid #f0d27a;
+}
+
+.chargeFull { background: #f0d27a; }
 
 .slotTaps {
   position: relative;

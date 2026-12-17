@@ -33,9 +33,9 @@ export interface EnemyTechniqueView {
 const STEPS = 60;
 const step = (fraction: number): number => Math.round(Math.min(1, Math.max(0, fraction)) * STEPS) / STEPS;
 
-const emptySlot = (): SlotView => ({ ready: false, committed: false, taps: 0, cooldown: 0 });
+const emptySlot = (): SlotView => ({ ready: false, committed: false, taps: 0, cooldown: 0, charges: 0, maxCharges: 0 });
 
-const sameSlot = (a: SlotView, b: SlotView): boolean => a.ready === b.ready && a.committed === b.committed && a.taps === b.taps && a.cooldown === b.cooldown;
+const sameSlot = (a: SlotView, b: SlotView): boolean => a.ready === b.ready && a.committed === b.committed && a.taps === b.taps && a.cooldown === b.cooldown && a.charges === b.charges && a.maxCharges === b.maxCharges;
 
 /**
  * The battle's state, and only state: the scene writes it every frame from

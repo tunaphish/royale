@@ -123,15 +123,25 @@ export type UsesDef =
 /**
  * A player active. It has no limb of its own: the player puts it on a
  * quadrant, one per quadrant. Tapping its slot puts it on the button (its tap
- * and hold are what the button does) for its `uses`; once they're used, it
- * cools down for `cooldownMs`.
+ * and hold are what the button does) for its `uses`; each time they're used,
+ * they spend from its own gauge (`charges`, `refillMs`).
  */
 export interface TechniqueDef extends ActionDef {
   /** What it does, for the player picking it: a line, in plain words. */
   description: string;
   /** Mana to field it for a round (0 for the basics). */
   cost: number;
-  cooldownMs: number;
+  /**
+   * Its own gauge, in uses: it holds up to `charges` (1 if left out), each
+   * refilling over `refillMs` (Quick Hands shortens it), and starts a round
+   * empty (full in an ambush). It can go on the button with one whole use in
+   * it. A tap's use spends one (an answer that `refund`s spends nothing); a
+   * hold spends its share of a whole one, held for its `maxMs` or `chargeMs`,
+   * and at least `HOLD_MIN_SPEND` (`data/battle.ts`). A `gauge` (Sprint) has
+   * its own, and ignores these.
+   */
+  charges?: number;
+  refillMs: number;
   uses: UsesDef;
 }
 

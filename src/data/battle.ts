@@ -11,7 +11,7 @@ import type { LimbDef, LimbId, Loadout, PassiveDef, PlayerTuning, TechniqueDef }
  * The battle's version. Bump the patch number with every change to the battle
  * (the minor for a restructuring) and add its notes to `docs/living/battle-changelog.md`.
  */
-export const BATTLE_VERSION = '0.7.1';
+export const BATTLE_VERSION = '0.8.0';
 
 /** The patch notes, rendered on GitHub; the main menu links to them. */
 export const PATCH_NOTES_URL = 'https://github.com/tunaphish/royale/blob/main/docs/living/battle-changelog.md';
@@ -39,6 +39,13 @@ export const PLAYER: PlayerTuning = {
  */
 export const ANNOUNCE_MS = 1000;
 
+/**
+ * The least a hold spends of its active's gauge, in uses (`TechniqueDef`): a
+ * hold spends its share of a whole use, so a quick tap of a guard is cheap,
+ * but never cheaper than this, so guards can't be flicked up for every blow.
+ */
+export const HOLD_MIN_SPEND = 0.4;
+
 /** The player's HP: a duel week's run starts with it. */
 export const PLAYER_HEALTH = PLAYER.health;
 
@@ -54,8 +61,11 @@ export const LIMBS: Record<LimbId, LimbDef> = {
  * Every player active, by ID: what the player fields from before each round
  * (every one in a test fight, what they own in a duel week). They have no
  * limb: the player puts each on a quadrant. Tapping one's slot puts it on the
- * button for its uses; then it cools down. Two prices: `cost`, mana to field it
- * for a round, and its cooldown in the round. The stronger, the more of both.
+ * button for its uses, which spend from its own gauge (like Sprint's): it
+ * holds `charges` uses (1 if left out), each refilling over `refillMs`. Two
+ * prices: `cost`, mana to field it for a round, and its gauge in the round.
+ * The stronger, the more of both. Strong answers hold one use; light blows
+ * and the cheap answer hold two, for bursts.
  */
 export const TECHNIQUES: Record<string, TechniqueDef> = {
   charge: {
@@ -64,7 +74,7 @@ export const TECHNIQUES: Record<string, TechniqueDef> = {
     name: 'Charge',
     description: 'Hold to charge, let go to strike: the longer the hold, the harder the blow. The ring speeds up as it builds.',
     cost: 3,
-    cooldownMs: 6000,
+    refillMs: 6000,
     uses: { kind: 'once' },
     hold: { kind: 'charge', chargeMs: 2000, damage: 8, maxDamage: 40, critBonus: 10, clashFactor: 1, maxIndicatorSpeed: 360 },
   },
@@ -73,17 +83,18 @@ export const TECHNIQUES: Record<string, TechniqueDef> = {
     name: 'Shield',
     description: 'Hold to block every blow, whole, for up to 2 seconds.',
     cost: 2,
-    cooldownMs: 7000,
+    refillMs: 7000,
     uses: { kind: 'once' },
     hold: { kind: 'guard', takes: 0, maxMs: 2000, counter: false },
   },
   evade: {
     // defence: the indicator spins faster; one blow cancelled, however hard it hits.
-    // A crit skips the cooldown
+    // A crit spends nothing
     name: 'Evade',
     description: 'Tap inside an attack to dodge it, however hard it hits. Ready again at once on a crit.',
     cost: 2,
-    cooldownMs: 3500,
+    charges: 2,
+    refillMs: 4500,
     uses: { kind: 'once' },
     indicatorSpeed: 200,
     tap: { kind: 'answer', all: false, refund: 'crit', look: 'evade' },
@@ -93,7 +104,8 @@ export const TECHNIQUES: Record<string, TechniqueDef> = {
     name: 'Triple Strike',
     description: 'Three taps, each a light blow on a limb, or a clash at triple strength inside an attack.',
     cost: 2,
-    cooldownMs: 4500,
+    charges: 2,
+    refillMs: 6000,
     uses: { kind: 'taps', count: 3 },
     tap: { kind: 'blow', blow: { damage: 4, critDamage: 8, clashFactor: 3 } },
   },
@@ -102,7 +114,8 @@ export const TECHNIQUES: Record<string, TechniqueDef> = {
     name: 'Sunder',
     description: 'A light blow that counts triple toward breaking a limb.',
     cost: 2,
-    cooldownMs: 4000,
+    charges: 2,
+    refillMs: 4500,
     uses: { kind: 'once' },
     tap: { kind: 'blow', blow: { damage: 6, critDamage: 12, clashFactor: 0, breakMultiplier: 3 } },
   },
@@ -112,7 +125,7 @@ export const TECHNIQUES: Record<string, TechniqueDef> = {
     name: 'Parry',
     description: 'Tap inside an attack to cancel it. Ready again at once if it lands; a miss is a long wait.',
     cost: 3,
-    cooldownMs: 6000,
+    refillMs: 6000,
     uses: { kind: 'once' },
     indicatorSpeed: 280,
     tap: { kind: 'answer', all: false, refund: 'always', look: 'parry' },
@@ -122,7 +135,7 @@ export const TECHNIQUES: Record<string, TechniqueDef> = {
     name: 'Flurry',
     description: "Tap a limb and the ring slows: every tap while it's over that limb hits again.",
     cost: 3,
-    cooldownMs: 8000,
+    refillMs: 8000,
     uses: { kind: 'zone', indicatorSpeed: 30 },
     tap: { kind: 'blow', blow: { damage: 3, critDamage: 6, clashFactor: 0 } },
   },
@@ -131,7 +144,7 @@ export const TECHNIQUES: Record<string, TechniqueDef> = {
     name: 'Deathblow',
     description: 'Hits only on a crit band, but hard. The ring slows to help.',
     cost: 2,
-    cooldownMs: 5000,
+    refillMs: 5000,
     uses: { kind: 'once' },
     indicatorSpeed: 80,
     tap: { kind: 'blow', blow: { damage: 0, critDamage: 28, clashFactor: 0, critOnly: true } },
@@ -141,7 +154,7 @@ export const TECHNIQUES: Record<string, TechniqueDef> = {
     name: 'Sweep',
     description: 'Tap to clear every attack on the ring.',
     cost: 4,
-    cooldownMs: 12000,
+    refillMs: 12000,
     uses: { kind: 'once' },
     tap: { kind: 'answer', all: true, refund: 'never', look: 'sweep' },
   },
@@ -150,7 +163,7 @@ export const TECHNIQUES: Record<string, TechniqueDef> = {
     name: 'Riposte',
     description: 'Hold to guard for up to 2 seconds: blows take half, and each strikes back.',
     cost: 3,
-    cooldownMs: 8000,
+    refillMs: 8000,
     uses: { kind: 'once' },
     hold: { kind: 'guard', takes: 0.5, maxMs: 2000, counter: true },
   },
@@ -177,7 +190,7 @@ export const PASSIVES: Record<string, PassiveDef> = {
   },
   'quick-hands': {
     name: 'Quick Hands', limb: 'right-arm', icon: '⚡',
-    description: 'Every cooldown is 20% shorter.',
+    description: 'Techniques refill 20% sooner.',
     cost: 3,
     effect: { kind: 'cooldown', multiplier: 0.8 },
   },
@@ -206,7 +219,7 @@ export const BASICS: Record<LimbId, TechniqueDef> = {
     name: 'Block',
     description: 'Hold to block every blow, whole, for a moment. Deals no damage.',
     cost: 0,
-    cooldownMs: 1500,
+    refillMs: 1500,
     uses: { kind: 'once' },
     hold: { kind: 'guard', takes: 0, maxMs: 600, counter: false },
   },
@@ -214,16 +227,17 @@ export const BASICS: Record<LimbId, TechniqueDef> = {
     name: 'Punch',
     description: 'A light blow, or a clash inside an attack.',
     cost: 0,
-    cooldownMs: 2500,
+    charges: 2,
+    refillMs: 2500,
     uses: { kind: 'once' },
     tap: { kind: 'blow', blow: { damage: 5, critDamage: 10, clashFactor: 1 } },
   },
   'left-leg': {
-    // a gauge, not a cooldown: 2s of sprinting, empty at the start of a round, refilling empty to full in 8s
+    // a gauge of its own, by time: 2s of sprinting, empty at the start of a round, refilling empty to full in 8s
     name: 'Sprint',
     description: 'Hold to spin the ring much faster, for as long as its gauge lasts. It refills slowly.',
     cost: 0,
-    cooldownMs: 0,
+    refillMs: 0,
     uses: { kind: 'gauge', ms: 2000, refillMs: 8000, startMs: 0 },
     hold: { kind: 'sprint', indicatorSpeed: 300 },
   },
@@ -231,7 +245,7 @@ export const BASICS: Record<LimbId, TechniqueDef> = {
     name: 'Kick',
     description: 'A medium blow, or a clash inside an attack.',
     cost: 0,
-    cooldownMs: 6000,
+    refillMs: 6000,
     uses: { kind: 'once' },
     tap: { kind: 'blow', blow: { damage: 10, critDamage: 20, clashFactor: 1 } },
   },

@@ -350,8 +350,9 @@ const EnemyCard = ({ prepare, index, onClose }: { prepare: PrepareView; index: n
 /**
  * A quadrant's slot in a round: its active's name and its passives' icons.
  * Lit and glowing while the active is ready: tap it to put it on the action
- * button (tap again to take it off). Cooling down, it's dark, the cooldown
- * draining from the top.
+ * button (tap again to take it off). Without a whole use in its gauge it's
+ * dark, the dark draining from the top as the next use refills. An active
+ * that holds more than one use shows a pip for each, lit for those in it.
  */
 const SlotButton = observer((props: { battle: Battle; limb: LimbId }): React.JSX.Element => {
   const { battle, limb } = props;
@@ -377,6 +378,11 @@ const SlotButton = observer((props: { battle: Battle; limb: LimbId }): React.JSX
       <span className={styles.slotName}>{name}</span>
       {/* free taps left on it, while it's committed */}
       {slot.taps > 0 && <span className={styles.slotTaps}>{BATTLE_TEXT.hud.taps(slot.taps)}</span>}
+      {slot.maxCharges > 1 && (
+        <span className={styles.slotCharges} aria-hidden>
+          {Array.from({ length: slot.maxCharges }, (_, i) => <span key={i} className={i < slot.charges ? styles.chargeFull : styles.chargeEmpty} />)}
+        </span>
+      )}
       {quadrant && quadrant.passives.length > 0 && (
         <span className={styles.slotPassives}>
           {quadrant.passives.map((passive) => (

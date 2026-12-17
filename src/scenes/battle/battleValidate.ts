@@ -161,7 +161,8 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
   const technique = (where: string, def: TechniqueDef) => {
     if (!def.description.trim()) fail(`${where}.description`, 'needs a description: the pick shows it');
     cost(`${where}.cost`, def.cost);
-    notNegative(`${where}.cooldownMs`, def.cooldownMs);
+    notNegative(`${where}.refillMs`, def.refillMs);
+    if (def.charges !== undefined && !(Number.isInteger(def.charges) && def.charges >= 1)) fail(`${where}.charges`, `${def.charges} isn't a whole number of uses, 1 or more`);
     action(where, def);
     const { uses } = def;
     if (uses.kind === 'taps' && !(Number.isInteger(uses.count) && uses.count >= 1)) fail(`${where}.uses.count`, `must be a whole number, at least 1 (is ${uses.count})`);
