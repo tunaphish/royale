@@ -11,7 +11,7 @@ import type { LimbDef, LimbId, Loadout, PassiveDef, PlayerTuning, TechniqueDef }
  * The battle's version. Bump the patch number with every change to the battle
  * (the minor for a restructuring) and add its notes to `docs/living/battle-changelog.md`.
  */
-export const BATTLE_VERSION = '0.6.4';
+export const BATTLE_VERSION = '0.7.0';
 
 /** The patch notes, rendered on GitHub; the main menu links to them. */
 export const PATCH_NOTES_URL = 'https://github.com/tunaphish/royale/blob/main/docs/living/battle-changelog.md';
@@ -207,7 +207,7 @@ export const BASICS: Record<LimbId, TechniqueDef> = {
     name: 'Punch',
     description: 'A light blow, or a clash inside an attack.',
     cost: 0,
-    cooldownMs: 300,
+    cooldownMs: 2500,
     uses: { kind: 'once' },
     tap: { kind: 'blow', blow: { damage: 5, critDamage: 10, clashFactor: 1 } },
   },

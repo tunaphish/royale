@@ -110,13 +110,19 @@ export class BattleStage {
     this.voicebox.destroy();
   }
 
-  /** Draws the frame from the store: the ring (only during a round), the indicator's light, the enemy's shake, the announcement's blips. */
+  /**
+   * Draws the frame from the store: the ring (moving in a round; up but still
+   * while preparing, for the enemy's techniques to sit beside; hidden while it
+   * talks and once it's over), the indicator's light, the enemy's shake, the
+   * announcement's blips.
+   */
   update(): void {
     const { store } = this;
-    this.ring.setVisible(store.phase === 'round');
-    // the part of the stage in view, above the message box
+    const round = store.phase === 'round';
+    this.ring.setVisible(round || store.prepare !== null, round);
+    // the part of the stage in view, above the controls
     this.ring.layout(this.stage.width, this.stage.viewHeight);
-    if (store.look) this.ring.setLook(store.look);
+    this.ring.setLook(store.look);
     this.ring.draw(store.indicator, store.ringHits, store.clock, store.guarding, store.charging);
     this.moveIndicatorLight(store.indicator);
     this.shakeEnemy();

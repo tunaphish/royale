@@ -94,36 +94,45 @@ describe('checkBattleData', () => {
     ]);
   });
 
-  it('catches openings that name nothing, or the wrong mix', () => {
+  it('catches openings that name nothing, and an enemy that opens with nothing', () => {
     const problems = problemsWith((c) => {
       c.opening.passives = ['nope'];
-      c.enemies.thief.techniques = ['thousand-cuts', 'iron-ward', 'bramble-skin', 'momentum'];
+      c.enemies.thief.techniques = [];
     });
     expect(problems).toEqual([
       'OPENING_LOADOUT.passives: no passive "nope" in PASSIVES',
-      'ENEMIES.thief.techniques: needs two actives and two passives (has 1 and 3)',
+      'ENEMIES.thief.techniques: needs at least one technique',
     ]);
   });
 
-  it('catches costs and incomes out of range', () => {
+  it("catches the player's costs and income out of range", () => {
     const problems = problemsWith((c) => {
       c.techniques.charge.cost = -1;
       c.basics['right-arm'].cost = 1;
       c.passives.focus.cost = 1.5;
       c.player.income = [];
-      c.enemies.thief.income = [5, -2];
-      c.enemies.thief.behavior.save = 2;
-      c.enemyTechniques.maul.cost = -3;
     });
     expect(problems).toEqual([
       "PLAYER.income: needs at least one round's income",
       'BASICS.right-arm.cost: basics are free (is 1)',
       'TECHNIQUES.charge.cost: must be a whole number, at least 0 (is -1)',
       'PASSIVES.focus.cost: must be a whole number, at least 0 (is 1.5)',
-      'ENEMIES.thief.income[1]: must be a whole number, at least 0 (is -2)',
-      'ENEMIES.thief.behavior.save: must be 0 to 1 (is 2)',
-      'ENEMY_TECHNIQUES.maul.cost: must be a whole number, at least 0 (is -3)',
     ]);
+  });
+
+  it('checks stored enemy techniques too, and catches one that is also in ENEMY_TECHNIQUES', () => {
+    const problems = problemsWith((c) => {
+      c.storedEnemyTechniques.maul = { ...c.enemyTechniques.maul };
+      c.storedEnemyTechniques.frenzy.description = '';
+    });
+    expect(problems).toEqual([
+      'STORED_ENEMY_TECHNIQUES.maul: is in ENEMY_TECHNIQUES too',
+      `STORED_ENEMY_TECHNIQUES.frenzy.description: needs a description: the enemy's tab shows it`,
+    ]);
+  });
+
+  it('catches a narrowing out of range', () => {
+    expect(problemsWith((c) => (byId(c, 'razor-edge').effect = { kind: 'narrow', multiplier: 1.5 }))).toEqual(['ENEMY_TECHNIQUES.razor-edge.multiplier: must be over 0, at most 1 (is 1.5)']);
   });
 
   it('checks stored techniques too, and catches one that is also in TECHNIQUES', () => {
@@ -194,18 +203,18 @@ describe('checkBattleData', () => {
     const problems = problemsWith((c) => {
       const { behavior } = c.enemies.thief;
       behavior.moves = [{ use: 'nope' }, { use: 'stance', weight: 0, when: { hpBelow: 2 } }];
-      behavior.picks = { pool: ['nope'], weights: { frenzy: 0 }, rounds: { 1: 'frenzy', 3: 'nope' } };
-      byId(c, 'frenzy').counters = ['nope'];
+      behavior.picks = { pool: ['nope'], weights: { quickstep: 0 }, rounds: { 1: 'quickstep', 3: 'nope' } };
+      byId(c, 'quickstep').counters = ['nope'];
     });
     expect(problems).toEqual([
       'ENEMIES.thief.behavior.moves[0].use: "nope" is neither a technique in ENEMY_TECHNIQUES nor an active kind (attack, stance, rest, rush)',
       'ENEMIES.thief.behavior.moves[1].weight: must be > 0 (is 0)',
       'ENEMIES.thief.behavior.moves[1].when.hpBelow: must be 0 to 1 (is 2)',
       'ENEMIES.thief.behavior.picks.pool: no technique "nope" in ENEMY_TECHNIQUES',
-      'ENEMIES.thief.behavior.picks.weights.frenzy: must be > 0 (is 0)',
+      'ENEMIES.thief.behavior.picks.weights.quickstep: must be > 0 (is 0)',
       'ENEMIES.thief.behavior.picks.rounds: round 1: picks come before rounds 2 to 3',
       'ENEMIES.thief.behavior.picks.rounds: no technique "nope" in ENEMY_TECHNIQUES',
-      `ENEMY_TECHNIQUES.frenzy.counters: no technique or passive "nope" of the player's`,
+      `ENEMY_TECHNIQUES.quickstep.counters: no technique or passive "nope" of the player's`,
     ]);
   });
 
@@ -214,6 +223,7 @@ describe('checkBattleData', () => {
       c.enemies.thief.behavior.pacing.restMs = [7000, 5000];
       c.enemies.thief.behavior.pacing.actions = [0, 2];
       c.enemies.thief.rounds = 0;
+      c.enemies.thief.behavior.picks.rounds = {};
     });
     expect(problems).toHaveLength(3);
   });

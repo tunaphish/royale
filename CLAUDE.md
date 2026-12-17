@@ -28,7 +28,7 @@ Dev-only URL params (ignored in production builds):
 ## Layout
 
 - `src/scenes/<name>/` — one folder per scene: the scene class, its MobX store, its views, a CSS module.
-- `src/scenes/week/` — the duel week, the game's loop (`docs/features/004-duel-week.md`): the scene, its store, the week's map (`weekMap`) and views; rules in `src/model/week/` (`generate` is the only place the map is made), data in `src/data/week/`.
+- `src/scenes/week/` — the duel week, the game's loop (`docs/features/004-duel-week.md`): the scene, its store, the duel master's schedule (`Calendar`) and views; rules in `src/model/week/` (`generate` is the only place the schedule is made), data in `src/data/week/`.
 - `src/scenes/story/` — the story screen shared by scenes: `StoryPlayer` (plays ink on a `Stage` and message box: typing, voices, tags, FX, sounds), `StoryStore`, the stage and message box views, ink bindings and tag assets. Dialogue, the week and Battle use it.
 - `src/scenes/ui/` — React pieces every scene shares: `Choices`, `Lines`, `HpBar`, `GameMenu` (the menu button, tabs, the settings tab), `RewardView` and `Rewards` (the Phaser side of rewards: the gold pop-up, banners), `SceneFade`, `SettingsPanel`, `RichText`. `src/scenes/common/` holds the Phaser helpers: `SceneExit`, `SceneSong`.
 - `src/plugins/` — global Phaser plugins: `ReactOverlay` (`this.reactOverlay`), `GameSession` (`this.session`)
@@ -49,7 +49,7 @@ Dev-only URL params (ignored in production builds):
 
 - **The stage and the text are the game's world; UI is an abstraction laid over them** (`docs/living/design.md`, "Presentation"). Keep the stage up and change what's on it rather than replacing it with a screen of UI.
 - Each scene follows scene + store + view:
-  - **Scene:** owns the logic and the methods the view calls (`week.pickCamp()`, `dialogue.advance()`).
+  - **Scene:** owns the logic and the methods the view calls (`week.pickSession()`, `dialogue.advance()`).
   - **Store:** a `makeAutoObservable` MobX store with small setters.
   - **View:** `observer` components that take the scene as a prop.
 - Put logic that doesn't need Phaser in plain modules under `src/model/` so it can be tested on its own. FX is the exception: its pure modules stay in `src/fx/` with the rest of the package.
@@ -57,7 +57,7 @@ Dev-only URL params (ignored in production builds):
 - Settings (`royale:settings`) live in `GameSession` (`session.settings`, changed with `updateSettings`). `SettingsPanel` (`scenes/ui/`) shows them; the main menu and the game menu's settings tab (`SettingsTab` in `GameMenu`, the week) use it.
 - **Leaving a scene is one 500ms fade to black** (`SceneExit` in `scenes/common/sceneExit.ts`: `exit.to(key, data)`, `exit.fadeIn()`, `SCENE_FADE_MS`), every scene's UI fading with it (`SceneFade`, given `exit.leaving`). Don't start scenes another way.
 - **The main menu and the story list** are a title and a `ChoiceList`; their wording, and the settings', is in `data/menuText.ts` (`MENU_TEXT`). The main menu shows one panel at a time in place of its items (`panel`: the settings, or Battle's opponents, every enemy in `ENEMIES`).
-- **One menu for the game:** `GameMenu` (the menu button, tabs, the settings tab), each scene with its own tabs. The duel week's button sits in its HUD along the bottom of the box (health, gold, the day and slot, the menu button: `ui/Hud`), on every screen of the week and in its fights; it's dimmed while the menu can't open (stories, rounds). HP bars are `HpBar` elsewhere.
+- **One menu for the game:** `GameMenu` (the menu button, tabs, the settings tab), each scene with its own tabs. The duel week's button sits in its HUD along the bottom of the screen (under the box; in Battle, under the controls) (health, gold, the day and slot, the menu button: `ui/Hud`), on every screen of the week and in its fights; it's dimmed while the menu can't open (stories, rounds). HP bars are `HpBar` elsewhere.
 - Text is 12px unless a class says otherwise: `index.html` sets it on `body`, and everything inherits (buttons and inputs too).
 - One-off sounds use `this.sound.play(key)`. Only music uses `this.sound.add`, and it must be destroyed on the scene's `shutdown` event, because Phaser's sound manager is global: a scene's song is a `SceneSong` (`scenes/common/sceneSong.ts`), which does that, and pauses for a story's own `#music` (`pauseFor(player)`).
 - **`Choice` plays its own sounds:** hovering plays `choice-hover` (`playUiSound`, `scenes/ui/uiSound.ts`); views don't pass hover handlers.

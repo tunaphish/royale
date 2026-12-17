@@ -28,11 +28,11 @@ describe('save migrations', () => {
 
     const state = new SaveManager(storage).load('main');
 
-    expect(SAVE_VERSION).toBe(15);
+    expect(SAVE_VERSION).toBe(16);
     expect(state).toEqual({ gold: 12, stats: { nerve: 2 }, flags: { met_witch: true }, week: null });
   });
 
-  it("drops a v14 save's school and royale, keeping its gold, stats, flags and week", () => {
+  it("drops a v14 save's school and royale, keeping its gold, stats and flags", () => {
     const storage = memoryStorage();
     const week = { phase: 'week' };
     const v14 = {
@@ -51,19 +51,15 @@ describe('save migrations', () => {
       week,
     };
     storage.set('royale:save:main', JSON.stringify({ version: 14, savedAt: 0, state: v14 }));
-    expect(new SaveManager(storage).load('main')).toEqual({ gold: 7, stats: { wit: 3 }, flags: { met_witch: true }, week });
+    // the week too: it was on the old route map (v16)
+    expect(new SaveManager(storage).load('main')).toEqual({ gold: 7, stats: { wit: 3 }, flags: { met_witch: true }, week: null });
   });
 
-  it('turns a v13 week waiting on a technique pick into spoils with that one offer', () => {
+  it('drops a v15 week on the old route map, keeping the rest', () => {
     const storage = memoryStorage();
-    const week = { phase: 'week', pending: { kind: 'reward', offer: ['parry', 'shield'] } };
-    storage.set('royale:save:main', JSON.stringify({ version: 13, savedAt: 0, state: { gold: 3, week } }));
-    expect(new SaveManager(storage).load('main')).toEqual({
-      gold: 3,
-      stats: {},
-      flags: {},
-      week: { phase: 'week', pending: { kind: 'reward', items: [{ kind: 'technique', offer: ['parry', 'shield'] }] } },
-    });
+    const week = { phase: 'week', map: { nodes: {}, camps: [] } };
+    storage.set('royale:save:main', JSON.stringify({ version: 15, savedAt: 0, state: { gold: 3, stats: {}, flags: { met_witch: true }, week } }));
+    expect(new SaveManager(storage).load('main')).toEqual({ gold: 3, stats: {}, flags: { met_witch: true }, week: null });
   });
 
   it('takes a v1 save all the way up', () => {

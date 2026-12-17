@@ -276,13 +276,16 @@ happened, not the numbers.
 ## The duel week's stories
 
 - **Events** (`week-event-<id>.ink`, listed in `events` in
-  `src/data/week/content.ts`) play when the player reaches an event on the
-  week's map. Open with `#place <location>`, then offer a choice whose
+  `src/data/week/content.ts`) play when the player reaches an event: in a
+  session, or rolled in a dead slot. Open with `#place <location>`, then offer a choice whose
   rewards are the week's functions above. Their results show after the story.
-- **`week-sunday`** plays on Sunday, before the boon: who the player duels on
-  Saturday is `them`.
+- **`week-sunday`** plays on Sunday, before the boon: the week's duel master
+  (Lorn, for now; each duel master names their Sunday story in
+  `DUEL_MASTERS`) introduces himself, and who the player duels on Saturday is
+  `them`. He posts the schedule after the boon.
 - **`week-news`** says what's happening, a knot each, played in the box on
-  the stage as it is: `training`, `elite`, `duel` (before a fight; `them` is
+  the stage as it is: `dead_slot` (a slot outside any session, before what
+  turns up), `training`, `elite`, `duel` (before a fight; `them` is
   the opponent), `infirmary`, `treasure`, `no_events`, `saturday`, and `won`
   or `lost` at the week's end.
 

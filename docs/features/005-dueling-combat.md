@@ -68,7 +68,23 @@ Built before this workflow, a battle patch at a time ([battle-changelog.md](../l
 
 ## Playtests
 
-None logged yet with `/feature-5-playtest`; earlier findings from play are under Decisions.
+Earlier findings from play, before `/feature-5-playtest`, are under Decisions.
+
+### 2026-12-17: the thief, before playing
+
+- **Played:** nothing yet. Picked up to tune the thief's fight, battle 0.6.4.
+- **Notes:**
+  - The testing values (rounds of 1 HP, Punch 0.3s) make the AI impossible to judge.
+  - "She should be frenetic. Lots of attacks."
+  - Enemies shouldn't deal with costs: "they just add whatever they wanna add or do", one technique each time; decision making for what they pick comes later.
+  - She starts with Thousand Cuts, Needle Jab and one passive; the cuts bunched closer together, not spread at random.
+  - A scripted progression: Momentum to start; round 2 a basic technique that narrows her hit zones, so clashes and blocks are harder; round 3 Thousand Cuts grows (renamed: Hundred Cuts, 3 cuts → Thousand Cuts, 5).
+  - "I actually hate Frenzy, remove it."
+- **So:**
+  - Tuning: test values reverted (0.6.5).
+  - Rule: enemy mana removed; Narrow, Razor Edge, Hundred and Thousand Cuts, the thief's set picks; Frenzy stored (0.7.0). The upgrade needed no new rule: an active already replaces the one on its limb.
+  - Narrowing makes clashes, Evade and Parry harder; Block and Shield don't depend on where a blow is, so it doesn't touch them.
+  - Next: the owner plays the thief through all three rounds.
 
 ## Decisions
 
@@ -79,6 +95,7 @@ None logged yet with `/feature-5-playtest`; earlier findings from play are under
 - **2026-12-15 (0.5.0):** the enemy picks from its own pool, by weight or by countering the player's loadout, instead of from every technique; Rena always takes Iai before round 3.
 - **2026-12-15 (0.6.0):** mana replaces taking one technique a round: each side gets an income before every round and fields what it can afford, carrying the rest over. Shattering a limb to heal is gone; Second Wind is the only heal between rounds.
 - **2026-12-16:** this doc started mid-feature, from the brain dump below; the built part is recorded above, not re-specced.
+- **2026-12-17 (0.7.0):** enemies have no mana: they field everything they own and add one technique between rounds; how they choose is for the enemy progression and AI design. The thief's progression is scripted (Momentum, then Razor Edge, then Thousand Cuts). Frenzy is out (stored).
 
 ## Brain dump
 

@@ -55,6 +55,8 @@ Every slot is one activity.
 
 ### Camps
 
+**Superseded 2026-12-17:** the route graph gives way to the duel master's schedule (Design, "The duel master's schedule"). Camps live on as sessions.
+
 It's a war academy. Instructors leave to fight on the front lines, and when they come back they hold camps: a run of activities over several slots.
 
 **The calendar is the flavour; underneath, it's a route graph.** Each of the 15 slots is a floor of an StS map, and a camp is a stretch of floors. There's no dead time: every slot belongs to some camp, and wherever a camp ends, the camps you can join next start in the very next slot.
@@ -148,6 +150,8 @@ For the proof of concept, from its scope above:
 
 ### Generating the week
 
+**Superseded 2026-12-17** by "The duel master's schedule" below; kept as the record of what was built and played. The activity roll (step 3) carries over to sessions.
+
 **All of route generation is here, and only here.** Everything else in this doc (and later in the code) reads the finished week (camps, their nodes, the edges between them) and never how it was made, so generation can be swapped out without touching the rest. In code: one pure module that builds the week from a seed, and one tuning file with every number below.
 
 The numbers are Slay the Spire's (Act 1, from memory: check before relying on them), mapped onto the week. Saturday morning's infirmary plays StS's floor 15 campfire, so the 15 slots stand in for its floors 1–14 plus one.
@@ -194,6 +198,33 @@ Rules (a rolled activity that breaks one is rerolled):
 - **No elite, infirmary or shop right after the same kind** along a path.
 - **Branches out of one node can't both be an elite, infirmary or shop of the same kind,** so a fork is always a real choice.
 
+### The duel master's schedule (2026-12-17)
+
+Replaces the route graph above (playtest 2026-12-17: the map looked bad and too much like StS). The rest of the week (activities, rewards, fights, Saturday) is unchanged.
+
+**The duel master.** Each week the school is assigned a duel master, who runs the week. They rotate; for now there's one, **Lorn** (`characters/lorn`, with its normal map). Duel masters are data (`data/week/`), so more can join the rotation; later, one's flavour may set the schedule's rules.
+
+**Sunday:** Lorn on the stage, his intro quip in the box; the opponent revealed; the boon (pick 1 of 3); then Lorn posts the schedule and the calendar appears.
+
+**The schedule** is a set of **sessions** on Monday–Friday's 15 slots. A session is an instructor's camp: a start slot, 2–5 slots long, with its activities, instructor and students.
+
+- **Sessions overlap in time,** so joining one shuts out the others running alongside it. That's the pathing: what to commit to, and for how long.
+- **Joining:** wherever you are between sessions, you can join **any session that hasn't started yet** (you can't join one already running). You see its activities, instructor and students first.
+- **Inside a session** its activities play in order; you're in until it ends, as camps were.
+- **Dead slots:** a slot you're not in any session for plays a random activity, shown as **?** until you reach it, rolled then. Waiting for a later, better session costs the dead slots in between, so waiting is itself a choice.
+- **Fixed slots stay:** Monday morning is training and Wednesday afternoon treasure, whatever covers them (a session or a dead slot, which then isn't a **?**); Saturday morning's infirmary and afternoon's duel are after the schedule.
+- The activity roll's weights and rules (no elites or infirmary early, none on Friday evening, no two shops, elites or infirmaries in a row inside a session) carry over to each session's activities.
+- **Generation** stays in one pure module from a seed (`generate`), and everything else reads the finished schedule. The numbers (how many sessions, their lengths, how much they overlap, how many slots no session covers) are tuning, found in play: enough overlap that every pick shuts something out, and dead slots rare enough that sessions are the week.
+
+**The calendar** (presentation: `docs/living/design.md`):
+
+- The stage stays up behind it: Lorn on Sunday, then where you are.
+- The calendar is in the box: days down the side (Mon–Fri), morning, afternoon and evening across. Sessions are bars over the slots they cover, wrapping onto the next day like a multi-day event on a phone calendar; overlapping sessions stack. Past slots are dimmed, now is marked, dead slots on your way show **?**.
+- Tapping a session that can be joined shows its instructor, students and activities in the box, with **Join** or **Not now**.
+- No nodes, edges or lanes.
+
+**In code:** `WeekMap` becomes the schedule (sessions, not nodes and edges); `generate` is rewritten; `weekMap.tsx` becomes the calendar; `SAVE_VERSION` goes up, and runs saved on the old map are dropped (a new run starts).
+
 ### Where it lives
 
 - **A new scene, `Week`** (`scenes/week/`), with its rules in `model/week/` (pure and tested: `generate` for the map, `run` for the rules, `flow` for the order of steps) and its data in `data/week/` (generation tuning, rewards, content, `WEEK_TEXT`). Built like School and the royale: scene, store, views, a stage.
@@ -226,7 +257,16 @@ Potions used between rounds need a hook in Battle's between-rounds screen. Relic
 
 ## Plan
 
-Built before this workflow: the proof of concept went in as one pass (see Decisions). Slices after it aren't planned yet; the open questions come first.
+Built before this workflow: the proof of concept went in as one pass (see Decisions).
+
+### Slice 1: the duel master's schedule ✓ 2026-12-17
+
+From the 2026-12-17 playtest. Design: "The duel master's schedule".
+
+- **Rules:** `generate` builds a schedule of overlapping sessions from a seed, with the fixed slots and the activity roll's rules; `run` joins any session not yet started, plays dead slots as a random activity rolled on arrival, and ends sessions as camps did. Save version up; old runs dropped.
+- **Sunday:** Lorn on the stage with his intro quip (`week-sunday.ink`), then the opponent, the boon, and the schedule posted.
+- **The calendar** in the box over the stage: sessions as bars, **?** for dead slots ahead, tap a session for Join or Not now.
+- **Checked by:** `tst/model/week/` (the schedule's fixed slots and rules, sessions overlap, joining only sessions not yet started, dead slots rolled on arrival); played from New game through Sunday and a few sessions on a phone-sized pane, including waiting through dead slots for a later session.
 
 ## Playtests
 
@@ -243,6 +283,20 @@ Earlier findings from play are under Decisions.
   - **Spoils (feel, as asked):** a won fight no longer gives anything by itself. It ends on a list, one tap each: the gold, a potion if one dropped, the elite's relic, and "Pick a technique", which opens the three cards (with Back). "Move on" skips what's left; taking the last one moves on by itself. A potion can't be taken while every slot is full. A relic's healing after a fight still happens at once. (`RewardItem`, `claimReward`, `leaveRewards`; screens `reward` and `cards`; save v14 turns a waiting technique pick into spoils.)
   - **Event results (feel, as asked):** after an event's story, a box lists what it came to ("-30 gold", "Got potion: Iron Tonic", "-12 HP"), or "Nothing changed.", then Continue. HP lost in an event now shows too (a `hurt` event and banner). Only for events; not saved, so a reload skips it.
   - **Events don't repeat (rule, as asked):** once every event has played, an event slot plays `week-news`'s `no_events` line and heals 12 (`tuning.noEvents`).
+
+### 2026-12-17
+
+- **Played:** the proof of concept with the HUD and full-bleed stage (battle 0.6.4), read against the new Presentation rules in `docs/living/design.md`.
+- **Notes:**
+  - The map generation looks terrible right now.
+  - Instead: at the start of the week the school is assigned a **duel master**, who gets a little intro quip, then makes a **schedule on a calendar**.
+  - The schedule is meant to give the player pathing decisions, so there needs to be some decision making before then.
+  - The screen looks too much like StS. It should be a calendar: a UI component over the stage, in the message box's presentation.
+  - "Dead days" with no proposed schedule: the player does a random activity.
+- **So:**
+  - **The duel master and the schedule (rule, spec):** put to the owner; designed as "The duel master's schedule" (Design), replacing the route graph. Lorn is the one duel master for now. Plan: slice 1.
+  - **The calendar over the stage (feel):** in slice 1: the stage stays up, the calendar sits in the box.
+  - **Dead days (rule):** any slot outside a session is a random activity, hidden as **?** until reached. The owner chose that you can join any session not yet started, so waiting through dead slots for a better one is a choice.
 
 ## Decisions
 
@@ -265,6 +319,15 @@ Earlier findings from play are under Decisions.
   - **Full-bleed on every stage screen:** the art fills the screen, the box is a fixed bottom third over it on a scrim (what doesn't fit scrolls); see `docs/living/ink.md`.
   - **A HUD along the bottom of the box, on every screen of the week:** health, gold, the day and slot, and the menu button (dimmed during stories). It replaces the status block on the camp pick, spoils and results screens and the corner button; who's waiting on Saturday moved to the menu's Build tab.
   - **Fights keep the HUD** (`ui/Hud`, shared with the week; `BattleData.hud` carries the run's gold and day), with a settings menu that opens outside rounds. Battle's own screen: the enemy's name and health at the top, behind its portrait; no round counter (battle 0.6.4).
+
+- **2026-12-17, the duel master's schedule** (playtest 2026-12-17): the route graph is replaced by a schedule of overlapping sessions posted by the week's duel master (rotating; Lorn for now). Between sessions the player can join any session not yet started; slots outside a session are dead slots with a random activity, hidden until reached. The map becomes a calendar in the box over the stage. See Design, "The duel master's schedule"; built in slice 1.
+
+- **2026-12-17, slice 1 as built** (differences from "The duel master's schedule"):
+  - **The calendar is days across, morning to evening down,** like a phone's week view, not days down: 15 slots with up to three sessions at once didn't fit the box that way (only Monday and Tuesday showed). Each day has the player's own column (marks for what was played, the joined or picked session's activities, `?` for dead slots on the way), then a narrow column per session running at once; sessions are blocks with the instructor's short name written down them, wrapping onto the next day. The calendar sits under its title at the top of the box on both the pick and the session screens; the list of sessions, or the picked one with Join or Not now, is below it.
+  - **Generation:** sessions are laid along 3 lanes, each a row of sessions 2–5 slots long one after another; lanes after the first start up to 2 slots late, and a lane has an empty slot between sessions 20% of the time (`tuning.schedule`). In 500 simulated runs taking the earliest session each time: about 12 sessions a week, 3.3 slots each, 4.3 picks a run with 7 sessions to pick from, and 0.6 dead slots.
+  - **The no-repeat rule** (no elite, infirmary or shop right after the same kind) holds inside a session and for a dead slot after whatever was just played, but not from the end of one session into the start of the next: a session's activities are shown before it's joined, so they aren't changed on arrival.
+  - **A dead slot** plays `week-news`'s `dead_slot` line, then its activity; a fight there is dressed as any student but the opponent.
+  - **Code:** `Session` and `WeekSchedule` replace `WeekNode`, `Camp` and `WeekMap`; the run keeps `master`, `schedule`, `session` and `played` (a slot's activity and session). `weekMap.tsx` became `Calendar.tsx`. Duel masters are `DUEL_MASTERS` (`data/week/content.ts`: their character and Sunday story); Lorn is a character with a voice. Save v16 drops runs on the old map.
 
 ## Brain Dump
 - Holy shit. Everybody gets assigned a duel. And the preparation and training. You have a match on the upcoming Friday. And you spend the week finding out what they’re preparing to do. Or helping your friends with their duels. It can be an assigned grudge match. Friendly rivalry. Your ELO ranking can go up or down. Man fuck all this battle royale bullshit. 

@@ -32,6 +32,8 @@ export interface BattleContent {
   passives: Record<string, PassiveDef>;
   opening: Loadout;
   enemyTechniques: Record<string, EnemyTechniqueDef>;
+  /** Enemy techniques out of the game, kept to bring back: checked, never picked. */
+  storedEnemyTechniques: Record<string, EnemyTechniqueDef>;
   enemies: Record<string, EnemyDef>;
   /** What an enemy dressed as someone else says between rounds. */
   dressedStory: string;
@@ -52,6 +54,7 @@ export const BATTLE_CONTENT: BattleContent = {
   passives: battle.PASSIVES,
   opening: battle.OPENING_LOADOUT,
   enemyTechniques: enemies.ENEMY_TECHNIQUES,
+  storedEnemyTechniques: enemies.STORED_ENEMY_TECHNIQUES,
   enemies: enemies.ENEMIES,
   dressedStory: enemies.DRESSED_ROUND_STORY,
   juice: {
@@ -67,7 +70,7 @@ export const BATTLE_CONTENT: BattleContent = {
 
 /**
  * Checks what TypeScript can't in `data/battle.ts`: FX, sounds, music and art
- * exist, numbers (costs and incomes too) are in range, limbs don't overlap, loadouts name real
+ * exist, numbers (the player's costs and income too) are in range, limbs don't overlap, loadouts name real
  * techniques (one active a limb), enemy techniques name real limbs. Boot calls it, so bad battle data
  * fails at startup instead of halfway through a fight. Returns the problems, one line each.
  */
@@ -280,9 +283,7 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
     if (!images.has(`backgrounds/${enemy.background}`)) fail(`${where}.background`, `no image "backgrounds/${enemy.background}" in src/assets/images`);
     if (!music.has(enemy.music)) fail(`${where}.music`, `no song "${enemy.music}" in src/assets/audio/music`);
     positive(`${where}.health`, enemy.health);
-    income(`${where}.income`, enemy.income);
     const { behavior } = enemy;
-    if (behavior.save !== undefined && !(behavior.save >= 0 && behavior.save <= 1)) fail(`${where}.behavior.save`, `must be 0 to 1 (is ${behavior.save})`);
     notNegative(`${where}.behavior.announceMs`, behavior.announceMs);
     range(`${where}.behavior.openingMs`, behavior.openingMs);
     range(`${where}.behavior.pacing.gapMs`, behavior.pacing.gapMs);
@@ -319,35 +320,34 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
     roundStory(`${where}.story`, enemy.story, enemy.rounds);
     if (enemy.pose !== undefined && !images.has(`stills/${enemy.pose}`)) fail(`${where}.pose`, `no still "stills/${enemy.pose}" in src/assets/images`);
 
-    // its opening: two actives on different limbs, two passives
+    // its opening: at least one technique, at most one active per limb
+    if (enemy.techniques.length === 0) fail(`${where}.techniques`, 'needs at least one technique');
     const activeLimbs = new Set<string>();
-    let actives = 0;
-    let passives = 0;
     for (const id of enemy.techniques) {
       const technique = content.enemyTechniques[id];
       if (!technique) {
         fail(`${where}.techniques`, `no technique "${id}" in ENEMY_TECHNIQUES`);
         continue;
       }
-      if (!isActiveEffect(technique.effect)) {
-        passives += 1;
-        continue;
-      }
-      actives += 1;
+      if (!isActiveEffect(technique.effect)) continue;
       if (activeLimbs.has(technique.limb)) fail(`${where}.techniques`, `two actives on "${technique.limb}"; one per limb`);
       activeLimbs.add(technique.limb);
     }
-    if (actives !== 2 || passives !== 2) fail(`${where}.techniques`, `needs two actives and two passives (has ${actives} and ${passives})`);
   }
 
-  // every enemy technique
-  for (const [id, technique] of Object.entries(content.enemyTechniques)) {
-    const t = `ENEMY_TECHNIQUES.${id}`;
+  // every enemy technique, stored ones too
+  const enemyTechniques = [
+    ...Object.entries(content.enemyTechniques).map(([id, technique]) => [`ENEMY_TECHNIQUES.${id}`, technique] as const),
+    ...Object.entries(content.storedEnemyTechniques).map(([id, technique]) => [`STORED_ENEMY_TECHNIQUES.${id}`, technique] as const),
+  ];
+  for (const id of Object.keys(content.storedEnemyTechniques)) {
+    if (id in content.enemyTechniques) fail(`STORED_ENEMY_TECHNIQUES.${id}`, 'is in ENEMY_TECHNIQUES too');
+  }
+  for (const [t, technique] of enemyTechniques) {
     limb(`${t}.limb`, technique.limb);
     if (!technique.icon) fail(`${t}.icon`, 'needs an icon');
     if (!technique.description.trim()) fail(`${t}.description`, "needs a description: the enemy's tab shows it");
     positive(`${t}.breakDamage`, technique.breakDamage);
-    cost(`${t}.cost`, technique.cost);
     for (const id of technique.counters ?? []) if (!content.techniques[id] && !content.stored[id] && !content.passives[id]) fail(`${t}.counters`, `no technique or passive "${id}" of the player's`);
     effectModule(technique.effect).check(technique.effect, t, checks);
   }

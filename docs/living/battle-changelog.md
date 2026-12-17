@@ -2,6 +2,42 @@
 
 Patch notes for the battle (`docs/living/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.7.0 (2026-12-17)
+
+Enemies have no mana, and the thief gets a scripted progression.
+
+**Removed**
+- **The enemy's mana:** `EnemyDef.income`, `behavior.save` and every enemy technique's `cost`. An enemy fields everything it owns, every round, and adds one technique between rounds. Its badges are never dimmed, and its card no longer shows mana or cost.
+- **Frenzy**, out of the thief's, knight's and beast's pools, into `STORED_ENEMY_TECHNIQUES` (checked at Boot, never picked).
+
+**Added**
+- **Narrow** (an enemy effect, `effects/narrow.ts`): every hit of the enemy's `multiplier` times as wide, its crit zone no wider. Clashes and answers have less room; guards are untouched.
+- **Razor Edge** (the thief's, right arm, passive): Narrow, 0.6 (40% narrower).
+- **Thousand Cuts, the new one** (left leg, active): five 7-damage cuts in a run, 0°, 25°, 50°, 75°, 100° from where it aims, wound up 2.6s to 4.2s, every 8s. On Hundred Cuts' limb, so picking it replaces it.
+
+**Changed**
+- **Thousand Cuts → Hundred Cuts**, bunched: its three cuts land at 0°, 30°, 60° from where it aims (was 0°, 100°, 220°, spread over the ring). The beast's too.
+- **The thief** opens with Hundred Cuts and Momentum (was Thousand Cuts, Crescent Cleave, Iron Ward, Bramble Skin), and picks by script: Razor Edge before round 2, Thousand Cuts before round 3.
+- **An enemy's opening** is any techniques, at most one active a limb (was two actives and two passives).
+
+## 0.6.6 (2026-12-17)
+
+**Changed**
+- **A battle screen laid over the stage** (`design.md`, "Presentation"): the message box only for words (the enemy's talk, the fight's end, the menu), over the controls, which dim under it. During a round there's no box.
+- **The controls:** the four slots in the corners of the ring's limbs around the action button (was a 2×2 grid over the button, in the box), the same while preparing and fighting. While preparing, the button is Fight (was a bar pinned at the bottom of the box).
+- **Preparing on the controls:** tap a quadrant to pop up its picker over the stage (every active; the passives that sit on that quadrant), was a list scrolling in the box. Mana as pips above the controls, with its line.
+- **The enemy's techniques while preparing** as badges beside the ring's limbs, those it holds back dimmed; tap one for what it does and the enemy's mana (was the enemy's tab).
+- **The ring stays up while preparing**, still (was hidden); wards, armor and thorns clear between rounds.
+- **Flee** at the top left of the stage (was a choice in the box).
+
+**Removed**
+- **The preparation's tabs** (Loadout, the enemy's).
+
+## 0.6.5 (2026-12-17)
+
+**Changed**
+- **The testing values are reverted:** every enemy's rounds 1 → 80 HP (thief, knight, Rena, beast); Punch's cooldown 0.3s → 2.5s.
+
 ## 0.6.4 (2026-12-17)
 
 **Changed**

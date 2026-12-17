@@ -14,7 +14,7 @@ import { DRESSED_ROUND_STORY, ENEMIES } from '../../data/enemies';
 import type { Duel, DuelEvent } from '../../model/battle/duel';
 import { Match } from '../../model/battle/match';
 import { LIMB_ORDER, type EnemyDef, type LimbId } from '../../model/battle/types';
-import { BattleViewModel, prepareViewOf } from '../../model/battle/view';
+import { BattleViewModel, badgePlaces, prepareViewOf, type PrepareView } from '../../model/battle/view';
 import { LETTER_MS, placeLook } from '../story/StoryPlayer';
 import { characterName } from '../../data/characters';
 import { BattleStore } from './battleStore';
@@ -124,6 +124,8 @@ export class Battle extends Phaser.Scene {
   private frameWall = 0;
   /** `performance.now()` a hit-stop ends at: until then the battle holds still. */
   private hitStopUntil = 0;
+  /** What the preparing badges were last placed for (`placePrepareBadges`). */
+  private badgesPlacedFor: { prepare: PrepareView | null; width: number; height: number } = { prepare: null, width: 0, height: 0 };
   /** Counts fights, to remount the view on each (see `create`). */
   private fight = 0;
   private setup: BattleData = {};
@@ -198,22 +200,43 @@ export class Battle extends Phaser.Scene {
     // hit-stop: everything holds for a beat when a blow lands
     if (duel && !duel.result && this.frameWall >= this.hitStopUntil) this.handle(duel.tick(delta));
     this.sync();
+    this.placePrepareBadges();
     this.battleStage.update();
   }
 
   // ---- preparing, from the view
 
-  /** Picks the quadrant the next active goes on. */
-  selectQuadrant(limb: LimbId): void {
+  /** Opens the picker over the stage on a quadrant (its actives and passives); tapping the open one closes it. */
+  openPicker(limb: LimbId): void {
+    if (this.store.menu) return;
     this.sound.play('choice-select');
+    if (this.store.picking === limb) {
+      this.store.setPicking(null);
+      return;
+    }
     this.match.select(limb);
+    this.store.setPicking(limb);
     this.syncPrepare();
   }
 
-  /** Picks an active for the quadrant being placed: on, moved, swapped or off. */
+  /** Closes the picker, or an enemy technique opened from its badge. */
+  closePopup(): void {
+    this.store.setPicking(null);
+    this.store.setInspecting(null);
+  }
+
+  /** Opens an enemy technique from its badge beside the ring, while preparing; tapping the open one closes it. */
+  inspectEnemy(index: number): void {
+    if (this.store.menu) return;
+    this.sound.play('choice-select');
+    this.store.setInspecting(this.store.inspecting === index ? null : index);
+  }
+
+  /** Picks an active for the quadrant whose picker is open: on, moved, swapped or off. The picker closes. */
   choose(id: string): void {
     this.sound.play('choice-select');
     this.match.choose(id);
+    this.store.setPicking(null);
     this.syncLoadout();
     this.syncPrepare();
   }
@@ -405,6 +428,17 @@ export class Battle extends Phaser.Scene {
     store.setPhase(match.phase, match.round, match.enemy.rounds);
     store.setHealth(match.health, match.content.player.health);
     store.setPrepare(match.phase === 'prepare' && !store.interlude ? prepareViewOf(match) : null);
+  }
+
+  /** While preparing: where the enemy's techniques sit beside the ring. They need the stage's size, so they're placed once it's laid out, and again when it or the preparation changes. */
+  private placePrepareBadges(): void {
+    const { prepare } = this.store;
+    const { width, viewHeight } = this.stage;
+    if (!prepare || !width || !viewHeight) return;
+    const placed = this.badgesPlacedFor;
+    if (placed.prepare === prepare && placed.width === width && placed.height === viewHeight) return;
+    this.badgesPlacedFor = { prepare, width, height: viewHeight };
+    this.store.setPrepareBadges(badgePlaces(prepare.enemy.map((t) => t.limbId), this.match.content.limbs, width, viewHeight));
   }
 
   /** Copies the round's state, and how it looks (`BattleViewModel`), to the store, for `BattleView` and `BattleStage` to read. */

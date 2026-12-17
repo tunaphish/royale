@@ -9,8 +9,9 @@ import { StageView, StoryBox } from '../story/StoryViews';
 import type { Battle } from './Battle';
 import { LIMB_ORDER } from '../../model/battle/types';
 import { Choice, ChoiceList } from '../ui/Choices';
-import { PREPARE_TABS, type EnemyTechniqueView, type HitMarker, type LoadoutSlot, type PrepareView } from './battleStore';
-import { MenuTabs, SettingsTab } from '../ui/GameMenu';
+import type { EnemyTechniqueView, HitMarker, PrepareView } from './battleStore';
+import type { LimbId } from '../../model/battle/types';
+import { SettingsTab } from '../ui/GameMenu';
 import { Hud } from '../ui/Hud';
 import { ATTACK_COLOR, HEAVY_ATTACK_COLOR } from '../../data/battleLook';
 import { BATTLE_TEXT } from '../../data/battleText';
@@ -18,52 +19,65 @@ import { BATTLE_TEXT } from '../../data/battleText';
 const cssColor = (color: number): string => `#${color.toString(16).padStart(6, '0')}`;
 
 /**
- * The battle screen, laid out like every story screen (Dialogue, the week): the
- * stage fills the screen (enemy and ring, drawn by Phaser, with the enemy's
- * name and health at the top, behind its portrait: `BattleStage`), its
- * techniques, its attack and the hits' countdowns over the part in view; the message box over the bottom with either the preparation
- * before a round or the technique slots and the one action button, in reach of
- * a thumb, and under them the run's HUD (the player's HP, gold, the day, the menu).
+ * The battle screen. The stage and the text are the world; the rest is laid
+ * over it, in the same places through the whole fight (`docs/living/design.md`, "Presentation"):
+ *
+ * - **Top of the stage:** the enemy's name and health (`BattleStage`), its attack announced under them.
+ * - **The stage:** the enemy and the ring, up the whole fight: moving in a
+ *   round, still while preparing, with its techniques beside its limbs
+ *   (tap one while preparing to read it). Hits' countdowns sit inside the ring.
+ * - **Bottom:** the player's hands: the four quadrants around the one button,
+ *   in the corners of the ring's limbs, the same while preparing (tap a
+ *   quadrant to pick for it; the button is Fight) and fighting; the mana while
+ *   preparing; the run's HUD under them.
+ * - **The message box** only for words: the enemy's talk between rounds, the
+ *   fight's end, and the menu. It sits over the controls, which dim under it.
+ *
+ * The picker and an enemy technique pop up over the stage, above the controls,
+ * with the stage still there behind them.
  */
 export const BattleView = observer(({ battle }: { battle: Battle }): React.JSX.Element => {
-  const { result, interlude, prepare, menu } = battle.store;
+  const { result, interlude, menu } = battle.store;
   useKeyboard(battle);
+  const talking = (interlude || result !== null) && battle.player.playing;
+  const boxOpen = menu || talking || result !== null;
 
   return (
     <SceneFade leaving={battle.exit.leaving} className={story.container}>
       <StageView player={battle.player}>
         <StageOverlay battle={battle} />
       </StageView>
-      <div className={`${story.menu} ${styles.box}`}>
-        <div className={styles.boxContent}>
-          {menu ? <BattleMenu battle={battle} /> : (
-            <>
-              {result ? <ResultView battle={battle} />
-                : interlude ? <Interlude battle={battle} />
-                : prepare ? <Prepare battle={battle} prepare={prepare} />
-                : <Controls battle={battle} />}
-            </>
+      <div className={styles.hands}>
+        <div className={styles.controlsArea}>
+          <div className={`${styles.controls} ${boxOpen ? styles.dimmed : ''}`}>
+            <Controls battle={battle} />
+          </div>
+          {boxOpen && (
+            <div className={`${story.menu} ${styles.box}`}>
+              {menu ? <BattleMenu battle={battle} />
+                : talking ? <StoryBox player={battle.player} />
+                : <ResultView battle={battle} />}
+            </div>
           )}
         </div>
-        {/* preparing: Fight stays at the bottom, in reach of a thumb, while the list scrolls above it */}
-        {!menu && !result && !interlude && prepare && (
-          <button className={styles.fight} onClick={() => battle.startRound()} disabled={!prepare.canStart}>
-            {BATTLE_TEXT.prepare.fight}
-          </button>
-        )}
         <BattleHud battle={battle} />
       </div>
     </SceneFade>
   );
 });
 
-/** What's drawn over the stage: the enemy's health and techniques, its attack, the hits' countdowns. (Popups are drawn in Phaser, by `BattleStage`.) */
+/**
+ * What's drawn over the stage: the enemy's techniques beside its limbs, its
+ * attack, the hits' countdowns, flee; while preparing, the picker or an enemy
+ * technique popped up over it. (Popups of damage are drawn in Phaser, by `BattleStage`.)
+ */
 const StageOverlay = observer(({ battle }: { battle: Battle }): React.JSX.Element => {
-  const { enemyAction, enemyActionKind, announceStyle, announceRevealed, markers, enemyTechniques } = battle.store;
+  const { enemyAction, enemyActionKind, announceStyle, announceRevealed, markers, enemyTechniques, prepare, prepareBadges, picking, inspecting, phase, menu } = battle.store;
   const announceClass =
     enemyActionKind === 'stance' ? styles.announceStance
     : announceStyle === 'ink' ? styles.announceInk
     : '';
+  const popup = prepare && !menu && (picking !== null || inspecting !== null);
   return (
     <>
       {enemyTechniques.map((technique, i) => (
@@ -90,6 +104,27 @@ const StageOverlay = observer(({ battle }: { battle: Battle }): React.JSX.Elemen
       {markers.map((marker) => (
         <MarkerView key={marker.id} marker={marker} battle={battle} />
       ))}
+      {/* a tap anywhere else on the stage closes what's popped up */}
+      {popup && <div className={styles.popupScrim} onClick={() => battle.closePopup()} />}
+      {prepare && !menu && prepare.enemy.map((technique, i) => prepareBadges[i] && (
+        <button
+          key={technique.name}
+          className={`${styles.badge} ${styles.badgeTap} ${inspecting === i ? styles.badgeOpen : ''}`}
+          style={{ left: `${prepareBadges[i].x * 100}%`, top: `${prepareBadges[i].y * 100}%` }}
+          onClick={() => battle.inspectEnemy(i)}
+          aria-label={technique.name}
+        >
+          {technique.icon}
+        </button>
+      ))}
+      {prepare && !menu && picking && <Picker battle={battle} prepare={prepare} limb={picking} />}
+      {prepare && !menu && inspecting !== null && prepare.enemy[inspecting] && <EnemyCard prepare={prepare} index={inspecting} onClose={() => battle.closePopup()} />}
+      {prepare && !menu && !popup && prepare.opening && <p className={styles.caption}>{BATTLE_TEXT.prepare.opening}</p>}
+      {battle.fleeable && (phase === 'round' || (prepare && !menu)) && (
+        <button className={styles.flee} onClick={() => battle.flee()}>
+          {BATTLE_TEXT.flee.label} <span className={styles.fleeNote}>{BATTLE_TEXT.flee.note}</span>
+        </button>
+      )}
     </>
   );
 });
@@ -129,7 +164,6 @@ const MarkerView = observer(({ marker, battle }: { marker: HitMarker; battle: Ba
   );
 });
 
-/** HP, and the round. */
 /**
  * The run's HUD (`ui/Hud`), as on every screen of the week: the player's HP
  * (shaking on a hurt, glowing on a heal), the run's gold and day if a run
@@ -153,67 +187,121 @@ const BattleHud = observer(({ battle }: { battle: Battle }): React.JSX.Element =
 
 /** The menu, in the box: the shared settings, and quitting to the main menu. */
 const BattleMenu = observer(({ battle }: { battle: Battle }) => (
-  <SettingsTab settings={battle.session.settings} onChange={(changes) => battle.updateSettings(changes)} quit={BATTLE_TEXT.menu.quit} onQuit={() => battle.leave()} />
+  <div className={styles.boxContent}>
+    <SettingsTab settings={battle.session.settings} onChange={(changes) => battle.updateSettings(changes)} quit={BATTLE_TEXT.menu.quit} onQuit={() => battle.leave()} />
+  </div>
 ));
 
 /**
- * Before a round: the mana (what there is, what the loadout costs, what
- * carries over), the quadrants, one picked (where the next active goes),
- * then every active and passive the player owns, each with its cost and what
- * it does. The enemy's tab shows what it fields and what it holds back.
- * Fight is pinned below it (`BattleView`), closed while the loadout costs
- * more than the mana.
+ * The player's hands, the same while preparing and fighting: the four
+ * quadrants in the corners of the ring's limbs (arms on top, legs below)
+ * around the one button. Preparing, the mana is above them, a quadrant opens
+ * its picker and the button is Fight; in a round, a quadrant puts its active
+ * on the button. Between rounds and after the fight they're shown, dimmed.
  */
-const Prepare = observer(({ battle, prepare }: { battle: Battle; prepare: PrepareView }): React.JSX.Element => {
-  const T = BATTLE_TEXT.prepare;
-  const { enemyName, prepareTab } = battle.store;
-  const tabs = <MenuTabs tabs={PREPARE_TABS} names={T.tabs(enemyName)} current={prepareTab} onPick={(tab) => battle.store.setPrepareTab(tab)} />;
-  if (prepareTab === 'enemy') {
-    const fielded = prepare.enemy.filter((technique) => technique.fielded);
-    const held = prepare.enemy.filter((technique) => !technique.fielded);
-    const { mana, cost, left } = prepare.enemyMana;
-    return (
-      <div className={styles.prepare}>
-        {tabs}
-        <p className={styles.prepareLine}>{T.enemyMana(mana, cost, left)}</p>
-        <EnemyTechniques techniques={fielded} />
-        {held.length > 0 && (
-          <>
-            <p className={styles.prepareLine}>{T.held}</p>
-            <EnemyTechniques techniques={held} />
-          </>
-        )}
-      </div>
-    );
-  }
-  const { mana, cost, left } = prepare.mana;
+const Controls = observer(({ battle }: { battle: Battle }): React.JSX.Element => {
+  const { prepare, phase, menu } = battle.store;
+  const preparing = prepare !== null && !menu;
+  const fighting = phase === 'round';
+  const [leftArm, rightArm, leftLeg, rightLeg] = LIMB_ORDER;
+  const quadrant = (limb: LimbId, area: string) => (
+    <div className={styles.quadrantCell} style={{ gridArea: area }}>
+      {preparing ? <PrepareQuadrant battle={battle} prepare={prepare} limb={limb} />
+        : fighting ? <SlotButton battle={battle} limb={limb} />
+        : <IdleQuadrant battle={battle} limb={limb} />}
+    </div>
+  );
   return (
-    <div className={styles.prepare}>
-      {tabs}
-      {prepare.opening && <p className={styles.prepareLine}>{T.opening}</p>}
-      <p className={`${styles.prepareLine} ${left < 0 ? styles.overBudget : ''}`}>{T.mana(mana, cost, left)}</p>
-      <div className={styles.slots}>
-        {prepare.quadrants.map((quadrant) => (
-          <button
-            key={quadrant.limb}
-            className={`${styles.slot} ${quadrant.basic ? styles.slotBasic : styles.slotFull} ${quadrant.placing ? styles.slotCommitted : ''}`}
-            onClick={() => battle.selectQuadrant(quadrant.limb)}
-          >
-            {/* an active shows filled; a quadrant on its basic, plain */}
-            {!quadrant.basic && <span className={styles.slotFill} />}
-            <span className={styles.slotName}>{quadrant.name}</span>
-            {quadrant.passives.length > 0 && <span className={styles.slotPassives}>{quadrant.passives.join('')}</span>}
-          </button>
-        ))}
+    <>
+      {preparing ? <ManaLine prepare={prepare} /> : <div className={styles.manaSpace} />}
+      <div className={styles.dial}>
+        {quadrant(leftArm, 'la')}
+        {quadrant(rightArm, 'ra')}
+        {quadrant(leftLeg, 'll')}
+        {quadrant(rightLeg, 'rl')}
+        <div className={styles.buttonCell}>
+          {preparing ? (
+            <button className={styles.fight} onClick={() => battle.startRound()} disabled={!prepare.canStart}>
+              {BATTLE_TEXT.prepare.fight}
+            </button>
+          ) : fighting ? <ActionButton battle={battle} /> : <div className={`${styles.activate} ${styles['mode-idle']}`} />}
+        </div>
       </div>
-      <p className={styles.prepareLine}>{T.placing(prepare.placing)}</p>
+    </>
+  );
+});
+
+/**
+ * The mana while preparing: a pip for each point, lit for what the loadout
+ * spends, hollow for what carries over, red for what it costs too much; and the line saying so.
+ */
+const ManaLine = ({ prepare }: { prepare: PrepareView }): React.JSX.Element => {
+  const { mana, cost, left } = prepare.mana;
+  const pips = Array.from({ length: Math.max(mana, cost) }, (_, i) => (i >= mana ? styles.pipOver : i < cost ? styles.pipSpent : styles.pipCarry));
+  return (
+    <div className={styles.mana}>
+      <div className={styles.pips} aria-hidden>
+        {pips.map((kind, i) => <span key={i} className={`${styles.pip} ${kind}`} />)}
+      </div>
+      <p className={`${styles.manaText} ${left < 0 ? styles.overBudget : ''}`}>{BATTLE_TEXT.prepare.mana(mana, cost, left)}</p>
+    </div>
+  );
+};
+
+/** A quadrant while preparing: what's on it (an active filled, a basic plain) and its passives; tap to open its picker (gold while open). */
+const PrepareQuadrant = observer(({ battle, prepare, limb }: { battle: Battle; prepare: PrepareView; limb: LimbId }): React.JSX.Element | null => {
+  const quadrant = prepare.quadrants.find((q) => q.limb === limb);
+  if (!quadrant) return null;
+  const open = battle.store.picking === limb;
+  return (
+    <button
+      className={`${styles.slot} ${quadrant.basic ? styles.slotBasic : styles.slotFull} ${open ? styles.slotCommitted : ''}`}
+      onClick={() => battle.openPicker(limb)}
+    >
+      {!quadrant.basic && <span className={styles.slotFill} />}
+      <span className={styles.slotName}>{quadrant.name}</span>
+      {quadrant.passives.length > 0 && <span className={styles.slotPassives}>{quadrant.passives.join('')}</span>}
+    </button>
+  );
+});
+
+/** A quadrant between rounds or after the fight: its loadout, not tappable. */
+const IdleQuadrant = observer(({ battle, limb }: { battle: Battle; limb: LimbId }): React.JSX.Element => {
+  const quadrant = battle.store.quadrant(limb);
+  return (
+    <div className={`${styles.slot} ${quadrant?.name ? styles.slotFull : ''}`}>
+      {quadrant?.name && <span className={styles.slotFill} />}
+      <span className={styles.slotName}>{quadrant?.name}</span>
+      {quadrant && quadrant.passives.length > 0 && <span className={styles.slotPassives}>{quadrant.passives.map((p) => p.icon).join('')}</span>}
+    </div>
+  );
+});
+
+/**
+ * The picker, popped up over the stage from a quadrant: every active the
+ * player owns, each with its cost and what it does (on this quadrant
+ * highlighted, on another named), then the passives that sit on this
+ * quadrant. Picking an active puts it here (or takes it off, back to the
+ * basic) and closes it; passives toggle and leave it open.
+ */
+const Picker = observer(({ battle, prepare, limb }: { battle: Battle; prepare: PrepareView; limb: LimbId }): React.JSX.Element => {
+  const T = BATTLE_TEXT.prepare;
+  const here = prepare.quadrants.find((q) => q.limb === limb)?.name;
+  const passives = prepare.passives.filter((passive) => passive.quadrant === limb);
+  return (
+    <div className={styles.popup}>
+      <div className={styles.popupHead}>
+        <span>{T.placing(prepare.placing)}</span>
+        <button className={styles.popupClose} onClick={() => battle.closePopup()}>{T.close}</button>
+      </div>
       <ChoiceList>
         {prepare.choices.map((choice) => (
           <Choice
             key={choice.id}
-            highlight={choice.on !== null}
+            highlight={choice.name === here}
             disabled={choice.disabled}
             onPick={() => battle.choose(choice.id)}
+            note={choice.on && choice.name !== here ? T.limb(choice.on) : undefined}
             aside={T.cost(choice.cost)}
           >
             {choice.name}
@@ -221,75 +309,61 @@ const Prepare = observer(({ battle, prepare }: { battle: Battle; prepare: Prepar
           </Choice>
         ))}
       </ChoiceList>
-      <p className={styles.prepareLine}>{T.passives}</p>
-      <ChoiceList>
-        {prepare.passives.map((passive) => (
-          <Choice
-            key={passive.id}
-            highlight={passive.on}
-            disabled={passive.disabled}
-            onPick={() => battle.choosePassive(passive.id)}
-            aside={T.cost(passive.cost)}
-          >
-            {passive.icon} {passive.name} <span className={styles.enemyLimb}>{T.limb(passive.limb)}</span>
-            <span className={styles.description}>{passive.description}</span>
-          </Choice>
-        ))}
-      </ChoiceList>
-      {battle.fleeable && (
-        <ChoiceList>
-          <Choice onPick={() => battle.flee()} note={BATTLE_TEXT.flee.note}>{BATTLE_TEXT.flee.label}</Choice>
-        </ChoiceList>
+      {passives.length > 0 && (
+        <>
+          <p className={styles.popupLine}>{T.passives}</p>
+          <ChoiceList>
+            {passives.map((passive) => (
+              <Choice
+                key={passive.id}
+                highlight={passive.on}
+                disabled={passive.disabled}
+                onPick={() => battle.choosePassive(passive.id)}
+                aside={T.cost(passive.cost)}
+              >
+                {passive.icon} {passive.name}
+                <span className={styles.description}>{passive.description}</span>
+              </Choice>
+            ))}
+          </ChoiceList>
+        </>
       )}
     </div>
   );
 });
 
-/** Enemy techniques as its tab lists them: icon, name, limb, cost and what each does. */
-const EnemyTechniques = ({ techniques }: { techniques: PrepareView['enemy'] }): React.JSX.Element => (
-  <ul className={styles.enemyList}>
-    {techniques.map((technique) => (
-      <li key={technique.name} className={technique.fielded ? undefined : styles.held}>
-        <span className={styles.enemyName}>{technique.icon} {technique.name}</span> <span className={styles.enemyLimb}>{T_LIMB(technique.limb)} {BATTLE_TEXT.prepare.cost(technique.cost)}</span>
+/** An enemy technique, popped up over the stage from its badge: its limb and what it does. */
+const EnemyCard = ({ prepare, index, onClose }: { prepare: PrepareView; index: number; onClose: () => void }): React.JSX.Element => {
+  const T = BATTLE_TEXT.prepare;
+  const technique = prepare.enemy[index];
+  return (
+    <div className={styles.popup}>
+      <div className={styles.popupHead}>
+        <span className={styles.popupMuted}>{T.enemyTab}</span>
+        <button className={styles.popupClose} onClick={onClose}>{T.close}</button>
+      </div>
+      <p className={styles.popupLine}>
+        <span className={styles.enemyName}>{technique.icon} {technique.name}</span> <span className={styles.enemyLimb}>{T.limb(technique.limb)}</span>
         <span className={styles.description}>{technique.description}</span>
-      </li>
-    ))}
-  </ul>
-);
-
-const T_LIMB = BATTLE_TEXT.prepare.limb;
-
-/** The technique slots, flee, and the action button. */
-const Controls = observer(({ battle }: { battle: Battle }): React.JSX.Element => (
-  <>
-    <div className={styles.slots}>
-      {/* in quadrant order: arms on top, legs below */}
-      {LIMB_ORDER.map((limb) => battle.store.quadrant(limb)).map((quadrant, i) =>
-        quadrant ? <SlotButton key={quadrant.limb} battle={battle} quadrant={quadrant} /> : <div key={i} />,
-      )}
+      </p>
     </div>
-    {battle.fleeable && (
-      <ChoiceList>
-        <Choice onPick={() => battle.flee()} note={BATTLE_TEXT.flee.note}>{BATTLE_TEXT.flee.label}</Choice>
-      </ChoiceList>
-    )}
-    <ActionButton battle={battle} />
-  </>
-));
+  );
+};
 
 /**
- * A quadrant's slot: its active's name (empty without one) and its passives'
- * icons. Lit and glowing while the active is ready: tap it to put it on the
- * action button (tap again to take it off). Cooling down, it's dark, the
- * cooldown draining from the top.
+ * A quadrant's slot in a round: its active's name and its passives' icons.
+ * Lit and glowing while the active is ready: tap it to put it on the action
+ * button (tap again to take it off). Cooling down, it's dark, the cooldown
+ * draining from the top.
  */
-const SlotButton = observer((props: { battle: Battle; quadrant: LoadoutSlot }): React.JSX.Element => {
-  const { battle, quadrant } = props;
-  const { limb } = quadrant;
+const SlotButton = observer((props: { battle: Battle; limb: LimbId }): React.JSX.Element => {
+  const { battle, limb } = props;
+  const quadrant = battle.store.quadrant(limb);
   const slot = battle.store.slot(limb);
+  const name = quadrant?.name ?? null;
   const classes = [
     styles.slot,
-    quadrant.name ? styles.slotFull : '',
+    name ? styles.slotFull : '',
     slot.ready ? styles.slotReady : '',
     slot.committed ? styles.slotCommitted : '',
   ].join(' ');
@@ -299,14 +373,14 @@ const SlotButton = observer((props: { battle: Battle; quadrant: LoadoutSlot }): 
       className={classes}
       onPointerDown={() => battle.tapSlot(limb)}
       onContextMenu={(e) => e.preventDefault()}
-      disabled={!quadrant.name}
+      disabled={!name}
     >
-      {quadrant.name && <span className={styles.slotFill} />}
+      {name && <span className={styles.slotFill} />}
       {slot.cooldown > 0 && <span className={styles.slotCooldown} style={{ transform: `scaleY(${slot.cooldown})` }} />}
-      <span className={styles.slotName}>{quadrant.name}</span>
+      <span className={styles.slotName}>{name}</span>
       {/* free taps left on it, while it's committed */}
       {slot.taps > 0 && <span className={styles.slotTaps}>{BATTLE_TEXT.hud.taps(slot.taps)}</span>}
-      {quadrant.passives.length > 0 && (
+      {quadrant && quadrant.passives.length > 0 && (
         <span className={styles.slotPassives}>
           {quadrant.passives.map((passive) => (
             <span key={passive.name} title={passive.name} aria-label={passive.name}>{passive.icon}</span>
@@ -341,11 +415,9 @@ const ActionButton = observer(({ battle }: { battle: Battle }): React.JSX.Elemen
   );
 });
 
-/** Between rounds: the enemy's talk in the box; nothing while it shows the technique it picked. */
-const Interlude = observer(({ battle }: { battle: Battle }): React.JSX.Element | null => (battle.player.playing ? <StoryBox player={battle.player} /> : null));
-
-const ResultView = observer(({ battle }: { battle: Battle }): React.JSX.Element => (battle.player.playing ? <StoryBox player={battle.player} /> : (
-  <>
+/** Once the fight's end is told: the way on. */
+const ResultView = observer(({ battle }: { battle: Battle }): React.JSX.Element => (
+  <div className={styles.boxContent}>
     <ChoiceList>
       {battle.returnTo ? (
         <Choice onPick={() => battle.goBack()}>{BATTLE_TEXT.after.continue}</Choice>
@@ -356,8 +428,8 @@ const ResultView = observer(({ battle }: { battle: Battle }): React.JSX.Element 
         </>
       )}
     </ChoiceList>
-  </>
-)));
+  </div>
+));
 
 /** Desktop testing: space is the action button, 1–4 the technique slots in quadrant order (arms, then legs). */
 const useKeyboard = (battle: Battle): void => {

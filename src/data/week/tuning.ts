@@ -5,14 +5,15 @@ import type { WeekTuning } from '../../model/week/types';
  * Spire's Act 1, from memory: check them before tuning around them.
  */
 export const WEEK_TUNING: WeekTuning = {
-  /** Generating the week: StS's map with fewer paths and a pull toward going straight, so it has camps. */
-  generation: {
-    floors: 15,
-    // 5, not StS's 7: with 4 paths over 7, a path often ran the whole week alone (one camp, no choices)
-    columns: 5,
-    paths: 4,
-    // 0.7 made long camps: half of weeks had one running the whole week (26% at 0.4)
-    straight: 0.4,
+  /** The duel master's schedule: sessions laid along lanes that start apart, so they overlap. Starting points for play. */
+  schedule: {
+    slots: 15,
+    // up to three sessions at once: every pick shuts out the others running alongside it
+    lanes: 3,
+    length: [2, 5],
+    // now and then a lane has an empty slot between sessions
+    gap: 0.2,
+    stagger: 2,
     weights: { event: 22, infirmary: 12, elite: 8, shop: 5, training: 53 },
     // Monday morning is training, Wednesday afternoon treasure (StS's floors 1 and 9)
     fixed: { 0: 'training', 7: 'treasure' },

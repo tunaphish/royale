@@ -5,10 +5,6 @@ import type { MatchPhase } from '../../model/battle/match';
 import type { AnnounceKind, BadgeView, HitMarker, LimbLook, PrepareView } from '../../model/battle/view';
 import type { RingHit } from './Ring';
 
-/** The preparation's tabs: the player's loadout, and the enemy's techniques. */
-export const PREPARE_TABS = ['loadout', 'enemy'] as const;
-export type PrepareTab = (typeof PREPARE_TABS)[number];
-
 export type { ButtonMode, SlotView } from '../../model/battle/duel';
 export type { AnnounceKind, HitMarker, PrepareView } from '../../model/battle/view';
 
@@ -73,8 +69,12 @@ export class BattleStore {
   rounds = 1;
   /** What the preparation shows, while preparing. */
   prepare: PrepareView | null = null;
-  /** Which tab of the preparation is open: the player's loadout, or the enemy's techniques. */
-  prepareTab: PrepareTab = 'loadout';
+  /** Preparing: the quadrant whose picker is open over the stage (actives and its passives), if any. */
+  picking: LimbId | null = null;
+  /** Preparing: the enemy technique opened from its badge (an index into `prepare.enemy`), if any. */
+  inspecting: number | null = null;
+  /** Preparing: where each of the enemy's techniques (`prepare.enemy`, in order) sits beside the ring, as fractions of the stage. */
+  prepareBadges: { x: number; y: number }[] = [];
   button: ButtonMode = 'idle';
   /** How far a charge has built, 0 to 1. */
   charge = 0;
@@ -150,12 +150,29 @@ export class BattleStore {
     this.rounds = rounds;
   }
 
-  setPrepareTab(tab: PrepareTab): void {
-    this.prepareTab = tab;
+  /** Opens the picker on a quadrant (closing what's open), or closes it. */
+  setPicking(limb: LimbId | null): void {
+    this.picking = limb;
+    if (limb) this.inspecting = null;
+  }
+
+  /** Opens an enemy technique from its badge (closing the picker), or closes it. */
+  setInspecting(index: number | null): void {
+    this.inspecting = index;
+    if (index !== null) this.picking = null;
+  }
+
+  setPrepareBadges(places: { x: number; y: number }[]): void {
+    const same = places.length === this.prepareBadges.length && places.every((p, i) => p.x === this.prepareBadges[i].x && p.y === this.prepareBadges[i].y);
+    if (!same) this.prepareBadges = places;
   }
 
   setPrepare(prepare: PrepareView | null): void {
     this.prepare = prepare;
+    if (!prepare) {
+      this.picking = null;
+      this.inspecting = null;
+    }
   }
 
   setButton(button: ButtonMode, charge: number): void {
@@ -253,6 +270,8 @@ export class BattleStore {
     this.ringHits = [];
     this.guarding = false;
     this.charging = null;
+    // wards, armor and thorns are picked each round: none show until the next starts
+    this.look = null;
   }
 
   reset(): void {
@@ -262,7 +281,9 @@ export class BattleStore {
     this.round = 1;
     this.rounds = 1;
     this.prepare = null;
-    this.prepareTab = 'loadout';
+    this.picking = null;
+    this.inspecting = null;
+    this.prepareBadges = [];
     this.button = 'idle';
     this.charge = 0;
     this.slots = {};

@@ -1,58 +1,55 @@
 /**
  * The duel week (`docs/features/004-duel-week.md`): a Slay the Spire–style run through one
- * school week, toward Saturday's duel. Everything here is plain data, so the
+ * school week on the duel master's schedule, toward Saturday's duel. Everything here is plain data, so the
  * run goes straight into the save (`GameStateData.week`).
  */
 
 /** What a slot holds. */
 export type Activity = 'training' | 'elite' | 'event' | 'infirmary' | 'shop' | 'treasure';
 
-/** One slot on the week's map: a floor (`slot`, 0 is Monday morning, 14 Friday evening) and a lane (`column`). */
-export type WeekNode = {
-  id: string;
-  slot: number;
-  column: number;
-  activity: Activity;
-  /** The nodes one slot later that this one leads to. */
-  next: string[];
-};
-
 /**
- * A stretch of the map with only one way through: an instructor's camp, or a
- * drop-in when it's one slot long. Joined as a whole; its nodes play in order.
+ * A session on the duel master's schedule: an instructor's camp, a run of
+ * activities over consecutive slots. Joined as a whole; its slots play in order.
  */
-export type Camp = {
+export type Session = {
   id: string;
-  /** Its nodes, in order. */
-  nodes: string[];
-  /** Who runs it (a key in the week's instructors); null for a drop-in. */
-  instructor: string | null;
+  /** Its first slot: 0 is Monday morning, 14 Friday evening. */
+  start: number;
+  /** One per slot, in order from `start`. */
+  activities: Activity[];
+  /** Who runs it (a key in the week's instructors). */
+  instructor: string;
   /** The students who signed up (character keys): elites and training partners are drawn from them. */
   students: string[];
 };
 
 /** The finished week: what the rest of the game reads. How it was made stays in `generate.ts`. */
-export type WeekMap = {
-  nodes: Record<string, WeekNode>;
-  camps: Camp[];
-};
+export type WeekSchedule = { sessions: Session[] };
 
-/** How generation is tuned (`data/week/tuning.ts`, "Generating the week" in the doc). */
-export type GenerationTuning = {
-  floors: number;
-  columns: number;
-  paths: number;
-  /** The chance a path keeps its column when it can. */
-  straight: number;
-  /** Weights for rolled activities. */
+/** How the schedule is generated (`data/week/tuning.ts`, "The duel master's schedule" in the doc). */
+export type ScheduleTuning = {
+  /** Monday morning to Friday evening. */
+  slots: number;
+  /** Rows of sessions laid over the week side by side: how many can run at once. */
+  lanes: number;
+  /** A session's length in slots, lowest and highest. */
+  length: [number, number];
+  /** The chance of an empty slot before a session (after a lane's first). */
+  gap: number;
+  /** Lanes after the first start up to this many slots late. */
+  stagger: number;
+  /** Weights for rolled activities, in sessions and dead slots alike. */
   weights: Record<Exclude<Activity, 'treasure'>, number>;
-  /** Activities set before the roll, by slot. */
+  /** Activities set before the roll, by slot, whatever covers it. */
   fixed: Record<number, Activity>;
   /** Slots before this have no elites or infirmary. */
   safeSlots: number;
   /** Slots with no infirmary (the one before Saturday's). */
   noInfirmary: number[];
 };
+
+/** A slot the player has played: what it was, and the session it was in (null for a dead slot). */
+export type PlayedSlot = { activity: Activity; session: string | null };
 
 /** A fight waiting to start: who, dressed as whom, for how many rounds. */
 export type WeekFight = {
@@ -98,7 +95,9 @@ export type WeekPhase = 'sunday' | 'week' | 'saturday' | 'won' | 'lost';
 /** The run, saved after every step. */
 export type WeekRun = {
   seed: number;
-  map: WeekMap;
+  /** The week's duel master (a key in the week's duel masters). */
+  master: string;
+  schedule: WeekSchedule;
   /** Who the player duels on Saturday (a key in `ENEMIES`). */
   opponent: string;
   phase: WeekPhase;
@@ -114,10 +113,10 @@ export type WeekRun = {
   potionChance: number;
   /** Extra choices on the next technique offer (a potion's). */
   insight: number;
-  /** The camp the player is in, or null between camps. */
-  camp: string | null;
-  /** Nodes played, in order: the last is where the player is. */
-  done: string[];
+  /** The session the player has joined (it may not have started yet: the slots before it are dead), or null between sessions. */
+  session: string | null;
+  /** Slots played, in order: the next slot to play is `played.length`. */
+  played: PlayedSlot[];
   /** Something waiting on the player or the scene. */
   pending: WeekPending | null;
   /** Saturday's infirmary has healed. */
@@ -133,8 +132,10 @@ export type WeekData = {
   relics: Record<string, RelicDef>;
   potions: Record<string, PotionDef>;
   boons: Record<string, BoonDef>;
-  instructors: Record<string, { name: string }>;
-  /** Students who can sign up for camps (character keys). */
+  instructors: Record<string, { name: string; short: string }>;
+  /** Who can be the week's duel master: their character, and the Sunday story that introduces them. */
+  masters: Record<string, { character: string; sunday: string }>;
+  /** Students who can sign up for sessions (character keys). */
   students: string[];
   /** Enemies by stakes: who can be the opponent, elites, training before and after `hardFrom`. */
   enemies: { duel: string[]; elite: string[]; easy: string[]; hard: string[] };
@@ -144,7 +145,7 @@ export type WeekData = {
 };
 
 export type WeekTuning = {
-  generation: GenerationTuning;
+  schedule: ScheduleTuning;
   potionSlots: number;
   /** Training from this slot on draws from the hard pool. */
   hardFrom: number;

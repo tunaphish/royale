@@ -10,14 +10,12 @@ export const RENA: EnemyDef = {
   character: 'rena',
   story: 'battle-rena',
   background: 'cafeteria',
-  health: 1,
+  health: 80,
   rounds: 3,
   pose: 'rena-pose',
   announceStyle: 'ink',
   music: 'knight',
   techniques: ['swallow-return', 'tea-time', 'minds-eye', 'iron-ward'],
-  // saves a little for the last round, and the Iai it brings
-  income: [11, 12, 13],
   behavior: {
     openingMs: [5000, 6000],
     // calm: one or two cuts, unhurried, then she waits
@@ -33,6 +31,5 @@ export const RENA: EnemyDef = {
     moves: [{ use: 'tea-time', when: { hpBelow: 0.75 } }],
     // the draw, always before the last round; otherwise what answers you
     picks: { pool: ['iai', 'quickstep', 'vigil', 'plate-armor'], style: 'counter', rounds: { 3: 'iai' } },
-    save: 0.2,
   },
 };

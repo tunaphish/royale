@@ -6,12 +6,10 @@ export const BEAST: EnemyDef = {
   character: 'beast',
   story: 'battle-beast',
   background: 'forest',
-  health: 1,
+  health: 80,
   rounds: 3,
   music: 'knight',
-  techniques: ['maul', 'thousand-cuts', 'bristle', 'momentum'],
-  // a spender: everything it can, every round
-  income: [10, 11, 12],
+  techniques: ['maul', 'hundred-cuts', 'bristle', 'momentum'],
   behavior: {
     openingMs: [3000, 4000],
     // restless: uneven bursts, uneven gaps
@@ -22,6 +20,6 @@ export const BEAST: EnemyDef = {
       { name: 'Swipe', hits: [{ offset: 0, width: 36, windupMs: 2800, damage: 10 }] },
     ],
     moves: [{ use: 'maul', weight: 2 }],
-    picks: { pool: ['frenzy', 'quickstep', 'plate-armor', 'bramble-skin'] },
+    picks: { pool: ['quickstep', 'plate-armor', 'bramble-skin'] },
   },
 };

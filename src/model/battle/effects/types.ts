@@ -4,7 +4,7 @@
  * tells the enemy what happened (a blow, a hit landing, a clash). Every hook
  * is optional but `check`.
  *
- * Passive hooks (`onBlow`, `wards`, `armor`, `haste`, `holdDamage`,
+ * Passive hooks (`onBlow`, `wards`, `armor`, `haste`, `narrow`, `holdDamage`,
  * `hitLanded`, `stacks`) run only while the technique is online; hooks about
  * something under way (`hold`, `afterStrike`, `pace`, `announceHaste`,
  * `shown`, `countered`) run whatever its state, since breaking ends what it
@@ -83,6 +83,8 @@ export interface EnemyEffectModule<E extends { kind: string }> {
   hitLanded?(effect: E, ctx: EffectContext): void;
   /** How long wind-ups and rests take, as a multiple (under 1 is faster). */
   haste?(effect: E, ctx: EffectContext): number;
+  /** How wide its hits are on the ring, as a multiple (under 1 is narrower). */
+  narrow?(effect: E, ctx: EffectContext): number;
   /** How long announcements take as well as wind-ups, as a multiple (a rush under way). */
   announceHaste?(effect: E, ctx: EffectContext): number;
   /** One of the enemy's attacks is over: if this sets when the next comes (a rush), it does and says so, in place of the bursts. */

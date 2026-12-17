@@ -1,7 +1,7 @@
 import { seededRoll } from '../random';
-import { generateWeek } from './generate';
+import { generateWeek, rollActivity } from './generate';
 import type {
-  Camp, PotionDef, RelicEffect, RewardItem, ShopItem, WeekData, WeekEvent, WeekFight, WeekFightOutcome, WeekNode, WeekRun,
+  Activity, PotionDef, RelicEffect, RewardItem, Session, ShopItem, WeekData, WeekEvent, WeekFight, WeekFightOutcome, WeekRun,
 } from './types';
 
 /**
@@ -15,17 +15,14 @@ import type {
 export type WeekStep =
   | 'story' // a story is waiting (Sunday's, an event)
   | 'boon' // Sunday: pick a boon
-  | 'pick' // between camps: pick the next one
-  | 'enter' // in a camp: on to its next slot
+  | 'pick' // between sessions: join one
+  | 'enter' // on to the next slot: the joined session's, or a dead slot
   | 'fight' // a fight is waiting
   | 'reward' // after a won fight: pick a technique
   | 'shop' // at a shop
   | 'rest' // Saturday morning's infirmary
   | 'duel' // Saturday afternoon
   | 'over'; // won or lost
-
-/** The last slot of the week (Friday evening). */
-const lastSlot = (data: WeekData): number => data.tuning.generation.floors - 1;
 
 const roll = (run: WeekRun, ...keys: (string | number)[]): number => seededRoll(run.seed, ...keys);
 
@@ -43,17 +40,20 @@ const between = ([low, high]: [number, number], r: number): number => low + Math
 
 // #region Starting
 
-/** A new run from a seed: the opponent, the week's map, the starting build, Sunday's story waiting. */
+/** A new run from a seed: the duel master, the opponent, the schedule, the starting build, Sunday's story waiting. */
 export const newWeekRun = (seed: number, data: WeekData): WeekRun => {
+  const masters = Object.keys(data.masters);
+  const master = pickOne(masters, seededRoll(seed, 'master')) ?? masters[0];
   const opponent = pickOne(data.enemies.duel, seededRoll(seed, 'opponent')) ?? data.enemies.duel[0];
-  const map = generateWeek(seed, data.tuning.generation, {
+  const schedule = generateWeek(seed, data.tuning.schedule, {
     instructors: Object.keys(data.instructors),
     students: data.students.filter((s) => s !== opponent),
-    studentsPerCamp: 2,
+    studentsPerSession: 2,
   });
   return {
     seed,
-    map,
+    master,
+    schedule,
     opponent,
     phase: 'sunday',
     hp: data.start.hp,
@@ -64,9 +64,9 @@ export const newWeekRun = (seed: number, data: WeekData): WeekRun => {
     potions: [],
     potionChance: data.tuning.potionChance.start,
     insight: 0,
-    camp: null,
-    done: [],
-    pending: { kind: 'story', story: 'week-sunday' },
+    session: null,
+    played: [],
+    pending: { kind: 'story', story: data.masters[master].sunday },
     rested: false,
     events: [],
   };
@@ -75,32 +75,29 @@ export const newWeekRun = (seed: number, data: WeekData): WeekRun => {
 
 // #region Where the run is
 
-export const campOf = (run: WeekRun, id: string): Camp | undefined => run.map.camps.find((camp) => camp.id === id);
+export const sessionOf = (run: WeekRun, id: string | null): Session | undefined =>
+  id ? run.schedule.sessions.find((session) => session.id === id) : undefined;
 
-/** The camp a node is in. */
-export const campWith = (run: WeekRun, node: string): Camp | undefined => run.map.camps.find((camp) => camp.nodes.includes(node));
+/** The slot played next: 0 is Monday morning; `slots` once Friday evening is done. */
+export const nextSlot = (run: WeekRun): number => run.played.length;
 
-/** The node the player is at: the last one played. */
-export const here = (run: WeekRun): WeekNode | undefined => {
-  const id = run.done[run.done.length - 1];
-  return id ? run.map.nodes[id] : undefined;
+/** The session's last slot. */
+export const endOf = (session: Session): number => session.start + session.activities.length - 1;
+
+/** The sessions the player can join now: between sessions, any that hasn't started yet. */
+export const choices = (run: WeekRun): Session[] => {
+  if (run.phase !== 'week' || run.session || run.pending) return [];
+  return run.schedule.sessions.filter((session) => session.start >= nextSlot(run));
 };
 
-/** The camps the player can join now: those starting where their last node leads (any on Monday morning at first). */
-export const choices = (run: WeekRun): Camp[] => {
-  if (run.phase !== 'week' || run.camp || run.pending) return [];
-  const at = here(run);
-  return run.map.camps.filter((camp) => {
-    const first = run.map.nodes[camp.nodes[0]];
-    return at ? at.next.includes(first.id) : first.slot === 0;
-  });
-};
+/** Between sessions with nothing left to join: the rest of the week is dead slots. */
+export const nothingToJoin = (run: WeekRun): boolean =>
+  run.phase === 'week' && !run.session && !run.pending && choices(run).length === 0;
 
-/** The camp's next node to play, if it has one left. */
-const nextInCamp = (run: WeekRun): WeekNode | undefined => {
-  const camp = run.camp ? campOf(run, run.camp) : undefined;
-  const id = camp?.nodes.find((n) => !run.done.includes(n));
-  return id ? run.map.nodes[id] : undefined;
+/** What the next slot holds, if the joined session has started: else it's a dead slot, rolled on arrival. */
+const sessionActivity = (run: WeekRun): Activity | undefined => {
+  const session = sessionOf(run, run.session);
+  return session?.activities[nextSlot(run) - session.start];
 };
 
 export const isOver = (run: WeekRun): boolean => run.phase === 'won' || run.phase === 'lost';
@@ -121,15 +118,16 @@ export const nextStep = (run: WeekRun): WeekStep => {
       return 'shop';
   }
   if (run.phase === 'saturday') return run.rested ? 'duel' : 'rest';
-  if (run.camp && nextInCamp(run)) return 'enter';
+  if (run.session || nothingToJoin(run)) return 'enter';
   return 'pick';
 };
 
-/** After every change: a finished camp is left, and the week ends on Saturday once Friday evening is done. */
+/** After every change: a finished session is left, and the week ends on Saturday once Friday evening is done. */
 const tidy = (run: WeekRun, data: WeekData): void => {
   if (run.pending) return;
-  if (run.camp && !nextInCamp(run)) run.camp = null;
-  if (run.phase === 'week' && !run.camp && (here(run)?.slot ?? -1) >= lastSlot(data)) run.phase = 'saturday';
+  const session = sessionOf(run, run.session);
+  if (session && nextSlot(run) > endOf(session)) run.session = null;
+  if (run.phase === 'week' && !run.session && nextSlot(run) >= data.tuning.schedule.slots) run.phase = 'saturday';
 };
 // #endregion
 
@@ -180,28 +178,34 @@ export const pickBoon = (run: WeekRun, data: WeekData, id: string): WeekEvent[] 
 
 // #region The week
 
-/** Joins a camp that starts where the player is. */
-export const join = (run: WeekRun, camp: string): boolean => {
-  if (!choices(run).some((c) => c.id === camp)) return false;
-  run.camp = camp;
+/** Joins a session that hasn't started yet; the slots before it are dead slots. */
+export const join = (run: WeekRun, session: string): boolean => {
+  if (!choices(run).some((c) => c.id === session)) return false;
+  run.session = session;
   return true;
 };
 
-/** Plays the camp's next slot: a fight or shop waits; the infirmary and treasure happen at once. */
+/**
+ * Plays the next slot: the joined session's, or a dead slot's random activity,
+ * rolled now. A fight or shop waits; the infirmary and treasure happen at once.
+ */
 export const enter = (run: WeekRun, data: WeekData): WeekEvent[] => {
-  const node = nextInCamp(run);
-  if (!node || run.pending) return [];
-  run.done.push(node.id);
+  if (run.phase !== 'week' || run.pending || !(run.session || nothingToJoin(run))) return [];
+  const slot = nextSlot(run);
+  if (slot >= data.tuning.schedule.slots) return [];
+  const inSession = sessionActivity(run);
+  const activity = inSession ?? deadSlot(run, data, slot);
+  run.played.push({ activity, session: inSession ? run.session : null });
   const events: WeekEvent[] = [];
-  switch (node.activity) {
+  switch (activity) {
     case 'training':
     case 'elite':
-      run.pending = fightAt(run, data, node);
+      run.pending = fightAt(run, data, slot, activity);
       break;
     case 'event': {
       // events don't repeat: once they've all played, the slot only heals
       const left = data.events.filter((e) => !run.events.includes(e));
-      const story = pickOne(left, roll(run, 'event', node.id));
+      const story = pickOne(left, roll(run, 'event', slot));
       if (story) {
         run.events.push(story);
         run.pending = { kind: 'story', story };
@@ -212,10 +216,10 @@ export const enter = (run: WeekRun, data: WeekData): WeekEvent[] => {
       events.push(...rest(run, data));
       break;
     case 'shop':
-      run.pending = { kind: 'shop', stock: shopStock(run, data, node.id) };
+      run.pending = { kind: 'shop', stock: shopStock(run, data, `slot-${slot}`) };
       break;
     case 'treasure': {
-      const relic = randomRelic(run, data, node.id);
+      const relic = randomRelic(run, data, `slot-${slot}`);
       if (relic) events.push(...gainRelic(run, data, relic));
       break;
     }
@@ -224,14 +228,20 @@ export const enter = (run: WeekRun, data: WeekData): WeekEvent[] => {
   return events;
 };
 
-/** Who's fought at a node: training from the easy or hard pool, an elite from the elites, dressed as a student in the camp. */
-const fightAt = (run: WeekRun, data: WeekData, node: WeekNode): WeekFight => {
-  const elite = node.activity === 'elite';
-  const pool = elite ? data.enemies.elite : node.slot < data.tuning.hardFrom ? data.enemies.easy : data.enemies.hard;
+/** A dead slot's activity: rolled when the player reaches it, with the fixed slots and the same rules as sessions. */
+const deadSlot = (run: WeekRun, data: WeekData, slot: number): Activity => {
+  let tries = 0;
+  return rollActivity(slot, run.played[slot - 1]?.activity ?? null, data.tuning.schedule, () => roll(run, 'dead', slot, tries++));
+};
+
+/** Who's fought in a slot: training from the easy or hard pool, an elite from the elites, dressed as a student in the session (any student in a dead slot). */
+const fightAt = (run: WeekRun, data: WeekData, slot: number, activity: Activity): WeekFight => {
+  const elite = activity === 'elite';
+  const pool = elite ? data.enemies.elite : slot < data.tuning.hardFrom ? data.enemies.easy : data.enemies.hard;
   const choices = pool.filter((e) => e !== run.opponent);
-  const enemy = pickOne(choices.length > 0 ? choices : pool, roll(run, 'enemy', node.id)) ?? pool[0];
-  const students = campWith(run, node.id)?.students ?? [];
-  const dressAs = pickOne(students, roll(run, 'student', node.id)) ?? null;
+  const enemy = pickOne(choices.length > 0 ? choices : pool, roll(run, 'enemy', slot)) ?? pool[0];
+  const students = sessionOf(run, run.played[slot]?.session ?? null)?.students ?? data.students.filter((s) => s !== run.opponent);
+  const dressAs = pickOne(students, roll(run, 'student', slot)) ?? null;
   return { kind: 'fight', enemy, dressAs, rounds: elite ? data.tuning.rounds.elite : data.tuning.rounds.training, stakes: elite ? 'elite' : 'training' };
 };
 
@@ -273,7 +283,7 @@ export const resolveFight = (run: WeekRun, data: WeekData, outcome: WeekFightOut
     run.phase = 'won';
     return [];
   }
-  const key = `fight-${run.done.length}`;
+  const key = `fight-${run.played.length}`;
   const events: WeekEvent[] = [];
   // a relic's healing happens at once; everything else waits on the reward screen, one tap each
   const healing = relicEffects(run, data, 'healAfterFight').reduce((sum, e) => sum + e.amount, 0);
@@ -470,20 +480,20 @@ export const addRunGold = (run: WeekRun, amount: number): WeekEvent[] => [addGol
 
 /** Ink's `add_technique`: a random new one with "", or that one. */
 export const addTechnique = (run: WeekRun, data: WeekData, id: string): WeekEvent[] => {
-  const pick = id || pickSome(unowned(run, data), 1, run, 'ink-technique', run.done.length)[0];
+  const pick = id || pickSome(unowned(run, data), 1, run, 'ink-technique', run.played.length)[0];
   return pick && data.techniques[pick] ? [gainTechnique(run, pick)] : [];
 };
 
 /** Ink's `add_relic`: a random new one with "", or that one. */
 export const addRelic = (run: WeekRun, data: WeekData, id: string): WeekEvent[] => {
-  const pick = id || randomRelic(run, data, `ink-${run.done.length}`);
+  const pick = id || randomRelic(run, data, `ink-${run.played.length}`);
   return pick && data.relics[pick] ? gainRelic(run, data, pick) : [];
 };
 
 /** Ink's `add_potion`: a random one with "", or that one, if there's a free slot. */
 export const addPotion = (run: WeekRun, data: WeekData, id: string): WeekEvent[] => {
   if (run.potions.length >= data.tuning.potionSlots) return [];
-  const pick = id || randomPotion(run, data, `ink-${run.done.length}`, run.potions.length);
+  const pick = id || randomPotion(run, data, `ink-${run.played.length}`, run.potions.length);
   if (!data.potions[pick]) return [];
   run.potions.push(pick);
   return [{ kind: 'got', what: 'potion', id: pick }];

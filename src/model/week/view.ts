@@ -1,32 +1,31 @@
 import { WEEK_TEXT as T } from '../../data/week/text';
-import { campOf, canBuy, canClaim, choices, here, isOver } from './run';
-import type { Activity, Camp, WeekData, WeekEvent, WeekNode, WeekRun } from './types';
+import { canBuy, canClaim, choices, endOf, isOver, nextSlot, nothingToJoin, sessionOf } from './run';
+import type { Session, WeekData, WeekEvent, WeekRun } from './types';
 
 /**
  * How the duel week looks, worked out from the run with every word filled
  * in: the scene copies it to the store, and the views read only it. Pure.
  */
 
-export type MapNodeView = {
+/** A session on the calendar: a block over its slots, in a column of its own where sessions overlap. */
+export type CalendarBar = {
   id: string;
-  /** Stage fractions. */
-  at: [number, number];
-  activity: Activity;
+  label: string;
+  /** What fits on the block: the instructor's short name. */
+  short: string;
+  start: number;
+  /** Its last slot. */
+  end: number;
+  row: number;
+  state: 'joined' | 'picked' | 'choice' | 'attended' | 'other';
+};
+
+/** The player's own line on the calendar, one per slot: what was played, what's ahead on their way. */
+export type CalendarSlot = {
+  /** An activity's mark, `?` for a dead slot ahead, or empty. */
   mark: string;
-  done: boolean;
-  here: boolean;
-  /** The camp (or drop-in) it's in. */
-  camp: string;
+  when: 'past' | 'now' | 'ahead';
 };
-
-/** A camp's line through its nodes on the map, and how it stands. */
-export type BandView = {
-  id: string;
-  points: [number, number][];
-  state: 'joined' | 'picked' | 'choice' | 'done' | 'other';
-};
-
-export type EdgeView = { from: [number, number]; to: [number, number]; between: boolean };
 
 export type WeekViewModel = {
   /** The menu button's glance: the day and slot. */
@@ -35,16 +34,20 @@ export type WeekViewModel = {
   maxHp: number;
   gold: string;
   opponent: string;
-  map: {
-    nodes: MapNodeView[];
-    bands: BandView[];
-    edges: EdgeView[];
-    /** Day names down the side, at their middle slot. */
-    days: { label: string; y: number }[];
+  /** The duel master's schedule, as the box shows it. */
+  calendar: {
+    title: string;
+    /** Day names across; slot names down. */
+    days: string[];
+    slots: string[];
+    /** Columns of sessions a day needs: the most running at once. */
+    rows: number;
+    bars: CalendarBar[];
+    track: CalendarSlot[];
   };
-  /** Camps to join from here. */
+  /** Sessions to join from here. */
   choices: { id: string; label: string; note: string }[];
-  /** The picked camp, before joining. */
+  /** The picked session, before joining. */
   preview: { title: string; lines: string[] } | null;
   boons: { id: string; label: string }[];
   /** A won fight's spoils, one tap each. */
@@ -60,76 +63,96 @@ export type WeekViewModel = {
   };
 };
 
-const at = (data: WeekData, node: WeekNode): [number, number] => {
-  const { floors, columns } = data.tuning.generation;
-  // days a little apart, so the calendar reads down the side
-  const day = Math.floor(node.slot / 3);
-  const y = 0.06 + (node.slot / (floors - 1)) * 0.82 + day * 0.02;
-  const x = 0.2 + (node.column / Math.max(1, columns - 1)) * 0.72;
-  return [x, y];
-};
-
 /** "Mon morning" for a slot. */
-export const slotName = (slot: number): string => `${T.days[Math.floor(slot / 3)] ?? T.saturday} ${T.slots[slot % 3]}`;
+export const slotName = (slot: number): string => `${T.days[Math.floor(slot / T.slots.length)] ?? T.saturday} ${T.slots[slot % T.slots.length]}`;
 
-const campTitle = (camp: Camp, run: WeekRun, data: WeekData): string =>
-  camp.instructor ? data.instructors[camp.instructor]?.name ?? camp.instructor : T.camp.dropIn(T.activities[run.map.nodes[camp.nodes[0]].activity]);
+const sessionTitle = (session: Session, data: WeekData): string => data.instructors[session.instructor]?.name ?? session.instructor;
 
-const campSpan = (camp: Camp, run: WeekRun): string => {
-  const first = run.map.nodes[camp.nodes[0]];
-  const last = run.map.nodes[camp.nodes[camp.nodes.length - 1]];
-  return T.camp.span(slotName(first.slot), slotName(last.slot), camp.nodes.length);
+const sessionSpan = (session: Session): string => T.session.span(slotName(session.start), slotName(endOf(session)), session.activities.length);
+
+/** Rows for overlapping sessions: each takes the first row free from its start (sessions come in order of start). */
+const rowsOf = (sessions: Session[]): Record<string, number> => {
+  const freeFrom: number[] = [];
+  const out: Record<string, number> = {};
+  for (const s of sessions) {
+    let row = freeFrom.findIndex((slot) => slot <= s.start);
+    if (row < 0) row = freeFrom.length;
+    freeFrom[row] = endOf(s) + 1;
+    out[s.id] = row;
+  }
+  return out;
 };
 
-/** Options the view model needs from the screen: the camp picked on the map, the spoils' technique offer open, and names. */
+/** The player's line: marks for what was played, the joined or picked session's activities, and `?` for dead slots on the way. */
+const trackOf = (run: WeekRun, data: WeekData, picked: Session | undefined): CalendarSlot[] => {
+  const now = nextSlot(run);
+  const ahead = sessionOf(run, run.session) ?? picked;
+  const deadToEnd = nothingToJoin(run);
+  return Array.from({ length: data.tuning.schedule.slots }, (_, slot) => {
+    const when = slot < now ? 'past' : slot === now && run.phase === 'week' ? 'now' : 'ahead';
+    const played = run.played[slot];
+    if (played) return { mark: T.marks[played.activity], when };
+    if (ahead && slot >= ahead.start && slot <= endOf(ahead)) return { mark: T.marks[ahead.activities[slot - ahead.start]], when };
+    if ((ahead && slot < ahead.start) || deadToEnd) return { mark: T.marks.dead, when };
+    return { mark: '', when };
+  });
+};
+
+/** Options the view model needs from the screen: the session picked on the calendar, the spoils' technique offer open, and names. */
 export type ViewOptions = { picked: string | null; cards?: number | null; name: (character: string) => string };
 
 export const weekView = (run: WeekRun, data: WeekData, { picked, cards = null, name }: ViewOptions): WeekViewModel => {
   const options = choices(run);
-  const current = here(run);
-  const nodes = run.map.nodes;
-  const campOfNode: Record<string, string> = {};
-  for (const camp of run.map.camps) for (const n of camp.nodes) campOfNode[n] = camp.id;
-
-  const bandState = (camp: Camp): BandView['state'] => {
-    if (camp.id === run.camp) return 'joined';
-    if (camp.id === picked) return 'picked';
-    if (options.some((o) => o.id === camp.id)) return 'choice';
-    if (camp.nodes.every((n) => run.done.includes(n))) return 'done';
-    return 'other';
-  };
-
-  const pickedCamp = picked ? campOf(run, picked) : undefined;
+  const now = nextSlot(run);
+  const pickedSession = sessionOf(run, picked);
+  const attended = new Set(run.played.map((p) => p.session));
+  const joinable = new Set(options.map((o) => o.id));
+  const rows = rowsOf(run.schedule.sessions);
   const pending = run.pending;
   const shopping = pending?.kind === 'shop' ? pending : null;
 
+  const barState = (session: Session): CalendarBar['state'] => {
+    if (session.id === run.session) return 'joined';
+    if (session.id === picked) return 'picked';
+    if (joinable.has(session.id)) return 'choice';
+    if (attended.has(session.id)) return 'attended';
+    return 'other';
+  };
+
+  // in the middle of a slot (a fight, a shop, a story) it's that slot; between slots, the next
+  const shownSlot = pending && now > 0 ? now - 1 : now;
+  const master = data.masters[run.master];
+
   return {
-    when: isOver(run) ? T.saturday : run.phase === 'sunday' ? T.sunday : run.phase === 'saturday' ? T.saturday : current ? slotName(current.slot) : slotName(0),
+    when: isOver(run) || run.phase === 'saturday' ? T.saturday : run.phase === 'sunday' ? T.sunday : slotName(Math.min(shownSlot, data.tuning.schedule.slots - 1)),
     hp: run.hp,
     maxHp: run.maxHp,
     gold: T.hud.gold(run.gold),
     opponent: T.hud.opponent(name(run.opponent)),
-    map: {
-      nodes: Object.values(nodes).map((n) => ({
-        id: n.id,
-        at: at(data, n),
-        activity: n.activity,
-        mark: T.marks[n.activity],
-        done: run.done.includes(n.id),
-        here: current?.id === n.id,
-        camp: campOfNode[n.id],
+    calendar: {
+      title: T.session.schedule(name(master?.character ?? run.master)),
+      days: T.days,
+      slots: T.slotsShort,
+      rows: Math.max(1, ...Object.values(rows).map((r) => r + 1)),
+      bars: run.schedule.sessions.map((session) => ({
+        id: session.id,
+        label: sessionTitle(session, data),
+        short: data.instructors[session.instructor]?.short ?? session.instructor,
+        start: session.start,
+        end: endOf(session),
+        row: rows[session.id],
+        state: barState(session),
       })),
-      bands: run.map.camps.filter((c) => c.nodes.length > 1).map((c) => ({ id: c.id, points: c.nodes.map((n) => at(data, nodes[n])), state: bandState(c) })),
-      edges: Object.values(nodes).flatMap((n) => n.next.map((next) => ({ from: at(data, n), to: at(data, nodes[next]), between: campOfNode[n.id] !== campOfNode[next] }))),
-      days: T.days.map((label, day) => ({ label, y: at(data, { id: '', slot: day * 3 + 1, column: 0, activity: 'training', next: [] })[1] })),
+      track: trackOf(run, data, pickedSession),
     },
-    choices: options.map((camp) => ({ id: camp.id, label: campTitle(camp, run, data), note: campSpan(camp, run) })),
-    preview: pickedCamp
+    choices: options.map((session) => ({ id: session.id, label: sessionTitle(session, data), note: sessionSpan(session) })),
+    preview: pickedSession
       ? {
-        title: `${campTitle(pickedCamp, run, data)} (${campSpan(pickedCamp, run)})`,
+        title: `${sessionTitle(pickedSession, data)} (${sessionSpan(pickedSession)})`,
         lines: [
-          pickedCamp.nodes.map((n) => T.activities[nodes[n].activity]).join(', '),
-          ...(pickedCamp.instructor ? [T.camp.students(pickedCamp.students.map(name).join(', '))] : []),
+          pickedSession.activities.map((a) => T.activities[a]).join(', '),
+          T.session.students(pickedSession.students.map(name).join(', ')),
+          ...(pickedSession.start > now ? [T.session.wait(pickedSession.start - now)] : []),
         ],
       }
       : null,

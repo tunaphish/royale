@@ -18,25 +18,23 @@ export const BATTLE_TEXT = {
 
   flee: { label: 'Flee', note: '(costs gold, HP and ELO)' },
 
-  /** Preparing before a round, in the message box. */
+  /** Preparing before a round: the controls, the picker over the stage, the enemy's techniques by the ring. */
   prepare: {
     /** Before the first round: how mana works. */
     opening: 'Field what your mana covers. What you don\'t spend carries over to the next round.',
     /** The player's mana: what there is, what the loadout costs, and what carries over (or how much too much it costs). */
     mana: (mana: number, cost: number, left: number) =>
       left >= 0 ? `Mana ${mana}: fielding ${cost}, ${left} carries over.` : `Mana ${mana}: fielding ${cost}, ${-left} too much.`,
-    /** The enemy's mana, in its tab: what it fields, and what it holds back for later. */
-    enemyMana: (mana: number, cost: number, left: number) => `Mana ${mana}: fielding ${cost}, holding back ${left}.`,
-    /** Above what the enemy owns but isn't fielding this round. */
-    held: 'Held back:',
+    /** Above an enemy technique, popped up from its badge. */
+    enemyTab: 'Their technique',
     /** A technique's cost, on the right of its line. */
     cost: (cost: number) => `${cost} mana`,
-    /** The tabs: the player's loadout, and the enemy's techniques (by its name). */
-    tabs: (enemy: string) => ({ loadout: 'Loadout', enemy }),
+    /** Closes the picker or an enemy technique. */
+    close: 'Close',
     /** An enemy technique's limb, beside its name. */
     limb: (limb: string) => `(${limb})`,
-    /** Above the passives. Each sits on its own quadrant. */
-    passives: 'Passives:',
+    /** Above the passives on the picked quadrant. Each sits on its own quadrant. */
+    passives: 'Passives here:',
     /** Where the next pick goes. */
     placing: (quadrant: string) => `On your ${quadrant}:`,
     fight: 'Fight',

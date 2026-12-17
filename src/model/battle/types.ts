@@ -230,8 +230,6 @@ export interface EnemyTechniqueDef {
   limb: LimbId;
   /** Shown beside its limb on the ring while it's online, in place of its name. */
   icon: string;
-  /** Mana for the enemy to field it for a round. */
-  cost: number;
   breakDamage: number;
   effect: EnemyEffect;
   /** The player's techniques and passives it answers (IDs): an enemy picking by `counter` favours it against them. */
@@ -267,12 +265,6 @@ export interface EnemyBehavior {
   aim?: Aim;
   /** How it picks a technique between rounds. */
   picks: PickRule;
-  /**
-   * How it spends its mana: before its last round it holds back this share
-   * of the round's income (0, a spender, if left out); in the last it fields
-   * all it can.
-   */
-  save?: number;
 }
 
 /** A rule for some of an enemy's actives: when it may take them, and how much it favours them. */
@@ -327,14 +319,8 @@ export interface EnemyDef {
   health: number;
   /** Rounds to beat it in: the fight is won when the last is. */
   rounds: number;
-  /** What it opens the fight with: IDs in `ENEMY_TECHNIQUES`, two actives (on different limbs) and two passives. */
+  /** What it opens the fight with: IDs in `ENEMY_TECHNIQUES`, at most one active per limb. It fields everything it owns, every round: enemies have no mana. */
   techniques: string[];
-  /**
-   * Its mana income, by round (the last repeats), like the player's: it
-   * fields what it owns with it, newest pick first, then the costliest, and
-   * carries what it doesn't spend (see `behavior.save`).
-   */
-  income: number[];
   /**
    * What it says between rounds: a story (`battle-<enemy>.ink`) with a knot
    * `round_<n>` for each round after the first, played before that round's

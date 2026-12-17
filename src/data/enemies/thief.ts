@@ -1,18 +1,21 @@
 import type { EnemyDef } from '../../model/battle/types';
 
-/** The thief: fast and busy. Many quick actions, short rests, thorns that punish holding the button, and she picks what answers you. */
+/**
+ * The thief: frenetic. Many quick actions and short rests, Momentum that
+ * speeds her up while her blows get through, and a set progression: Razor
+ * Edge before round 2 (her blows narrower), Thousand Cuts before round 3
+ * (Hundred Cuts grown to five cuts).
+ */
 export const THIEF: EnemyDef = {
   name: 'Thief',
   character: 'thief',
   story: 'battle-thief',
   background: 'forest',
-  health: 1,
+  health: 80,
   rounds: 3,
   pose: 'thief-pose',
   music: 'knight',
-  techniques: ['thousand-cuts', 'crescent-cleave', 'iron-ward', 'bramble-skin'],
-  // a spender: everything it can, every round
-  income: [11, 12, 13],
+  techniques: ['hundred-cuts', 'momentum'],
   behavior: {
     openingMs: [4000, 5000],
     // busy: long runs of actions close together, short breathers
@@ -20,12 +23,9 @@ export const THIEF: EnemyDef = {
     announceMs: 1000,
     // the jab goes where you are
     rotation: [{ name: 'Needle Jab', aim: 'indicator', hits: [{ offset: 0, width: 26, windupMs: 2000, damage: 10 }] }],
-    // the cuts keep coming; the cleave mostly once you're hurt
-    moves: [
-      { use: 'thousand-cuts', weight: 2 },
-      { use: 'crescent-cleave', when: { playerHpBelow: 0.6 }, weight: 3 },
-      { use: 'crescent-cleave' },
-    ],
-    picks: { pool: ['frenzy', 'quickstep', 'swallow-return', 'plate-armor', 'minds-eye'], style: 'counter' },
+    // one active at a time: the cuts whenever they're ready
+    moves: [],
+    // set picks; the pool is only a fallback
+    picks: { pool: ['quickstep', 'swallow-return', 'plate-armor', 'minds-eye'], rounds: { 2: 'razor-edge', 3: 'thousand-cuts' } },
   },
 };

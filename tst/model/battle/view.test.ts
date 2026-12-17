@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Duel } from '../../../src/model/battle/duel';
 import { LIMBS, PLAYER } from '../../../src/data/battle';
 import type { DuelRules, EnemyDef, EnemyTechniqueDef } from '../../../src/model/battle/types';
-import { BADGE_BEYOND, BADGE_STEP, BattleViewModel, MARKER_BEYOND, announcementOf, ringPlace, type Announcement } from '../../../src/model/battle/view';
+import { BADGE_BEYOND, BADGE_STEP, BattleViewModel, MARKER_BEYOND, announcementOf, badgePlaces, ringPlace, type Announcement } from '../../../src/model/battle/view';
 
 const LETTER_MS = 30;
 
@@ -20,7 +20,6 @@ const enemy = (): EnemyDef => ({
   rounds: 1,
   music: 'knight',
   techniques: [],
-  income: [0],
   behavior: {
     pacing: { actions: [1, 1], gapMs: [1000, 1000], restMs: [5000, 5000] },
     openingMs: [1000, 1000],
@@ -32,8 +31,8 @@ const enemy = (): EnemyDef => ({
 });
 
 const TECHNIQUES: EnemyTechniqueDef[] = [
-  { name: 'Ward', description: '', cost: 0, icon: '🛡️', limb: 'left-arm', breakDamage: 10, effect: { kind: 'ward', limbs: 3 } },
-  { name: 'Thorns', description: '', cost: 0, icon: '🌿', limb: 'left-arm', breakDamage: 10, effect: { kind: 'thorns', damagePerSecond: 1, limbs: 2, spread: [5, 5] } },
+  { name: 'Ward', description: '', icon: '🛡️', limb: 'left-arm', breakDamage: 10, effect: { kind: 'ward', limbs: 3 } },
+  { name: 'Thorns', description: '', icon: '🌿', limb: 'left-arm', breakDamage: 10, effect: { kind: 'thorns', damagePerSecond: 1, limbs: 2, spread: [5, 5] } },
 ];
 
 const rules = (): DuelRules => ({ player: PLAYER, limbs: LIMBS, techniques: [], passives: [], enemy: enemy(), enemyTechniques: TECHNIQUES });
@@ -80,7 +79,7 @@ describe('announcementOf', () => {
 
   it('shows an attack over a stance', () => {
     const counter = { name: 'Riposte', hits: [{ offset: 0, width: 28, windupMs: 900, damage: 12 }] };
-    const vigil: EnemyTechniqueDef = { name: 'Vigil', description: '', cost: 0, icon: '👁️', limb: 'right-leg', breakDamage: 10, effect: { kind: 'stance', durationMs: 99999, cooldownMs: 99999, breakCharge: 1, counter } };
+    const vigil: EnemyTechniqueDef = { name: 'Vigil', description: '', icon: '👁️', limb: 'right-leg', breakDamage: 10, effect: { kind: 'stance', durationMs: 99999, cooldownMs: 99999, breakCharge: 1, counter } };
     const d = new Duel({ ...rules(), enemyTechniques: [vigil] }, {}, () => 0);
     run(d, 1000);
     expect(announcementOf(d, LETTER_MS, fresh())).toMatchObject({ name: 'Vigil', kind: 'stance' });
@@ -146,6 +145,17 @@ describe('BattleViewModel', () => {
     d.enemy.damageLimb('left-arm', 10);
     view.update(400, 400);
     expect(view.badges.map((b) => b.online)).toEqual([false, false]);
+  });
+
+  it('places badges while preparing as in a round: beside each limb, further out for each after the first on it', () => {
+    const round = (n: number) => Math.round(n * 1000) / 1000;
+    const at = (limb: keyof typeof LIMBS, beyond: number) => {
+      const p = ringPlace(LIMBS[limb].angle, beyond, 400, 600);
+      return { x: round(p.x), y: round(p.y) };
+    };
+    expect(badgePlaces(['left-leg', 'right-arm', 'left-leg'], LIMBS, 400, 600)).toEqual([
+      at('left-leg', BADGE_BEYOND), at('right-arm', BADGE_BEYOND), at('left-leg', BADGE_BEYOND + BADGE_STEP),
+    ]);
   });
 
   it("changes the limbs' look in place, and its version only when it changes", () => {

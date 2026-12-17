@@ -4,6 +4,8 @@ import type { Activity } from '../../model/week/types';
 export const WEEK_TEXT = {
   days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'],
   slots: ['morning', 'afternoon', 'evening'],
+  /** Across the top of the calendar. */
+  slotsShort: ['Morn', 'Aft', 'Eve'],
   sunday: 'Sun',
   saturday: 'Sat',
   activities: {
@@ -14,20 +16,22 @@ export const WEEK_TEXT = {
     shop: 'Shop',
     treasure: 'Treasure',
   } satisfies Record<Activity, string>,
-  /** The marks on the map, one per activity. */
+  /** The marks on the calendar's own line, one per activity, and `dead` for a dead slot ahead (rolled when it comes). */
   marks: {
-    training: '',
+    training: '•',
     elite: '!',
-    event: '?',
+    event: '…',
     infirmary: '+',
     shop: '$',
     treasure: '*',
-  } satisfies Record<Activity, string>,
-  camp: {
-    dropIn: (activity: string) => `Drop-in: ${activity}`,
-    span: (from: string, to: string, slots: number) => (slots > 1 ? `${from} to ${to}, ${slots} slots` : from),
+    dead: '?',
+  } satisfies Record<Activity | 'dead', string>,
+  session: {
+    schedule: (master: string) => `${master}'s schedule`,
+    span: (from: string, to: string, slots: number) => `${from} to ${to}, ${slots} slots`,
     students: (names: string) => `Signed up: ${names}`,
-    where: 'Where next?',
+    wait: (slots: number) => `Until it starts: ${slots} ${slots === 1 ? 'slot' : 'slots'} of whatever turns up.`,
+    where: 'Which session next?',
     join: 'Join',
     notNow: 'Not now',
   },

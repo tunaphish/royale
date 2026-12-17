@@ -6,20 +6,21 @@
   z-index: 5;
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
-  min-height: 40px;
-  padding: 4px 12px;
+  height: 40px;
+  min-width: 40px;
+  padding: 0 10px;
   font-family: inherit;
   font-size: 16px;
   color: var(--paper-offwhite);
   background: color-mix(in srgb, var(--ink-black) 60%, transparent);
-  border: 1px solid var(--dust-gray);
+  border: none;
   cursor: pointer;
 }
 
 .menuButton:hover:not(:disabled),
 .menuButton.active {
-  border-color: yellow;
   color: yellow;
 }
 
@@ -38,7 +39,13 @@
   font-size: 15px;
 }
 
+/* a fixed box, so ☰ and ✕ (different widths) don't resize the button */
 .icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
   font-size: 20px;
   line-height: 1;
 }

@@ -2,8 +2,8 @@
 
 **Living doc:** the game as it's meant to be, kept true. How each piece is built, and what's built so far, is in the feature docs (`features/`) and the systems' living docs (`battle.md`, `ink.md`, `fx.md`); see [README.md](../README.md).
 
-- **The duel week** ([features/004-duel-week.md](../features/004-duel-week.md)) is the game's loop now (2026-12-17). It replaced the school week and Friday's royale, which were removed from the game; their feature docs ([001](../features/001-school-sim.md), [002](../features/002-royale-slice.md), [003](../features/003-royale-arena.md)) are superseded records.
-- **Not yet rewritten:** the Concept, Thesis, Structure, Royale Loop, School Loop, Constellation and Cosmetics sections below are the school-and-royale design. They say what that loop was meant to be, not what the game is now; the setting and the students still stand.
+- **The duel week** ([features/004-duel-week.md](../features/004-duel-week.md), building) is the game's loop. Its numbers, generation rules and proof of concept are there; this doc keeps the shape of the game.
+- **The school week and Friday's royale** were the first design. They were removed from the game (2026-12-17); their feature docs ([001](../features/001-school-sim.md), [002](../features/002-royale-slice.md), [003](../features/003-royale-arena.md)) are superseded records, and their design is in this doc's git history (before 2026-12-17).
 - **Combat** is the escalating duel ([battle.md](battle.md)).
 
 ## Presentation
@@ -19,250 +19,122 @@ The game has no world to walk around, so it says which layer is the world (decid
 
 ## Concept
 
-```mermaid
-flowchart LR
-    subgraph School["School week: Sat–Thu, 2 actions a day"]
-        direction TB
-        S1["Spend actions<br/>classes, campus, students"]
-        S2["Raise social stats"]
-        S3["Build relationships<br/>gifts, hangouts, scenes"]
-        S4["Variance interactions<br/>learn, influence, unlock"]
-        S5["Events<br/>can cost time"]
-        S1 --> S2 & S3 & S4
-        S5 -.-> S1
-    end
+**A week of preparation for one duel.** On Sunday you learn who you're dueling. Monday to Friday you train, fight and take what the week offers, building toward beating that one opponent. On Saturday you fight them.
 
-    subgraph Royale["Friday royale: one run"]
-        direction TB
-        R1["Random spawn"]
-        R2["Move and act on the map<br/>the clock advances, other students act too"]
-        R3["Fauna, loot, events, rest sites"]
-        R4["Meet students<br/>fight, trade, quest, aid"]
-        R5["Rest sites go out, zones shrink"]
-        R6["Last student standing"]
-        R1 --> R2 --> R3 & R4 --> R5 --> R2
-        R5 --> R6
-    end
-
-    School -- "Intel on the match<br/>Dispositions and quests<br/>Unlocked variance, limiters" --> Royale
-    Royale -- "ELO and respect<br/>Gold<br/>History and disposition changes<br/>Stars and scenes unlocked" --> School
-```
-
-```mermaid
-flowchart TB
-    P(("Player"))
-    P --- D["<b>Disposition</b><br/>current mood: love, hate, embarrassed<br/>decides what they'll do with you now"]
-    P --- H["<b>History</b><br/>remembers royale events: humiliated, spared, betrayed<br/>changes their traits and behaviour next time"]
-    P --- C["<b>Constellation</b><br/>authored scenes you've unlocked together<br/>stars unlock new interactions, trades, cosmetics"]
-
-    D --> DR["Royale: attack on sight, or trade, quests, diplomacy"]
-    D --> DS["School: refuse you, or hang out, offer services"]
-    H --> HR["Royale: new passives and intents<br/>e.g. beaten with big hits, takes max 20 damage a turn"]
-    C --> CE["Complete it to open the endgame route"]
-```
+It's a Slay the Spire–style run drawn as a calendar: the week's duel master posts a schedule of overlapping sessions, and what you commit to is your path. The duel is the boss.
 
 ```mermaid
 flowchart LR
-    W["Weeks of school + royale"] --> E1["Highest ELO"]
-    W --> E2["Defeat the faction leaders<br/>meet hidden conditions in a royale to make them appear"]
-    W --> E3["Complete the constellation"]
-    E1 & E2 & E3 --> END["Endgame route and decision"]
+    SUN["<b>Sunday</b><br/>the duel master<br/>who you're dueling<br/>pick 1 of 3 boons<br/>the schedule"]
+    subgraph WEEK["Monday–Friday: 15 slots, morning to evening"]
+        direction TB
+        C1["Join a session<br/>its activities play in order"]
+        C2["Training, elites, events,<br/>shop, infirmary, treasure"]
+        C3["The session ends:<br/>join a later one<br/>(slots between: random activity)"]
+        C1 --> C2 --> C3 --> C1
+    end
+    SAT["<b>Saturday</b><br/>morning: infirmary<br/>afternoon: the duel"]
+    END["Won or lost:<br/>the run ends"]
+    SUN --> WEEK --> SAT --> END
+    WEEK -. "lose any fight" .-> END
 ```
 
 # Thesis
 
-- **Relationships vs. power**
-	- A mash-up of two genres, social sim and roguelite, in a battle royale combat school.
-		- Players fight other students in a weekly battle royale to raise their ELO and status in the school. Between royales they attend school, where they raise social stats, build relationships with students, and prepare for the next royale.
-		- The loops feed each other:
-			- How you stand with a student decides how they meet you in the royale: fighting, trading, talking, asking for help.
-			- What happens in the royale changes your relationships at school; what you do at school changes what happens in the next royale.
-			- We want many flavorful interactions between the two loops.
-	- Players build relationships and use them to gain power.
-		- Early on, relationships and power grow together.
-		- Over time they pull against each other:
-			- **Prioritization.** Students' quests grow harder, some are timed, and some need conditions that come up rarely by chance. You can't do them all, so you choose whom to serve.
-			- **Loot vs. diplomacy.** Fighting a student usually gives better loot than trading with them, but lowers their disposition if they wanted a diplomatic solution.
-			- **Taking sides.** Students ask you to help them against another student.
-			- And in the end, only one student wins the royale.
-- **Variance**
-	- Runs should differ wildly: different quests, different kinds of relationships with students.
-	- This unlocks scenes, advances the main story (the requirements for challenging faction leaders) and adds variance to future runs, which adds variance to school life.
-- **Combat** is being redesigned; the old card combat was removed.
+- **The week builds toward one fight.** Every choice is weighed against the duel: get stronger, but arrive with enough health to win. You know your opponent from Sunday, so everything you pick is picked against them.
+- **Health against power.** Training and elites make you stronger and cost health; the infirmary heals and costs a slot. Healing is scarce because it's placed on the schedule, and you only reach what's in the sessions you join.
+- **Commitment.** A calendar alone doesn't make choices: if you can pick the best thing each slot, nothing is at stake. Sessions lock you in for several slots and shut out the ones alongside them, so you plan ahead and live with what you picked; how one went decides the next.
+- **Losing ends the run.** Every fight risks the whole week, not only health.
+- **Later: relationships against power.** The game's longer tension (raising your standing against wanting good relationships with the other students) belongs to the week-over-week loop, which is set aside for now (see "Beyond one week").
 
 # Structure
 
-- **A run is one royale.** Relics and upgrades gained in a royale last for that royale only. Every royale starts fresh.
-- **The campaign** is a series of weeks, each a school week followed by a royale on Friday.
-	- Relationships, ELO, social stats and the constellation persist across weeks.
-- **Goals**, which together open an endgame route and decision:
-	- Reach the highest ELO.
-	- Defeat all the faction leaders.
-	- Complete the constellation.
+- **A run is one week and one duel.** Everything resets after it, for now.
+- **Week over week** (a campaign of weeks, what carries between them, how it ends) is open. It's set aside until one week is fun.
+
+# The Week
+
+The numbers and rules are in [004-duel-week.md](../features/004-duel-week.md); this is the shape.
+
+- **Sunday:** the week's duel master is introduced, the opponent is revealed, you pick 1 of 3 boons, and the duel master posts the schedule.
+- **Monday–Friday:** three slots a day, in sessions you join or, between them, a random activity.
+- **Saturday:** the infirmary in the morning, always; the duel in the afternoon. There's no Saturday evening.
+
+## Your build
+
+You build toward beating one opponent:
+
+- **Techniques:** actives and passives, won as rewards and shown as cards. A fight's loadout is fielded from the ones you own.
+- **Relics:** always on, varied effects.
+- **Potions:** at most 3, used between fights or rounds.
+- **Health:** carries from fight to fight across the week; what you bring into the duel.
+- **Gold:** won in fights, spent at shops.
+
+## Activities
+
+Every slot is one activity:
+
+- **Training:** a quick fight, one round. Gold and a pick of techniques.
+- **Elite:** a harder fight, two rounds. As training, plus a relic.
+- **Event:** a situation with choices (ink). Anything can come of it.
+- **Treasure:** a relic, midweek, always.
+- **Shop:** spend gold on techniques, relics, potions.
+- **Infirmary:** heal (maybe upgrade a technique instead).
+- **The duel:** three rounds against the opponent.
+
+## The schedule
+
+- **It's a war academy.** Each week the school is assigned a **duel master** (they rotate; Lorn for now), who runs the week and posts the schedule on Sunday.
+- **Sessions:** the schedule is a set of instructors' camps on the calendar, each a run of activities over several slots. Instructors leave to fight on the front lines and hold them when they're back.
+- **Sessions overlap,** so joining one shuts out the others running alongside it. Between sessions you can join any one that hasn't started yet; you see its activities first.
+- **No choices inside.** Once you join, its activities play in order until it ends.
+- **Dead slots:** a slot outside any session is a random activity, unknown until you get there. Waiting for a better session costs them.
+- **The instructor and the students shape the session:** who signed up decides which fights and events come up; later, an instructor or the duel master may set its rules (a drill instructor's is fight-heavy, a field medic's has more infirmary).
 
 # Setting
 
-- Modern dark academia.
-- Clans and factions who wield magic, vying for power, send their children to a military school.
+- Modern dark academia: a war academy.
+- Clans and factions who wield magic, vying for power, send their children to it.
 	- Family clans are mostly narrative flavor, not a mechanic players deal with directly.
-- The school holds a weekly battle royale that sets each student's ELO ranking and status.
+- Instructors come and go from the front lines and hold camps when they're back.
+- Each week a duel master is assigned to the school, and you're assigned a duel against another student.
 - You are a poor student with no allegiance, set on becoming the most powerful. You stay unaligned.
 - BDSM-style personalities and progression.
-- Platform: web only for now.
+- Platform: web only for now, played mostly on phones.
 
 # Students
 
-- Students are the main relationships the player develops.
+- Students are who you duel, who sign up for sessions with you, and (later) the relationships you develop.
 	- 3 factions × 6 students = 18 students.
 		- Per faction: 1 leader, 2 lieutenants, 3 soldiers.
-	- 8 students per royale, the player included.
-- **The world moves on its own.** Students' ranks, relationships and moods are simulated in the background, whether or not the player is involved.
-- **Rankings**
-	- **ELO:** a student's overall standing in the school.
-	- **Faction rank:** standing within their faction. *Undecided whether this system stays.*
-	- As students rise in their factions they're more likely to be the final student in a royale, where they have more interesting movesets, passives and gimmicks.
 - **Dimensions**
 	- Clan
 	- Magic archetype (their primary ability)
 	- Faction, and rank within it
-	- Combat
-		- Relics (passives)
-		- Traits
-			- Passives: "takes max 20 damage a turn", "intangible every other turn"
-			- Intents: "aggressive: only attacks"
-- **Relationship with the player** — three parts, all describing how this student stands with you:
-	- **Disposition:** their current mood toward you (love, hate, embarrassed…). Temporary.
-		- Shapes both loops. If they hate you, they refuse to deal with you and attack on sight. If they like you, they offer services, hang out, and are more likely to offer diplomatic options in royales.
-		- You can shift it: gifts, actions together. A student you humiliated may come for revenge next royale, but their favorite pie can calm them and make that less likely.
-		- It changes which encounters you get in royales: a friendly student is more likely to show up to trade, or to ask you to defeat another student.
-	- **History:** a nemesis-style memory of royale events with you: humiliated them, spared them, traded with or refused them, beat them with poison, beat you with multi-hits.
-		- It changes how they fight. A student beaten with big attacks may equip "takes max 20 damage a turn", making you wear them down.
-	- **Constellation:** the web of authored scenes you've unlocked together. See below.
-- **Manipulating hierarchies.** Players work the factions' hierarchies to gather information and unlock the requirements for fighting faction leaders.
-- Students have triggers that unlock all kinds of content: scenes, quests, variance.
+	- Combat: relics (passives) and traits
+		- Passives: "takes max 20 damage a turn", "intangible every other turn"
+		- Intents: "aggressive: only attacks"
+- Students have triggers that unlock all kinds of content: scenes, events, variance.
 
-# The Constellation
+# Beyond One Week (set aside)
 
-- Relationships aren't linear, as in most dating sims. They're dynamic and explore many different situations.
-- Progress is a **constellation**: a web of stars, each an authored narrative moment the player and a student have been through.
-	- One constellation holds every relationship: the player in the center, each major relationship branching out to its situations and outcomes.
-	- It is both the relationship tracker and the quest tracker.
-- You reach a star by meeting its conditions: "meet in combat for the first time", "defeat them with fire after spending a night together". Conditions grow more complex and niche as the relationship deepens.
-- Reaching a star unlocks:
-	- New stars to reach, with their own requirements
-	- New interactions and trading options with that student (advantages, but never numerical ones)
-	- Cosmetics: outfits, student actions, etc.
-- Completing the constellation opens the endgame route.
+Meta-progression is set aside until the week itself is fun (004's scope). These ideas from the first design still stand as direction, not decisions:
 
-# Royale Loop
-
-- **One run.** You spawn at a random place on the map. The goal is to be the last student standing.
-- **Time.** Moving and acting advance a clock; the other students move and act at the same time.
-	- A combat takes one action slot.
-	- Fights between other students are simulated off screen. Notices go out periodically saying who lost.
-- **Zones.** The areas around rest sites are safe. As the match goes on, rest sites are marked to go out; students outside the safe zones take damage, which forces them into small zones and into each other.
-- **The map** is a node graph, like Slay the Spire's, except you can move to any adjacent node, including ones you've visited.
-	- Students fight fauna, gather resources and information, and fight each other for bigger power spikes at higher risk.
-- **Length.** About 60–70 minutes for a full royale, like a Slay the Spire run. Players will often lose earlier, even in the early rounds.
-	- About 3 student fights, more or fewer depending on your actions, and about as many fauna fights as a Slay the Spire run.
-- **Map actions** (each costs time)
-	- Investigate: yields resources. Can repeat at lower odds; traits affect the odds or find rare resources.
-	- Hide: ambush students, or avoid them.
-	- Scout: reveal what's at neighboring nodes.
-	- Set a trap?
-- **Combat:** being redesigned.
-- **Events and rest sites**
-	- Meet students
-		- Trade: relics, potions
-		- Quests: "kill this student", "get these potions". Some are timed or have rare conditions.
-		- Requests for help against another student
-		- Visit their tent
-		- Make a bet
-	- Caches: potions, gold, etc.
-	- Mini-games? (like Slay the Spire's wheel or tile reveal)
-	- Rest; lose or heal HP
-	- Spend gold
-- **Faction leaders** *(undecided)*: probably revealed like a boss when you meet certain conditions during a royale. How to make them appear may be one of the mysteries the game unveils.
-- **Match variations** (differ from run to run; see Variance)
-- **Losing:** your ELO drops and other students respect you less.
-- **What carries to the School Loop**
-	- Leftover gold
-	- ELO change (win, placement or loss)
-	- Relationship changes: disposition and history
-		- Who won or lost against whom
-		- Which moves or effects stood out in fights
-		- Events, collaborations, quests
-	- Stars unlocked
-	- Injuries (see Time)
-
-# School Loop
-
-- **Meta-progression is only variance, cosmetics, indirect royale advantages (information, manipulation), or things exclusive to the school.**
-	- No stat upgrades for the royale; no numerical advantage from meta-progression.
-	- Unlocked variance drives unlocks, and unlocks drive more variance.
-		- A student asks you to win with a certain pair of archetypes; doing so unlocks moves that fit both, which may unlock a quest that uses those moves, and so on.
-- **Time**
-	- A week between royales. The royale takes all of Friday, leaving 6 days × 2 actions = 12 actions.
-	- Events, injuries and the infirmary can take actions away. You can cripple a student, or be crippled, and lose time.
-	- Campus areas have availability; students are always at their own place, like Persona's social links, with the odd day off.
-		- Mon–Thu: classes and campus activities.
-		- Weekend: weekend-only actions while campus is closed, and fresh reactions to Friday's royale.
-	- A slot goes to one thing: a relationship (hang out), stats, a job, or something else.
-	- Events are random.
-	- Players choose which variance interactions and events to prioritize.
-	- (Could auto-plan the week and summarize it for players who'd rather skip it.)
-- **Social stats**, in the style of Persona 4. They gate dialogue options, star requirements and actions.
-- **Relationships:** hangouts earn bond toward a student's next star scene; gifts, hangout choices and scenes shift disposition.
-- **Manipulating hierarchies and relationships:** lateral changes to the variance.
-- **Gold:** earned in royales; spent on gifts, some school actions, and cosmetics at a shop.
-- **Events**
-	- Cutscenes: student scenes (relationship, sex), main story
-	- Random events that shake things up
-- **Variance interactions**: ways to work on the next match's makeup. *An ongoing list.*
-	- Through campus activities, student interactions, and events, you can:
-		- Gather information on it
-		- Influence it directly
-		- Unlock more of it
-	- Limiters and delimiters:
-		- Limiters: take curses in exchange for more ELO.
-		- Delimiters: make the other students or the map deadlier.
-
-# Variance
-
-The pieces that make up each royale. Royale runs are built from these; the school loop is where you learn about and change them.
-
-- **Students**
-	- Who's taking part, each with their own variations
-	- Where they're landing, where they're going
-	- Weaknesses
-	- Goals: "kill this student", "survive until round 5", "become clan lieutenant"
-	- Relationships
-	- Students recovering in the infirmary
-- **Map**
-	- Biome (like Slay the Spire's acts): loot, fauna, events, relics, and where they are
-	- Archetype availability
-	- Match rules: "shielded fauna"
-	- End zones
-- **Watchers**
-	- Clan sponsors: high-ranking clan members who watch the match and grant boons (like boss relics) and quests
-	- Teacher (starting relics?)
-- **Quests** from sponsors, teachers and students
-
-# Cosmetics (Dorm Room)
-
-- Outfits
-- Rewatch cutscenes
-- Titles (achievements)
-- Trophies (achievements)
-	- Perhaps a cutscene viewer — Phia's panties
-- View the constellation
+- **Meta-progression is never numerical.** It gives variance, cosmetics, indirect advantages (information, manipulation) or things of its own, never stat upgrades for fights.
+- **Rankings:** ELO, a student's overall standing in the school; maybe faction rank within their faction.
+- **Relationships with the player:**
+	- **Disposition:** their current mood toward you (love, hate, embarrassed…). Temporary; shifted by gifts and time together. It changes what they'll do with you.
+	- **History:** a nemesis-style memory of what happened between you (humiliated them, spared them, beat them with poison). It changes how they fight: a student beaten with big attacks may take "max 20 damage a turn".
+	- **The constellation:** a web of authored scenes you've been through together, one web for every relationship. Each star has conditions ("defeat them with fire after spending a night together") and unlocks new stars, interactions and cosmetics. Completing it opens the endgame route.
+- **Social stats,** in the style of Persona 4, gating dialogue, stars and actions.
+- **Manipulating hierarchies:** working the factions to gather information and unlock fighting their leaders.
+- **Goals,** which together open an endgame route: the highest ELO, the faction leaders defeated, the constellation complete.
+- **Cosmetics (dorm room):** outfits, rewatching cutscenes, titles and trophies, viewing the constellation.
 
 # Open Questions
 
-- Does faction rank stay as a system?
-- How are faction leaders revealed and fought?
-- What does losing mean beyond ELO and respect?
-- Can the player spend gold during a royale, and on what?
-- How the crippling mechanic works.
-- Saving in the middle of a 60–70 minute royale on phones.
-- How the off-screen simulation of students works, and how much of it the player sees.
+- What carries from one week to the next, and what a campaign of weeks looks like.
+- What losing a duel means beyond the run ending.
+- Scouting and intel on the opponent during the week.
+- Elites' flavour (sparring a student in the session, for now).
+- Does faction rank stay as a system? How are faction leaders revealed and fought?

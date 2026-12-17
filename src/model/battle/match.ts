@@ -4,14 +4,13 @@
  * between rounds but Second Wind. Every quadrant has a basic action under it,
  * used while no active is on it.
  *
- * Mana fields techniques. Before every round each side gets its income
- * (`PlayerTuning.income`, `EnemyDef.income`), then picks what to field from
- * what it owns: the player puts actives on quadrants and passives on, the
- * enemy takes up one more technique (shown) and fields what it can afford
- * (newest first, then the costliest, holding back its `save` before its last
- * round). What's fielded is paid for when the round starts; what isn't spent
- * carries over, so a lighter round now is a stronger one later. Winning the
- * last round wins the fight; losing any round loses it.
+ * Mana fields the player's techniques. Before every round the player gets
+ * their income (`PlayerTuning.income`), then puts actives on quadrants and
+ * passives on from what they own; what's fielded is paid for when the round
+ * starts, and what isn't spent carries over, so a lighter round now is a
+ * stronger one later. The enemy has no mana: before every round after the
+ * first it takes up one more technique (shown), and fields everything it
+ * owns. Winning the last round wins the fight; losing any round loses it.
  */
 import { Duel, type DuelResult, type DuelSetup } from './duel';
 import { isActiveEffect } from './effects';
@@ -61,12 +60,8 @@ export class Match {
   mana: number;
   /** The player's loadout: what they field, by ID. */
   readonly loadout: Loadout;
-  /** The enemy's techniques, by ID: what it owns. */
+  /** The enemy's techniques, by ID: what it owns, and fields every round. */
   readonly enemyLoadout: string[];
-  /** What the enemy fields this round, by ID (a share of what it owns, by its mana). */
-  enemyField: string[] = [];
-  /** The enemy's mana, as the player's. */
-  enemyMana: number;
   /** Between rounds: what the enemy picked, and what it replaced (an active on the same limb). */
   enemyPick: { id: string; replaced: string | null } | null = null;
   /** While preparing: the quadrant the next pick goes on. */
@@ -92,8 +87,6 @@ export class Match {
     this.loadout.passives = content.opening.passives.filter((id) => !!content.passives[id]);
     this.enemyLoadout = [...enemy.techniques];
     this.mana = incomeFor(content.player.income, 1);
-    this.enemyMana = incomeFor(enemy.income, 1);
-    this.enemyFields();
   }
 
   /** Before the first round. */
@@ -146,11 +139,6 @@ export class Match {
     return cost;
   }
 
-  /** What the enemy's field costs. */
-  get enemyCost(): number {
-    return this.enemyField.reduce((sum, id) => sum + this.content.enemyTechniques[id].cost, 0);
-  }
-
   /** The player's mana left over once this round's loadout is paid for (negative: it costs too much). */
   get left(): number {
     return this.mana - this.cost;
@@ -190,8 +178,8 @@ export class Match {
       techniques: LIMB_ORDER.map((limb) => ({ ...this.techniqueOn(limb), limb })),
       passives: this.loadout.passives.map((id) => content.passives[id]),
       enemy: this.enemy,
-      enemyTechniques: this.enemyField.map((id) => content.enemyTechniques[id]),
-      enemyTechniqueIds: [...this.enemyField],
+      enemyTechniques: this.enemyLoadout.map((id) => content.enemyTechniques[id]),
+      enemyTechniqueIds: [...this.enemyLoadout],
     };
   }
 
@@ -254,7 +242,7 @@ export class Match {
 
   // ---- rounds
 
-  /** Starts the round: both sides pay for what they field, and the duel starts with the player's HP carried in (with any second wind after the first). */
+  /** Starts the round: the player pays for what they field, and the duel starts with the player's HP carried in (with any second wind after the first). */
   startRound(): Duel | null {
     if (!this.canStart) return null;
     if (this.round > 1) {
@@ -265,7 +253,6 @@ export class Match {
       this.health = Math.min(this.content.player.health, this.health + heal);
     }
     this.mana -= this.cost;
-    this.enemyMana -= this.enemyCost;
     this.phase = 'round';
     this.enemyPick = null;
     this.duel = new Duel(this.rules(), { health: this.health, ambush: this.round === 1 ? this.setup.ambush : undefined }, this.random);
@@ -275,7 +262,7 @@ export class Match {
   /**
    * The round's duel is over: the fight is too if it was lost or fled, or
    * the last round won; otherwise it's on to preparing the next, with each
-   * side's income added and the player's loadout kept.
+   * player's income added and their loadout kept, and the enemy's pick.
    */
   endRound(): void {
     const { duel } = this;
@@ -290,10 +277,8 @@ export class Match {
     this.round += 1;
     this.phase = 'prepare';
     this.mana += incomeFor(this.content.player.income, this.round);
-    this.enemyMana += incomeFor(this.enemy.income, this.round);
     this.placing = this.nextEmpty(LIMB_ORDER[LIMB_ORDER.length - 1]) ?? LIMB_ORDER[0];
     this.enemyPicks();
-    this.enemyFields();
   }
 
   /** Runs from the fight while preparing (a duel flees through itself). */
@@ -304,35 +289,11 @@ export class Match {
   }
 
   /**
-   * What the enemy fields this round, from what it owns: its newest pick
-   * first, then the costliest (in the order it got them, on a tie), each that
-   * fits what it spends. Before its last round it spends its mana less its
-   * `save` share of this round's income; in the last, all of it.
-   */
-  private enemyFields(): void {
-    const { enemyTechniques } = this.content;
-    const last = this.round >= this.enemy.rounds;
-    const held = last ? 0 : Math.floor(incomeFor(this.enemy.income, this.round) * (this.enemy.behavior.save ?? 0));
-    let budget = this.enemyMana - held;
-    const newest = this.enemyPick?.id;
-    const order = this.enemyLoadout
-      .map((id, at) => ({ id, at }))
-      .sort((a, b) => Number(b.id === newest) - Number(a.id === newest) || enemyTechniques[b.id].cost - enemyTechniques[a.id].cost || a.at - b.at);
-    const field = new Set<string>();
-    for (const { id } of order) {
-      const { cost } = enemyTechniques[id];
-      if (cost > budget) continue;
-      budget -= cost;
-      field.add(id);
-    }
-    this.enemyField = this.enemyLoadout.filter((id) => field.has(id));
-  }
-
-  /**
    * The enemy picks one technique it doesn't have, by its `picks`: a set
    * pick for this round, else one from its pool at random by weight (and,
    * picking by `counter`, three times as likely for each of the player's
-   * techniques it answers). An active replaces the one on its limb.
+   * techniques it answers). An active replaces the one on its limb: an
+   * upgrade (Hundred Cuts to Thousand Cuts) is a set pick on the same limb.
    */
   private enemyPicks(): void {
     const { enemyTechniques } = this.content;

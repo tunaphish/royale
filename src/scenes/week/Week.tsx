@@ -14,7 +14,7 @@ import { ENEMIES } from '../../data/enemies';
 import { characterName } from '../../data/characters';
 import {
   addHp, addMaxHp, addPotion, addRelic, addRunGold, addTechnique, buy, choices, claimReward, drink, enter, finishStory, isOver, join,
-  leaveRewards, leaveShop, newWeekRun, nextStep, pickBoon, resolveFight, restSaturday, startDuel,
+  leaveRewards, leaveShop, newWeekRun, nextSlot, nextStep, pickBoon, resolveFight, restSaturday, startDuel,
 } from '../../model/week/run';
 import { newSeed } from '../../data/new-game';
 import type { WeekEvent, WeekFightOutcome, WeekRun } from '../../model/week/types';
@@ -91,7 +91,7 @@ export class Week extends Phaser.Scene {
       this.exit.fadeIn();
       this.show(runInAction(() => resolveFight(this.run, WEEK, data.fight!)));
     } else {
-      this.player.showPlace(WEEK_PLACES.map);
+      this.player.showPlace(WEEK_PLACES.schedule);
       this.exit.fadeIn();
     }
     void this.settle();
@@ -122,21 +122,21 @@ export class Week extends Phaser.Scene {
     this.store.setMenu(tab);
   }
 
-  /** Picks a camp on the map or in the list: it shows what it holds, to join or not. */
-  pickCamp(camp: string | null): void {
-    if (this.store.screen !== 'pick' && this.store.screen !== 'camp') return;
-    if (camp && !choices(this.run).some((c) => c.id === camp)) return;
-    this.sound.play(camp ? 'choice-select' : 'menu-exit');
-    this.store.setPicked(camp);
-    this.store.setScreen(camp ? 'camp' : 'pick');
+  /** Picks a session on the calendar or in the list: it shows what it holds, to join or not. */
+  pickSession(session: string | null): void {
+    if (this.store.screen !== 'pick' && this.store.screen !== 'session') return;
+    if (session && !choices(this.run).some((c) => c.id === session)) return;
+    this.sound.play(session ? 'choice-select' : 'menu-exit');
+    this.store.setPicked(session);
+    this.store.setScreen(session ? 'session' : 'pick');
     this.sync();
   }
 
-  /** Joins the picked camp; its slots play in order. */
+  /** Joins the picked session; the dead slots before it, then its slots, play in order. */
   join(): void {
-    const camp = this.store.picked;
-    if (this.store.screen !== 'camp' || !camp) return;
-    if (!runInAction(() => join(this.run, camp))) return;
+    const session = this.store.picked;
+    if (this.store.screen !== 'session' || !session) return;
+    if (!runInAction(() => join(this.run, session))) return;
     this.sound.play('window-advance');
     this.store.setPicked(null);
     this.session.save();
@@ -277,8 +277,8 @@ export class Week extends Phaser.Scene {
           break;
         }
         if (step === 'pick') {
-          this.toMap();
-          this.store.setScreen(this.store.picked ? 'camp' : 'pick');
+          this.toSchedule();
+          this.store.setScreen(this.store.picked ? 'session' : 'pick');
           break;
         }
         if (step === 'fight') {
@@ -309,11 +309,15 @@ export class Week extends Phaser.Scene {
     }
   }
 
-  /** The stage behind the map: the place the map is drawn over, with nobody on it. */
-  private toMap(): void {
+  /**
+   * The stage behind the schedule: the duel master before the week's first
+   * slot, then wherever the player last was, with nobody on it.
+   */
+  private toSchedule(): void {
+    const last = this.run.played[this.run.played.length - 1];
     this.player.reset();
-    this.player.store.setPortrait(null);
-    this.player.showPlace(WEEK_PLACES.map);
+    this.player.store.setPortrait(last ? null : { character: WEEK.masters[this.run.master]?.character ?? this.run.master });
+    this.player.showPlace(last ? WEEK_PLACES[last.activity] : WEEK_PLACES.schedule);
     this.song.resume();
   }
 
@@ -336,19 +340,22 @@ export class Week extends Phaser.Scene {
     return event;
   }
 
-  /** The camp's next slot: its place, and what it holds. */
+  /** The next slot, the joined session's or a dead one: its place, and what it holds. */
   private async enterSlot(): Promise<void> {
+    const slot = nextSlot(this.run);
     const events = runInAction(() => enter(this.run, WEEK));
-    const node = this.run.map.nodes[this.run.done[this.run.done.length - 1]];
     this.session.save();
-    if (!node) return;
-    const place = WEEK_PLACES[node.activity];
+    const played = this.run.played[slot];
+    if (!played) return;
+    const { activity, session } = played;
     this.player.reset();
     this.player.store.setPortrait(null);
-    this.player.showPlace(place);
-    if (node.activity === 'infirmary' || node.activity === 'treasure') await this.playStory(NEWS, { knot: node.activity });
+    this.player.showPlace(WEEK_PLACES[activity]);
+    // a dead slot: nothing on the schedule, so something turns up
+    if (!session) await this.playStory(NEWS, { knot: 'dead_slot' });
+    if (activity === 'infirmary' || activity === 'treasure') await this.playStory(NEWS, { knot: activity });
     // an event slot with every event already played: say so, and rest
-    else if (node.activity === 'event' && this.run.pending?.kind !== 'story') await this.playStory(NEWS, { knot: 'no_events' });
+    else if (activity === 'event' && this.run.pending?.kind !== 'story') await this.playStory(NEWS, { knot: 'no_events' });
     this.show(events);
   }
 

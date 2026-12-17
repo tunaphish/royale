@@ -1,7 +1,5 @@
 /* The layout is the story screen's (story.module.css: container, stage, menu); these are battle's own parts. */
 
-/* the enemy's health, along the bottom of the stage under the ring */
-
 .announce {
   position: absolute;
   /* under the enemy's title (name and health: BattleStage) */
@@ -73,26 +71,6 @@
   100% { transform: translateX(0); background: transparent; }
 }
 
-/* the message box, like every story screen's */
-.box {
-  min-height: 0;
-  font-size: 20px;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
-}
-
-.boxContent {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  padding: 0 10px 10px;
-}
-
-
-
 /* a shatter healing: the HP bar glows */
 .healBar {
   animation: healGlow 0.6s ease-out;
@@ -150,22 +128,18 @@
   text-align: center;
 }
 
-/* the technique slots, a quadrant each, two by two */
-.slots {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
-  margin-top: 6px;
-}
-
 .slot {
   position: relative;
   flex: 1;
   min-height: 52px;
   overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   padding: 2px 4px;
   font-family: inherit;
-  font-size: 18px;
+  font-size: 16px;
+  text-align: center;
   color: var(--dust-gray);
   background: #222;
   border: 1px solid #444;
@@ -220,8 +194,6 @@
 .slotBasic { color: var(--paper-offwhite); }
 .slotBasic.slotCommitted { background: #ffd25e; color: var(--ink-black); }
 
-
-
 .slotTaps {
   position: relative;
   margin-left: 8px;
@@ -232,36 +204,12 @@
   position: relative;
 }
 
-/* the action button: its border says what it does. At the very bottom */
-.activate {
-  position: relative;
-  min-height: 64px;
-  margin-top: auto;
-  font-family: inherit;
-  background: #1c1c1c;
-  border: 2px solid var(--paper-offwhite);
-  cursor: pointer;
-  touch-action: none;
-}
-
 /* nothing on the button: dim */
 .mode-idle { border-color: #555; }
 /* guarding: blue */
 .mode-guard { border-color: #4ea8de; box-shadow: 0 0 10px rgba(78, 168, 222, 0.8); }
 .mode-charge { border-color: #ffd25e; }
 .mode-technique { border-color: #ffd25e; box-shadow: 0 0 10px rgba(255, 210, 94, 0.8); }
-
-/* preparing before a round: lines, then the choices */
-.prepare {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin-top: 6px;
-}
-
-.prepareLine {
-  margin: 0;
-}
 
 /* the enemy's techniques, in their tab while preparing */
 .enemyList {
@@ -287,11 +235,6 @@
   color: #ff6b6b;
 }
 
-/* an enemy technique it owns but holds back this round */
-.held {
-  opacity: 0.55;
-}
-
 /* an active's description, under its name in the pick */
 .description {
   display: block;
@@ -299,16 +242,115 @@
   color: var(--dust-gray);
 }
 
-/* Fight, pinned to the bottom of the box while preparing: the list scrolls above it */
-.fight {
+
+/*
+ * The player's hands: the bottom row of the story grid (the stage behind it,
+ * on a light scrim), the controls over the HUD. The message box, when there's
+ * something to read, sits over the controls, and they dim under it.
+ */
+.hands {
+  grid-row: 2;
+  grid-column: 1;
+  position: relative;
+  z-index: 2;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: 16px;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  background: linear-gradient(
+    to bottom,
+    transparent 0,
+    color-mix(in srgb, var(--ink-black) 55%, transparent) 24px,
+    color-mix(in srgb, var(--ink-black) 70%, transparent) 100%
+  );
+}
+
+.controlsArea {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.controls {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 0 10px 8px;
+  transition: opacity 0.25s;
+}
+
+.dimmed {
+  opacity: 0.25;
+  pointer-events: none;
+}
+
+/* the message box, over the controls: the enemy's talk, the fight's end, the menu */
+.box {
+  position: absolute;
+  inset: 0;
+  min-height: 0;
+  font-size: 20px;
+}
+
+.boxContent {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  padding: 0 10px 10px;
+}
+
+/* the quadrants in the corners of the ring's limbs, the button between them */
+.dial {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 104px minmax(0, 1fr);
+  grid-template-rows: 56px 56px;
+  grid-template-areas: "la btn ra" "ll btn rl";
+  gap: 8px;
   flex-shrink: 0;
-  min-height: 56px;
-  margin: 0 10px 10px;
+}
+
+.quadrantCell {
+  display: flex;
+  min-width: 0;
+}
+
+.quadrantCell > * {
+  flex: 1;
+  min-width: 0;
+}
+
+.buttonCell {
+  grid-area: btn;
+  display: flex;
+}
+
+/* the action button: its border says what it does */
+.activate {
+  flex: 1;
+  border-radius: 50%;
+  font-family: inherit;
+  background: #1c1c1c;
+  border: 3px solid var(--paper-offwhite);
+  cursor: pointer;
+  touch-action: none;
+}
+
+/* preparing: the button is Fight */
+.fight {
+  flex: 1;
+  border-radius: 50%;
   font-family: inherit;
   font-size: 22px;
   color: var(--paper-offwhite);
   background: #1c1c1c;
-  border: 2px solid #ffd25e;
+  border: 3px solid #ffd25e;
   box-shadow: 0 0 10px rgba(255, 210, 94, 0.5);
   cursor: pointer;
 }
@@ -318,4 +360,145 @@
   box-shadow: none;
   color: #777;
   cursor: default;
+}
+
+/* the mana while preparing: pips, then the line; the same height kept free in a round so nothing jumps */
+.mana {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.manaSpace {
+  height: 0;
+}
+
+.pips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 3px;
+}
+
+.pip {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1.5px solid #4ea8de;
+}
+
+/* spent on the loadout */
+.pipSpent { background: #4ea8de; }
+/* carried over: hollow */
+.pipCarry { background: transparent; }
+/* what the loadout costs too much */
+.pipOver { border-color: #ff6b6b; background: #ff6b6b; }
+
+.manaText {
+  margin: 0;
+  font-size: 14px;
+  color: var(--dust-gray);
+}
+
+/* popped up over the stage, above the controls: the picker, an enemy technique */
+.popup {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  max-height: 72%;
+  overflow-y: auto;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  font-size: 18px;
+  background: rgba(20, 20, 22, 0.94);
+  border: 1px solid #555;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* a tap on the stage outside the pop-up closes it */
+.popupScrim {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+}
+
+.popupHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.popupClose {
+  flex-shrink: 0;
+  padding: 2px 10px;
+  font-family: inherit;
+  font-size: 14px;
+  color: var(--paper-offwhite);
+  background: transparent;
+  border: 1px solid #555;
+  cursor: pointer;
+}
+
+.popupLine {
+  margin: 0;
+}
+
+.popupMuted {
+  font-size: 14px;
+  color: var(--dust-gray);
+}
+
+/* preparing: an enemy technique's badge, tappable (over the scrim, so another can be opened straight away) */
+.badgeTap {
+  z-index: 4;
+  padding: 0;
+  font-family: inherit;
+  color: inherit;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.badgeOpen {
+  border-color: #ffd25e;
+  box-shadow: 0 0 10px rgba(255, 210, 94, 0.9);
+}
+
+/* before the first round: how mana works, along the bottom of the stage */
+.caption {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 6px;
+  margin: 0;
+  font-size: 14px;
+  text-align: center;
+  color: var(--dust-gray);
+  pointer-events: none;
+}
+
+/* flee, small, at the stage's top left */
+.flee {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 2;
+  padding: 2px 8px;
+  font-family: inherit;
+  font-size: 14px;
+  color: var(--paper-offwhite);
+  background: rgba(28, 28, 28, 0.75);
+  border: 1px solid #555;
+  cursor: pointer;
+}
+
+.fleeNote {
+  color: var(--dust-gray);
+  font-size: 12px;
 }

@@ -219,6 +219,15 @@ export class Enemy {
     return multiple;
   }
 
+  /** How wide its hits are, as a multiple: every online technique's narrowing, multiplied together. */
+  get narrow(): number {
+    let multiple = 1;
+    for (let i = 0; i < this.loadout.length; i++) {
+      if (this.techniques[i].online) multiple *= this.modules[i].narrow?.(this.loadout[i].effect, this.contexts[i]) ?? 1;
+    }
+    return multiple;
+  }
+
   /** How long announcements take, as a multiple: sped up by a rush under way. */
   get announceHaste(): number {
     let multiple = 1;
@@ -448,18 +457,20 @@ export class Enemy {
     return this.limbs[LIMB_ORDER[Math.floor(this.random() * LIMB_ORDER.length)]].angle;
   }
 
-  /** For effects: an attack's hits on the ring, aimed at `aim`, sped up by haste (`counter`: a stance's). */
+  /** For effects: an attack's hits on the ring, aimed at `aim`, sped up by haste and narrowed (`counter`: a stance's). */
   hitsOf(attack: EnemyAttackDef, aim: number, counter: boolean): IncomingHit[] {
     const haste = this.haste;
+    const narrow = this.narrow;
     return attack.hits.map((hit) => {
       const landsAt = this.clock + hit.windupMs * haste;
+      const width = hit.width * narrow;
       return {
         id: this.nextHitId++,
         name: hit.name ?? attack.name,
         angle: wrapAngle(aim + hit.offset),
-        width: hit.width,
+        width,
         damage: hit.damage,
-        critWidth: Math.min(hit.width, (hit.critWidth ?? this.critWidth) * this.critScale),
+        critWidth: Math.min(width, (hit.critWidth ?? this.critWidth) * this.critScale),
         shownAt: this.clock,
         landsAt,
         answered: false,

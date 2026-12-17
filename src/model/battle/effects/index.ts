@@ -8,6 +8,7 @@ import { armor, type ArmorEffect } from './armor';
 import { attack, type AttackEffect } from './attack';
 import { haste, type HasteEffect } from './haste';
 import { momentum, type MomentumEffect } from './momentum';
+import { narrow, type NarrowEffect } from './narrow';
 import { read, type ReadEffect } from './read';
 import { rest, type RestEffect } from './rest';
 import { rush, type RushEffect } from './rush';
@@ -16,11 +17,11 @@ import { thorns, type ThornsEffect } from './thorns';
 import type { EnemyEffectModule } from './types';
 import { ward, type WardEffect } from './ward';
 
-export type { ArmorEffect, AttackEffect, HasteEffect, MomentumEffect, ReadEffect, RestEffect, RushEffect, StanceEffect, ThornsEffect, WardEffect };
+export type { ArmorEffect, AttackEffect, HasteEffect, MomentumEffect, NarrowEffect, ReadEffect, RestEffect, RushEffect, StanceEffect, ThornsEffect, WardEffect };
 export type { Blow, BlowOutcome, Checks, EffectContext, EnemyEffectModule } from './types';
 
 /** What an enemy technique does while it's online: one of the effect modules' shapes. */
-export type EnemyEffect = WardEffect | ThornsEffect | AttackEffect | HasteEffect | ArmorEffect | StanceEffect | MomentumEffect | ReadEffect | RushEffect | RestEffect;
+export type EnemyEffect = WardEffect | ThornsEffect | AttackEffect | HasteEffect | ArmorEffect | StanceEffect | MomentumEffect | NarrowEffect | ReadEffect | RushEffect | RestEffect;
 
 export const ENEMY_EFFECTS: { [K in EnemyEffect['kind']]: EnemyEffectModule<Extract<EnemyEffect, { kind: K }>> } = {
   ward,
@@ -30,6 +31,7 @@ export const ENEMY_EFFECTS: { [K in EnemyEffect['kind']]: EnemyEffectModule<Extr
   armor,
   stance,
   momentum,
+  narrow,
   read,
   rush,
   rest,

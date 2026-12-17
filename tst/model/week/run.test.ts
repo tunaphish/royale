@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { WEEK } from '../../../src/data/week';
 import {
-  addHp, buy, choices, claimReward, drink, enter, finishStory, here, join, leaveRewards, leaveShop, newWeekRun, nextStep, pickBoon, resolveFight, restSaturday,
-  startDuel,
+  addHp, buy, choices, claimReward, drink, endOf, enter, finishStory, join, leaveRewards, leaveShop, newWeekRun, nextSlot, nextStep, pickBoon, resolveFight,
+  restSaturday, sessionOf, startDuel,
 } from '../../../src/model/week/run';
 import type { WeekRun } from '../../../src/model/week/types';
 
 /** Plays a run through, always taking the first choice and winning every fight at the HP it had. */
-const playThrough = (run: WeekRun): string[] => {
+const playThrough = (run: WeekRun, pick: (options: ReturnType<typeof choices>) => string = (o) => o[0].id): string[] => {
   const steps: string[] = [];
   for (let guard = 0; guard < 300; guard++) {
     const step = nextStep(run);
@@ -15,7 +15,7 @@ const playThrough = (run: WeekRun): string[] => {
     if (step === 'over') break;
     if (step === 'story') finishStory(run, WEEK);
     else if (step === 'boon' && run.pending?.kind === 'boon') pickBoon(run, WEEK, run.pending.offer[0]);
-    else if (step === 'pick') join(run, choices(run)[0].id);
+    else if (step === 'pick') join(run, pick(choices(run)));
     else if (step === 'enter') enter(run, WEEK);
     else if (step === 'fight') resolveFight(run, WEEK, { outcome: 'won', hp: run.hp });
     else if (step === 'reward') leaveRewards(run, WEEK);
@@ -27,9 +27,11 @@ const playThrough = (run: WeekRun): string[] => {
 };
 
 describe('a duel week', () => {
-  it('opens on Sunday: the reveal, then a boon', () => {
+  it('opens on Sunday: the duel master and the reveal, then a boon', () => {
     const run = newWeekRun(7, WEEK);
     expect(WEEK.enemies.duel).toContain(run.opponent);
+    expect(Object.keys(WEEK.masters)).toContain(run.master);
+    expect(run.pending).toEqual({ kind: 'story', story: WEEK.masters[run.master].sunday });
     expect(nextStep(run)).toBe('story');
     finishStory(run, WEEK);
     expect(nextStep(run)).toBe('boon');
@@ -41,36 +43,87 @@ describe('a duel week', () => {
 
   it('plays all fifteen slots, Saturday’s infirmary, then the duel', () => {
     for (let seed = 1; seed <= 30; seed++) {
-      const run = newWeekRun(seed, WEEK);
-      const steps = playThrough(run);
-      expect(run.phase).toBe('won');
-      expect(here(run)?.slot).toBe(14);
-      expect(run.done.length).toBe(15);
-      expect(steps.filter((s) => s === 'rest')).toHaveLength(1);
-      expect(steps.lastIndexOf('rest')).toBeLessThan(steps.lastIndexOf('duel'));
+      for (const pick of [(o: ReturnType<typeof choices>) => o[0].id, (o: ReturnType<typeof choices>) => o[o.length - 1].id]) {
+        const run = newWeekRun(seed, WEEK);
+        const steps = playThrough(run, pick);
+        expect(run.phase).toBe('won');
+        expect(run.played).toHaveLength(15);
+        expect(steps.filter((s) => s === 'rest')).toHaveLength(1);
+        expect(steps.lastIndexOf('rest')).toBeLessThan(steps.lastIndexOf('duel'));
+      }
     }
   });
 
-  it('only offers camps that start where the player is', () => {
-    const run = newWeekRun(3, WEEK);
+  /** A run on Monday morning, past Sunday. */
+  const monday = (seed: number): WeekRun => {
+    const run = newWeekRun(seed, WEEK);
     finishStory(run, WEEK);
     pickBoon(run, WEEK, (run.pending as { offer: string[] }).offer[0]);
-    for (let guard = 0; guard < 100 && run.phase === 'week'; guard++) {
-      const step = nextStep(run);
-      if (step === 'pick') {
-        const at = here(run);
-        for (const camp of choices(run)) {
-          const first = run.map.nodes[camp.nodes[0]];
-          expect(at ? at.next : []).toEqual(at ? expect.arrayContaining([first.id]) : []);
-          if (!at) expect(first.slot).toBe(0);
-        }
-        join(run, choices(run)[choices(run).length - 1].id);
-      } else if (step === 'enter') enter(run, WEEK);
-      else if (step === 'fight') resolveFight(run, WEEK, { outcome: 'won', hp: run.hp });
-      else if (step === 'reward') leaveRewards(run, WEEK);
-      else if (step === 'shop') leaveShop(run, WEEK);
-      else if (step === 'story') finishStory(run, WEEK);
+    return run;
+  };
+
+  it('only offers sessions that haven’t started, and plays a joined one’s slots in order', () => {
+    for (let seed = 1; seed <= 30; seed++) {
+      const run = monday(seed);
+      for (let guard = 0; guard < 100 && run.phase === 'week'; guard++) {
+        const step = nextStep(run);
+        if (step === 'pick') {
+          for (const s of choices(run)) expect(s.start).toBeGreaterThanOrEqual(nextSlot(run));
+          // the sessions running now can't be joined
+          const running = run.schedule.sessions.filter((s) => s.start < nextSlot(run) && endOf(s) >= nextSlot(run));
+          for (const s of running) expect(join(run, s.id)).toBe(false);
+          expect(join(run, choices(run)[0].id)).toBe(true);
+        } else if (step === 'enter') {
+          const session = sessionOf(run, run.session);
+          const slot = nextSlot(run);
+          enter(run, WEEK);
+          if (session && slot >= session.start) expect(run.played[slot]).toEqual({ activity: session.activities[slot - session.start], session: session.id });
+        } else if (step === 'fight') resolveFight(run, WEEK, { outcome: 'won', hp: run.hp });
+        else if (step === 'reward') leaveRewards(run, WEEK);
+        else if (step === 'shop') leaveShop(run, WEEK);
+        else if (step === 'story') finishStory(run, WEEK);
+      }
     }
+  });
+
+  it('plays the slots before a later session as dead slots, rolled on arrival with the fixed slots and rules', () => {
+    let dead = 0;
+    for (let seed = 1; seed <= 60; seed++) {
+      const run = monday(seed);
+      // wait for the latest session that starts Wednesday or before: the slots before it are dead
+      const later = [...choices(run)].filter((s) => s.start <= 7).pop()!;
+      join(run, later.id);
+      for (let slot = 0; slot < later.start; slot++) {
+        expect(nextStep(run)).toBe('enter');
+        enter(run, WEEK);
+        const { activity, session } = run.played[slot];
+        expect(session).toBeNull();
+        if (WEEK.tuning.schedule.fixed[slot]) expect(activity).toBe(WEEK.tuning.schedule.fixed[slot]);
+        if (slot < WEEK.tuning.schedule.safeSlots) expect(['elite', 'infirmary']).not.toContain(activity);
+        dead++;
+        // get through whatever it was
+        for (let g = 0; g < 10 && run.pending; g++) {
+          if (run.pending.kind === 'fight') resolveFight(run, WEEK, { outcome: 'won', hp: run.hp });
+          else if (run.pending.kind === 'reward') leaveRewards(run, WEEK);
+          else if (run.pending.kind === 'shop') leaveShop(run, WEEK);
+          else if (run.pending.kind === 'story') finishStory(run, WEEK);
+        }
+      }
+      expect(run.session).toBe(later.id);
+      expect(nextSlot(run)).toBe(later.start);
+    }
+    expect(dead).toBeGreaterThan(0);
+  });
+
+  it('rolls the same dead slot the same way after a reload', () => {
+    const a = monday(11);
+    const b = monday(11);
+    const later = choices(a).filter((s) => s.start > 0)[0];
+    join(a, later.id);
+    join(b, later.id);
+    enter(a, WEEK);
+    enter(b, WEEK);
+    expect(a.played).toEqual(b.played);
   });
 
   it('ends the run on a lost fight', () => {
@@ -143,9 +196,8 @@ describe('a duel week', () => {
     const played: string[] = [];
     const eventAt = (slot: number) => {
       const id = `e${slot}`;
-      run.map.nodes[id] = { id, slot, column: 0, activity: 'event', next: [] };
-      run.map.camps.push({ id: `camp-${id}`, nodes: [id], instructor: null, students: [] });
-      run.camp = `camp-${id}`;
+      run.schedule.sessions.push({ id, start: slot, activities: ['event'], instructor: 'kass', students: [] });
+      run.session = id;
       return enter(run, WEEK);
     };
     for (let i = 0; i < WEEK.events.length; i++) {

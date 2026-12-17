@@ -3,8 +3,8 @@ import styles from './hud.module.css';
 import { MenuButton } from './GameMenu';
 
 /**
- * The HUD along the bottom of the message box, the same on every screen of a
- * run, Battle included: health, gold, the day and slot, and the menu button.
+ * The HUD along the bottom of the screen, under the message box (in Battle,
+ * under the controls), the same on every screen of a run: health, gold, the day and slot, and the menu button.
  * Gold and the day show only when given (a test fight from the main menu has
  * neither). The menu button is dimmed while the menu can't open (`menu.disabled`:
  * a story, a round under way).

@@ -3,8 +3,8 @@ import type { BoonDef, PotionDef, RelicDef, WeekData } from '../../model/week/ty
 
 /**
  * What a duel week is made of: techniques (Battle's, as cards), relics,
- * potions, Sunday's boons, the instructors who run camps, the students who
- * sign up, who's fought, and the events.
+ * potions, Sunday's boons, the duel masters who post the schedule, the
+ * instructors who run sessions, the students who sign up, who's fought, and the events.
  */
 
 /** Every technique and passive the player can own, from Battle's data. */
@@ -40,16 +40,21 @@ export const BOONS: Record<string, BoonDef> = {
   stock: { name: 'Fill your potion slots', effect: { kind: 'potions' } },
 };
 
-/** Back from the front, running camps. Names only, for now. */
-export const INSTRUCTORS: Record<string, { name: string }> = {
-  kass: { name: 'Drillmaster Kass' },
-  ilse: { name: 'Medic Ilse' },
-  hollis: { name: 'Old Hollis' },
-  bram: { name: 'Forgemaster Bram' },
-  wren: { name: 'Scholar Wren' },
-  oduya: { name: 'Captain Oduya' },
-  marrow: { name: 'Sergeant Marrow' },
-  teague: { name: 'Lieutenant Teague' },
+/** Assigned to the school for a week, one at a time; they post the schedule on Sunday. Only Lorn, for now. */
+export const DUEL_MASTERS: WeekData['masters'] = {
+  lorn: { character: 'lorn', sunday: 'week-sunday' },
+};
+
+/** Back from the front, running sessions. Names only, for now; `short` is what fits on the calendar. */
+export const INSTRUCTORS: WeekData['instructors'] = {
+  kass: { name: 'Drillmaster Kass', short: 'Kass' },
+  ilse: { name: 'Medic Ilse', short: 'Ilse' },
+  hollis: { name: 'Old Hollis', short: 'Hollis' },
+  bram: { name: 'Forgemaster Bram', short: 'Bram' },
+  wren: { name: 'Scholar Wren', short: 'Wren' },
+  oduya: { name: 'Captain Oduya', short: 'Oduya' },
+  marrow: { name: 'Sergeant Marrow', short: 'Marrow' },
+  teague: { name: 'Lieutenant Teague', short: 'Teague' },
 };
 
 export const WEEK_CONTENT: Omit<WeekData, 'tuning'> = {
@@ -58,7 +63,8 @@ export const WEEK_CONTENT: Omit<WeekData, 'tuning'> = {
   potions: POTIONS,
   boons: BOONS,
   instructors: INSTRUCTORS,
-  // characters with art, who can sign up for camps (the opponent doesn't)
+  masters: DUEL_MASTERS,
+  // characters with art, who can sign up for sessions (the opponent doesn't)
   students: ['mage', 'witch', 'rena', 'knight', 'thief'],
   // only these enemies have fights of their own; the rest of the cast fights as them
   enemies: {
@@ -73,7 +79,8 @@ export const WEEK_CONTENT: Omit<WeekData, 'tuning'> = {
 
 /** Where each part of the week plays: a place in `data/places.ts`, as `#place` takes it. */
 export const WEEK_PLACES = {
-  map: 'classroom',
+  // Sunday, and the schedule before the week's first slot
+  schedule: 'classroom',
   training: 'training',
   elite: 'training',
   duel: 'training',
@@ -83,5 +90,5 @@ export const WEEK_PLACES = {
   event: 'library',
 } as const;
 
-/** The week's song, while the player has the map. */
+/** The week's song, while the player has the schedule. */
 export const WEEK_MUSIC = 'day-with-coffee';

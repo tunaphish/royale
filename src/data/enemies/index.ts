@@ -10,7 +10,7 @@ import { KNIGHT } from './knight';
 import { RENA } from './rena';
 import { THIEF } from './thief';
 
-export { ENEMY_TECHNIQUES } from './techniques';
+export { ENEMY_TECHNIQUES, STORED_ENEMY_TECHNIQUES } from './techniques';
 
 export const ENEMIES: Record<string, EnemyDef> = {
   thief: THIEF,

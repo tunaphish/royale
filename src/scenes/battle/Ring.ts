@@ -79,11 +79,13 @@ export class Ring {
     this.live = scene.add.graphics().setDepth(DEPTH.top + 1);
   }
 
-  /** Shows or hides the whole ring (it's hidden between rounds). */
-  setVisible(visible: boolean): void {
-    if (this.zones.visible === visible) return;
-    this.zones.setVisible(visible);
-    this.live.setVisible(visible);
+  /**
+   * Shows or hides the ring. `live` is what moves (the indicator, the hits):
+   * while preparing the ring is up but still, its limbs without it.
+   */
+  setVisible(visible: boolean, live = visible): void {
+    if (this.zones.visible !== visible) this.zones.setVisible(visible);
+    if (this.live.visible !== live) this.live.setVisible(live);
   }
 
   /** Centres the ring on the stage's upper middle, where the enemy's body is. */
@@ -94,10 +96,10 @@ export class Ring {
     this.drawZones();
   }
 
-  /** Redraws the limbs if their look changed (a ward or armor came up or went down, a stance). */
-  setLook(look: LimbLook): void {
-    if (look === this.look && look.version === this.lookVersion) return;
-    this.lookVersion = look.version;
+  /** Redraws the limbs if their look changed (a ward or armor came up or went down, a stance); null between rounds, plain limbs. */
+  setLook(look: LimbLook | null): void {
+    if (look === this.look && (look === null || look.version === this.lookVersion)) return;
+    this.lookVersion = look?.version ?? -1;
     this.look = look;
     this.drawZones();
   }

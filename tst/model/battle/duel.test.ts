@@ -48,7 +48,6 @@ const enemy = (change: (def: EnemyDef) => void = () => {}): EnemyDef => {
     rounds: 1,
     music: 'knight',
     techniques: [],
-    income: [0],
     behavior: {
       pacing: { actions: [1, 1], gapMs: [1000, 1000], restMs: [5000, 5000] },
       openingMs: [1000, 1000],
@@ -66,7 +65,7 @@ const enemy = (change: (def: EnemyDef) => void = () => {}): EnemyDef => {
 };
 
 /** An enemy technique, on the right leg unless said, breaking at 10. */
-const technique = (effect: EnemyEffect, limb: LimbId = 'right-leg', breakDamage = 10, name = 'Test'): EnemyTechniqueDef => ({ name, description: '', icon: '?', cost: 0, limb, breakDamage, effect });
+const technique = (effect: EnemyEffect, limb: LimbId = 'right-leg', breakDamage = 10, name = 'Test'): EnemyTechniqueDef => ({ name, description: '', icon: '?', limb, breakDamage, effect });
 
 /** A signature attack, Big Swing (30 damage, 12s cooldown): online from the start, so it's the first attack (1s). */
 const bigSwing = (change: (attack: EnemyAttackDef) => void = () => {}): EnemyTechniqueDef => {
@@ -816,6 +815,22 @@ describe("the enemy's techniques", () => {
     duel.tapSlot('right-leg');
     expect(kinds(tap(duel, POKE_EDGE))).toContain('clash');
     expect(duel.enemy.momentum).toBe(0);
+  });
+
+  it('narrowing makes every hit narrower, so a tap near its edge no longer clashes', () => {
+    const narrowed = duelWith({ techniques: [technique({ kind: 'narrow', multiplier: 0.6 })] });
+    run(narrowed, 1600);
+    // the poke, 30° wide: 18° narrowed, its crit zone no wider
+    const [hit] = narrowed.hits;
+    expect(hit.width).toBeCloseTo(18);
+    expect(hit.critWidth).toBeLessThanOrEqual(hit.width);
+    // 10° off its centre: inside 30°, outside 18°
+    narrowed.tapSlot('right-leg');
+    expect(kinds(tap(narrowed, POKE_EDGE))).not.toContain('clash');
+    const plain = duelWith();
+    run(plain, 1600);
+    plain.tapSlot('right-leg');
+    expect(kinds(tap(plain, POKE_EDGE))).toContain('clash');
   });
 
   it('momentum stops at its most stacks', () => {

@@ -45,6 +45,23 @@ export const ringPlace = (angle: number, beyond: number, width: number, height: 
   return { x: (ring.x + Math.cos(a) * r) / width, y: (ring.y + Math.sin(a) * r) / height };
 };
 
+/**
+ * Where enemy techniques' badges sit, beside their limbs on a stage of
+ * `width` × `height` pixels, as fractions of it: several on one limb line up
+ * outward from the ring, in the order given. Used in a round and while preparing.
+ */
+export const badgePlaces = (
+  limbs: readonly LimbId[],
+  angles: Record<LimbId, { angle: number }>,
+  width: number,
+  height: number,
+): { x: number; y: number }[] =>
+  limbs.map((limb, i) => {
+    const nth = limbs.slice(0, i).filter((other) => other === limb).length;
+    const at = ringPlace(angles[limb].angle, BADGE_BEYOND + nth * BADGE_STEP, width, height);
+    return { x: round(at.x), y: round(at.y) };
+  });
+
 /** A countdown box beside one incoming hit on the ring. */
 export interface HitMarker {
   id: number;
@@ -234,16 +251,14 @@ export class BattleViewModel {
   private updateBadges(resized: boolean): void {
     const { loadout } = this.duel.enemy;
     const { width, height } = this.size;
-    loadout.forEach((def, i) => {
+    const places = resized && width && height ? badgePlaces(loadout.map((def) => def.limb), this.duel.rules.limbs, width, height) : null;
+    loadout.forEach((_def, i) => {
       const badge = this.badges[i];
       badge.online = this.duel.enemy.techniques[i].online;
       badge.stacks = this.duel.enemy.stacks(i);
-      if (resized && width && height) {
-        // several on one limb line up outward from the ring
-        const nth = loadout.slice(0, i).filter((other) => other.limb === def.limb).length;
-        const at = ringPlace(this.duel.rules.limbs[def.limb].angle, BADGE_BEYOND + nth * BADGE_STEP, width, height);
-        badge.x = round(at.x);
-        badge.y = round(at.y);
+      if (places) {
+        badge.x = places[i].x;
+        badge.y = places[i].y;
       }
     });
   }
@@ -296,6 +311,8 @@ export interface PreparePassive {
   cost: number;
   /** The quadrant it sits on, by name. */
   limb: string;
+  /** The quadrant it sits on. */
+  quadrant: LimbId;
   /** In the loadout. */
   on: boolean;
   /** Can't be put on now: the mana doesn't cover it. */
@@ -307,11 +324,10 @@ export interface PrepareEnemyTechnique {
   name: string;
   icon: string;
   description: string;
-  cost: number;
   /** Its limb, by name. */
   limb: string;
-  /** Fielded this round; else it owns it but holds it back. */
-  fielded: boolean;
+  /** Its limb. */
+  limbId: LimbId;
 }
 
 /** A quadrant as the preparation shows it: what's on it, and whether the next pick goes there. */
@@ -340,9 +356,7 @@ export interface PrepareView {
   opening: boolean;
   /** The player's mana. */
   mana: PrepareMana;
-  /** The enemy's mana, as the player's: what it has, what its field costs, what it holds back. */
-  enemyMana: PrepareMana;
-  /** The enemy's techniques, fielded first: what each does, and the limb it's on. */
+  /** The enemy's techniques (it fields them all): what each does, and the limb it's on. */
   enemy: PrepareEnemyTechnique[];
   /** The quadrants, in quadrant order. */
   quadrants: PrepareQuadrant[];
@@ -365,17 +379,16 @@ export function prepareViewOf(match: Match): PrepareView {
   };
   const passive = (id: string): PreparePassive => {
     const def = content.passives[id];
-    return { id, name: def.name, icon: def.icon, description: def.description, cost: def.cost, limb: content.limbs[def.limb].name, on: match.hasPassive(id), disabled: !match.canPickPassive(id) };
+    return { id, name: def.name, icon: def.icon, description: def.description, cost: def.cost, limb: content.limbs[def.limb].name, quadrant: def.limb, on: match.hasPassive(id), disabled: !match.canPickPassive(id) };
   };
   const enemy = match.enemyLoadout.map((id) => {
     const def = content.enemyTechniques[id];
-    return { name: def.name, icon: def.icon, description: def.description, cost: def.cost, limb: content.limbs[def.limb].name, fielded: match.enemyField.includes(id) };
+    return { name: def.name, icon: def.icon, description: def.description, limb: content.limbs[def.limb].name, limbId: def.limb };
   });
   return {
     opening: match.opening,
     mana: { mana: match.mana, cost: match.cost, left: match.left },
-    enemyMana: { mana: match.enemyMana, cost: match.enemyCost, left: match.enemyMana - match.enemyCost },
-    enemy: [...enemy.filter((t) => t.fielded), ...enemy.filter((t) => !t.fielded)],
+    enemy,
     quadrants: LIMB_ORDER.map((limb) => ({
       limb,
       name: match.techniqueOn(limb).name,

@@ -12,7 +12,7 @@ import { Lines } from '../ui/Lines';
 import { RewardView } from '../ui/RewardView';
 import { SceneFade } from '../ui/SceneFade';
 import { MENU_TABS } from './weekStore';
-import { WeekMap } from './weekMap';
+import { Calendar } from './Calendar';
 import type { Week } from './Week';
 
 /**
@@ -29,7 +29,6 @@ export const WeekView = observer(({ week }: Props): React.JSX.Element => {
   return (
     <SceneFade leaving={week.exit.leaving} className={story.container}>
       <StageView player={week.player}>
-        {store.showingMap && view && <WeekMap week={week} map={view.map} />}
         {store.screen === 'cards' && store.menu === null && view && <Cards week={week} view={view} />}
         <RewardView rewards={week.rewards.store} gold={null} />
       </StageView>
@@ -58,22 +57,25 @@ const BoxContent = observer(({ week, view }: ViewProps) => {
           </ChoiceList>
         </>
       );
+    // the schedule sits in the same place on both: under its title, the list or the picked session below
     case 'pick':
       return (
         <>
-          <Lines lines={[T.camp.where]} dim />
+          <Schedule week={week} view={view} />
+          <Lines lines={[T.session.where]} dim />
           <ChoiceList>
-            {view.choices.map(({ id, label, note }) => <Choice key={id} onPick={() => week.pickCamp(id)} note={note}>{label}</Choice>)}
+            {view.choices.map(({ id, label, note }) => <Choice key={id} onPick={() => week.pickSession(id)} note={note}>{label}</Choice>)}
           </ChoiceList>
         </>
       );
-    case 'camp':
+    case 'session':
       return view.preview ? (
         <>
+          <Schedule week={week} view={view} />
           <Lines lines={[view.preview.title, ...view.preview.lines]} />
           <ChoiceList>
-            <Choice onPick={() => week.join()}>{T.camp.join}</Choice>
-            <Choice onPick={() => week.pickCamp(null)}>{T.camp.notNow}</Choice>
+            <Choice onPick={() => week.join()}>{T.session.join}</Choice>
+            <Choice onPick={() => week.pickSession(null)}>{T.session.notNow}</Choice>
           </ChoiceList>
         </>
       ) : null;
@@ -130,6 +132,14 @@ const BoxContent = observer(({ week, view }: ViewProps) => {
       return null;
   }
 });
+
+/** The duel master's schedule under its title, at the top of the box. */
+const Schedule = ({ week, view }: ViewProps) => (
+  <>
+    <Lines lines={[view.calendar.title]} dim />
+    <Calendar week={week} calendar={view.calendar} />
+  </>
+);
 
 /** The run's HUD (`ui/Hud`), on every screen of the week; the menu button is dimmed while it can't open (a story, leaving). */
 const WeekHud = observer(({ week, view }: ViewProps) => (

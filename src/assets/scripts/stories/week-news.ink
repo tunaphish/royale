@@ -7,6 +7,10 @@ INCLUDE game.ink
 
 -> END
 
+=== dead_slot ===
+Nothing on the schedule for you this slot. Something else turns up.
+-> END
+
 === training ===
 {name_of(them)} is your partner for this one. One round.
 -> END
