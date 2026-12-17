@@ -11,7 +11,7 @@ import type { LimbDef, LimbId, Loadout, PassiveDef, PlayerTuning, TechniqueDef }
  * The battle's version. Bump the patch number with every change to the battle
  * (the minor for a restructuring) and add its notes to `docs/living/battle-changelog.md`.
  */
-export const BATTLE_VERSION = '0.9.0';
+export const BATTLE_VERSION = '0.9.1';
 
 /** The patch notes, rendered on GitHub; the main menu links to them. */
 export const PATCH_NOTES_URL = 'https://github.com/tunaphish/royale/blob/main/docs/living/battle-changelog.md';
@@ -39,15 +39,6 @@ export const PLAYER: PlayerTuning = {
  */
 export const ANNOUNCE_MS = 1000;
 
-/** Every active's gauge, full, in points: what its `costs` spend from (`TechniqueDef`). The same size for all. */
-export const GAUGE = 100;
-
-/**
- * How long an active is locked out when it's used without enough in its
- * gauge to pay for it: overuse is punished, not just refused.
- */
-export const LOCKOUT_MS = 3000;
-
 /** The player's HP: a duel week's run starts with it. */
 export const PLAYER_HEALTH = PLAYER.health;
 
@@ -63,81 +54,95 @@ export const LIMBS: Record<LimbId, LimbDef> = {
  * Every player active, by ID: what the player fields from before each round
  * (every one in a test fight, what they own in a duel week). They have no
  * limb: the player puts each on a quadrant. Tapping one's slot puts it on the
- * button, where it stays, used as often as its own gauge allows: every press
- * costs `costs.press`, a hold `costs.hold` a second, letting a charge go
- * `costs.release`, out of `GAUGE`, refilling empty to full over `refillMs`.
- * Two prices: `cost`, mana to field it for a round, and its gauge in the
- * round. The stronger, the more of both. Answers cost the most a press, and a
- * clean one gives it back.
+ * button for its uses; then it cools down. Two prices: `cost`, mana to field it
+ * for a round, and its cooldown in the round. The stronger, the more of both.
  */
 export const TECHNIQUES: Record<string, TechniqueDef> = {
   charge: {
     // offence: a big blow (and so a big clash), building exponentially over 2s (weak let go early, steep
     // at the end), the indicator speeding up the same way, so a big one is hard to aim
     name: 'Charge',
-    description: 'Hold to charge, let go to strike: the longer the hold, the harder the blow. The ring speeds up as it builds; it goes off by itself when spent.',
+    description: 'Hold to charge, let go to strike: the longer the hold, the harder the blow. The ring speeds up as it builds.',
     cost: 3,
-    refillMs: 7000,
-    costs: { press: 15, hold: 25, release: 25 },
+    cooldownMs: 6000,
+    uses: { kind: 'once' },
     hold: { kind: 'charge', chargeMs: 2000, damage: 8, maxDamage: 40, critBonus: 10, clashFactor: 1, maxIndicatorSpeed: 360 },
   },
   shield: {
-    // defence: up the moment the button goes down, every blow blocked whole, for up to 2s (as long as the gauge lasts)
+    // defence: up the moment the button goes down, every blow blocked whole, for up to 2s
     name: 'Shield',
     description: 'Hold to block every blow, whole, for up to 2 seconds.',
     cost: 2,
-    refillMs: 8000,
-    costs: { press: 25, hold: 35 },
+    cooldownMs: 7000,
+    uses: { kind: 'once' },
     hold: { kind: 'guard', takes: 0, maxMs: 2000, counter: false },
   },
   evade: {
     // defence: the indicator spins faster; one blow cancelled, however hard it hits.
-    // a crit gives its press back
+    // A crit skips the cooldown
     name: 'Evade',
-    description: 'Tap inside an attack to dodge it, however hard it hits. Free on a crit.',
+    description: 'Tap inside an attack to dodge it, however hard it hits. Ready again at once on a crit.',
     cost: 2,
-    refillMs: 6000,
-    costs: { press: 40 },
+    cooldownMs: 3500,
+    uses: { kind: 'once' },
     indicatorSpeed: 200,
     tap: { kind: 'answer', all: false, refund: 'crit', look: 'evade' },
+  },
+  'triple-strike': {
+    // three taps, anywhere: each a light blow on a limb, or a clash at three times its damage
+    name: 'Triple Strike',
+    description: 'Three taps, each a light blow on a limb, or a clash at triple strength inside an attack.',
+    cost: 2,
+    cooldownMs: 4500,
+    uses: { kind: 'taps', count: 3 },
+    tap: { kind: 'blow', blow: { damage: 4, critDamage: 8, clashFactor: 3 } },
   },
   sunder: {
     // the technique breaker: a light blow that counts triple toward breaking the limb
     name: 'Sunder',
     description: 'A light blow that counts triple toward breaking a limb.',
     cost: 2,
-    refillMs: 7000,
-    costs: { press: 40 },
+    cooldownMs: 4000,
+    uses: { kind: 'once' },
     tap: { kind: 'blow', blow: { damage: 6, critDamage: 12, clashFactor: 0, breakMultiplier: 3 } },
   },
   parry: {
-    // defence: the indicator spins faster; cancels any attack, and a parry that lands gives its press back.
-    // A miss is dear
+    // defence: the indicator spins faster; cancels any attack, and a parry that lands is ready again at once.
+    // A miss is a long wait
     name: 'Parry',
-    description: 'Tap inside an attack to cancel it. Free if it lands; a miss is dear.',
+    description: 'Tap inside an attack to cancel it. Ready again at once if it lands; a miss is a long wait.',
     cost: 3,
-    refillMs: 6000,
-    costs: { press: 70 },
+    cooldownMs: 6000,
+    uses: { kind: 'once' },
     indicatorSpeed: 280,
     tap: { kind: 'answer', all: false, refund: 'always', look: 'parry' },
+  },
+  flurry: {
+    // land it on a limb and the indicator slows; every tap until it leaves the zone hits again
+    name: 'Flurry',
+    description: "Tap a limb and the ring slows: every tap while it's over that limb hits again.",
+    cost: 3,
+    cooldownMs: 8000,
+    uses: { kind: 'zone', indicatorSpeed: 30 },
+    tap: { kind: 'blow', blow: { damage: 3, critDamage: 6, clashFactor: 0 } },
   },
   deathblow: {
     // crits only, hard; the indicator slows down to give the crit band a chance
     name: 'Deathblow',
     description: 'Hits only on a crit band, but hard. The ring slows to help.',
     cost: 2,
-    refillMs: 7000,
-    costs: { press: 60 },
+    cooldownMs: 5000,
+    uses: { kind: 'once' },
     indicatorSpeed: 80,
     tap: { kind: 'blow', blow: { damage: 0, critDamage: 28, clashFactor: 0, critOnly: true } },
   },
   sweep: {
-    // clears every attack on the ring: the strongest answer, a whole gauge
+    // clears every attack on the ring: the strongest answer, the longest wait
     name: 'Sweep',
     description: 'Tap to clear every attack on the ring.',
     cost: 4,
-    refillMs: 12000,
-    costs: { press: 100 },
+    cooldownMs: 12000,
+    uses: { kind: 'once' },
     tap: { kind: 'answer', all: true, refund: 'never', look: 'sweep' },
   },
   riposte: {
@@ -145,8 +150,8 @@ export const TECHNIQUES: Record<string, TechniqueDef> = {
     name: 'Riposte',
     description: 'Hold to guard for up to 2 seconds: blows take half, and each strikes back.',
     cost: 3,
-    refillMs: 9000,
-    costs: { press: 25, hold: 35 },
+    cooldownMs: 8000,
+    uses: { kind: 'once' },
     hold: { kind: 'guard', takes: 0.5, maxMs: 2000, counter: true },
   },
 };
@@ -172,7 +177,7 @@ export const PASSIVES: Record<string, PassiveDef> = {
   },
   'quick-hands': {
     name: 'Quick Hands', limb: 'right-arm', icon: '⚡',
-    description: 'Techniques refill 20% sooner.',
+    description: 'Every cooldown is 20% shorter.',
     cost: 3,
     effect: { kind: 'cooldown', multiplier: 0.8 },
   },
@@ -201,33 +206,33 @@ export const BASICS: Record<LimbId, TechniqueDef> = {
     name: 'Block',
     description: 'Hold to block every blow, whole, for a moment. Deals no damage.',
     cost: 0,
-    refillMs: 3000,
-    costs: { press: 20, hold: 100 },
+    cooldownMs: 1500,
+    uses: { kind: 'once' },
     hold: { kind: 'guard', takes: 0, maxMs: 600, counter: false },
   },
   'right-arm': {
     name: 'Punch',
     description: 'A light blow, or a clash inside an attack.',
     cost: 0,
-    refillMs: 6000,
-    costs: { press: 35 },
+    cooldownMs: 2500,
+    uses: { kind: 'once' },
     tap: { kind: 'blow', blow: { damage: 5, critDamage: 10, clashFactor: 1 } },
   },
   'left-leg': {
-    // 2s of sprinting on a full gauge, refilling empty to full in 8s
+    // a gauge, not a cooldown: 2s of sprinting, empty at the start of a round, refilling empty to full in 8s
     name: 'Sprint',
     description: 'Hold to spin the ring much faster, for as long as its gauge lasts. It refills slowly.',
     cost: 0,
-    refillMs: 8000,
-    costs: { press: 0, hold: 50 },
+    cooldownMs: 0,
+    uses: { kind: 'gauge', ms: 2000, refillMs: 8000, startMs: 0 },
     hold: { kind: 'sprint', indicatorSpeed: 300 },
   },
   'right-leg': {
     name: 'Kick',
     description: 'A medium blow, or a clash inside an attack.',
     cost: 0,
-    refillMs: 8000,
-    costs: { press: 60 },
+    cooldownMs: 6000,
+    uses: { kind: 'once' },
     tap: { kind: 'blow', blow: { damage: 10, critDamage: 20, clashFactor: 1 } },
   },
 };

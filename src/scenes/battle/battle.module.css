@@ -149,7 +149,7 @@
   -webkit-user-select: none;
 }
 
-.slot > span:not(.slotName):not(.slotPassives) {
+.slot > span:not(.slotName):not(.slotTaps):not(.slotPassives) {
   position: absolute;
   inset: 0;
   transform-origin: left;
@@ -160,10 +160,6 @@
 .slotFill { background: #6f5ce0; }
 
 /* cooling down: dark over the fill, draining from the top */
-/* locked out: used without enough in its gauge */
-.slotLocked { border-color: #c0392b; }
-.slotLocked .slotCooldown { background: rgba(120, 20, 20, 0.85); }
-
 .slotCooldown {
   background: rgba(20, 20, 20, 0.8);
   transform-origin: bottom !important;
@@ -197,6 +193,12 @@
 /* preparing: a quadrant on its basic, plain (gold when it's the one picked) */
 .slotBasic { color: var(--paper-offwhite); }
 .slotBasic.slotCommitted { background: #ffd25e; color: var(--ink-black); }
+
+.slotTaps {
+  position: relative;
+  margin-left: 8px;
+  letter-spacing: 2px;
+}
 
 .slotName {
   position: relative;

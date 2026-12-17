@@ -161,25 +161,24 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
   const technique = (where: string, def: TechniqueDef) => {
     if (!def.description.trim()) fail(`${where}.description`, 'needs a description: the pick shows it');
     cost(`${where}.cost`, def.cost);
-    positive(`${where}.refillMs`, def.refillMs);
+    notNegative(`${where}.cooldownMs`, def.cooldownMs);
     action(where, def);
-    const { costs, hold } = def;
-    // every cost is out of a full gauge, so one it can never pay locks it out every time
-    const within = (at: string, points: number) => {
-      notNegative(at, points);
-      if (points > battle.GAUGE) fail(at, `more than a full gauge (${battle.GAUGE}): it could never be paid (is ${points})`);
-    };
-    within(`${where}.costs.press`, costs.press);
-    if (costs.hold !== undefined) {
-      within(`${where}.costs.hold`, costs.hold);
-      if (!hold) fail(`${where}.costs.hold`, 'costs a second of holding, but it has no hold');
+    const { uses } = def;
+    if (uses.kind === 'taps' && !(Number.isInteger(uses.count) && uses.count >= 1)) fail(`${where}.uses.count`, `must be a whole number, at least 1 (is ${uses.count})`);
+    if (uses.kind === 'zone') {
+      positive(`${where}.uses.indicatorSpeed`, uses.indicatorSpeed);
+      if (def.tap?.kind !== 'blow') fail(`${where}.uses`, 'a zone needs a blow to tap');
     }
-    if (hold && !costs.hold) fail(`${where}.costs.hold`, 'a hold needs a cost a second, or it lasts as long as it likes');
-    if (costs.release !== undefined) {
-      within(`${where}.costs.release`, costs.release);
-      if (hold?.kind !== 'charge') fail(`${where}.costs.release`, 'only a charge is let go');
+    if (uses.kind === 'gauge') {
+      positive(`${where}.uses.ms`, uses.ms);
+      positive(`${where}.uses.refillMs`, uses.refillMs);
+      if (uses.startMs !== undefined && !(uses.startMs >= 0 && uses.startMs <= uses.ms)) fail(`${where}.uses.startMs`, `must be from 0 to ms (${uses.ms}) (is ${uses.startMs})`);
+      if (def.hold?.kind !== 'sprint') fail(`${where}.uses`, 'a gauge is drained by a sprint: it needs a sprint to hold');
+    } else if (uses.kind !== 'once' && !def.tap) fail(`${where}.uses`, `"${uses.kind}" counts taps, but it has no tap`);
+    if (def.hold?.kind === 'sprint') {
+      positive(`${where}.hold.indicatorSpeed`, def.hold.indicatorSpeed);
+      if (uses.kind !== 'gauge') fail(`${where}.hold`, 'a sprint needs a gauge to drain (uses "gauge"), or it runs forever');
     }
-    if (hold?.kind === 'sprint') positive(`${where}.hold.indicatorSpeed`, hold.indicatorSpeed);
   };
   for (const quadrant of LIMB_ORDER) {
     technique(`BASICS.${quadrant}`, content.basics[quadrant]);

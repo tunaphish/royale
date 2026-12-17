@@ -1,13 +1,12 @@
 /**
  * One round's rules, without Phaser. The core: one button, which does what
  * the active on it does (its tap and hold: `model/battle/types.ts`); the
- * player's actives, one on each quadrant, each tapped onto the button, staying
- * there, and spending from its own gauge each time it's used; and the passives, always on. With nothing on the
+ * player's actives, one on each quadrant, each tapped onto the button and
+ * cooling down once used; and the passives, always on. With nothing on the
  * button, it does nothing. The enemy's side is
  * `Enemy` (`enemy.ts`); the fight around the rounds is `Match` (`match.ts`).
  * The scene feeds this input and time and plays the events it returns.
  */
-import { GAUGE, LOCKOUT_MS } from '../../data/battle';
 import { Enemy, type EnemyEvent, type EnemySees, type IncomingHit } from './enemy';
 import { angleBetween, critArc, exponential, inArc, strikeAt, wrapAngle, type Arc } from './ring';
 import {
@@ -24,9 +23,6 @@ import {
 } from './types';
 
 export type { IncomingHit } from './enemy';
-
-/** Slack for adding up gauges frame by frame. */
-const EPSILON = 1e-6;
 
 /** The action button while it's down. */
 export interface Press {
@@ -46,17 +42,23 @@ export interface Press {
 export interface Committed {
   limb: LimbId;
   def: PlacedTechnique;
+  /** Taps (or holds) left: 1 for `once`, `count` for `taps`. */
+  usesLeft: number;
+  /** For `zone` uses: the limb its first blow landed on, once it has. */
+  zone: LimbId | null;
+  /** Added to its cooldown when it starts: what a read set it back while it was on the button. */
+  penalty: number;
 }
 
 /** How a technique slot looks. */
 export interface SlotView {
-  /** Not locked out, and it can go on the button now. */
+  /** Off cooldown, and it can go on the button now. */
   ready: boolean;
   /** On the button. */
   committed: boolean;
-  /** Locked out: used without enough in its gauge. */
-  locked: boolean;
-  /** How much of its gauge is spent, 0 (full) to 1 (empty). */
+  /** Taps left on it, for a technique with several. */
+  taps: number;
+  /** How much of its cooldown is left, 1 (just started) to 0 (ready). */
   cooldown: number;
 }
 
@@ -83,7 +85,7 @@ export type DuelEvent =
    * spilled over as `spill` damage to the player. A `crit` (in its crit zone) spills nothing.
    */
   | { kind: 'clash'; hit: IncomingHit; spill: number; crit: boolean }
-  /** An answer: these attacks cancelled. `refund`: its press cost given back. `look` is how it's shown. */
+  /** An answer: these attacks cancelled. `refund`: its cooldown skipped. `look` is how it's shown. */
   | { kind: 'answer'; hits: IncomingHit[]; crit: boolean; refund: boolean; look: 'parry' | 'evade' | 'sweep' }
   /** An enemy heal landed unanswered: it got `heal` HP back. */
   | { kind: 'enemy-heal'; hit: IncomingHit; heal: number }
@@ -91,7 +93,7 @@ export type DuelEvent =
   | { kind: 'hurt'; hit: IncomingHit; damage: number; blocked: boolean }
   /** A guard raised (`counter`: it strikes back). */
   | { kind: 'guard'; counter: boolean }
-  /** A guard down by itself: held as long as it can be, or its gauge run dry. */
+  /** A guard held as long as it can be: down, and cooling. */
   | { kind: 'guard-end' }
   | { kind: 'charge' }
   /** A sprint started, and ended with its gauge run dry (not when let go). */
@@ -105,8 +107,8 @@ export type DuelEvent =
   | { kind: 'commit'; limb: LimbId; name: string; switchedFrom: LimbId | null }
   /** The technique on the button was tapped again: taken off, nothing used. */
   | { kind: 'uncommit'; limb: LimbId }
-  /** An active used without enough in its gauge: locked out for `LOCKOUT_MS`. */
-  | { kind: 'locked'; limb: LimbId }
+  /** A `zone` technique ended: the indicator left its limb's zone. */
+  | { kind: 'zone-end'; limb: LimbId }
   /** The round is over: `won` (the enemy down), `lost` (the player down) or `fled`. */
   | { kind: 'end'; result: DuelResult };
 
@@ -127,10 +129,10 @@ export class Duel {
   indicator = 0;
   /** The player's HP. Down at 0. */
   health: number;
-  /** What's in each active's gauge, by its limb, in points (`GAUGE` full). */
-  readonly stock: Partial<Record<LimbId, number>> = {};
-  /** Until when each active is locked out, by its limb, in battle time. */
-  readonly lockedUntil: Partial<Record<LimbId, number>> = {};
+  /** When each active comes off cooldown, by its limb, in battle time. */
+  readonly readyAt: Partial<Record<LimbId, number>> = {};
+  /** What's left in each gauge (actives with `gauge` uses, like Sprint), by its limb, in ms of holding. */
+  readonly gauge: Partial<Record<LimbId, number>> = {};
   press: Press | null = null;
   /** Holding the button over thorns, last frame: the event is sent as it comes over them. */
   private inThorns = false;
@@ -151,8 +153,7 @@ export class Duel {
   private readonly limbList: (LimbDef & { id: LimbId })[];
   /** What the passives add up to. */
   private readonly armor: number;
-  /** Refill times, multiplied (Quick Hands). */
-  private readonly refillScale: number;
+  private readonly cooldownScale: number;
 
   constructor(
     readonly rules: DuelRules,
@@ -162,9 +163,13 @@ export class Duel {
     const { player } = rules;
     this.health = setup.health !== undefined && setup.health > 0 ? Math.min(setup.health, player.health) : player.health;
     this.armor = effectsOf(rules, 'armor').reduce((sum, e) => sum + e.reduction, 0);
-    this.refillScale = effectsOf(rules, 'cooldown').reduce((m, e) => m * e.multiplier, 1);
-    // every active starts the round with its gauge empty, unless the player ambushed the enemy: then it's full
-    for (const technique of rules.techniques) this.stock[technique.limb] = setup.ambush === 'you' ? GAUGE : 0;
+    this.cooldownScale = effectsOf(rules, 'cooldown').reduce((m, e) => m * e.multiplier, 1);
+    // every active starts the round on its cooldown, unless the player ambushed the enemy: then they're ready
+    // (a gauge starts at its `startMs` instead, full if it has none, and full in an ambush)
+    for (const technique of rules.techniques) {
+      this.readyAt[technique.limb] = setup.ambush === 'you' ? 0 : technique.cooldownMs * this.cooldownScale;
+      if (technique.uses.kind === 'gauge') this.gauge[technique.limb] = setup.ambush === 'you' ? technique.uses.ms : (technique.uses.startMs ?? technique.uses.ms);
+    }
     const focus = effectsOf(rules, 'focus').reduce((m, e) => m * e.multiplier, 1);
     this.limbs = Object.fromEntries(
       LIMB_ORDER.map((id) => {
@@ -223,9 +228,11 @@ export class Duel {
     return this.hold?.kind === 'sprint';
   }
 
-  /** How fast the indicator goes: the action's speed; a charge speeds it up as it builds; a sprint speeds it up. */
+  /** How fast the indicator goes: the action's speed; a charge speeds it up as it builds; a zone slows it; a sprint speeds it up. */
   get indicatorSpeed(): number {
     const base = this.rules.player.indicatorSpeed;
+    const uses = this.committed?.def.uses;
+    if (uses?.kind === 'zone' && this.committed?.zone) return uses.indicatorSpeed;
     const hold = this.hold;
     if (hold?.kind === 'sprint') return hold.indicatorSpeed;
     const charge = this.charge;
@@ -233,39 +240,40 @@ export class Duel {
     return this.action?.indicatorSpeed ?? base;
   }
 
-  /** Locked out: used without enough in its gauge, a few seconds ago. */
-  isLocked(limb: LimbId): boolean {
-    return this.clock < (this.lockedUntil[limb] ?? 0);
-  }
-
-  /** In the loadout and not locked out. Whether its gauge covers a use is the player's to know. */
+  /** Off cooldown (or, with a gauge, some left in it). */
   isReady(limb: LimbId): boolean {
-    return !!this.technique(limb) && !this.isLocked(limb);
+    if (this.technique(limb)?.uses.kind === 'gauge') return (this.gauge[limb] ?? 0) > 0;
+    const at = this.readyAt[limb];
+    return at !== undefined && this.clock >= at;
   }
 
-  /** How much of a slot's gauge is spent, 0 (full) to 1 (empty). */
+  /** How much of a slot's cooldown is left, 0 to 1 (with a gauge, how much of it is spent). */
   cooldown(limb: LimbId): number {
-    if (!this.technique(limb)) return 0;
-    return 1 - (this.stock[limb] ?? 0) / GAUGE;
+    const def = this.technique(limb);
+    if (def?.uses.kind === 'gauge') return 1 - (this.gauge[limb] ?? 0) / def.uses.ms;
+    const at = this.readyAt[limb];
+    if (!def || at === undefined || this.clock >= at) return 0;
+    return Math.min(1, (at - this.clock) / Math.max(1, def.cooldownMs * this.cooldownScale));
   }
 
-  /** The committed technique is mid-use: a hold under way. It can't be swapped then. */
+  /** The committed technique is mid-use: a hold under way, or a zone running. It can't be swapped then. */
   private get midUse(): boolean {
-    return this.press?.mode === 'hold';
+    return this.press?.mode === 'hold' || !!this.committed?.zone;
   }
 
-  /** In the loadout, not locked out, not already on the button, and nothing mid-use. */
+  /** In the loadout, off cooldown, not already on the button, and nothing mid-use. */
   canCommit(limb: LimbId): boolean {
     if (this.result || this.midUse || this.committed?.limb === limb) return false;
-    return this.isReady(limb);
+    return !!this.technique(limb) && this.isReady(limb);
   }
 
   /** How a slot looks now. */
   slotView(limb: LimbId): SlotView {
+    const committed = this.committed?.limb === limb ? this.committed : null;
     return {
       ready: this.canCommit(limb),
-      committed: this.committed?.limb === limb,
-      locked: this.isLocked(limb),
+      committed: !!committed,
+      taps: committed && committed.def.uses.kind === 'taps' ? committed.usesLeft : 0,
       cooldown: this.cooldown(limb),
     };
   }
@@ -287,11 +295,7 @@ export class Duel {
   pressButton(angle: number): DuelEvent[] {
     if (this.result || this.press) return [];
     const action = this.action;
-    const committed = this.committed;
-    if (!action || !committed) return [{ kind: 'empty' }];
-    // locked out: nothing happens; not enough in its gauge: nothing happens, and it's locked out
-    if (this.isLocked(committed.limb)) return [{ kind: 'empty' }];
-    if (!this.pay(committed.limb, committed.def.costs.press, !!action.hold && !action.tap)) return this.lockOut(committed.limb);
+    if (!action) return [{ kind: 'empty' }];
     this.press = { at: this.clock, angle, mode: 'pending', holdAt: 0 };
     // an action with only a hold: it starts the moment the button goes down
     if (action.hold && !action.tap) return this.startHold();
@@ -309,6 +313,8 @@ export class Duel {
     const hold = this.hold;
     if (hold?.kind === 'charge') return this.releaseCharge(angle);
     this.press = null;
+    // a guard is used up when it's let go
+    if (hold?.kind === 'guard') this.useUp();
     return [];
   }
 
@@ -327,7 +333,7 @@ export class Duel {
     const def = this.technique(limb);
     if (!def || !this.canCommit(limb)) return [];
     const switchedFrom = this.committed?.limb ?? null;
-    this.committed = { limb, def };
+    this.committed = { limb, def, usesLeft: def.uses.kind === 'taps' ? def.uses.count : 1, zone: null, penalty: 0 };
     return [{ kind: 'commit', limb, name: def.name, switchedFrom }];
   }
 
@@ -346,8 +352,9 @@ export class Duel {
     this.clock += ms;
     this.indicator = wrapAngle(this.indicator + this.indicatorSpeed * seconds);
 
+    this.updateZone(events);
     this.updateTurns(events);
-    this.refill(ms);
+    this.updateGauges(ms, events);
     this.updatePress(seconds, events);
     this.sees.indicator = this.indicator;
     this.sees.holding = this.press?.mode === 'hold';
@@ -373,34 +380,36 @@ export class Duel {
     }
   }
 
-  /** Every gauge refills, up to full, but not while its hold is under way. */
-  private refill(ms: number): void {
+  /**
+   * Gauges: a sprint drains its own; every other refills. One run dry while
+   * sprinting ends the sprint (the button stays held, doing nothing).
+   */
+  private updateGauges(ms: number, events: DuelEvent[]): void {
     for (const technique of this.rules.techniques) {
-      const { limb } = technique;
-      if (this.press?.mode === 'hold' && this.committed?.limb === limb) continue;
-      const time = technique.refillMs * this.refillScale;
-      this.stock[limb] = time <= 0 ? GAUGE : Math.min(GAUGE, (this.stock[limb] ?? 0) + (GAUGE * ms) / time);
+      const { uses, limb } = technique;
+      if (uses.kind !== 'gauge') continue;
+      const left = this.gauge[limb] ?? 0;
+      if (this.sprinting && this.committed?.limb === limb) {
+        this.gauge[limb] = Math.max(0, left - ms);
+        if (this.gauge[limb] === 0 && this.press) {
+          this.press.mode = 'held';
+          events.push({ kind: 'sprint-end' });
+        }
+      } else {
+        this.gauge[limb] = Math.min(uses.ms, left + (ms * uses.ms) / uses.refillMs);
+      }
     }
   }
 
-  /**
-   * Spends `points` of an active's gauge, if it has them (`needSome`: and, for
-   * a hold that costs nothing to start, something to hold with). False if not.
-   */
-  private pay(limb: LimbId, points: number, needSome = false): boolean {
-    const stock = this.stock[limb] ?? 0;
-    if (stock + EPSILON < points || (needSome && points <= 0 && stock <= 0)) return false;
-    this.stock[limb] = Math.max(0, stock - points);
-    return true;
+  /** A zone technique ends when the indicator leaves its limb's zone. */
+  private updateZone(events: DuelEvent[]): void {
+    const committed = this.committed;
+    if (!committed?.zone || inArc(this.indicator, this.limbs[committed.zone])) return;
+    this.useUp();
+    events.push({ kind: 'zone-end', limb: committed.limb });
   }
 
-  /** Used without enough in its gauge: locked out for `LOCKOUT_MS`. */
-  private lockOut(limb: LimbId): DuelEvent[] {
-    this.lockedUntil[limb] = this.clock + LOCKOUT_MS;
-    return [{ kind: 'locked', limb }];
-  }
-
-    private updatePress(seconds: number, events: DuelEvent[]): void {
+  private updatePress(seconds: number, events: DuelEvent[]): void {
     const press = this.press;
     if (!press) return;
     // held long enough: the action's hold, if it has one
@@ -416,26 +425,11 @@ export class Duel {
       if (!this.inThorns) events.push({ kind: 'thorns' });
     }
     this.inThorns = thorns > 0;
-    // a hold drains its gauge; run dry, a guard or sprint drops, and a charge goes off where the indicator is
-    const hold = this.hold;
-    const committed = this.committed;
-    if (hold && committed) {
-      const left = (this.stock[committed.limb] ?? 0) - (committed.def.costs.hold ?? 0) * seconds;
-      this.stock[committed.limb] = Math.max(0, left);
-      if (left <= 0) {
-        if (hold.kind === 'charge') {
-          events.push(...this.releaseCharge(this.indicator));
-          return;
-        }
-        press.mode = 'held';
-        events.push({ kind: hold.kind === 'sprint' ? 'sprint-end' : 'guard-end' });
-        return;
-      }
-    }
     // a guard drops once it's been up as long as it can be
     const guard = this.guard;
     if (guard && this.clock - press.holdAt >= guard.maxMs) {
       press.mode = 'held';
+      this.useUp();
       events.push({ kind: 'guard-end' });
     }
   }
@@ -445,6 +439,11 @@ export class Duel {
     const press = this.press;
     const hold = this.action?.hold;
     if (!press || !hold) return [];
+    // a sprint with nothing left in its gauge does nothing
+    if (hold.kind === 'sprint' && this.committed && (this.gauge[this.committed.limb] ?? 0) <= 0) {
+      press.mode = 'held';
+      return [];
+    }
     press.mode = 'hold';
     press.holdAt = this.clock;
     this.inThorns = false;
@@ -454,18 +453,49 @@ export class Duel {
 
   // ---- the player's taps and holds
 
+  /**
+   * The committed technique is spent: off the button, cooling down (plus
+   * anything a read set it back), or ready again at once if it was `refund`ed.
+   */
+  private useUp(refund = false): void {
+    const committed = this.committed;
+    if (!committed) return;
+    this.committed = null;
+    this.readyAt[committed.limb] = refund ? this.clock : this.clock + committed.def.cooldownMs * this.cooldownScale + committed.penalty;
+  }
+
+  /** One use of the committed technique done; it's spent when it has none left. */
+  private useOne(refund = false): void {
+    const committed = this.committed;
+    if (!committed) return;
+    committed.usesLeft -= 1;
+    if (committed.usesLeft <= 0) this.useUp(refund);
+  }
+
   /** A tap: the committed technique's tap at `angle`. */
   private tap(angle: number): DuelEvent[] {
     const events: DuelEvent[] = [];
     const committed = this.committed;
     const tap: TapDef | undefined = this.action?.tap;
     if (!committed || !tap) return [];
-    if (tap.kind === 'answer') {
-      // a clean answer gives its press cost back
-      if (this.answer(angle, tap, events)) this.stock[committed.limb] = Math.min(GAUGE, (this.stock[committed.limb] ?? 0) + committed.def.costs.press);
+    // a zone running: taps in it are the same blow again; elsewhere they miss
+    if (committed.zone) {
+      if (tap.kind === 'blow' && inArc(angle, this.limbs[committed.zone])) this.blow(angle, tap.blow, false, events);
+      else events.push({ kind: 'miss' });
       return events;
     }
-    this.blow(angle, tap.blow, false, events);
+    if (tap.kind === 'answer') {
+      this.useOne(this.answer(angle, tap, events));
+      return events;
+    }
+    const landed = this.blow(angle, tap.blow, false, events);
+    // a zone technique's first blow must land on a limb: then it runs, there
+    if (committed.def.uses.kind === 'zone') {
+      if (landed) committed.zone = landed;
+      else this.useUp();
+      return events;
+    }
+    this.useOne();
     return events;
   }
 
@@ -512,7 +542,7 @@ export class Duel {
     }
   }
 
-  /** An answer: the attack at `angle` (or every attack) cancelled. Returns whether its press cost comes back. */
+  /** An answer: the attack at `angle` (or every attack) cancelled. Returns whether its cooldown is skipped. */
   private answer(angle: number, tap: Extract<TapDef, { kind: 'answer' }>, events: DuelEvent[]): boolean {
     const at = this.hitAt(angle);
     const hits = tap.all ? this.hits.filter((hit) => !hit.answered && !hit.landed) : at ? [at] : [];
@@ -539,16 +569,13 @@ export class Duel {
   private releaseCharge(angle: number): DuelEvent[] {
     const hold = this.hold;
     const built = this.charge ?? 1;
-    const limb = this.committed?.limb;
     this.press = null;
-    if (hold?.kind !== 'charge' || !limb) return [];
-    // letting go costs too: without enough for it, the blow still goes, and it's locked out
-    const locked = this.pay(limb, this.committed?.def.costs.release ?? 0) ? [] : this.lockOut(limb);
+    this.useUp();
+    if (hold?.kind !== 'charge') return [];
     // exponential: weak if let go early, steep at the end
     const damage = Math.round(hold.damage + (hold.maxDamage - hold.damage) * exponential(built));
     const events: DuelEvent[] = [];
     this.blow(angle, { damage, critDamage: damage + hold.critBonus, clashFactor: hold.clashFactor }, true, events, built);
-    events.push(...locked);
     return events;
   }
 
@@ -596,13 +623,13 @@ export class Duel {
     return limb;
   }
 
-  /** A read caught a blow: every gauge loses `ms` of refilling. */
+  /** A read caught a blow: every active cooling down waits `ms` more, and the one on the button will when it starts. */
   private setBack(ms: number): void {
-    for (const technique of this.rules.techniques) {
-      const time = technique.refillMs * this.refillScale;
-      if (time <= 0) continue;
-      this.stock[technique.limb] = Math.max(0, (this.stock[technique.limb] ?? 0) - (GAUGE * ms) / time);
+    for (const limb of LIMB_ORDER) {
+      const at = this.readyAt[limb];
+      if (at !== undefined && at > this.clock) this.readyAt[limb] = at + ms;
     }
+    if (this.committed) this.committed.penalty += ms;
   }
 
   /**

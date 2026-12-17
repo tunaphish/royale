@@ -350,8 +350,8 @@ const EnemyCard = ({ prepare, index, onClose }: { prepare: PrepareView; index: n
 /**
  * A quadrant's slot in a round: its active's name and its passives' icons.
  * Lit and glowing while the active is ready: tap it to put it on the action
- * button (tap again to take it off). Its gauge shows as the dark over it,
- * rising as it's spent and draining as it refills; locked out, it's red.
+ * button (tap again to take it off). Cooling down, it's dark, the cooldown
+ * draining from the top.
  */
 const SlotButton = observer((props: { battle: Battle; limb: LimbId }): React.JSX.Element => {
   const { battle, limb } = props;
@@ -363,7 +363,6 @@ const SlotButton = observer((props: { battle: Battle; limb: LimbId }): React.JSX
     name ? styles.slotFull : '',
     slot.ready ? styles.slotReady : '',
     slot.committed ? styles.slotCommitted : '',
-    slot.locked ? styles.slotLocked : '',
   ].join(' ');
 
   return (
@@ -376,6 +375,8 @@ const SlotButton = observer((props: { battle: Battle; limb: LimbId }): React.JSX
       {name && <span className={styles.slotFill} />}
       {slot.cooldown > 0 && <span className={styles.slotCooldown} style={{ transform: `scaleY(${slot.cooldown})` }} />}
       <span className={styles.slotName}>{name}</span>
+      {/* free taps left on it, while it's committed */}
+      {slot.taps > 0 && <span className={styles.slotTaps}>{BATTLE_TEXT.hud.taps(slot.taps)}</span>}
       {quadrant && quadrant.passives.length > 0 && (
         <span className={styles.slotPassives}>
           {quadrant.passives.map((passive) => (

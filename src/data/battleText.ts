@@ -12,6 +12,8 @@ export const BATTLE_TEXT = {
     hp: 'HP',
     /** A big hit's countdown: its name and a mark. */
     bigHit: (name: string) => `${name} ◆`,
+    /** Free taps left on a committed technique. */
+    taps: (taps: number) => `(${taps})`,
   },
 
   flee: { label: 'Flee', note: '(costs gold, HP and ELO)' },

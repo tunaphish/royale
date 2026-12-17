@@ -2,6 +2,17 @@
 
 Patch notes for the battle (`docs/living/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.9.1 (2026-12-17)
+
+Back to cooldowns: 0.8.0 and 0.9.0 are undone, to see whether cooldowns alone can work.
+
+**Changed**
+- **Every active cools down again** (`cooldownMs`), as in 0.7.1: once used, it comes off the button; answers that land cleanly skip it (`refund`); every active starts a round cooling. Sprint keeps its own gauge.
+- **Triple Strike and Flurry are back**, with their counters on enemy techniques.
+
+**Removed**
+- Per-active gauges, charges and pips (0.8.0); costs, lockouts and actives staying on the button (0.9.0).
+
 ## 0.9.0 (2026-12-17)
 
 Costs on a gauge: actives stay on the button, and overuse locks them out.

@@ -71,18 +71,15 @@ describe('checkBattleData', () => {
     ]);
   });
 
-  it('catches costs a gauge could never pay, a hold with no cost a second, and costs for what it lacks', () => {
+  it('catches a sprint with no gauge, and a gauge with no sprint', () => {
     const problems = problemsWith((c) => {
-      c.basics['left-leg'].costs = { press: 0 };
-      c.basics['right-leg'].costs = { press: 120, hold: 10, release: 5 };
-      c.basics['right-arm'].refillMs = 0;
+      c.basics['left-leg'].uses = { kind: 'once' };
+      c.basics['right-leg'].uses = { kind: 'gauge', ms: 1000, refillMs: 0 };
     });
     expect(problems).toEqual([
-      'BASICS.right-arm.refillMs: must be > 0 (is 0)',
-      'BASICS.left-leg.costs.hold: a hold needs a cost a second, or it lasts as long as it likes',
-      'BASICS.right-leg.costs.press: more than a full gauge (100): it could never be paid (is 120)',
-      'BASICS.right-leg.costs.hold: costs a second of holding, but it has no hold',
-      'BASICS.right-leg.costs.release: only a charge is let go',
+      'BASICS.left-leg.hold: a sprint needs a gauge to drain (uses "gauge"), or it runs forever',
+      'BASICS.right-leg.uses.refillMs: must be > 0 (is 0)',
+      'BASICS.right-leg.uses: a gauge is drained by a sprint: it needs a sprint to hold',
     ]);
   });
 
@@ -140,12 +137,12 @@ describe('checkBattleData', () => {
 
   it('checks stored techniques too, and catches one that is also in TECHNIQUES', () => {
     const problems = problemsWith((c) => {
-      c.stored.sunder = { ...c.techniques.sunder, refillMs: -1 };
+      c.stored.sunder = { ...c.techniques.sunder, cooldownMs: -1 };
       c.stored.charge = c.techniques.charge;
       delete c.techniques.sunder;
     });
     expect(problems).toEqual([
-      expect.stringContaining('STORED_TECHNIQUES.sunder.refillMs'),
+      expect.stringContaining('STORED_TECHNIQUES.sunder.cooldownMs'),
       'STORED_TECHNIQUES.charge: is in TECHNIQUES too',
     ]);
   });
@@ -158,13 +155,14 @@ describe('checkBattleData', () => {
     expect(problemsWith((c) => (c.techniques.sweep.description = ' '))).toEqual(['TECHNIQUES.sweep.description: needs a description: the pick shows it']);
   });
 
-  it('catches an action that does nothing, and a guard out of range', () => {
+  it('catches an action that does nothing, uses that need a tap it lacks, and a guard out of range', () => {
     const problems = problemsWith((c) => {
-      c.techniques.charge = { name: 'Nothing', description: 'Nothing.', cost: 2, refillMs: 1000, costs: { press: 10 } };
+      c.techniques.charge = { name: 'Nothing', description: 'Nothing.', cost: 2, cooldownMs: 1000, uses: { kind: 'taps', count: 2 } };
       c.techniques.shield.hold = { kind: 'guard', takes: 2, maxMs: 0, counter: false };
     });
     expect(problems).toEqual([
       'TECHNIQUES.charge: does nothing: it needs a tap, a hold, or both',
+      'TECHNIQUES.charge.uses: "taps" counts taps, but it has no tap',
       'TECHNIQUES.shield.hold.takes: must be 0 to 1 (is 2)',
       'TECHNIQUES.shield.hold.maxMs: must be > 0 (is 0)',
     ]);

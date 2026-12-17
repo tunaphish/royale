@@ -111,21 +111,8 @@ const MIGRATIONS: Record<number, (state: any) => any> = {
     const sessions = week.schedule.sessions.map(({ instructor: _instructor, students: _students, ...session }) => session);
     return { ...state, week: { ...week, schedule: { ...week.schedule, sessions } } };
   },
-  // v18 removed Triple Strike and Flurry (battle 0.9.0): out of a run's techniques, its spoils' offers and its shop
-  17: (state) => {
-    const gone = new Set(['triple-strike', 'flurry']);
-    type Item = { kind: string; id?: string; offer?: string[] };
-    type OldWeek = { techniques?: string[]; pending?: { kind: string; items?: Item[]; stock?: Item[] } | null };
-    const week = state.week as OldWeek | null | undefined;
-    if (!week) return state;
-    const keep = (ids: string[] | undefined) => ids?.filter((id) => !gone.has(id));
-    const pending = week.pending && {
-      ...week.pending,
-      ...(week.pending.items && { items: week.pending.items.map((item) => (item.offer ? { ...item, offer: keep(item.offer) } : item)) }),
-      ...(week.pending.stock && { stock: week.pending.stock.filter((item) => !(item.kind === 'technique' && item.id && gone.has(item.id))) }),
-    };
-    return { ...state, week: { ...week, ...(week.techniques && { techniques: keep(week.techniques) }), ...(week.pending && { pending }) } };
-  },
+  // v18 took Triple Strike and Flurry out of runs (battle 0.9.0); they're back in 0.9.1, so nothing changes now
+  17: (state) => state,
 };
 
 export type SaveFile = { version: number; savedAt: number; state: GameStateData };

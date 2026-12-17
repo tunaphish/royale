@@ -18,7 +18,7 @@ const RICH: MatchContent = { ...MATCH_CONTENT, player: { ...PLAYER, income: [99]
 /** An active on every quadrant from the start (the game opens on the basics), with mana for anything. */
 const FULL: MatchContent = {
   ...RICH,
-  opening: { actives: { 'left-arm': 'shield', 'right-arm': 'charge', 'left-leg': 'evade', 'right-leg': 'sunder' }, passives: [] },
+  opening: { actives: { 'left-arm': 'shield', 'right-arm': 'charge', 'left-leg': 'evade', 'right-leg': 'triple-strike' }, passives: [] },
 };
 
 /** The game's own mana, from the basics: the player's income as it is. */
@@ -104,7 +104,7 @@ describe('a match', () => {
     const match = matchWith();
     const duel = match.startRound()!;
     expect(match.phase).toBe('round');
-    expect(duel.loadout.map((t) => t.name)).toEqual(['Shield', 'Charge', 'Evade', 'Sunder']);
+    expect(duel.loadout.map((t) => t.name)).toEqual(['Shield', 'Charge', 'Evade', 'Triple Strike']);
     expect(duel.rules.passives).toEqual([]);
     expect(duel.enemy.loadout.map((t) => t.name)).toEqual(['Hundred Cuts', 'Crescent Cleave', 'Iron Ward', 'Bramble Skin']);
     expect(duel.enemy.health).toBe(10);
@@ -367,7 +367,7 @@ describe('prepareViewOf', () => {
       { limb: 'left-arm', name: 'Shield', basic: false, passives: [], placing: true },
       { limb: 'right-arm', name: 'Charge', basic: false, passives: [], placing: false },
       { limb: 'left-leg', name: 'Evade', basic: false, passives: [], placing: false },
-      { limb: 'right-leg', name: 'Sunder', basic: false, passives: [], placing: false },
+      { limb: 'right-leg', name: 'Triple Strike', basic: false, passives: [], placing: false },
     ]);
     expect(view.placing).toBe('left arm');
   });
