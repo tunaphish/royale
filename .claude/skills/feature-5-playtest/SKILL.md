@@ -33,7 +33,7 @@ Append a dated entry to the doc's **Playtests** section:
 | **Feel** | Presentation: timing, sound, feedback, wording. | Propose a change; make it on the owner's yes. |
 | **Rule** | The rules themselves don't work. | Not changed here. Write what was found, and a new slice in the **Plan** for it, then `/feature-4-slice`. If it changes the Design, it goes back to the owner as a design question first. |
 | **Spec** | It's fun in a way the Spec didn't expect, or not fun in a way the Spec can't fix. | Stop. Put it to the owner: what changes in the Spec, its Done when, or Not in it. Their answer goes under **Decisions**. |
-| **Later** | A good idea that isn't this feature. | Suggest a raw file for it in `docs/raw/`. Writing one is the owner's call. |
+| **Later** | A good idea that isn't this feature. | Say so, for the owner's own notes. Writing it up is the owner's call. |
 
 Mixed notes get split. When unsure between tuning and rule, ask.
 

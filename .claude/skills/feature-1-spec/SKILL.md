@@ -1,16 +1,16 @@
 ---
 name: feature-1-spec
-description: Turn a raw idea (a brain dump in docs/raw/) into a feature doc's Spec in docs/features/. Use when the owner says to spec, shape up or take up an idea from raw/, or names a raw file to start a feature from.
-argument-hint: raw/<idea>.md
+description: Turn a brain dump the owner pastes in into a feature doc's Spec in docs/features/. Use when the owner says to spec, shape up or start a feature from an idea, or pastes a brain dump to start one.
+argument-hint: <pasted brain dump>
 ---
 
-# Spec a feature from a raw idea
+# Spec a feature from a brain dump
 
 Read `docs/README.md` for the workflow first.
 
 ## Read
 
-1. **The raw file** (`docs/raw/<idea>.md`, from the argument; if none was given, list `docs/raw/` and ask which). **Never edit it.** It's the owner's.
+1. **The brain dump:** the text the owner pasted, with the command or in the conversation. If there's none, ask them to paste it. Brain dumps live in the owner's own notes, outside the repo; don't look for them in it.
 2. **What it touches:** `docs/living/design.md` (does it fit the game, or change it?), the living docs and feature docs it overlaps, and the living docs of the systems it would change (CLAUDE.md's "Systems" table). Glance at the code only to know what exists, not to design.
 
 ## Write
@@ -20,13 +20,11 @@ Copy `docs/features/_template.md` to `docs/features/NNN-<feature>.md`: `<feature
 - **The status block:** `specced`.
 - **The one-line summary.**
 - **Spec:** Why, What it is, Not in it, Done when.
-  - In the owner's voice and the project's writing style (short, plain, concrete; tables for numbers). Keep the raw file's ideas and wording where they work; shape, don't replace.
+  - In the owner's voice and the project's writing style (short, plain, concrete; tables for numbers). Keep the dump's ideas and wording where they work; shape, don't replace.
   - **Done when** is a short list of checkable criteria, each marked **play** or **test**. For a large feature, criteria for its first playable version.
   - Numbers are starting points for tuning; say so.
 - Leave Design and Plan as the template's placeholders.
-- **Brain dump:** the raw file's whole text under the template's note, exactly as written: no fixes, no rewording. The one change: its headings are pushed down to start at `###`, so they don't read as the doc's own sections.
-
-Then delete the raw file (`git rm` if it's tracked, else `rm`): its text now lives in the doc.
+- **Brain dump:** the pasted text, whole, under the template's note, exactly as written: no fixes, no rewording. The one change: its headings are pushed down to start at `###`, so they don't read as the doc's own sections.
 
 ## Gaps are questions, not guesses
 

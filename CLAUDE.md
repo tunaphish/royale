@@ -43,7 +43,7 @@ Dev-only URL params (ignored in production builds):
 - `src/assets/` — every asset, found by `src/assets/manifest.ts` with `import.meta.glob`: `audio/sfx`, `audio/music`, `images/<category>`, `fonts`, `scripts/stories/*.ink` (one per story) and `scripts/game.ink` (shared includes)
 - `public/` — only files that need a fixed URL (`favicon.ico`)
 - `tst/` — Vitest tests, in folders that mirror `src/`
-- `docs/` — `living/` docs (each system's rules, `design.md`, `battle-changelog.md`, `AUTHORING.md`), `raw/` ideas and `features/` docs (`docs/README.md`)
+- `docs/` — `living/` docs (each system's rules, `design.md`, `battle-changelog.md`, `AUTHORING.md`) and `features/` docs (`docs/README.md`)
 - `.claude/skills/` — the feature workflow's skills (`feature-1-spec` … `feature-6-wrap`)
 
 ## Conventions
@@ -92,7 +92,7 @@ scenes assign their fields in `init`/`create`, not in the constructor.
 
 - **Don't remove existing behavior, defaults or assets unless asked.** Keep changes to what was requested.
 - **Propose a design before structural changes,** then wait for a go-ahead.
-- **Features go through one doc** (`docs/README.md`): a brain dump in `docs/raw/` (the owner's: never edit it; its text moves unchanged into the feature doc's last section, **Brain dump**, which is not current: never build from it or update it) becomes `docs/features/NNN-<feature>.md` (numbered in the order started) through `/feature-1-spec`, `/feature-2-design`, `/feature-3-plan`, `/feature-4-slice` (one slice at a time: works with tests, played, habitable, fast if needed), `/feature-5-playtest` (the owner plays, Claude logs and iterates; repeats with slices until the owner says it's fun) and `/feature-6-wrap`. Small changes skip the doc.
+- **Features go through one doc** (`docs/README.md`): a brain dump the owner pastes in (its text moves unchanged into the feature doc's last section, **Brain dump**, which is not current: never build from it or update it) becomes `docs/features/NNN-<feature>.md` (numbered in the order started) through `/feature-1-spec`, `/feature-2-design`, `/feature-3-plan`, `/feature-4-slice` (one slice at a time: works with tests, played, habitable, fast if needed), `/feature-5-playtest` (the owner plays, Claude logs and iterates; repeats with slices until the owner says it's fun) and `/feature-6-wrap`. Small changes skip the doc.
   - **Living docs are kept true:** CLAUDE.md and everything in `docs/living/` (the systems' docs below, `design.md`, `battle-changelog.md`, `AUTHORING.md`). When a change alters how a system works, update its doc in the same change. **Feature docs are records:** while one is `building`, append dated Decisions when the build differs from it; once `shipped` or `superseded`, it's frozen and its status says where its rules live now. When a feature doc and a living doc disagree, the living doc wins.
 - **UX decisions are the owner's.** Some things that look like bugs are intentional: the line a choice answers stays above the choices, because several pieces of information are meant to be visible at once.
 - **Don't commit unless asked.** The owner commits between steps.

@@ -1,6 +1,6 @@
 # <Feature name>
 
-**Status:** specced <!-- raw | specced | designed | building | shipped | superseded | shelved -->
+**Status:** specced <!-- specced | designed | building | shipped | superseded | shelved -->
 **Lives now in:** <!-- once shipped: the living docs that hold its rules -->
 
 One or two sentences: what this is.
@@ -73,6 +73,6 @@ Dated, newest last, never rewritten. What was decided, and why; what was built d
 
 ## Brain dump
 
-> **Not current.** The raw idea this feature started from, as the owner wrote it, kept for the owner to look back on. The sections above replace it: don't build from it or keep it in step.
+> **Not current.** The brain dump this feature started from, as the owner wrote it, kept for the owner to look back on. The sections above replace it: don't build from it or keep it in step.
 
-<the raw file's text, unchanged>
+<the pasted brain dump, unchanged>

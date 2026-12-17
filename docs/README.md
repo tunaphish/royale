@@ -4,9 +4,10 @@ How a feature goes from an idea to the game, and where its documents live.
 
 ## Where things are
 
+Ideas start as **brain dumps** in the owner's own notes, outside the repo. A feature starts when the owner pastes one into `/feature-1-spec`; its text goes into the new doc's **Brain dump** section, unchanged.
+
 | Folder | What's in it | Kept true? |
 |---|---|---|
-| `raw/` | **Brain dumps.** Ideas as they came, shaped a little. One file per idea. The owner writes and edits them; Claude never edits them. When a feature doc is made from one, its text moves into the doc's **Brain dump** section, unchanged, and the raw file is removed. | No: they're the starting point, not a record. |
 | `features/` | **One doc per feature,** from spec to shipped (`features/_template.md`), named `NNN-<feature>.md`: numbered in the order they were started, so the folder lists them in order. It grows through the stages, then freezes. | Only while the feature is being built. After that it's a dated record. |
 | `living/` | **Living docs:** what the game is now. `design.md` (the game); each system's rules: `school.md`, `royale.md`, `battle.md`, `ink.md`, `fx.md`; `battle-changelog.md` (the battle's patch notes); `AUTHORING.md` (the writers' guide to ink). | Yes, always. If one is wrong, fix it. |
 | `CLAUDE.md` (repo root) | **What every session needs:** commands, layout, the conventions every system shares, how to work, and which living doc to read for each system. Loaded into every session, so it stays short; a system's rules go in its own doc. | Yes, always. |
@@ -16,7 +17,7 @@ How a feature goes from an idea to the game, and where its documents live.
 ## The stages
 
 ```
-raw/<idea>.md  →  spec  →  design  →  plan  →  build a slice ⇄ playtest  →  wrap
+brain dump    →  spec  →  design  →  plan  →  build a slice ⇄ playtest  →  wrap
                   └──────────── features/NNN-<feature>.md ───────────┘
 ```
 
@@ -24,7 +25,7 @@ Each stage is a skill, and each ends with the owner's go-ahead before the next s
 
 | Stage | Skill | What it does | Status after |
 |---|---|---|---|
-| **Spec** | `/feature-1-spec <raw file>` | Turns a brain dump into the doc's **Spec**: what it is for the player, why, what it isn't, and what's true when it's done. Asks about the gaps; doesn't invent answers. Moves the raw file's text into the doc's **Brain dump** section. | `specced` |
+| **Spec** | `/feature-1-spec <pasted dump>` | Turns a brain dump into the doc's **Spec**: what it is for the player, why, what it isn't, and what's true when it's done. Asks about the gaps; doesn't invent answers. Puts the pasted text in the doc's **Brain dump** section. | `specced` |
 | **Design** | `/feature-2-design <feature>` | Writes the **Design**: how it fits the code (modules, data, save, ink, screens), what changes and what goes, open questions. The main review point. | `designed` |
 | **Plan** | `/feature-3-plan <feature>` | Writes the **Plan**: thin slices that each play end to end, each with how it's checked. | `building` |
 | **Build** | `/feature-4-slice <feature>` | Builds the next slice: make it work with its tests, play it, make it habitable, then performance if the slice needs it. One slice at a time; the owner commits between them. | `building` |
@@ -42,13 +43,13 @@ Each stage is a skill, and each ends with the owner's go-ahead before the next s
 Every feature doc starts with a status block:
 
 ```
-**Status:** raw | specced | designed | building | shipped | superseded | shelved
+**Status:** specced | designed | building | shipped | superseded | shelved
 **Lives now in:** (once shipped) where its rules are kept true
 ```
 
 - `superseded` names what replaced it. `shelved` says why it was set aside.
 - Decisions are dated and appended, never rewritten: the doc is a record of how the feature came to be.
-- **Brain dump** is the doc's last section: the raw idea as the owner wrote it, for the owner to look back on. It isn't current: nothing is built from it, and no stage updates it.
+- **Brain dump** is the doc's last section: the brain dump as the owner pasted it, for the owner to look back on. It isn't current: nothing is built from it, and no stage updates it.
 
 ## Why it's built this way
 

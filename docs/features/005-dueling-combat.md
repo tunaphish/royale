@@ -29,7 +29,7 @@ Numbers are starting points for tuning; the current ones are in [battle.md](../l
 
 ### Not in it
 
-- **Technique progression** (temporary power spikes, limited uses like "Kamui twice per combat", metascaling, potions between rounds): its own raw idea, `raw/Technique Progression.md`.
+- **Technique progression** (temporary power spikes, limited uses like "Kamui twice per combat", metascaling, potions between rounds): its own idea, in the owner's notes.
 - **Picks driven by personality or a nemesis,** and hiding the enemy's pick: later.
 
 ### Done when
