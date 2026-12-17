@@ -6,6 +6,17 @@
 - **Not yet rewritten:** the Concept, Thesis, Structure, Royale Loop, School Loop, Constellation and Cosmetics sections below are the school-and-royale design. They say what that loop was meant to be, not what the game is now; the setting and the students still stand.
 - **Combat** is the escalating duel ([battle.md](battle.md)).
 
+## Presentation
+
+The game has no world to walk around, so it says which layer is the world (decided 2026-12-17):
+
+- **The world is the stage and the text.** The stage (`src/stage/`: background, characters, foreground, lit and with FX) shows where you are and who's in front of you. The text (lines, narration) says what happens there. Together they are the place the game happens.
+- **Everything else is an abstraction over that world:** choices, the HUD (health, gold, the day), the menu, rewards, the week's map, battle controls. They show what you can do and what you hold. They are laid over the world; they don't stand in for it.
+- **What follows from it:**
+	- The stage stays up. A step of the week changes what's on it (a new place, a new opponent, the time of day), like a set change, rather than swapping it for a screen of UI.
+	- UI sits in the same places over the stage every time, so it reads as one layer on top of the world, not as a series of screens.
+	- Something you consult, like the week's map, is shown over the stage, with the stage still there behind it.
+
 ## Concept
 
 ```mermaid

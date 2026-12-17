@@ -47,6 +47,7 @@ Dev-only URL params (ignored in production builds):
 
 ### Scenes
 
+- **The stage and the text are the game's world; UI is an abstraction laid over them** (`docs/living/design.md`, "Presentation"). Keep the stage up and change what's on it rather than replacing it with a screen of UI.
 - Each scene follows scene + store + view:
   - **Scene:** owns the logic and the methods the view calls (`week.pickCamp()`, `dialogue.advance()`).
   - **Store:** a `makeAutoObservable` MobX store with small setters.
