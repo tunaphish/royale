@@ -10,26 +10,31 @@ import { CARD_MS, StoryStore, type Iris, type Message, type Typing } from './sto
 import { PLAYER_SPEAKER } from '../../model/storyTags';
 
 /**
- * The stage's box. Phaser draws the background, character and foreground
- * (`StoryPlayer.stage`) inside it; this view reports where the box is, forwards
- * the pointer for parallax. `children` draw over the stage (the school's
- * constellation, the battle's countdowns). Anything with a stage will do, not
- * only a story player.
+ * The stage, filling its container (`styles.container`), with the message box
+ * (`styles.menu`) over its bottom. Phaser draws the background, character and
+ * foreground (`StoryPlayer.stage`) in it; this view reports where it is and how
+ * much of it is in view above the box (`Stage.viewHeight`), and forwards the
+ * pointer for parallax. `children` draw over the part in view (the week's
+ * map, the battle's countdowns). Anything with a stage will do, not only
+ * a story player.
  */
 export const StageView = observer((props: { player: Pick<StoryPlayer, 'stage'>; children?: React.ReactNode }): React.JSX.Element => {
   const { player, children } = props;
   // a story player's iris transition, if it has one
   const iris = 'store' in player && player.store instanceof StoryStore ? player.store.iris : null;
   const stageRef = React.useRef<HTMLDivElement>(null);
+  const viewRef = React.useRef<HTMLDivElement>(null);
 
   React.useLayoutEffect(() => {
     const element = stageRef.current;
-    if (!element) return;
-    const report = () => player.stage.setRectFromElement(element);
+    const view = viewRef.current;
+    if (!element || !view) return;
+    const report = () => player.stage.setRectFromElement(element, view);
     report();
-    // the box moves when the layout or the window changes size
+    // the box moves when the layout or the window changes size, and the part in view when the message box grows
     const observer = new ResizeObserver(report);
     observer.observe(element);
+    observer.observe(view);
     window.addEventListener('resize', report);
 
     // pointer events cover both mouse and touch drags
@@ -37,19 +42,25 @@ export const StageView = observer((props: { player: Pick<StoryPlayer, 'stage'>; 
       const rect = element.getBoundingClientRect();
       player.stage.setParallax(((e.clientX - rect.left) / rect.width) * 2 - 1, ((e.clientY - rect.top) / rect.height) * 2 - 1);
     };
-    element.addEventListener('pointermove', onPointerMove);
+    // the whole screen, since the message box and what's in view sit over the stage
+    const area = element.parentElement ?? element;
+    area.addEventListener('pointermove', onPointerMove);
     return () => {
       observer.disconnect();
       window.removeEventListener('resize', report);
-      element.removeEventListener('pointermove', onPointerMove);
+      area.removeEventListener('pointermove', onPointerMove);
     };
   }, [player]);
 
   return (
-    <div ref={stageRef} className={styles.stage}>
-      {children}
-      {iris && <IrisView key={iris.id} iris={iris} />}
-    </div>
+    <>
+      <div ref={stageRef} className={styles.stage}>
+        {iris && <IrisView key={iris.id} iris={iris} />}
+      </div>
+      <div ref={viewRef} className={styles.stageView}>
+        {children}
+      </div>
+    </>
   );
 });
 
@@ -138,7 +149,7 @@ export const ChoicesView = observer(({ player }: { player: StoryPlayer }): React
 ));
 
 /**
- * A transition card over the whole screen (`#card`, School's day cards):
+ * A transition card over the whole screen (`#card`, a day's card):
  * fades in, holds so it can be read, and fades out, all in `CARD_MS`. It
  * takes no input. Put it last in a screen's root, which must be positioned.
  */

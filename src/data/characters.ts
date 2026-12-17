@@ -21,12 +21,9 @@ export const PLAYER_VOICE: Voice = { wave: 'triangle', freq: 330 };
  * (`#enter thief`, `thief: You're late.`) and their art uses
  * (`images/characters/thief.png`).
  *
- * - `name` shows on name plates and everywhere the school mentions them.
+ * - `name` shows on name plates and everywhere the game mentions them.
  * - `voice` is how their lines sound as they type out (see above);
  *   without one they get `DEFAULT_VOICE`.
- *
- * School students are characters too: `data/school/students.ts` holds only
- * their schedules and gifts.
  */
 export type CharacterDef = { name: string; voice?: Voice };
 

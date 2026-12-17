@@ -13,7 +13,7 @@ type Props = {
   settings: Settings;
   /** Applies and saves changes; the screen decides what else to do (play a sound, update its FX). */
   onChange: (changes: Partial<Settings>) => void;
-  /** Extra things under the settings, outside their padding: School's "save and quit". */
+  /** Extra things under the settings, outside their padding: the game menu's "quit". */
   children?: React.ReactNode;
 };
 

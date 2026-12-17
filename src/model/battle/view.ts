@@ -27,7 +27,7 @@ export const ANNOUNCE_TYPING_SHARE = 0.6;
 /** Ring angles (degrees, clockwise from the top) to screen radians (clockwise from the right). */
 export const ringRadians = (angle: number): number => ((angle - 90) * Math.PI) / 180;
 
-/** Where the ring sits on a stage of `width` × `height` pixels: centred on the upper middle, where the enemy's body is. */
+/** Where the ring sits on a stage of `width` × `height` pixels (the part in view, above the message box): centred on the upper middle, where the enemy's body is. */
 export const ringGeometry = (width: number, height: number): { x: number; y: number; radius: number } => ({
   x: width / 2,
   y: height * 0.48,

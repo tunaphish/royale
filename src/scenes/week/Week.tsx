@@ -80,7 +80,7 @@ export class Week extends Phaser.Scene {
     }
     this.player = new StoryPlayer(this, new Stage(this, this.fx));
     this.player.week = this.ink;
-    this.rewards = new Rewards(this, this.player.stage);
+    this.rewards = new Rewards(this);
     this.song = new SceneSong(this, WEEK_MUSIC, { play: true }).pauseFor(this.player);
     this.sync();
     this.reactOverlay.create(<WeekView week={this} />, this);

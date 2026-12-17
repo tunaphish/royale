@@ -16,7 +16,6 @@ import { Match } from '../../model/battle/match';
 import { LIMB_ORDER, type EnemyDef, type LimbId } from '../../model/battle/types';
 import { BattleViewModel, prepareViewOf } from '../../model/battle/view';
 import { LETTER_MS, placeLook } from '../story/StoryPlayer';
-import { DARK_LOOK } from '../../data/royale/arena';
 import { characterName } from '../../data/characters';
 import { BattleStore } from './battleStore';
 import { BattleStage } from './battleStage';
@@ -39,7 +38,7 @@ const sceneConfig: Phaser.Types.Scenes.SettingsConfig = {
 export type BattleData = {
   /** A key in `ENEMIES`. */
   enemy?: string;
-  /** A character the enemy is dressed as: their name and art on its moves (royale students, for now). */
+  /** A character the enemy is dressed as: their name and art on its moves (a duel week's cast, for now). */
   dressAs?: string;
   /** The player's HP going in; full if left out. */
   hp?: number | string;
@@ -47,10 +46,8 @@ export type BattleData = {
   ambush?: 'you' | 'them';
   /** Shows a Flee button. */
   fleeable?: boolean | string;
-  /** A place to fight in (a school location or a royale place, as `#place` takes it), instead of the enemy's own background. */
+  /** A place to fight in (as `#place` takes it, `data/places.ts`), instead of the enemy's own background. */
   place?: string;
-  /** With `place`: it's dark there (a royale place the lamps have left). */
-  dark?: boolean | string;
   /** The scene to go back to when the fight ends, handed a `{ fight: FightOutcome }`. */
   returnTo?: string;
   /** At most this many rounds, if fewer than the enemy's own (a duel week's training is 1, an elite 2). */
@@ -61,7 +58,7 @@ export type BattleData = {
   owned?: string[];
 };
 
-/** How long the screen fades in and out, like School's. */
+/** How long the screen fades in and out, like every scene's. */
 /** Furthest a tap is judged from the last frame, either way (a stalled frame shouldn't move the judgement far). */
 const MAX_TAP_OFFSET_MS = 100;
 
@@ -141,7 +138,7 @@ export class Battle extends Phaser.Scene {
     this.exit = new SceneExit(this);
   }
 
-  /** The scene the fight goes back to, if it was started from one (the royale). */
+  /** The scene the fight goes back to, if it was started from one (the duel week). */
   get returnTo(): string | undefined {
     return this.setup.returnTo;
   }
@@ -155,7 +152,6 @@ export class Battle extends Phaser.Scene {
   create(): void {
     this.stage = new Stage(this, this.fx);
     const look = this.setup.place ? placeLook(this.setup.place) : undefined;
-    const dark = look && (this.setup.dark === true || this.setup.dark === 'true');
     // the story player owns what's on the stage, as in every story scene; the battle's stage poses on top of it
     const story = new StoryStore();
     story.setBackground(look?.background ?? this.enemy.background);
@@ -177,9 +173,9 @@ export class Battle extends Phaser.Scene {
     this.store.reset();
     this.store.setEnemy(this.enemy.name, this.enemy.health, this.enemy.health);
     this.store.setAnnounceStyle(this.enemy.announceStyle ?? 'plain');
-    this.battleStage = new BattleStage(this, this.fx, this.stage, this.store, this.enemy, !!this.setup.dressAs, (dark ? DARK_LOOK.mood : look?.mood) ?? 'dim');
+    this.battleStage = new BattleStage(this, this.fx, this.stage, this.store, this.enemy, !!this.setup.dressAs, look?.mood ?? 'dim');
     // the place's own lights, as the story stage shows them (they stop with the scene)
-    for (const id of (dark ? DARK_LOOK.fx : look?.fx) ?? []) this.fx.play(id, { duration: 'infinite' });
+    for (const id of look?.fx ?? []) this.fx.play(id, { duration: 'infinite' });
     this.syncLoadout();
     this.syncPrepare();
 
@@ -288,7 +284,7 @@ export class Battle extends Phaser.Scene {
     this.scene.restart();
   }
 
-  /** Fades out, like School, then goes back to the main menu. */
+  /** Fades out, like every scene, then goes back to the main menu. */
   leave(): void {
     if (this.exit.leaving) return;
     this.sound.play('choice-select');
@@ -397,7 +393,8 @@ export class Battle extends Phaser.Scene {
     store.setPhase(this.match.phase, this.match.round, this.match.enemy.rounds);
     if (!duel || !view) return;
     const { player } = duel.rules;
-    view.update(this.stage.width, this.stage.height);
+    // the HUD is drawn over the part of the stage in view, above the message box
+    view.update(this.stage.width, this.stage.viewHeight);
     store.setClock(duel.clock);
     store.setHealth(duel.health, player.health);
     store.setEnemy(this.enemy.name, duel.enemy.health);

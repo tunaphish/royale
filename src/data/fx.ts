@@ -116,7 +116,7 @@ export const FX: Record<string, FxDef> = {
     ],
   },
 
-  /** Bond going up in the school: a few pink and gold music notes rise from a character. Play it `at <character> face`; they spread around the head. */
+  /** A few pink and gold music notes rise from a character. Play it `at <character> face`; they spread around the head. */
   'bond-note': {
     duration: 1600,
     layers: [
@@ -139,7 +139,7 @@ export const FX: Record<string, FxDef> = {
     ],
   },
 
-  /** A social stat going up in the school: blue music notes rise from a character, or the middle of the stage. */
+  /** Blue music notes rise from a character, or the middle of the stage. */
   'stat-note': {
     duration: 1600,
     layers: [
@@ -162,7 +162,7 @@ export const FX: Record<string, FxDef> = {
     ],
   },
 
-  /** A star lighting with a student (a bond deepening): gold sparkles burst out around them, with a warm glow. */
+  /** A moment with a character: gold sparkles burst out around them, with a warm glow. */
   'rank-up': {
     duration: 1800,
     layers: [

@@ -16,7 +16,7 @@ Compare the doc to what was built. For each real difference not already in **Dec
 
 The rules of the code and of the game must be findable without the feature doc:
 
-- **The system's living doc** in `docs/living/` (`school.md`, `royale.md`, `battle.md`, `ink.md`, `fx.md`): how it works and its known gaps. A new system gets a new doc, and a row in CLAUDE.md's "Systems" table. Dense, current, no history.
+- **The system's living doc** in `docs/living/` (`battle.md`, `ink.md`, `fx.md`): how it works and its known gaps. A new system gets a new doc, and a row in CLAUDE.md's "Systems" table. Dense, current, no history.
 - **CLAUDE.md, only for what every session needs:** Layout, dev URL params, a convention every system shares. It's loaded into every session, so keep it short.
 - **AUTHORING.md**, for new tags or ink functions (and `npm run docs` for moods and FX).
 - **`docs/living/design.md`**, if the feature changes what the game is.

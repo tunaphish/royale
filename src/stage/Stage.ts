@@ -13,6 +13,20 @@ export interface StageRect {
 
 /** Most each layer moves with parallax, in game pixels. Nearer layers move more. */
 const PARALLAX = { background: 0, portrait: 20, foreground: 40 } as const;
+
+/**
+ * Full-bleed sizes: the stage fills the screen and the message box covers its
+ * bottom, so the character is scaled up, bottom-anchored, until their head is
+ * near the top and their waist meets the box, and a still covers most of the screen.
+ */
+const BLEED = {
+  /** The portrait's height, as a share of the stage's. */
+  portraitHeight: 0.92,
+  /** The widest a portrait may get, as a share of the stage's width (wider ones are scaled down). */
+  portraitWidth: 1.4,
+  /** The least of the stage's height a still covers (it covers the full width too). */
+  stillHeight: 0.7,
+} as const;
 /** Parallax spring, matching the feel of the old framer-motion spring. */
 const SPRING = { stiffness: 120, damping: 20 };
 /**
@@ -47,10 +61,12 @@ interface Layer {
  * Layout matches what React used to draw:
  * - background: covers the stage whatever its shape, bottom-aligned, so a tall
  *   image loses its top and a wide one its sides, and the ground stays in view
- * - portrait: fits the stage, bottom-centered, never upscaled past its own size
+ * - portrait: bottom-centered, scaled up until the head is near the top and the
+ *   waist meets the message box (`BLEED`), never upscaled past its own size
  * - foreground: covers the stage
- * - still: fits the stage, bottom-centered, scaled up as far as it fits; while
- *   one is up, the character and foreground are hidden
+ * - still: bottom-centered, covering the width and most of the height (`BLEED`);
+ *   while one is up, the character and foreground are hidden
+ * The stage fills the screen; the message box covers its bottom (`viewHeight` is what's left).
  * Each layer extends past the stage edges by its parallax, so parallax never shows a gap.
  */
 export class Stage {
@@ -63,6 +79,8 @@ export class Stage {
   private foregroundKey: string | null = null;
   private foregroundBacklit = false;
   private still?: Layer;
+  /** How much of the stage, from the top, the message box leaves in view, in game pixels. */
+  private view = 1;
 
   /** Parallax: target and current offset (-1 to 1 on each axis), and the spring's velocity. */
   private target = new Phaser.Math.Vector2();
@@ -86,9 +104,19 @@ export class Stage {
     return this.rect.height;
   }
 
-  /** Where the stage is on the canvas, in game pixels. */
-  setRect(rect: StageRect, cssToGame: number): void {
+  /**
+   * How much of the stage, from the top, is in view above the message box, in
+   * game pixels. HUDs and FX placed as fractions of the stage use it as their
+   * height, so they land where they can be seen.
+   */
+  get viewHeight(): number {
+    return Math.min(this.view, this.rect.height);
+  }
+
+  /** Where the stage is on the canvas, and how much of it is in view from the top (`viewHeight`), in game pixels. */
+  setRect(rect: StageRect, cssToGame: number, view = rect.height): void {
     this.rect = rect;
+    this.view = view;
     this.cssToGame = cssToGame;
     const camera = this.scene.cameras.main;
     camera.setViewport(Math.round(rect.x), Math.round(rect.y), Math.round(rect.width), Math.round(rect.height));
@@ -98,11 +126,13 @@ export class Stage {
 
   /**
    * Converts a DOM element's box to game pixels and makes it the stage.
-   * For React views: call it with the stage element whenever it may have moved.
+   * For React views: call it with the stage element whenever it may have moved,
+   * and the element over the part in view (above the message box), if any.
    */
-  setRectFromElement(element: HTMLElement): void {
+  setRectFromElement(element: HTMLElement, view?: HTMLElement): void {
     const canvas = this.scene.game.canvas.getBoundingClientRect();
     const box = element.getBoundingClientRect();
+    const seen = view ? view.getBoundingClientRect().bottom - box.top : box.height;
     if (canvas.width === 0 || box.width === 0) return;
     const scale = this.scene.scale.width / canvas.width;
     this.setRect(
@@ -113,6 +143,7 @@ export class Stage {
         height: box.height * scale,
       },
       scale,
+      seen * scale,
     );
   }
 
@@ -265,14 +296,13 @@ export class Stage {
     }
     if (this.portrait) {
       const { image } = this.portrait;
-      const pad = PARALLAX.portrait * 2;
-      const fit = Math.min((width + pad) / image.width, (height + pad) / image.height, this.cssToGame);
+      const fit = Math.min((height * BLEED.portraitHeight) / image.height, (width * BLEED.portraitWidth) / image.width, this.cssToGame);
       image.setOrigin(0.5, 1).setScale(fit);
     }
     if (this.still) {
       const { image } = this.still;
       const pad = PARALLAX.portrait * 2;
-      const fit = Math.min((width + pad) / image.width, (height + pad) / image.height);
+      const fit = Math.max((width + pad) / image.width, (height * BLEED.stillHeight) / image.height);
       image.setOrigin(0.5, 1).setScale(fit);
     }
     if (this.foreground) {

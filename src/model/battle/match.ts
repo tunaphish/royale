@@ -73,7 +73,7 @@ export class Match {
   placing: LimbId = LIMB_ORDER[0];
   duel: Duel | null = null;
   result: DuelResult | null = null;
-  /** The last blow that hurt the player, for injuries in the royale. */
+  /** The last blow that hurt the player. */
   lastBlow = 0;
 
   constructor(

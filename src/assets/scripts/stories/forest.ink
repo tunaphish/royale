@@ -1,7 +1,7 @@
 // A witch's campfire deep in the forest.
 // Uses: a night mood with the moon behind the witch and a campfire as FX,
 // #ambience with volume changes, #fx at a named spot and on a character,
-// stopping one FX by name, and the witch's flag/relationship state.
+// stopping one FX by name, and the witch's flag and trust (a stat).
 
 INCLUDE game.ink
 
@@ -37,7 +37,7 @@ Branches snap under your feet. The crackling gets louder.
 * [Back away slowly] -> leave
 
 === late ===
-~ add_relationship("witch", 1)
+~ add_stat("witch_trust", 1)
 witch: For the <span class="red">fire</span>, of course. It only burns like this once a year.
 -> flare
 
@@ -62,7 +62,7 @@ witch: What's left of them. They don't remember their names, but they remember f
 -> farewell
 
 === arms ===
-~ add_relationship("witch", 1)
+~ add_stat("witch_trust", 1)
 She glances at the bandages, then away.
 #fx heal-burst at witch
 witch: A price. Nothing is <i>free</i> out here, not even warmth.
@@ -73,7 +73,7 @@ witch: A price. Nothing is <i>free</i> out here, not even warmth.
 // the spirits go, but the fire stays
 #fx green-motes stop
 The lights scatter into the dark. The fire keeps burning.
-{ relationship("witch") >= 2:
+{ stat("witch_trust") >= 2:
     witch: You can stay until dawn. I won't bite.
 - else:
     witch: Go on, then. Before the woods notice you.

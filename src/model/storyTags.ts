@@ -62,7 +62,7 @@ export type StageCommand =
   /** Holds the story before what follows, unless the player taps. */
   | { kind: 'wait'; ms: number }
   /**
-   * Sets the stage for a place in `data/school/locations.ts`: its background,
+   * Sets the stage for a place in `data/places.ts`: its background,
    * foreground, mood and light FX, and its ambience, as the tags for each
    * would. Tags after it change any of them.
    */
@@ -84,7 +84,7 @@ export interface TagAssets {
   fx(id: string): boolean;
   mood(id: string): boolean;
   voice(key: string): boolean;
-  /** A place in `data/school/locations.ts`. */
+  /** A place in `data/places.ts`. */
   place(id: string): boolean;
 }
 
@@ -233,7 +233,7 @@ export function parseTag(tag: string, assets: TagAssets): TagResult {
 
     case 'place': {
       if (!count(1)) return problem('needs a place');
-      if (!assets.place(args[0])) return problem(`no place "${args[0]}" in data/school/locations.ts or data/royale/arena.ts`);
+      if (!assets.place(args[0])) return problem(`no place "${args[0]}" in data/places.ts`);
       return { command: { kind: 'place', location: args[0] } };
     }
 

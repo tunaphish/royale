@@ -2,7 +2,7 @@ import * as Phaser from 'phaser';
 import type { StoryPlayer } from '../story/StoryPlayer';
 
 /**
- * A scene's own song, looping: School's, the royale's, a fight's. Added with
+ * A scene's own song, looping: the week's, a fight's. Added with
  * `sound.add`, so it's destroyed when the scene shuts down (Phaser's sound
  * manager is global). A story that plays its own song pauses it (`pauseFor`).
  */

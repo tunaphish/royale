@@ -13,32 +13,29 @@ Dialogue is written in ink. Built with Vite and TypeScript.
 - `npm test` — Vitest, once (`npm run test:watch` to keep it running). Tests live in `tst/`, which mirrors `src/`: `src/model/storyTags.ts` is tested by `tst/model/storyTags.test.ts`.
 - `npm run lint` — ESLint 9 (`eslint.config.mjs`: typescript-eslint and React hooks, no formatting rules), fixing what it can.
 
-The game starts at `MainMenu` (continue, new game, the story list, the FX lab). The story list, the FX lab and School's settings tab lead back to it.
+The game starts at `MainMenu` (continue and new game go to the duel week; Battle, the story list, the FX lab). The story list, the FX lab and the week's settings tab lead back to it.
 
 Dev-only URL params (ignored in production builds):
 
-- `?scene=School` — jump straight to a scene after loading. Other params become
+- `?scene=Week` — jump straight to a scene after loading. Other params become
   the scene's data: `?scene=Dialogue&storyKey=final-battle` (`SCENE_DEFAULTS` in `Boot.tsx` fills in data a scene needs).
 - `?newgame` — start a fresh game instead of loading the save. Works in any build.
 - `?scene=` runs load and save the `dev-test` slot (`DEV_TEST_SLOT` in `GameSession`), never the real save. `?scene=…&newgame` resets that slot.
 - `?scene=FxLab` — the FX lab, for tuning FX and lighting: `?scene=FxLab&fx=campfire&mood=night`.
-- `?scene=School` — the school week. Add `&newgame` to start the week over.
 - `?scene=Week` — a duel week run (`docs/features/004-duel-week.md`; one is started if the slot has none). `&newgame` starts over.
-- `?scene=Royale` — a royale run (one is started if the slot has none). `&newgame` starts over. `royale.scene('Royale').go('<passage>')` and `.play('<place>:<storylet>')` drive it from the console (`.exits`, `.storylets` list what's possible).
-- `window.royale` (dev builds, `src/devHook.ts`): the game from the console or scripts. `royale.scene('School')`, `royale.session()`, `await royale.skipStory()` plays the current story through, taking first choices.
+- `window.royale` (dev builds, `src/devHook.ts`): the game from the console or scripts. `royale.scene('Week')`, `royale.session()`, `await royale.skipStory()` plays the current story through, taking first choices.
 
 ## Layout
 
-- `src/scenes/<name>/` — one folder per scene: the scene class, its MobX store, its views, a CSS module. School's views are split: `SchoolView` (layout), `placeViews`, `menuViews`, `viewParts`; its Phaser side is `SchoolStage` (`schoolStage.ts`).
-- `src/scenes/royale/` — Friday's royale: the scene, its store, the Old Campus map (`mapView`) and box views (`RoyaleView`).
-- `src/scenes/week/` — the duel week PoC (`docs/features/004-duel-week.md`): the scene, its store, the week's map (`weekMap`) and views; rules in `src/model/week/` (`generate` is the only place the map is made), data in `src/data/week/`.
-- `src/scenes/story/` — the story screen shared by scenes: `StoryPlayer` (plays ink on a `Stage` and message box: typing, voices, tags, FX, sounds), `StoryStore`, the stage and message box views, ink bindings and tag assets. Dialogue and School both use it.
-- `src/scenes/ui/` — React pieces every scene shares: `Choices`, `Lines`, `HpBar`, `GameMenu` (the menu button, tabs, the settings tab), `WorldMap` (School's campus and the royale's Old Campus), `RewardView` and `Rewards` (the Phaser side of rewards), `SceneFade`, `SettingsPanel`, `RichText`. `src/scenes/common/` holds the Phaser helpers: `SceneExit`, `SceneSong`.
+- `src/scenes/<name>/` — one folder per scene: the scene class, its MobX store, its views, a CSS module.
+- `src/scenes/week/` — the duel week, the game's loop (`docs/features/004-duel-week.md`): the scene, its store, the week's map (`weekMap`) and views; rules in `src/model/week/` (`generate` is the only place the map is made), data in `src/data/week/`.
+- `src/scenes/story/` — the story screen shared by scenes: `StoryPlayer` (plays ink on a `Stage` and message box: typing, voices, tags, FX, sounds), `StoryStore`, the stage and message box views, ink bindings and tag assets. Dialogue, the week and Battle use it.
+- `src/scenes/ui/` — React pieces every scene shares: `Choices`, `Lines`, `HpBar`, `GameMenu` (the menu button, tabs, the settings tab), `RewardView` and `Rewards` (the Phaser side of rewards: the gold pop-up, banners), `SceneFade`, `SettingsPanel`, `RichText`. `src/scenes/common/` holds the Phaser helpers: `SceneExit`, `SceneSong`.
 - `src/plugins/` — global Phaser plugins: `ReactOverlay` (`this.reactOverlay`), `GameSession` (`this.session`)
 - `src/fx/` — the FX and lighting package, types and pure helpers included: the `FxSystem` scene plugin (`this.fx`), lit materials and their shaders, the light map
 - `src/stage/` — `Stage`: the background, character and foreground of story scenes, drawn in Phaser so they can be lit
 - `src/state/` — `GameState` (the live game) and `saves.ts` (save files, slots, settings)
-- `src/data/` — content definitions (new-game state, characters, school content, FX, lighting moods), keyed by ID
+- `src/data/` — content definitions (new-game state, characters, places, the week's content, FX, lighting moods), keyed by ID
 - `src/model/` — cross cutting concerns, core business
 - `src/assets/` — every asset, found by `src/assets/manifest.ts` with `import.meta.glob`: `audio/sfx`, `audio/music`, `images/<category>`, `fonts`, `scripts/stories/*.ink` (one per story) and `scripts/game.ink` (shared includes)
 - `public/` — only files that need a fixed URL (`favicon.ico`)
@@ -51,15 +48,15 @@ Dev-only URL params (ignored in production builds):
 ### Scenes
 
 - Each scene follows scene + store + view:
-  - **Scene:** owns the logic and the methods the view calls (`school.goTo()`, `dialogue.advance()`).
+  - **Scene:** owns the logic and the methods the view calls (`week.pickCamp()`, `dialogue.advance()`).
   - **Store:** a `makeAutoObservable` MobX store with small setters.
   - **View:** `observer` components that take the scene as a prop.
 - Put logic that doesn't need Phaser in plain modules under `src/model/` so it can be tested on its own. FX is the exception: its pure modules stay in `src/fx/` with the rest of the package.
 - To use a plugin in a scene, declare the field (`session: GameSession;`). Phaser fills it in before `init`.
-- Settings (`royale:settings`) live in `GameSession` (`session.settings`, changed with `updateSettings`). `SettingsPanel` (`scenes/ui/`) shows them; the main menu and the game menu's settings tab (`SettingsTab` in `GameMenu`, School and the royale) use it.
+- Settings (`royale:settings`) live in `GameSession` (`session.settings`, changed with `updateSettings`). `SettingsPanel` (`scenes/ui/`) shows them; the main menu and the game menu's settings tab (`SettingsTab` in `GameMenu`, the week) use it.
 - **Leaving a scene is one 500ms fade to black** (`SceneExit` in `scenes/common/sceneExit.ts`: `exit.to(key, data)`, `exit.fadeIn()`, `SCENE_FADE_MS`), every scene's UI fading with it (`SceneFade`, given `exit.leaving`). Don't start scenes another way.
 - **The main menu and the story list** are a title and a `ChoiceList`; their wording, and the settings', is in `data/menuText.ts` (`MENU_TEXT`). The main menu shows one panel at a time in place of its items (`panel`: the settings, or Battle's opponents, every enemy in `ENEMIES`).
-- **One menu for the game:** School and the royale open the same menu (`GameMenu`: the button bottom right, tabs, the gold in the corner while it's open), with their own tabs; HP bars are `HpBar` everywhere.
+- **One menu for the game:** `GameMenu` (the button bottom right, tabs, the gold in the corner while it's open), each scene with its own tabs; HP bars are `HpBar` everywhere.
 - Text is 12px unless a class says otherwise: `index.html` sets it on `body`, and everything inherits (buttons and inputs too).
 - One-off sounds use `this.sound.play(key)`. Only music uses `this.sound.add`, and it must be destroyed on the scene's `shutdown` event, because Phaser's sound manager is global: a scene's song is a `SceneSong` (`scenes/common/sceneSong.ts`), which does that, and pauses for a story's own `#music` (`pauseFor(player)`).
 - **`Choice` plays its own sounds:** hovering plays `choice-hover` (`playUiSound`, `scenes/ui/uiSound.ts`); views don't pass hover handlers.
@@ -71,11 +68,11 @@ Dev-only URL params (ignored in production builds):
 
 ### Game state and saves
 
-- **Definitions are never changed at runtime.** Look them up by ID (`FX`, `CHARACTERS`, the school data).
+- **Definitions are never changed at runtime.** Look them up by ID (`FX`, `CHARACTERS`, `PLACES`, the week's data).
 - **`GameStateData` is plain data only** (IDs, numbers, strings), because functions don't survive JSON.
   - When it changes shape, bump `SAVE_VERSION` in `state/saves.ts` and add a migration.
 - **Saves are keyed by slot** (`royale:save:<slotId>`). Settings are stored separately (`royale:settings`). Unreadable saves are backed up, never overwritten.
-- **Autosave checkpoints:** the end of a story, leaving the Dialogue scene, and the page being hidden.
+- **Autosave checkpoints:** the end of a story, every step of a duel week, leaving the Dialogue scene, and the page being hidden.
 - **Story progress is deliberately not saved.** Every story plays from the top. Don't add ink state or screen snapshots to saves.
 
 ### Ink
@@ -108,10 +105,8 @@ Each system's rules live in its own living doc, not here. **Before working on on
 |---|---|
 | Stories, tags, text effects, ink functions, voices, `scenes/story/` | `docs/living/ink.md` (writers: `docs/living/AUTHORING.md`) |
 | FX, lights, moods, lit art, the FX lab (`src/fx/`) | `docs/living/fx.md` |
-| The school week (`scenes/school/`, `data/school/`) | `docs/living/school.md` |
-| The royale (`scenes/royale/`, `data/royale/`, `model/royale/`), Battle's inputs | `docs/living/royale.md` |
 | The battle (`model/battle/`, `data/battle.ts`, `data/enemies/`, `scenes/battle/`) | `docs/living/battle.md` ("Working on it") |
-| The duel week (`scenes/week/`, `model/week/`, `data/week/`) | `docs/features/004-duel-week.md` (building) |
+| The duel week (`scenes/week/`, `model/week/`, `data/week/`), Battle's inputs | `docs/features/004-duel-week.md` (building) |
 | What the game is meant to be | `docs/living/design.md` |
 
 ## Known gaps

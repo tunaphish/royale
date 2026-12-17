@@ -1,7 +1,7 @@
 # Royale Arena: the Old Campus
 
-**Status:** building (the proof of concept is built; the rest is the design to build next)
-**Lives now in:** not yet. While it's building, [royale.md](../living/royale.md) holds what the code does; the sketches below are the design, and Decisions says where the build differs.
+**Status:** superseded by [004-duel-week.md](004-duel-week.md) (2026-12-17): the duel week replaced the royale, and the royale was removed from the game.
+**Lives now in:** nothing current. The code, `royale.md` and the royale's stories are in git history (before the commit that removed them); Battle's inputs are in [battle.md](../living/battle.md).
 
 Friday's royale on one hand-made arena, learned over every week's run. It supersedes the generated map in [002-royale-slice.md](002-royale-slice.md). Numbers are starting points for tuning, not decisions.
 

@@ -18,7 +18,7 @@ export type Portrait = { character: string; emotion?: string };
 /** An iris closing on the middle of the stage (`out`) or opening from it (`in`), over `ms`. */
 export type Iris = { direction: 'in' | 'out'; ms: number; id: number };
 
-/** A transition card over the whole screen: a title (School's day names) and its text. `id` tells one from the next. */
+/** A transition card over the whole screen: a title (a day's name) and its text. `id` tells one from the next. */
 export type Card = { title?: string; text: string; id: number };
 
 /** How long a transition card plays: it fades in, holds so it can be read, and fades out. */
@@ -27,7 +27,7 @@ export const CARD_MS = 3600;
 /**
  * What a story screen shows: the stage's pictures, and the message box's
  * line, choices and typing. `StoryPlayer` fills it from ink; screens like
- * School can also set the stage themselves when no story is playing.
+ * Scenes can also set the stage themselves when no story is playing.
  */
 
 export class StoryStore {
@@ -50,7 +50,7 @@ export class StoryStore {
 
   /** An iris transition drawing over the stage (`StageView`); `id` tells one from the next. */
   iris: Iris | null = null;
-  /** A transition card over the whole screen (`CardView`), from `#card` or the screen (School's day cards). */
+  /** A transition card over the whole screen (`CardView`), from `#card` or the screen (a day's card). */
   card: Card | null = null;
 
   constructor() {

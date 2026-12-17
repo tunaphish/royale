@@ -1,7 +1,10 @@
 import type { GameStateData } from './gameState';
-import { clampDisposition } from '../model/disposition';
-import { newSeed, STARTING_ELO } from '../data/new-game';
-import { HOME_LOCATION } from '../data/school/locations';
+import { newSeed } from '../data/new-game';
+
+// What old migrations filled in, from before School and the royale were removed (v15).
+const OLD_STARTING_ELO = 1000;
+const OLD_HOME_LOCATION = 'room';
+const clampOldDisposition = (value: number): number => Math.min(10, Math.max(-10, value));
 
 /**
  * Where saves are kept. Browser localStorage for now; a phone build can swap
@@ -20,7 +23,7 @@ export const localStorageStorage: SaveStorage = {
 };
 
 /** Bump this whenever GameStateData changes shape, and add a migration below. */
-export const SAVE_VERSION = 14;
+export const SAVE_VERSION = 15;
 
 /**
  * Upgrades a save from version N to N + 1. To change the save format:
@@ -35,11 +38,11 @@ const MIGRATIONS: Record<number, (state: any) => any> = {
   2: ({ spirits, relationships, ...state }) => ({
     ...state,
     gold: spirits ?? 0,
-    elo: STARTING_ELO,
+    elo: OLD_STARTING_ELO,
     students: Object.fromEntries(
       Object.entries((relationships ?? {}) as Record<string, number>).map(([student, value]) => [
         student,
-        { disposition: clampDisposition(value), moods: [] },
+        { disposition: clampOldDisposition(value), moods: [] },
       ]),
     ),
     calendar: { time: 0, lostSlots: [], lostWhy: {}, seed: newSeed() },
@@ -49,7 +52,7 @@ const MIGRATIONS: Record<number, (state: any) => any> = {
     inventory: {},
   }),
   // v4 saves where the player is; old saves start at home
-  3: (state) => ({ ...state, calendar: { ...state.calendar, place: HOME_LOCATION } }),
+  3: (state) => ({ ...state, calendar: { ...state.calendar, place: OLD_HOME_LOCATION } }),
   // v5 dropped the old card battle: the player's deck, health and techniques, and seen enemies
   4: ({ player, seenEnemies, ...state }) => state,
   // v6 added bond, each student's points toward their next star
@@ -96,6 +99,8 @@ const MIGRATIONS: Record<number, (state: any) => any> = {
     if (week?.pending?.kind !== 'reward' || !week.pending.offer) return state;
     return { ...state, week: { ...week, pending: { kind: 'reward', items: [{ kind: 'technique', offer: week.pending.offer }] } } };
   },
+  // v15 removed School and the royale, and everything they kept; the duel week, gold, stats and flags stay
+  14: ({ gold, stats, flags, week }) => ({ gold: gold ?? 0, stats: stats ?? {}, flags: flags ?? {}, week: week ?? null }),
 };
 
 export type SaveFile = { version: number; savedAt: number; state: GameStateData };

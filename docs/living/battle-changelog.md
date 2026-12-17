@@ -2,6 +2,11 @@
 
 Patch notes for the battle (`docs/living/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.6.3 (2026-12-17)
+
+**Changed**
+- **Full-bleed screen:** the enemy and the background fill the screen, the message box over the bottom on a scrim. The ring, the HUD over the stage and popups go in the part in view above the box (`Stage.viewHeight`), so the ring is centred there, not on the whole screen.
+
 ## 0.6.2 (2026-12-16)
 
 **Added**

@@ -1,7 +1,7 @@
 # Royale Loop: the generated-map slice
 
 **Status:** superseded by [003-royale-arena.md](003-royale-arena.md) (2026-12-13): the royale now runs on the hand-made Old Campus.
-**Lives now in:** nothing current. What carried over (the run in the save, Battle's inputs and outputs, results and ELO, School's hand-off) is in 003-royale-arena.md and [royale.md](../living/royale.md).
+**Lives now in:** nothing current. What carried over went into 003-royale-arena.md, itself superseded by the duel week (2026-12-17), when the royale was removed from the game.
 
 A record of the first royale: built, played, and replaced. Kept for why things are the way they are; don't build from it.
 

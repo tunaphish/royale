@@ -4,7 +4,7 @@
 
 The ring battle, built around one idea: **fights escalate like an anime fight.** A fight is a run of rounds; between them both sides take up more, and the power climbs. How much each side fields in a round is bought with mana, and mana saved now is power later, so the climb can ebb.
 
-The royale calls it through `BattleData`.
+The duel week calls it through `BattleData`.
 
 ## Scope
 
@@ -14,7 +14,7 @@ The royale calls it through `BattleData`.
 - **Cooldowns:** every active cools down once it's used, and the button does only what the active on it does.
 - Four test enemies (the thief, the knight, Rena, the beast).
 - Tuning in `data/battle.ts`, enemies in `data/enemies/` (one file each, and a table of their techniques); rules in plain modules under `model/battle/`.
-- `BattleData` (HP, ambush, flee, `returnTo`) is how the royale starts a fight.
+- `BattleData` (HP, the player's build, a place, ambush, flee, `returnTo`) is how the duel week starts a fight.
 - Not in it yet: potions while preparing, upgraded techniques (Charge+, a passive+) unlocked by a build, enemies picking by personality.
 
 ## The ring
@@ -111,7 +111,7 @@ Fielded like actives, for their cost, tapped on and off while preparing. Always 
 
 **Between rounds**, first the enemy:
 
-1. **It talks:** its story's knot for the round coming (`EnemyDef.story`, `battle-<enemy>.ink`, knots `round_2`, `round_3`…) plays in the message box: trash talk, and the player may answer. An enemy dressed as someone else (a royale student) plays `battle-rounds` instead, narration about `them`.
+1. **It talks:** its story's knot for the round coming (`EnemyDef.story`, `battle-<enemy>.ink`, knots `round_2`, `round_3`…) plays in the message box: trash talk, and the player may answer. An enemy dressed as someone else (one of the duel week's cast) plays `battle-rounds` instead, narration about `them`.
 2. **It shows the technique it took up:** the name types out at the top in its voice, it strikes its pose (its own art; not when dressed as someone else) with the pick's sound and a burst on the limb, then goes back to its plain art (`REVEAL` in `battleLook.ts`). Pageantry before it (a light, an FX, a sound) is the knot's, with tags.
 
 Then preparing, in the message box, in two tabs: **Loadout** (above) and **the enemy's**: its mana, then what it fields, then what it holds back (dimmed), each with its limb, cost and what it does. The round isn't shown while preparing.
@@ -177,15 +177,16 @@ Every enemy: 3 rounds of 1 HP (lowered for testing; 80 before 0.6.1).
 | **Rena** | calm: 1–2 actions 0.9–1.4s apart, 5.5–7s rests; ink announcements | Draw Cut (8) at the indicator, Kesa Slash (7 + 7) | Tea Time only once she's under 75% | Swallow Return, Tea Time, Mind's Eye, Iron Ward | Iai always before round 3; else Quickstep, Vigil, Plate Armor, by counter |
 | **Beast** | uneven: 2–4 actions 0.5–1.2s apart, 3.5–6s rests; no pose | Snap (7), Swipe (10) | Maul favoured | Maul, Thousand Cuts, Bristle, Momentum | Frenzy, Quickstep, Plate Armor, Bramble Skin |
 
-The main menu's **Battle** lists every enemy in `ENEMIES`, with its rounds and HP. `?scene=Battle&enemy=knight` (or `rena`, `beast`) in dev. In the royale, the knight and Rena fight with their own.
+The main menu's **Battle** lists every enemy in `ENEMIES`, with its rounds and HP. `?scene=Battle&enemy=knight` (or `rena`, `beast`) in dev. In a duel week, the knight and Rena fight with their own.
 
-## The royale's inputs
+## Inputs (`BattleData`)
 
-- **HP:** carried in and out.
+- **HP, max HP, what the player owns, rounds:** a duel week's run (`hp`, `maxHp`, `owned`, `rounds`).
+- **`place`:** fights where `#place` would show it (`data/places.ts`). **`dressAs`:** the enemy fights as one of the cast.
 - **`ambush: 'you'`:** in round 1, the enemy's actives start on their cooldowns, and the player's start ready.
 - **`ambush: 'them'`:** in round 1, they attack from the first moment.
 - **`fleeable`:** a small Flee button, during rounds and while preparing.
-- **`FightOutcome`:** unchanged.
+- **`returnTo`:** the scene the fight goes back to, handed a `{ fight: FightOutcome }`.
 
 ## How it's built
 
@@ -246,6 +247,6 @@ Battle → moments (events) → BattleStage
 
 The rules for changing the battle's code and data. Read them before touching `model/battle/`, `data/battle.ts`, `data/enemies/` or `scenes/battle/`.
 
-- The escalating duel (`docs/living/battle.md`), fought in rounds: rules in `model/battle/` (`match` is the fight: mana, preparing before each round, the rounds; `duel` is one round, the player's side, returning events the scene plays; `enemy` is the enemy's side), tuning in `data/battle.ts`, enemies in `data/enemies/` (one file each, `EnemyDef` with a `behavior` block: its cadence (opening, bursts), its `moves` (which ready active it takes: conditions and weights), its plain `rotation`, its `aim`, and its `picks` between rounds (pool, weights, `counter` style, set rounds); their techniques in one table, `techniques.ts`, referenced by ID), scene in `scenes/battle/`. **Every player active is a `TechniqueDef`** (an `ActionDef`, a tap and/or a hold, built from blow, answer, guard and charge, plus a cooldown and its uses; no limb: the player puts each on a quadrant); the button does only what the active on it does. Passives (`PASSIVES`) and enemy techniques (`ENEMY_TECHNIQUES`: actives act on their cooldowns, one per limb; passives are always on) are data by ID. New behaviour goes into those parts, not into special cases in the duel. **Every enemy effect is a module** in `model/battle/effects/` (its shape, hooks, how it shows and its Boot check, listed in `ENEMY_EFFECTS` with `BLOW_ORDER`); the duel only tells the enemy what happened. The scene (`Battle`) only orchestrates: the store holds state only, `BattleStage` (Phaser) and `BattleView` (React) read it dumbly, and moments reach the stage as the duel's events. How the duel and the preparation look is worked out in `model/battle/view.ts` (pure, tested); how things look lives in `data/battleLook.ts`, what the game is in `data/battle.ts`, every word in `data/battleText.ts` (`BATTLE_TEXT`). Between rounds the enemy talks (its ink story, `EnemyDef.story`: `battle-<enemy>.ink`, a knot `round_<n>` for each round after the first, played in the box by the scene's `StoryPlayer`; `battle-rounds` when dressed as someone), then shows the technique it took up (`BattleStage.reveal`: the name, its pose and a sound), then the player prepares (`store.interlude` until then). **Mana fields techniques, a round at a time** (`Match`: `PLAYER.income`, `EnemyDef.income`, every technique's `cost`): income is added before each round, what's fielded is paid for when it starts, and the rest carries over, so saving now is power later; nothing heals between rounds but Second Wind. Every quadrant has a free basic action (`BASICS`: Block, Punch, Sprint, Kick); the player fields actives over them and passives from everything they own (everything in a test fight, `owned` in a duel week), with no limit but mana, every round. Every enemy opens owning two actives and two passives, picks one more between rounds (its `picks`), and fields what it can afford, newest first, then the costliest (`behavior.save` holds some back for its last round). Enemy poses are stills (`images/stills/`, `EnemyDef.pose`). It doesn't touch game state or saves outside the royale. Desktop keys: space is the button, 1–4 the quadrants.
+- The escalating duel (`docs/living/battle.md`), fought in rounds: rules in `model/battle/` (`match` is the fight: mana, preparing before each round, the rounds; `duel` is one round, the player's side, returning events the scene plays; `enemy` is the enemy's side), tuning in `data/battle.ts`, enemies in `data/enemies/` (one file each, `EnemyDef` with a `behavior` block: its cadence (opening, bursts), its `moves` (which ready active it takes: conditions and weights), its plain `rotation`, its `aim`, and its `picks` between rounds (pool, weights, `counter` style, set rounds); their techniques in one table, `techniques.ts`, referenced by ID), scene in `scenes/battle/`. **Every player active is a `TechniqueDef`** (an `ActionDef`, a tap and/or a hold, built from blow, answer, guard and charge, plus a cooldown and its uses; no limb: the player puts each on a quadrant); the button does only what the active on it does. Passives (`PASSIVES`) and enemy techniques (`ENEMY_TECHNIQUES`: actives act on their cooldowns, one per limb; passives are always on) are data by ID. New behaviour goes into those parts, not into special cases in the duel. **Every enemy effect is a module** in `model/battle/effects/` (its shape, hooks, how it shows and its Boot check, listed in `ENEMY_EFFECTS` with `BLOW_ORDER`); the duel only tells the enemy what happened. The scene (`Battle`) only orchestrates: the store holds state only, `BattleStage` (Phaser) and `BattleView` (React) read it dumbly, and moments reach the stage as the duel's events. How the duel and the preparation look is worked out in `model/battle/view.ts` (pure, tested); how things look lives in `data/battleLook.ts`, what the game is in `data/battle.ts`, every word in `data/battleText.ts` (`BATTLE_TEXT`). Between rounds the enemy talks (its ink story, `EnemyDef.story`: `battle-<enemy>.ink`, a knot `round_<n>` for each round after the first, played in the box by the scene's `StoryPlayer`; `battle-rounds` when dressed as someone), then shows the technique it took up (`BattleStage.reveal`: the name, its pose and a sound), then the player prepares (`store.interlude` until then). **Mana fields techniques, a round at a time** (`Match`: `PLAYER.income`, `EnemyDef.income`, every technique's `cost`): income is added before each round, what's fielded is paid for when it starts, and the rest carries over, so saving now is power later; nothing heals between rounds but Second Wind. Every quadrant has a free basic action (`BASICS`: Block, Punch, Sprint, Kick); the player fields actives over them and passives from everything they own (everything in a test fight, `owned` in a duel week), with no limit but mana, every round. Every enemy opens owning two actives and two passives, picks one more between rounds (its `picks`), and fields what it can afford, newest first, then the costliest (`behavior.save` holds some back for its last round). Enemy poses are stills (`images/stills/`, `EnemyDef.pose`). It doesn't touch game state or saves: the duel week does, with its `FightOutcome`. Desktop keys: space is the button, 1–4 the quadrants.
 - **Never delete a battle technique to try a new one: store it** in `STORED_TECHNIQUES` (`data/battle.ts`), where it still works and is checked at Boot but is never offered. Pitch new techniques for approval before coding them.
 - **Every battle change gets a patch:** bump the patch number in `BATTLE_VERSION` (`data/battle.ts`) and add notes to `docs/living/battle-changelog.md`, newest first, under **Added**, **Removed**, **Buff**, **Nerf** and **Changed** (one line each: what, old → new numbers). Changes made and undone in the same round don't get notes.

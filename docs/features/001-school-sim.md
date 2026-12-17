@@ -1,7 +1,7 @@
 # School Sim: the vertical slice
 
-**Status:** shipped
-**Lives now in:** [school.md](../living/school.md) (the rules as the code has them), `src/data/school/` (the content), and [design.md](../living/design.md) (where the school fits the game).
+**Status:** superseded by [004-duel-week.md](004-duel-week.md) (2026-12-17): the duel week replaced the school week, and School was removed from the game.
+**Lives now in:** nothing current. The code, `school.md` and the school's stories are in git history (before the commit that removed them); `#place` looks moved to `src/data/places.ts`.
 
 The Persona-style school week, as first specced. A record: [school.md](../living/school.md) says how it works now, and wins where they differ.
 

@@ -42,7 +42,7 @@ export const BATTLE_TEXT = {
     fight: 'Fight',
   },
 
-  /** The fight's outcome, as lines in the message box like School's results. */
+  /** The fight's outcome, as lines in the message box like the week's results. */
   after: { continue: 'Continue', again: 'Fight again', menu: 'Main menu' },
 
   /** Popups over the stage (`BattleStage`). */

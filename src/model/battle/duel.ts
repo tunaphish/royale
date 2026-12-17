@@ -145,7 +145,7 @@ export class Duel {
   hits: IncomingHit[] = [];
 
   result: DuelResult | null = null;
-  /** The last blow that hurt the player, for injuries in the royale. */
+  /** The last blow that hurt the player. */
   lastBlow = 0;
 
   /** The enemy's limbs as this round plays them: crit bands widened by focus. */

@@ -5,70 +5,27 @@ import { newGameState } from '../../src/data/new-game';
 const fresh = () => new GameState(newGameState());
 
 describe('GameState', () => {
-  it('keeps dispositions within -10..10, neutral by default', () => {
-    const state = fresh();
-    expect(state.disposition('rena')).toBe(0);
-    state.addDisposition('rena', 4);
-    state.addDisposition('rena', 20);
-    expect(state.disposition('rena')).toBe(10);
-    state.addDisposition('thief', -30);
-    expect(state.disposition('thief')).toBe(-10);
-  });
-
-  it('adds bond (never below 0) and resets it', () => {
-    const state = fresh();
-    expect(state.bond('rena')).toBe(0);
-    state.addBond('rena', 3);
-    state.addBond('rena', -5);
-    expect(state.bond('rena')).toBe(0);
-    state.addBond('rena', 2);
-    expect(state.bond('rena')).toBe(2);
-    state.resetBond('rena');
-    expect(state.bond('rena')).toBe(0);
-    state.resetBond('mage');
-    expect(state.students.mage).toBeUndefined();
-  });
-
-
-  it('lights stars, records history and intel once', () => {
-    const state = fresh();
-    state.lightStar('rena-first-meeting');
-    state.lightStar('rena-first-meeting');
-    expect(state.stars).toEqual(['rena-first-meeting']);
-
-    state.addHistory('thief', 'humiliated');
-    expect(state.hasHistory('thief', 'humiliated')).toBe(true);
-    expect(state.hasHistory('rena', 'humiliated')).toBe(false);
-
-    state.learnIntel('match-rules');
-    state.learnIntel('match-rules');
-    expect(state.intel).toEqual(['match-rules']);
-  });
-
   it('never lets gold go negative', () => {
     const state = fresh();
     state.addGold(5);
     state.addGold(-8);
     expect(state.gold).toBe(0);
   });
-});
 
-describe('GameState school helpers', () => {
-  it('adds stat points, items and lost slots', () => {
+  it('adds stat points, unset stats and flags reading as 0 and false', () => {
     const state = fresh();
+    expect(state.stat('wit')).toBe(0);
+    expect(state.flag('met_witch')).toBe(false);
     state.addStat('wit', 3);
     state.addStat('wit', 2);
+    state.setFlag('met_witch', true);
     expect(state.stat('wit')).toBe(5);
+    expect(state.flag('met_witch')).toBe(true);
+  });
 
-    state.addItem('pie', 2);
-    state.addItem('pie', -5);
-    expect(state.items('pie')).toBe(0);
-    expect(state.inventory).toEqual({});
-
-    state.loseSlots([3, 4]);
-    state.loseSlots([4], 'injury');
-    expect(state.calendar.lostSlots).toEqual([3, 4]);
-    // the first reason a slot was lost for stays
-    expect(state.calendar.lostWhy).toEqual({ 3: 'away', 4: 'away' });
+  it('saves as plain data', () => {
+    const state = fresh();
+    state.addGold(4);
+    expect(state.toData()).toEqual({ gold: 4, stats: {}, flags: {}, week: null });
   });
 });

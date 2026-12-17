@@ -78,7 +78,7 @@
   100% { transform: translateX(0); background: transparent; }
 }
 
-/* the message box, like School's */
+/* the message box, like every story screen's */
 .box {
   min-height: 0;
   font-size: 20px;

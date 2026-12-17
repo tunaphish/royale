@@ -1,7 +1,7 @@
 # The Duel Week
 
 **Status:** building (the proof of concept is built; the rest is the design)
-**Lives now in:** not yet. While it's building, CLAUDE.md (Layout, `?scene=Week`) and [royale.md](../living/royale.md) (Battle's inputs) hold what the code does.
+**Lives now in:** not yet. While it's building, CLAUDE.md (Layout, `?scene=Week`) and [battle.md](../living/battle.md) (Battle's inputs) hold what the code does.
 
 It replaces Friday's royale with a duel and turns the school week into a Slay the Spire–style run that builds toward it. Numbers are starting points for tuning, not decisions. Whether it replaces the royale ([003-royale-arena.md](003-royale-arena.md)) is still open.
 
@@ -253,6 +253,13 @@ Earlier findings from play are under Decisions.
   - **The map is drawn down the stage:** days down the side, the 7 lanes across. Camps are bands; drop-ins are single nodes.
   - **Events** are four placeholder ink stories (`week-event-*.ink`); Sunday's reveal is `week-sunday.ink`, the lines around activities `week-news.ink`. New ink functions: `max_hp`, `add_max_hp`, `add_technique`, `add_relic`, `add_potion`; in a week `hp`, `add_hp`, `gold` and `add_gold` are the run's.
   - **Found in play: long camps.** At a 70% straight bias half the weeks had a camp running the whole week; the bias is now 40% (see "Generating the week").
+
+- **2026-12-17, the duel week replaces School and the royale.** The owner decided the duel week is the game's loop; School and the royale were removed: their scenes, rules, data, stories, tests and living docs (`school.md`, `royale.md`), and `WorldMap`. Feature docs 001–003 are marked superseded. What the week needed moved out first:
+  - **Places:** `#place` looks are in `src/data/places.ts` (`PLACES`, `PlaceLook`), the school's seven places' looks; the royale's arena places and its dark look are gone (Battle's `dark` input with them).
+  - **Rewards** (`scenes/ui/Rewards.ts`) shows the gold pop-up and banners only; bond, stat and star rewards went with School.
+  - **The save** is `gold`, `stats`, `flags` and `week` (save v15 drops the rest: ELO, students, calendar, stars, history, intel, inventory, knowledge, the royale).
+  - **Ink:** `game.ink` has `stat`, `add_stat`, `flag`, `set_flag`, `name_of`, `gold`, `add_gold` and the week's functions; School's and the royale's functions and shared endings are gone. `forest.ink` keeps the witch's trust as a stat.
+  - **The main menu:** Continue and New game go to the week; the separate "Duel week" item is gone.
 
 ## Brain Dump
 - Holy shit. Everybody gets assigned a duel. And the preparation and training. You have a match on the upcoming Friday. And you spend the week finding out what they’re preparing to do. Or helping your friends with their duels. It can be an assigned grudge match. Friendly rivalry. Your ELO ranking can go up or down. Man fuck all this battle royale bullshit. 

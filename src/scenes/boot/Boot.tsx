@@ -6,17 +6,10 @@ import styles from './boot.module.css';
 import ReactOverlay from '../../plugins/ReactOverlay';
 import { compileStories } from '../../assets/ink';
 import { checkFxData } from '../../fx/validate';
-import { checkSchoolData } from '../../model/schoolValidate';
 import { BATTLE_CONTENT, checkBattleData } from '../battle/battleValidate';
 import { FX } from '../../data/fx';
-import { LIGHTING } from '../../data/lighting';
 import { renderBlip, voiceSoundKey } from '../../model/blip';
 import { VOICES } from '../../data/characters';
-import { SCHOOL } from '../../data/school';
-import { ROYALE } from '../../data/royale';
-import { ENEMIES } from '../../data/enemies';
-import { CHARACTERS } from '../../data/characters';
-import { checkRoyaleData } from '../../model/royale/royaleValidate';
 import { IMAGES, INK_INCLUDES, INK_STORIES, MUSIC, SFX } from '../../assets/manifest';
 import { checkStory, type TagProblem } from '../../model/storyTags';
 import { TAG_ASSETS } from '../story/tagAssets';
@@ -35,7 +28,7 @@ const SCENE_DEFAULTS: Record<string, Record<string, string>> = {
 const RESERVED_PARAMS = ['scene', 'newgame'];
 
 /**
- * Dev builds only: `?scene=School` jumps straight to a scene after loading.
+ * Dev builds only: `?scene=Week` jumps straight to a scene after loading.
  * Other params become the scene's data, e.g. `?scene=Dialogue&storyKey=final-battle`.
  * Without data, a scene gets its `SCENE_DEFAULTS`.
  * Production builds always use DEFAULT_START.
@@ -182,12 +175,7 @@ export class Boot extends Phaser.Scene {
     this.registerBlips();
     // Bad FX or lighting data fails here, not halfway through a story.
     checkFxData(this.textures);
-    // Same for the school sim's data: students, stars, events and the stories they play.
-    const schoolProblems = checkSchoolData(SCHOOL, INK_STORIES, Object.keys(IMAGES), Object.keys(MUSIC), Object.keys(SFX));
-    if (schoolProblems.length > 0) {
-      throw new Error(`[Boot] school data has ${schoolProblems.length} problem(s):\n${schoolProblems.join('\n')}`);
-    }
-    // And the battle's: FX, sounds, art and numbers it points at.
+    // Same for the battle's: FX, sounds, art and numbers it points at.
     const battleProblems = checkBattleData(BATTLE_CONTENT, {
       fx: Object.keys(FX),
       sounds: Object.keys(SFX),
@@ -197,18 +185,6 @@ export class Boot extends Phaser.Scene {
     });
     if (battleProblems.length > 0) {
       throw new Error(`[Boot] battle data has ${battleProblems.length} problem(s):\n${battleProblems.join('\n')}`);
-    }
-    // And the royale's: the arena, stories, fights and students it points at.
-    const royaleProblems = checkRoyaleData(ROYALE, {
-      stories: INK_STORIES,
-      enemies: Object.keys(ENEMIES),
-      characters: Object.keys(CHARACTERS),
-      images: Object.keys(IMAGES),
-      moods: Object.keys(LIGHTING),
-      fx: Object.keys(FX),
-    });
-    if (royaleProblems.length > 0) {
-      throw new Error(`[Boot] royale data has ${royaleProblems.length} problem(s):\n${royaleProblems.join('\n')}`);
     }
     this.storyProblems = checkStoryTags();
     if (this.storyProblems.length > 0) {

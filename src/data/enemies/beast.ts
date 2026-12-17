@@ -1,6 +1,6 @@
 import type { EnemyDef } from '../../model/battle/types';
 
-/** Royale fauna: placeholder art, no pose. Restless: uneven bursts, and it mauls whenever it can. */
+/** A beast: placeholder art, no pose. Restless: uneven bursts, and it mauls whenever it can. */
 export const BEAST: EnemyDef = {
   name: 'Beast',
   character: 'beast',

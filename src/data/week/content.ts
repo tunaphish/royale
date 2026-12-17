@@ -71,7 +71,7 @@ export const WEEK_CONTENT: Omit<WeekData, 'tuning'> = {
   start: { hp: PLAYER.health, gold: 99, techniques: ['charge', 'parry', 'iron-skin'] },
 };
 
-/** Where each part of the week plays: a school location, as `#place` takes it. */
+/** Where each part of the week plays: a place in `data/places.ts`, as `#place` takes it. */
 export const WEEK_PLACES = {
   map: 'classroom',
   training: 'training',

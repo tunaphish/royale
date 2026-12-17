@@ -80,7 +80,8 @@ export class BattleStage {
   update(): void {
     const { store } = this;
     this.ring.setVisible(store.phase === 'round');
-    this.ring.layout(this.stage.width, this.stage.height);
+    // the part of the stage in view, above the message box
+    this.ring.layout(this.stage.width, this.stage.viewHeight);
     if (store.look) this.ring.setLook(store.look);
     this.ring.draw(store.indicator, store.ringHits, store.clock, store.guarding, store.charging);
     this.moveIndicatorLight(store.indicator);
@@ -344,14 +345,14 @@ export class BattleStage {
   // ---- popups
 
   /**
-   * Short text over the stage, at a point (fractions of the stage) or low in
+   * Short text over the stage, at a point (fractions of the stage in view) or low in
    * the middle, animated by its style's motion, then gone. Drawn on top and
    * unlit, so a dark mood doesn't dim it.
    */
   private popup(text: string, style: PopupStyle, at: { x: number; y: number } = LOW_MIDDLE): void {
     const look = POPUPS[style];
     const x = at.x * this.stage.width;
-    const y = at.y * this.stage.height;
+    const y = at.y * this.stage.viewHeight;
     const label = this.scene.add
       .text(x, y, text, {
         fontFamily: POPUP_FONT,

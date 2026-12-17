@@ -28,78 +28,30 @@ describe('save migrations', () => {
 
     const state = new SaveManager(storage).load('main');
 
-    expect(SAVE_VERSION).toBe(14);
-    expect(state).toEqual({
-      gold: 12,
-      elo: 1000,
-      stats: { nerve: 2 },
+    expect(SAVE_VERSION).toBe(15);
+    expect(state).toEqual({ gold: 12, stats: { nerve: 2 }, flags: { met_witch: true }, week: null });
+  });
+
+  it("drops a v14 save's school and royale, keeping its gold, stats, flags and week", () => {
+    const storage = memoryStorage();
+    const week = { phase: 'week' };
+    const v14 = {
+      gold: 7,
+      elo: 1040,
+      stats: { wit: 3 },
       flags: { met_witch: true },
-      students: {
-        witch: { disposition: 3, bond: 0 },
-        thief: { disposition: -10, bond: 0 },
-      },
-      calendar: { time: 0, lostSlots: [], lostWhy: {}, seed: expect.any(Number), place: 'room' },
-      stars: [],
+      students: { rena: { disposition: 2, bond: 1 } },
+      calendar: { time: 3, lostSlots: [], lostWhy: {}, seed: 1, place: 'room' },
+      stars: ['rena-first-words'],
       history: [],
       intel: [],
-      inventory: {},
-      knowledge: [],
-      royale: null,
-      week: null,
-    });
-  });
-
-  it('gives every student in a v5 save no bond yet', () => {
-    const storage = memoryStorage();
-    const v5 = { gold: 0, students: { rena: { disposition: 2, moods: [{ mood: 'grateful', until: 4 }] } } };
-    storage.set('royale:save:main', JSON.stringify({ version: 5, savedAt: 0, state: v5 }));
-
-    expect(new SaveManager(storage).load('main')).toEqual({
-      gold: 0,
-      students: { rena: { disposition: 2, bond: 0 } },
-      knowledge: [],
-      royale: null,
-      week: null,
-    });
-  });
-
-  it("drops students' moods from a v6 save", () => {
-    const storage = memoryStorage();
-    const v6 = { gold: 0, students: { rena: { disposition: 2, moods: [{ mood: 'grateful', until: 4 }], bond: 1 } } };
-    storage.set('royale:save:main', JSON.stringify({ version: 6, savedAt: 0, state: v6 }));
-
-    expect(new SaveManager(storage).load('main')).toEqual({ gold: 0, students: { rena: { disposition: 2, bond: 1 } }, knowledge: [], royale: null, week: null });
-  });
-
-  it('gives a v7 save no royale in progress', () => {
-    const storage = memoryStorage();
-    storage.set('royale:save:main', JSON.stringify({ version: 7, savedAt: 0, state: { gold: 3 } }));
-    expect(new SaveManager(storage).load('main')).toEqual({ gold: 3, knowledge: [], royale: null, week: null });
-  });
-
-  it('turns a v8 save\'s slot times into days', () => {
-    const storage = memoryStorage();
-    const v8 = {
-      gold: 3,
-      calendar: { time: 7, lostSlots: [8, 9, 10], seed: 1, place: 'room' },
-      history: [{ time: 5, student: 'thief', event: 'beaten' }],
-      royale: null,
+      inventory: { pie: 1 },
+      knowledge: ['drain'],
+      royale: { tick: 4 },
+      week,
     };
-    storage.set('royale:save:main', JSON.stringify({ version: 8, savedAt: 0, state: v8 }));
-    expect(new SaveManager(storage).load('main')).toEqual({
-      gold: 3,
-      calendar: { time: 3, lostSlots: [4, 5], lostWhy: {}, seed: 1, place: 'room' },
-      history: [{ time: 2, student: 'thief', event: 'beaten' }],
-      knowledge: [],
-      royale: null,
-      week: null,
-    });
-  });
-
-  it('gives a v9 save arena knowledge, and drops a royale on the old map', () => {
-    const storage = memoryStorage();
-    storage.set('royale:save:main', JSON.stringify({ version: 9, savedAt: 0, state: { gold: 3, royale: { tick: 4 } } }));
-    expect(new SaveManager(storage).load('main')).toEqual({ gold: 3, knowledge: [], royale: null, week: null });
+    storage.set('royale:save:main', JSON.stringify({ version: 14, savedAt: 0, state: v14 }));
+    expect(new SaveManager(storage).load('main')).toEqual({ gold: 7, stats: { wit: 3 }, flags: { met_witch: true }, week });
   });
 
   it('turns a v13 week waiting on a technique pick into spoils with that one offer', () => {
@@ -108,6 +60,8 @@ describe('save migrations', () => {
     storage.set('royale:save:main', JSON.stringify({ version: 13, savedAt: 0, state: { gold: 3, week } }));
     expect(new SaveManager(storage).load('main')).toEqual({
       gold: 3,
+      stats: {},
+      flags: {},
       week: { phase: 'week', pending: { kind: 'reward', items: [{ kind: 'technique', offer: ['parry', 'shield'] }] } },
     });
   });
@@ -117,12 +71,6 @@ describe('save migrations', () => {
     const v1 = { player, spirits: 0, seenEnemies: [] };
     storage.set('royale:save:main', JSON.stringify({ version: 1, savedAt: 0, state: v1 }));
 
-    const state = new SaveManager(storage).load('main');
-
-    expect(state).toMatchObject({ gold: 0, students: {}, stats: {}, flags: {} });
-    expect(state).not.toHaveProperty('spirits');
-    expect(state).not.toHaveProperty('relationships');
-    expect(state).not.toHaveProperty('player');
-    expect(state).not.toHaveProperty('seenEnemies');
+    expect(new SaveManager(storage).load('main')).toEqual({ gold: 0, stats: {}, flags: {}, week: null });
   });
 });

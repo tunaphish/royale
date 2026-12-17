@@ -9,7 +9,7 @@ Ideas start as **brain dumps** in the owner's own notes, outside the repo. A fea
 | Folder | What's in it | Kept true? |
 |---|---|---|
 | `features/` | **One doc per feature,** from spec to shipped (`features/_template.md`), named `NNN-<feature>.md`: numbered in the order they were started, so the folder lists them in order. It grows through the stages, then freezes. | Only while the feature is being built. After that it's a dated record. |
-| `living/` | **Living docs:** what the game is now. `design.md` (the game); each system's rules: `school.md`, `royale.md`, `battle.md`, `ink.md`, `fx.md`; `battle-changelog.md` (the battle's patch notes); `AUTHORING.md` (the writers' guide to ink). | Yes, always. If one is wrong, fix it. |
+| `living/` | **Living docs:** what the game is now. `design.md` (the game); each system's rules: `battle.md`, `ink.md`, `fx.md`; `battle-changelog.md` (the battle's patch notes); `AUTHORING.md` (the writers' guide to ink). | Yes, always. If one is wrong, fix it. |
 | `CLAUDE.md` (repo root) | **What every session needs:** commands, layout, the conventions every system shares, how to work, and which living doc to read for each system. Loaded into every session, so it stays short; a system's rules go in its own doc. | Yes, always. |
 
 **Living docs say what is; feature docs say what was decided and why.** When they disagree, the living doc wins and the feature doc is out of date. A shipped feature doc says where its rules live now.
@@ -36,7 +36,7 @@ Each stage is a skill, and each ends with the owner's go-ahead before the next s
 
 - **Small** (a tag, a technique, a tuning pass): no feature doc. A plan in chat, then the changelog if it's the battle.
 - **Medium** (a screen, a system): one doc, all stages; spec and design can be one sitting.
-- **Large** (the royale, the duel week): one doc, and a real review of the design before any code.
+- **Large** (the duel week): one doc, and a real review of the design before any code.
 
 ## Statuses
 

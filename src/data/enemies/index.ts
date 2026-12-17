@@ -1,6 +1,6 @@
 /**
- * Every enemy, by the key fights use (`BattleData.enemy`, royale students'
- * own fights): one file each in this folder, its techniques referenced by ID
+ * Every enemy, by the key fights use (`BattleData.enemy`, the duel week's
+ * fights): one file each in this folder, its techniques referenced by ID
  * from `ENEMY_TECHNIQUES` (`techniques.ts`). Shapes: `EnemyDef` in
  * `model/battle/types.ts`.
  */
@@ -19,5 +19,5 @@ export const ENEMIES: Record<string, EnemyDef> = {
   beast: BEAST,
 };
 
-/** What an enemy dressed as someone else (a royale student) says between rounds, in place of its own `story`: narration about `them`. */
+/** What an enemy dressed as someone else (a duel week's cast) says between rounds, in place of its own `story`: narration about `them`. */
 export const DRESSED_ROUND_STORY = 'battle-rounds';

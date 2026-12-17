@@ -18,7 +18,7 @@ import type { Week } from './Week';
 /**
  * The duel week's React side. It reads the store, dumbly (the screen, the
  * menu, the view model from `model/week/view.ts`, every word filled in), and
- * calls the scene back. The stage, story box and menu are School's.
+ * calls the scene back. The stage, story box and menu are the shared ones (`scenes/story/`, `GameMenu`).
  */
 type Props = { week: Week };
 type ViewProps = Props & { view: WeekViewModel };

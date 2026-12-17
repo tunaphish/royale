@@ -12,11 +12,8 @@ import { CHARACTER_PARTS, parseSpeaker, parseTag, PLAYER_SPEAKER, type Speaker, 
 import type GameSession from '../../plugins/GameSession';
 import { STAGE_COLOR, type Stage } from '../../stage/Stage';
 import { parseMarkup, plainText } from '../ui/markup';
-import { bindGameFunctions, type InkAnswer, type RoyaleInk, type WeekInk } from './inkBindings';
-import type { Change } from '../../model/school';
-import { LOCATIONS } from '../../data/school/locations';
-import { ARENA, DARK_LOOK } from '../../data/royale/arena';
-import type { PlaceLook } from '../../model/royale/types';
+import { bindGameFunctions, type WeekInk } from './inkBindings';
+import { PLACES, type PlaceLook } from '../../data/places';
 import { CARD_MS, type Card, Choice, Line, StoryStore } from './storyStore';
 import { TAG_ASSETS } from './tagAssets';
 import { resolveVoice, Voicebox } from './Voicebox';
@@ -76,8 +73,8 @@ type Waiting = { timer: Phaser.Time.TimerEvent; rest: Command[] };
 /**
  * Plays ink stories on a scene's stage and message box: lines typed out with
  * voices, choices, and tags (pictures, sounds, FX, lighting). Any scene with
- * a `Stage` can use one: Dialogue plays a single story; School plays star and
- * event scenes, fading in from black.
+ * a `Stage` can use one: Dialogue plays a single story; the duel week and
+ * Battle play theirs between steps.
  *
  * `play` resolves when the story ends. Music and ambience stop then; the
  * stage and FX are left as the story left them until `reset`.
@@ -108,24 +105,10 @@ export class StoryPlayer {
 
   /**
    * Called when a story starts a song with `#music`, so a screen with its own
-   * music (School) can pause it until the story ends.
+   * music (the week) can pause it until the story ends.
    */
   onSong?: (song: string) => void;
 
-  /**
-   * Called when the story gives a reward through ink (`add_bond`,
-   * `add_gold`, `add_stat`), as the next line starts, so School can show it.
-   */
-  onRewards?: (changes: Change[]) => void;
-
-  /** Called on `rank_up(student)` in ink, as the next line starts, so School can show the rank-up. */
-  onRankUp?: (student: string) => void;
-
-  /** Called on an answer from game.ink's shared endings (`hang_out()`, `go_here()`), so School can act on it when the story ends. */
-  onAnswer?: (answer: InkAnswer) => void;
-
-  /** The royale's ink functions, set by the Royale scene while it plays its storylets. */
-  royale?: RoyaleInk;
   /** The duel week's ink functions, set by the Week scene. */
   week?: WeekInk;
 
@@ -171,13 +154,7 @@ export class StoryPlayer {
    */
   play(storyKey: string, { music, them, knot }: PlayOptions = {}): Promise<void> {
     this.story = createStory(this.scene.cache, storyKey);
-    bindGameFunctions(this.story, this.scene.session.state, {
-      onChanges: (changes) => this.onRewards?.(changes),
-      onRankUp: (student) => this.onRankUp?.(student),
-      onAnswer: (answer) => this.onAnswer?.(answer),
-      royale: this.royale,
-      week: this.week,
-    });
+    bindGameFunctions(this.story, this.scene.session.state, { week: this.week });
     if (them !== undefined) this.story.variablesState['them'] = them;
     if (knot) this.story.ChoosePathString(knot);
     this.store.clearText();
@@ -187,11 +164,6 @@ export class StoryPlayer {
       this.onEnd = resolve;
       this.continueStory();
     });
-  }
-
-  /** Whether a story has a knot by this name (a royale storylet's `after`). */
-  hasKnot(storyKey: string, knot: string): boolean {
-    return !!createStory(this.scene.cache, storyKey).KnotContainerWithName(knot);
   }
 
   /**
@@ -418,7 +390,7 @@ export class StoryPlayer {
         store.setBackground(command.background);
         break;
       case 'enter': {
-        // `#enter them`: the royale storylet's student
+        // `#enter them`: whoever the story is about (`PlayOptions.them`)
         const portrait = command.portrait?.character === 'them'
           ? (this.story?.variablesState['them'] ? { ...command.portrait, character: String(this.story.variablesState['them']) } : null)
           : command.portrait;
@@ -491,7 +463,9 @@ export class StoryPlayer {
   private playFx({ id, duration, at }: StageCommand & { kind: 'fx' }): void {
     let target: FxTarget | undefined;
     if (at && 'stage' in at) {
-      target = at;
+      // fractions of the part in view, above the message box
+      const [x, y] = at.stage;
+      target = { stage: [x, (y * this.stage.viewHeight) / this.stage.height] };
     } else if (at) {
       const follow = this.stage.characterImage(at.character);
       // a point on the portrait, e.g. its chest, as fractions of the image (x across, y down)
@@ -506,18 +480,17 @@ export class StoryPlayer {
   /**
    * Sets the stage for a place, like `#place`: its background, foreground,
    * mood (at once: places are set in the black) and light FX, and its
-   * ambience. The last place's FX and ambience stop first. A school location
-   * or a place in the royale's arena; `dark` lights it with a lantern alone.
+   * ambience. The last place's FX and ambience stop first. A place in `data/places.ts`.
    */
-  showPlace(id: string, { dark = false }: { dark?: boolean } = {}): void {
+  showPlace(id: string): void {
     const place = placeLook(id);
     if (!place) return;
     this.place?.fx.forEach((fx) => this.stopFx(fx));
     this.place?.ambience.forEach((sound) => this.stopAmbience(sound));
     this.store.setBackground(place.background);
     this.store.setForeground(place.foreground ?? null, false);
-    this.scene.fx.setMood((dark ? DARK_LOOK.mood : place.mood) ?? 'flat', { fade: 0 });
-    const fx = (dark ? DARK_LOOK.fx : place.fx) ?? [];
+    this.scene.fx.setMood(place.mood ?? 'flat', { fade: 0 });
+    const fx = place.fx ?? [];
     fx.forEach((fxId) => this.playFx({ kind: 'fx', id: fxId, duration: 'infinite' }));
     const ambience = place.ambience ?? [];
     ambience.forEach(({ sound, volume }) => this.playAmbience(sound, volume));
@@ -639,23 +612,11 @@ export class StoryPlayer {
 export type PlayOptions = {
   /** A song before the story's first line, as if it began with `#music`. */
   music?: string;
-  /** The student in a royale situation: ink's `them`. */
+  /** Who the story is about (the week's opponent, Battle's enemy): ink's `them`. */
   them?: string;
-  /** Starts at this knot instead of the top (a royale storylet's `after`). */
+  /** Starts at this knot instead of the top. */
   knot?: string;
 };
 
-/** How a place looks, for `#place` and `showPlace`: a school location or a place in the royale's arena. */
-export const placeLook = (id: string): PlaceLook | undefined => {
-  const location = LOCATIONS[id];
-  if (location) {
-    return {
-      background: location.background,
-      foreground: location.foreground,
-      mood: location.lighting?.mood,
-      fx: location.lighting?.fx,
-      ambience: location.ambience,
-    };
-  }
-  return ARENA.places[id]?.look;
-};
+/** How a place looks, for `#place` and `showPlace`. */
+export const placeLook = (id: string): PlaceLook | undefined => PLACES[id];

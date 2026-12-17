@@ -1,10 +1,9 @@
 # Royale — Design Doc
 
-**Living doc:** the game as it's meant to be, kept true. How each piece is built, and what's built so far, is in the feature docs (`features/`) and the systems' living docs (`school.md`, `royale.md`, `battle.md`…); see [README.md](../README.md).
+**Living doc:** the game as it's meant to be, kept true. How each piece is built, and what's built so far, is in the feature docs (`features/`) and the systems' living docs (`battle.md`, `ink.md`, `fx.md`); see [README.md](../README.md).
 
-- **The school:** the slice is built ([features/001-school-sim.md](../features/001-school-sim.md)).
-- **The royale:** the generated map and zones in "Royale Loop" below were the first pitch; the royale is now one hand-made arena, the Old Campus ([features/003-royale-arena.md](../features/003-royale-arena.md)).
-- **The duel week** ([features/004-duel-week.md](../features/004-duel-week.md)) is a proof of concept that may replace the royale; that's still open.
+- **The duel week** ([features/004-duel-week.md](../features/004-duel-week.md)) is the game's loop now (2026-12-17). It replaced the school week and Friday's royale, which were removed from the game; their feature docs ([001](../features/001-school-sim.md), [002](../features/002-royale-slice.md), [003](../features/003-royale-arena.md)) are superseded records.
+- **Not yet rewritten:** the Concept, Thesis, Structure, Royale Loop, School Loop, Constellation and Cosmetics sections below are the school-and-royale design. They say what that loop was meant to be, not what the game is now; the setting and the students still stand.
 - **Combat** is the escalating duel ([battle.md](battle.md)).
 
 ## Concept

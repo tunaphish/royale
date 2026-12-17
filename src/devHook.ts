@@ -6,17 +6,17 @@ import type { StoryPlayer } from './scenes/story/StoryPlayer';
  * Dev builds only: `window.royale` in the browser console, for poking at the
  * game and driving it from scripts (tests in the browser pane, quick checks):
  *
- *   royale.scene('School').goTo('library')
+ *   royale.scene('Week').run
  *   royale.session().state.gold
  *   await royale.skipStory()
  */
 export type DevHook = {
   game: Phaser.Game;
-  /** A running scene by key, e.g. `School`, typed loosely: anything the scene has is there. */
+  /** A running scene by key, e.g. `Week`, typed loosely: anything the scene has is there. */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   scene(key: string): any;
   session(): GameSession;
-  /** The story player of the running story screen (School or Dialogue), if one is up. */
+  /** The story player of the running story screen (the week, Battle or Dialogue), if one is up. */
   player(): StoryPlayer | undefined;
   /** Plays the current story to its end, taking the first choice each time. Resolves once it's over. */
   skipStory(): Promise<void>;

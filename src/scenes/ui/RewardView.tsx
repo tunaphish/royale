@@ -19,7 +19,7 @@ const slideDown = {
 
 /**
  * Rewards over the stage, as `Rewards` shows them: the gold pop-up in the
- * top-left corner and Persona-style banners. School and the royale both use it.
+ * top-left corner and Persona-style banners. The duel week uses it.
  */
 export const RewardView = observer(({ rewards, gold = null }: RewardViewProps) => {
   const { goldPop, banners } = rewards;

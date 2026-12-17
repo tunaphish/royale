@@ -9,7 +9,6 @@ export const MENU_TEXT = {
     confirmNewGame: 'Replace your save? Tap again',
     stories: 'Stories',
     battle: 'Battle',
-    week: 'Duel week',
     fxLab: 'FX lab',
     settings: 'Settings',
     back: 'Back',

@@ -11,7 +11,7 @@ import type { LimbDef, LimbId, Loadout, PassiveDef, PlayerTuning, TechniqueDef }
  * The battle's version. Bump the patch number with every change to the battle
  * (the minor for a restructuring) and add its notes to `docs/living/battle-changelog.md`.
  */
-export const BATTLE_VERSION = '0.6.2';
+export const BATTLE_VERSION = '0.6.3';
 
 /** The patch notes, rendered on GitHub; the main menu links to them. */
 export const PATCH_NOTES_URL = 'https://github.com/tunaphish/royale/blob/main/docs/living/battle-changelog.md';
@@ -32,7 +32,7 @@ export const PLAYER: PlayerTuning = {
   income: [6, 7, 8],
 };
 
-/** The player's HP, carried in and out of the royale. */
+/** The player's HP: a duel week's run starts with it. */
 export const PLAYER_HEALTH = PLAYER.health;
 
 /** The enemy's limbs on the ring, one at each diagonal, each with a small crit band at its centre. */

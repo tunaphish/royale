@@ -18,10 +18,10 @@ import { BATTLE_TEXT } from '../../data/battleText';
 const cssColor = (color: number): string => `#${color.toString(16).padStart(6, '0')}`;
 
 /**
- * The battle screen, laid out like every story screen (Dialogue, School): the
- * stage on top (enemy and ring, drawn by Phaser) with the enemy's health, its
- * techniques, its attack and the hits' countdowns over it; the message box
- * below with the player's health and the round, then either the preparation
+ * The battle screen, laid out like every story screen (Dialogue, the week): the
+ * stage fills the screen (enemy and ring, drawn by Phaser), the enemy's health,
+ * its techniques, its attack and the hits' countdowns over the part in view; the
+ * message box over the bottom with the player's health and the round, then either the preparation
  * before a round or the technique slots and the one action button at the
  * bottom, in reach of a thumb.
  */

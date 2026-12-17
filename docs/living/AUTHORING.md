@@ -11,7 +11,7 @@ stage directions, text effects and game state.
 - Nothing else to register. The game finds the file and compiles it when it starts;
   a compile error stops the game with the error message.
 - Every story plays from the top. The player's place in a story isn't saved,
-  only game state (stats, flags, dispositions, see below).
+  only game state (stats, flags, gold, see below).
 
 **Testing:** run `npm run dev` and open
 `http://localhost:5173/royale/?scene=Dialogue&storyKey=<key>` to jump straight into a story.
@@ -22,7 +22,7 @@ stage directions, text effects and game state.
   loading screen lists each problem with its file and line (`forest.ink:28`),
   and you tap "continue anyway" to play. A tag with a problem does nothing.
 - **Testing doesn't touch your real save.** Runs started with `?scene=` use their
-  own save slot, so flags and dispositions carry over from one test to the next.
+  own save slot, so flags and stats carry over from one test to the next.
   Add `&newgame` to start the test fresh.
 
 ## Lines
@@ -103,13 +103,13 @@ Two words remove things, always the same way:
 | `#foreground none` | Removes the foreground. |
 | `#still <key>` | A still for a big moment, from `images/stills/`: `#still witch-2`. It fades in over the character, is lit like them (a `<key>_n.png` normal map next to it is used), and hides the character and foreground while it's up. |
 | `#still none` | Fades the still out; the character and foreground come back. |
-| `#place <location>` | Sets the stage for a school place from `src/data/school/locations.ts`, the way the school shows it: background, foreground and mood at once, its lights (`#fx`) and its ambience. Tags after it change any of that. The next `#place` stops the last one's lights and ambience. |
+| `#place <location>` | Sets the stage for a place from `src/data/places.ts`, the way the duel week shows it: background, foreground and mood at once, its lights (`#fx`) and its ambience. Tags after it change any of that. The next `#place` stops the last one's lights and ambience. |
 
 ### Sound
 
 | Tag | What it does |
 | --- | --- |
-| `#music <song>` | Loops a song from `audio/music/`, replacing the current one. In the school, a scene's song is already playing when it starts (see [School scenes](#school-scenes)); `#music` replaces it. |
+| `#music <song>` | Loops a song from `audio/music/`, replacing the current one. In the duel week, the week's song is already playing; `#music` replaces it until the story ends. |
 | `#music stop` | Stops the music. |
 | `#sfx <sound>` | Plays a sound from `audio/sfx/` once. |
 | `#ambience <sound> [volume]` | Loops a background sound (fire, wind, rain) alongside the music, fading in. Volume is 0 to 1, default 1. Several can play at once; the same sound again changes its volume. |
@@ -176,7 +176,7 @@ Moods are defined in `src/data/lighting.ts`. This table is written from the comm
 | `#fx <id> <ms>` / `#fx <id> infinite` | Plays it for that long, or until stopped. |
 | `#fx <id> at <character> [part]` | Plays it on the character on stage, following them: on their `chest` (the default), `face` or `feet`. `#fx heal-burst at rena face` |
 | `#fx <id> at <spot>` | Plays it at a named spot on the stage: `center`, `top`, `bottom`, `left`, `right`, `top-left`, `top-right`, `bottom-left`, `bottom-right`. |
-| `#fx <id> at <x> <y>` | Plays it at an exact spot, as fractions of the stage: `at 0.5 0.95` is bottom middle. |
+| `#fx <id> at <x> <y>` | Plays it at an exact spot, as fractions of the stage above the message box: `at 0.5 0.95` is bottom middle, just above the box. |
 | `#fx <id> stop` | Stops it; particles already in the air finish and lights fade out. |
 | `#fx stop` | Stops every effect, lights included. To keep the moon up, stop effects by name instead. |
 
@@ -204,9 +204,9 @@ Options combine: `#fx heal-burst 800 at thief`.
 | Effect | What it is |
 | --- | --- |
 | `green-motes` | Green and gold sparkles drifting up over the whole stage, until stopped. |
-| `bond-note` | Bond going up in the school: a few pink and gold music notes rise from a character. Play it `at <character> face`; they spread around the head. |
-| `stat-note` | A social stat going up in the school: blue music notes rise from a character, or the middle of the stage. |
-| `rank-up` | A star lighting with a student (a bond deepening): gold sparkles burst out around them, with a warm glow. |
+| `bond-note` | A few pink and gold music notes rise from a character. Play it `at <character> face`; they spread around the head. |
+| `stat-note` | Blue music notes rise from a character, or the middle of the stage. |
+| `rank-up` | A moment with a character: gold sparkles burst out around them, with a warm glow. |
 | `heal-burst` | A quick upward burst of light, e.g. healing. |
 | `impact` | Screen hit: a short shake and white flash. |
 | `strike-spark` | A blade connecting: a quick spray of white-hot sparks and a brief glow. Play it `at` the spot that's hit. |
@@ -235,31 +235,30 @@ choices can matter beyond one story:
 | Function | Returns / does |
 | --- | --- |
 | `stat("perception")` | A number, 0 if never set |
+| `~ add_stat("perception", 2)` | Raises a stat (a negative amount lowers it) |
 | `flag("knows_timeline")` | true or false |
 | `~ set_flag("knows_timeline", true)` | Sets a flag |
-| `disposition("rena")` | How a student feels about the player: -10 (hostile) to 10 (close), 0 if never set |
-| `~ add_disposition("rena", 1)` | Changes a disposition (kept within -10 to 10) |
-| `bond("rena")` | Points toward the student's next star, from hanging out; back to 0 when a star lights |
-| `~ add_bond("rena", 1)` | More bond, shown as notes rising from Rena; write her reaction on the next line |
-| `~ add_gold(8)` | Gives gold, shown as a pop-up; write who's paying on the next line |
-| `~ add_stat("wit", 2)` | Raises a stat; a social stat (`nerve`, `wit`, `charm`) shows notes and a banner |
-| `has_star("rena-first-meeting")` | true once that constellation star is lit |
-| `~ rank_up("rena")` | Shows a star lighting with Rena: sparkles on her and a "bond deepened" banner, with the next line. Only in the scene of a star lit with her |
-| `history("rena", "humiliated")` | true if that happened between you and the student in a royale |
-| `~ add_history("thief", "humiliated")` | Records something between you and a student, as a royale would |
-| `band("rena")` | Her disposition band: `"hostile"`, `"cold"`, `"neutral"`, `"warm"` or `"close"` |
-| `will_hang_out("rena")` | false if she won't hang out right now (Cold or Hostile, and no star ready); for greetings |
-| `~ learn_intel("match-rules")` | Learns something about Friday (`"deck:knight"` for the knight's deck) |
-| `has_intel("match-rules")` | true once it's learned |
-| `intel_known()` | Everything known about Friday, as words (`""` if nothing); for the briefing |
-| `~ lose_days(1)` | The next day is lost (a detention, an injury); say so in the story. Each lost day still plays: its card, then `lost-away.ink` (`lost-injury.ink` for the royale's injury), from its `again` knot after the first |
-| `gold()` | The player's gold |
-| `~ add_item("sweet-bun", 1)` | Gives an item (a negative amount takes it) |
-| `price("sweet-bun")` | What an item costs |
+| `gold()` | The player's gold (in a duel week, the run's) |
+| `~ add_gold(8)` | Gives gold (a negative amount takes it); write who's paying on the next line |
+| `name_of(them)` | A character's name (`"The Thief"`) |
 
-Two shared endings make every school story ask the same way:
-`-> ask_to_hang_out` ends a greeting ("Hang out" / "Not now"), and
-`-> ask_to_go_here` ends a place's description on the map ("Go here" / "Not now").
+`them` is who the story is about (a duel week's opponent, a fight's enemy),
+set by the game before it plays: `{name_of(them)} steps into the ring.`
+`#enter them` puts them on stage. Don't name a variable or an argument `them`.
+
+In a duel week (`docs/features/004-duel-week.md`), these change the run. Outside one they read as 0 and do nothing:
+
+| Function | Returns / does |
+| --- | --- |
+| `hp()`, `max_hp()` | The run's HP and max HP |
+| `~ add_hp(-5)` | Heals or hurts (never below 1) |
+| `~ add_max_hp(5)` | Raises max HP, and HP with it |
+| `~ add_technique("")` | A random technique the player doesn't have; or name one (`"sunder"`) |
+| `~ add_relic("")` | A random relic; or name one (`src/data/week/content.ts`) |
+| `~ add_potion("")` | A random potion, if there's a free slot; or name one |
+
+The week shows HP, gold and finds by itself (a pop-up, a banner), so say what
+happened, not the numbers.
 
 ```ink
 { flag("knows_timeline"):
@@ -273,218 +272,22 @@ Two shared endings make every school story ask the same way:
 - Values only one story needs can be plain ink variables (`VAR`); they reset each time the story plays.
 - Values the rest of the game needs go through these functions; they're saved.
 - In Inky, these functions return 0 or false and change nothing, so stories still preview there.
-- Dispositions fall into bands: -10 to -6 hostile, -5 to -2 cold, -1 to 1 neutral, 2 to 5 warm, 6 to 10 close.
-  Check a band with a comparison: `{ disposition("rena") >= 2: ... }` is warm or better.
-- `relationship()` and `add_relationship()` are the old names for `disposition()` and `add_disposition()`. They still work.
 
-## School scenes
+## The duel week's stories
 
-Everything the school says is a story, and everything a school scene does is
-in its ink: rewards, disposition, history, intel, lost days, items. The data in
-`src/data/school/` only says when and where each story plays.
+- **Events** (`week-event-<id>.ink`, listed in `events` in
+  `src/data/week/content.ts`) play when the player reaches an event on the
+  week's map. Open with `#place <location>`, then offer a choice whose
+  rewards are the week's functions above. Their results show after the story.
+- **`week-sunday`** plays on Sunday, before the boon: who the player duels on
+  Saturday is `them`.
+- **`week-news`** says what's happening, a knot each, played in the box on
+  the stage as it is: `training`, `elite`, `duel` (before a fight; `them` is
+  the opponent), `infirmary`, `treasure`, `no_events`, `saturday`, and `won`
+  or `lost` at the week's end.
 
-- **Scenes:** activities (`activities.ts`), hangouts (`hangouts.ts`) and events
-  (`events.ts`) each name their story (`scene: 'rena-first-words'`), and can
-  name a song (`music`). Every activity has a scene, built like a hangout: it
-  sets the place (`#place`), narrates ("The lesson seems to go on forever."),
-  and gives its rewards (`~ add_stat("wit", 2)` then "You feel yourself getting
-  smarter."). Choices or small games can go in the middle. A `free` activity
-  (the shop, paused for now) doesn't use the day.
-- **Stars** (`stars.ts`) are only the constellation: a name, a hint, conditions
-  and the bond they need. A star is lit by exactly one scene: a hangout with
-  `star: 'rena-first-words'` (played as soon as the star is ready and the player
-  hangs out with her), or an event with `star` for one that happens on its own
-  (the thief's grudge). A test checks each star has one, with its student.
-- **Going up to a student** plays their greeting story (`greet-rena.ink`,
-  `greeting` in `students.ts`). It ends with `-> ask_to_hang_out` ("Hang out" /
-  "Not now") if `will_hang_out("rena")`, or with a refusal if not (she's Cold or
-  Hostile and no star is ready; write it by `band("rena")`). Never hint in the
-  greeting that a star is ready.
-- **Hanging out** plays her ready star's hangout, else one of her hangouts the
-  player hasn't seen yet (each plays once), else her hangout with
-  `repeats: true` (e.g. `hangout-rena.ink`), which every student has.
-- **Places on the campus map** describe themselves in a story
-  (`place-cafeteria.ink`, `description` in `locations.ts`), ending in
-  `-> ask_to_go_here` ("Go here" / "Not now"). It plays over the map as it is:
-  no `#place`, no fades.
-- **The Friday briefing** is `friday-briefing.ink`: `intel_known()` gives what
-  the player has learned, as words.
-- A star needs bond (`bond` in `stars.ts`), earned by hanging out. A hangout
-  story gives its bond itself, with `add_bond`: put it right before the student's
-  reaction, so the notes rise as they say it. Every hangout without a star has
-  to call it somewhere (a test checks). Choices can also change disposition:
+## Battle's stories
 
-```ink
-#enter rena
-rena: If you're going to stand there, grab a towel.
-* [Dry the dishes]
-    ~ add_bond("rena", 1)
-    rena: Man, you're good at this. Thanks for staying.
-* [Tell a joke]
-    ~ add_disposition("rena", 1)
-    rena: That's awful. <i>Tell me another.</i>
-- -> END
-```
-
-- Rewards work the same way anywhere: `~ add_gold(8)` then `rena: Here's your pay.`
-  shows the gold pop-up as Rena says it, and `~ add_stat("wit", 2)` shows a banner.
-- **Nothing shows after a scene:** the school moves straight on (the next
-  day's card, or the place), so **the story says what happened** and does it as
-  it goes. A detention that costs a day is `~ lose_days(1)` and a line saying
-  so; a grudge is `~ add_disposition("thief", -2)` followed by
-  `thief: I won't forget this.`
-- **A star's hangout shows its own rank-up:** call `~ rank_up("rena")` while
-  she's on stage, right before the line it should play with (sparkles on her,
-  and "Your bond with Rena deepened!"). Every hangout that lights a star calls it
-  once (a test checks); nothing else does, including events that light a star,
-  which happen on their own.
-- When the story ends, the school marks it played and lights its star, if it has one.
-  `has_star(...)` is true from the next scene on.
-- To test one: `?scene=Dialogue&storyKey=rena-first-words`, or play it from the school with `?scene=School`.
-
-### Opening and closing a school scene
-
-The school fades to black before every scene and back after it. The stage is
-**empty and black when your story starts**: no background, no one on it, flat
-light. The scene's song is already playing: each kind of scene has a default
-(`music` in `src/data/school/index.ts`), and an entry in the data can name its
-own (`music: 'day-with-coffee'`). `#music` in the story replaces it.
-
-Build the scene up in this order, so the character, who the player is waiting
-for, comes last:
-
-1. **Music:** already playing. `#wait 600` to let it play in the black.
-2. **The place:** `#place cafeteria` sets it up the way the school shows it:
-   background, foreground, mood, lights and ambience. Tags after it change any
-   of that (`#light night`, `#ambience crowd 0.6`, `#foreground none`). Then
-   `#fade in` and `#wait 800`.
-3. **Narration:** a line or two setting the scene.
-4. **A cue that someone's coming:** an `#sfx` (a door, footsteps), or their voice before they're on stage (`rena: Psst. Over here.`).
-5. **The character:** `#enter` with their first line.
-
-Close it in black: after the last beat, `#fade out`, `#wait 800`, and a line
-from the player, like `you: I should get back.` Then the school fades back in.
-
-```ink
-INCLUDE game.ink
-
-#wait 600
-#place cafeteria
-#fade in
-#wait 800
-The cafeteria has emptied out. Someone waves you over to the counter.
-rena: Psst. Over here.
-#enter rena
-rena: You didn't hear this from me, but the knight cried at the orientation.
-* [Lean in]
-    ~ add_bond("rena", 1)
-    rena: Finally, someone who listens.
-* [Change the subject]
-    rena: Fine. Be like that.
--
-
-#fade out
-#wait 800
-you: I should get back.
--> END
-```
-
-This is a convention, not a rule: break it when a scene calls for it (open
-on the character mid-sentence, stay in the dark longer, skip the cue). Only
-the fades to and from the school are automatic.
-
-## Royale storylets
-
-Friday's royale is fought on the Old Campus (`docs/features/003-royale-arena.md`): twelve
-places, each holding a few **storylets** that the player picks from. Every
-storylet is a story, `royale-<id>.ink`, listed in `STORYLETS`
-(`src/data/royale/storylets.ts`), which only says where it can turn up:
-
-- **Signature** storylets are always at their place (the chapel's rest, the
-  bell tower's lookout).
-- **Pool** storylets are dealt to places each run (searching, a beast's den).
-- **Situations** are dealt to a few places each run, with a student in them,
-  picked when the player arrives. `bands` says which students fit.
-- **Payoffs** take a situation's place once a **thread** with a student is old
-  enough: `thread` says which.
-- **The final** is the last fight, at the last lit place.
-
-- **Arrivals** aren't dealt anywhere: after a storylet's beat, a student may
-  walk in on the player wherever they are (`royale-arrival`). `off_guard()`
-  says who was caught: `"you"` if they found the player, `"them"` if the player
-  saw them first. A fight started while the player is caught is their ambush.
-
-Everything a storylet does is in its ink, as in school scenes. Each place
-plays the same way: the stage lights up on it (lit, or dark with only a
-lantern) and `royale-arrive` says a line about it; one of its storylets plays
-at once; then, on the same stage, the bells (`royale-bell`) and anyone walking
-in; then the player picks what's left, or leaves. So a storylet doesn't fade
-in or out, and doesn't use `#place`: it plays on the place as it is.
-
-- **The student** is on stage when the storylet starts. A storylet that
-  brings them on itself, at the right line, says `enters: true` in its data
-  and uses `#enter them` (any student, fading in), like `royale-lying-in-wait`.
-- **Gold and loot** show as rewards, as in school scenes: `add_gold` pops up
-  the gold, `add_loot` a banner, each with the reward sound.
-
-- **The student** is `them` (their key, like `"thief"`). Speak as them with
-  `{them}: Get me down!`, name them in narration with `{name_of(them)}`, and
-  pass them to functions: `~ add_disposition(them, 1)`.
-- **Threads** are what the player and a student did to each other this run:
-  `owes-you`, `grudge`, `ally` or `wary`. `~ set_thread(them, "owes-you")` opens
-  one (the newest replaces the last; `""` closes it), `thread(them)` reads it.
-  A payoff opens with the thread it answers, and decides in ink whether they
-  help or betray (`band(them)`). What should last past the royale goes in the
-  history: `~ add_history(them, "spared")`.
-- **Fights** start when the story ends: `~ start_fight(them)`, or
-  `~ start_ambush(them)` when the player strikes first. Creatures by key:
-  `~ start_fight("beast")`. If the player wins, the story's `after` knot plays,
-  if it has one (`=== after ===`, opening with `#fade in` again);
-  `fight_result()` says how it went.
-- **HP and loot:** `hp()`, `~ add_hp(-5)` (a storylet never takes the last
-  point), `~ add_loot("potion")` (or a relic or reward ID), `~ add_gold(10)`.
-- **Knowledge** of the Old Campus is kept across weeks: `~ learn("drain")`,
-  `knows("drain")`. Secret passages appear once their key is known
-  (`ARENA` in `src/data/royale/arena.ts`), and choices can depend on it:
-  `* { here() == "footbridge" && knows("rotten-planks") } [Lure them onto the planks]`.
-- **Where and when:** `here()` is the place's ID, `in_dark()` whether it's dark, `beat()` the time,
-  `alive(them)` whether a student is still standing, `standing()` who is, as words.
-- `~ keep_lit()` holds back the wing due to go dark next by one bell (the
-  boiler room's switches).
-
-The bell's story reads the bell being heard: `bell_number()` (0 for the
-opening), `bell_fallen(0)`, `bell_fallen(1)`… (names, `""` past the last),
-`bell_next()` (`"river wing"`, `"final"`, or `""` at the last bell) and
-`final_place()`.
-
-Two more stories frame the run:
-
-- **`royale-intro`** plays once, before the first place, with the stage
-  still black: being brought in blindfolded and cuffed, not knowing where.
-  The first place lights up when it ends. The first time is told in full
-  (it ends with `~ learn("the-drop")`); later weeks play its shorter `again`.
-- **`royale-results`** tells what the run came to once it's over, one thing
-  to a line, in words (the box never shows numbers). It reads
-  `royale_result("placement")`, `"size"`, `"winner"` (a name, `""` if it's
-  the player), `"elo"` (the change), `"gold"` (made this run), `"injured"`
-  and `"loot"` (what was found, as words); `result_event(0)` and
-  `result_with(0)`, `(1)`… for what happened with whom (`""` past the last).
-  `~ show_gold()` right before a line shows the gold made as the gold pop-up,
-  with its sound, as rewards show everywhere else. Then the box offers the
-  next week.
-
-And a few short ones say what the game did, so every line in the box is a
-story you can rewrite:
-
-- **`royale-news`**, a knot for each thing the rules did: `dark_toll` (the
-  dark took HP), `potion`, `beat_fauna`, `beat_student`, `fled`, `ambushed`,
-  `final`, `out` (the player is out), `after_fight` (a fight won with no
-  `after` knot to tell it). `them` is whoever it was. The `fight_*` knots
-  (`fight_student`, `fight_fauna`, `fight_ambushed`, `fight_ambushing`) say a
-  fight is about to start, with them on stage, and end on the "Fight" choice.
-- **`royale-way`** plays when the player picks a place on the map: `way_to()`
-  is its name as it reads mid-sentence ("the chapel"), `way_dark()` and
-  `way_secret()` say how the way there looks. It ends in `-> ask_to_go_here`.
 - **`battle-result`** tells how any fight ended, a knot each: `won`, `lost`,
   `fled`; `them` is the enemy.
 - **`battle-<enemy>`** (`battle-thief`, `battle-knight`, `battle-rena`,
@@ -494,12 +297,8 @@ story you can rewrite:
   ends, Battle shows the technique it took up (its name, its pose, a sound),
   so end on a line that leads into it; any pageantry before that is tags in
   the knot (`#light`, `#fx`, `#sfx`). `battle-rounds` is the same for an enemy
-  dressed as a royale student: narration about `them`. Boot checks every
-  enemy's story has a knot for each of its rounds.
-
-Boot checks that every secret passage and `knows` is learned by some story,
-that every payoff's thread is opened by one, and that a storylet with
-`enters` has `#enter them`.
+  dressed as one of the duel week's cast: narration about `them`. Boot checks
+  every enemy's story has a knot for each of its rounds.
 
 ## Example
 
@@ -521,7 +320,7 @@ rena: You're still awake?
 * [Just keeping watch] -> watch
 
 === talk ===
-~ add_disposition("rena", 1)
+~ add_stat("rena_trust", 1)
 rena: Me neither.
 -> END
 
