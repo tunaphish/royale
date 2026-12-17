@@ -50,6 +50,8 @@ export const SOUNDS = {
   miss: 'menu-exit',
   /** The button pressed with nothing on it. */
   empty: 'stamina-depleted',
+  /** An active used without enough in its gauge, and locked out. */
+  locked: 'debuff',
   /** Raising a guard (a block, a shield), and starting a charge. */
   guard: 'block',
   charge: 'scan',

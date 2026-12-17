@@ -11,7 +11,7 @@ The duel week calls it through `BattleData`.
 - **A fight is rounds:** every enemy is beaten in 3 rounds of 80 HP. Each round is a duel on the ring from the enemy's full HP; the player's HP carries across. Losing any round loses the fight; winning the last wins it.
 - **Loadouts:** every quadrant has a basic action (Block, Punch, Sprint, Kick), free. Before every round the player gets their mana income and fields what they can afford from what they own, putting actives over the basics and passives on (every technique in a test fight; a duel week's own); what isn't spent carries over. The enemy has no mana: it opens with its own techniques, takes up one more between rounds, and fields everything it owns.
 - **No healing between rounds** but Second Wind: a duel week's HP is the run's.
-- **Gauges, not cooldowns:** every active has its own gauge, like Sprint's: it holds one or two uses, each refilling over time; a use spends one, a hold spends what it was held for. The button does only what the active on it does.
+- **Gauges, not cooldowns:** every active has its own gauge, like Sprint's, and stays on the button once it's put there, used as often as its gauge allows. Every press costs, a hold costs a second, letting a charge go costs; using one without enough locks it out for a few seconds. The button does only what the active on it does.
 - Four test enemies (the thief, the knight, Rena, the beast).
 - Tuning in `data/battle.ts`, enemies in `data/enemies/` (one file each, and a table of their techniques); rules in plain modules under `model/battle/`.
 - `BattleData` (HP, the player's build, a place, ambush, flee, `returnTo`) is how the duel week starts a fight.
@@ -36,7 +36,7 @@ Each zone has a small crit band (3°) at its **centre**.
 
 **Clash:** a blow while the indicator is inside an incoming attack's arc meets it: the attack is cancelled, and **what the blow didn't cover spills over as damage**: the attack's damage less the blow's × its clash factor (less armor).
 
-- A Triple Strike cut (4 × 3) into Needle Jab (10): nothing spills. Into Crescent Cleave (30): 18. A full Charge (40) into the Cleave: nothing.
+- A Punch (5) into Needle Jab (10): 5 spills. A Kick (10): nothing. A full Charge (40) into Crescent Cleave (30): nothing.
 - **There are no weights:** a blow's damage is what makes it big. Big blows are drawn thicker and darker (`BIG_HIT`, 20 damage or more).
 - **Crit zones:** every enemy hit has one, a pale gold band down the middle of its arc, 3° wide like a limb's crit band (`attackCritWidth`). A clash there spills nothing; an answer there can spend nothing (Evade).
 
@@ -46,36 +46,35 @@ Each zone has a small crit band (3°) at its **centre**.
 
 Around the action button are the **slots**, one per quadrant, in the corners of the ring's limbs (left arm top left, right arm top right, legs below), each showing the active the player put there, else the quadrant's **basic action**. **Actives have no limb of their own:** any can go on any quadrant, over its basic; when it's taken off, the basic comes back.
 
-| Basic | Quadrant | What it does | Gauge |
+| Basic | Quadrant | What it does | Costs (refill) |
 | --- | --- | --- | --- |
-| **Block** | left arm | Hold: every blow blocked whole, for up to 0.6s. No damage. | 1 use, 1.5s |
-| **Punch** | right arm | A blow, 5 (10 on a crit), clashing at its damage. | 2 uses, 2.5s each |
-| **Sprint** | left leg | Hold: the indicator at 300°/s. A gauge by time, its own kind: 2s of sprinting, refilling empty to full in 8s; empty at the start of a round (a gauge's `startMs`), full in an ambush. It stays on the button until switched off; holding over thorns still hurts. | gauge |
-| **Kick** | right leg | A blow, 10 (20 on a crit), clashing at its damage. | 1 use, 6s |
+| **Block** | left arm | Hold: every blow blocked whole, for up to 0.6s. No damage. | 20 a press, 100 a second (3s) |
+| **Punch** | right arm | A blow, 5 (10 on a crit), clashing at its damage. | 35 a press (6s) |
+| **Sprint** | left leg | Hold: the indicator at 300°/s, for as long as its gauge lasts (2s on a full one). Holding over thorns still hurts. | 0 a press, 50 a second (8s) |
+| **Kick** | right leg | A blow, 10 (20 on a crit), clashing at its damage. | 60 a press (8s) |
 
 Basics are in `BASICS` (`data/battle.ts`), free and never picked.
 
-1. **Tap a ready slot** to put its active on the button: the button's next tap (or hold) is the technique. Tap it again to take it off, unused; tap another ready one to switch (the one given up isn't used).
-2. **Every active has its own gauge,** like Sprint's: it holds `charges` uses (1 or 2), each refilling over its `refillMs`. It's ready with a whole use in it. **Once it's used** (its taps, its hold, its zone), it's off the button and **spends one use**; the slot darkens without a whole use, the dark draining as the next refills. An active holding two shows a pip for each, lit for those in it. Some answers spend nothing when they land (`refund`).
-3. **A hold spends what it was held for:** its share of a whole use, held for its guard's `maxMs` or its charge's `chargeMs`, and at least `HOLD_MIN_SPEND` (0.4) of one. A guard held until it drops spends a whole use. So a quick Shield is cheap, but not free.
-4. **Every gauge starts a round empty:** the first use refills over its `refillMs` (unless the player ambushed the enemy: then every gauge starts full).
+1. **Tap a slot** to put its active on the button: the button's taps (and holds) are the technique. **It stays there,** used as often as its gauge allows, until another slot is tapped (switching) or its own slot is tapped again (taken off). Switching and taking off cost nothing.
+2. **Every active has its own gauge,** all the same size (`GAUGE`, 100 points), refilling empty to full over its `refillMs`, but not while its hold is under way. Gauges start a round empty (full if the player ambushed the enemy). The slot shows it: dark over the slot for what's spent.
+3. **Using it costs** (`costs`): every press (a tap, or the start of a hold) costs `press`; a hold costs `hold` a second while it's under way; letting a charge go costs `release`. A clean answer gives its press cost back (`refund`: Parry when it lands, Evade on a crit).
+4. **Overuse is punished:** a press the gauge can't pay for does nothing and **locks the active out** for `LOCKOUT_MS` (3s): its slot turns red, and it can't be pressed or put back on the button until it's over (its gauge keeps refilling). Whether there's enough is the player's to know; nothing warns them.
+5. **A hold that runs its gauge dry ends:** a guard drops, a sprint stops, and **a charge goes off by itself** where the indicator is. Letting a charge go still costs `release`: without enough, the blow lands and the charge is locked out.
 - **No blocking with a technique on the button** unless it's a guard; holding does only what the technique says.
 - Some techniques change the indicator's speed while they're on the button.
 
-| Active | Cost | Indicator | What it does | Gauge |
+| Active | Cost | Indicator | What it does | Costs (refill) |
 | --- | --- | --- | --- | --- |
-| **Evade** | 2 | 200°/s | Tap inside an attack's arc and that blow misses, however hard it hits; in its crit zone it spends nothing. No damage. Outside any arc it's a miss. | 2 uses, 4.5s each |
-| **Sunder** | 2 | normal | A light blow on a limb, 6 (12 on a crit), that counts triple toward breaking it. Passes through arcs. | 2 uses, 4.5s each |
-| **Triple Strike** | 2 | normal | 3 taps, anywhere: each a light blow on a limb (4, 8 on a crit) or a clash at three times its damage. | 2 uses, 6s each |
-| **Deathblow** | 2 | 80°/s | Tap on a crit band: 28. Anywhere else is a miss. | 1 use, 5s |
-| **Charge** | 3 | speeds up | Hold to charge (2s to full), let go to strike: 8–40 (+10 on a crit), building exponentially; the indicator speeds up the same way, 120 to 360°/s. | 1 use, 6s |
-| **Parry** | 3 | 280°/s | Tap inside an attack's arc: cancels it outright, no damage; one that lands spends nothing. A miss is a long wait. | 1 use, 6s |
-| **Shield** | 2 | normal | Hold: up the moment the button goes down, every blow blocked whole, for up to 2s. | 1 use, 7s |
-| **Flurry** | 3 | 30°/s once it lands | Tap a limb: 3 (6 on a crit), and every tap while the indicator's still in that zone hits again. Ends when it leaves. | 1 use, 8s |
-| **Riposte** | 3 | normal | Hold, up to 2s: blows take half, and each strikes back at the limb nearest it for its damage. | 1 use, 8s |
-| **Sweep** | 4 | normal | Tap: clears every attack on the ring. | 1 use, 12s |
+| **Evade** | 2 | 200°/s | Tap inside an attack's arc and that blow misses, however hard it hits; in its crit zone its press cost comes back. No damage. Outside any arc it's a miss. | 40 a press (6s) |
+| **Sunder** | 2 | normal | A light blow on a limb, 6 (12 on a crit), that counts triple toward breaking it. Passes through arcs. | 40 a press (7s) |
+| **Deathblow** | 2 | 80°/s | Tap on a crit band: 28. Anywhere else is a miss. | 60 a press (7s) |
+| **Charge** | 3 | speeds up | Hold to charge (2s to full), let go to strike: 8–40 (+10 on a crit), building exponentially; the indicator speeds up the same way, 120 to 360°/s. Goes off by itself if its gauge runs dry. | 15 a press, 25 a second, 25 to let go (7s) |
+| **Parry** | 3 | 280°/s | Tap inside an attack's arc: cancels it outright, no damage; one that lands gives its press cost back. A miss is dear. | 70 a press (6s) |
+| **Shield** | 2 | normal | Hold: up the moment the button goes down, every blow blocked whole, for up to 2s. | 25 a press, 35 a second (8s) |
+| **Riposte** | 3 | normal | Hold, up to 2s: blows take half, and each strikes back at the limb nearest it for its damage. | 25 a press, 35 a second (9s) |
+| **Sweep** | 4 | normal | Tap: clears every attack on the ring. | 100 a press (12s) |
 
-**Stored actives** (`STORED_TECHNIQUES`) still work and are checked at Boot but are never offered. There are none right now: every active can be fielded.
+**Stored actives** (`STORED_TECHNIQUES`) still work and are checked at Boot but are never offered. There are none: actives taken out of the game are deleted, not stored.
 
 ## Passives (the player)
 
@@ -142,7 +141,7 @@ What the effects do:
 - **Armor:** two limbs, picked each round, take 3 less from every blow, toward breaking too.
 - **Narrow:** every hit of the enemy's is narrower on the ring (its crit zone no wider than it), so clashes and answers (Evade, Parry) have less room. Guards don't care where a blow is, so they're untouched.
 - **Momentum:** every blow of the enemy's that isn't clashed or answered is a stack (up to 3), each making its wind-ups and rests 10% shorter; a clash, an answer or a break takes them all.
-- **Read:** a blow on the same limb as the last is caught: no damage, and the player's actives lose 2s of refilling (those refilling, and the one on the button; a full one keeps it).
+- **Read:** a blow on the same limb as the last is caught: no damage, and every one of the player's gauges loses 2s of refilling.
 - **Super armor** (on an attack): it can't be clashed; a blow into it goes through to the limb at half damage and it still lands.
 - **Stance:** announced, then up for 3s: every blow on a limb is parried and struck back at (one counter at a time). A full charge breaks it.
 - **Rest:** announced, then 3.5s without attacking, healing 4 HP a second (14 at most); a blow that lands ends it and flusters the enemy.
@@ -196,11 +195,10 @@ The main menu's **Battle** lists every enemy in `ENEMIES`, with its rounds and H
 
 ## How it's built
 
-**One shape for every active.** Player actives are `TechniqueDef`s (`model/battle/types.ts`): an `ActionDef` plus a `cost`, its gauge (`charges`, `refillMs`) and `uses`.
-- **A tap:** a **blow** (`damage`, `critDamage`, `clashFactor` (0 passes through arcs), `breakMultiplier`, `critOnly`) or an **answer** (cancel one attack or `all`; spend nothing `always`, on a `crit`, or `never`; `look` is only presentation).
+**One shape for every active.** Player actives are `TechniqueDef`s (`model/battle/types.ts`): an `ActionDef` plus a `cost` (mana), its gauge's `refillMs` and its `costs` (`press`, `hold` a second, `release`).
+- **A tap:** a **blow** (`damage`, `critDamage`, `clashFactor` (0 passes through arcs), `breakMultiplier`, `critOnly`) or an **answer** (cancel one attack or `all`; its press cost back `always`, on a `crit`, or `never`; `look` is only presentation).
 - **A hold:** a **guard** (`takes` a share of each blow, up for `maxMs`, `counter`) or a **charge**.
 - **An optional `indicatorSpeed`.**
-- **Uses:** `once` (one tap or hold), `taps` (a number of taps), `zone` (its first blow must land on a limb; then taps while the indicator stays in that zone).
 - **Rules for a press:** with only a hold, it starts the moment the button goes down; with a tap, a press held `holdMs` is the hold, or nothing if there's none.
 
 **Passives** are `PassiveDef`s (`armor`, `cooldown`, `focus`, `second-wind`); enemy techniques are `EnemyTechniqueDef`s, active or passive by their effect (`isActiveEffect`). All three are data by ID.
@@ -236,8 +234,10 @@ Battle → moments (events) → BattleStage
 
 - **Crits are luck for now, on purpose.** The 3° band is too small to hit by skill at the normal speed; Focus and builds bring skill into it.
 - **Techniques changing the indicator's speed is the point:** each one is its own rhythm. Don't flatten them.
-- **Two prices: mana to field, its gauge to use.** The stronger the active, the more of both. Answers that land cleanly spend nothing.
-- **Every active has its own gauge, not a cooldown** (0.8.0): a cooldown only asked "is it up yet?". A gauge has two numbers, how many uses it holds (bursts) and how fast they refill (sustain), and a hold spends only what it was held for, so timing pays. Strong answers (Parry, Sweep, Shield, Riposte) hold one use, so they can't be stacked against a burst; light blows and the cheap answer (Evade, Sunder, Triple Strike, Punch) hold two. Enemies keep their cooldowns.
+- **Two prices: mana to field, its gauge to use.** The stronger the active, the more of both. Answers cost the most a press, and a clean one gives it back, so mashing them is dear.
+- **Every active has its own gauge, not a cooldown** (0.8.0, costs 0.9.0): a cooldown only asked "is it up yet?". A gauge is spent by what it's used for: a press, the time held, letting go. All gauges are the same size; an active varies its costs and its refill. Enemies keep their cooldowns.
+- **An active stays on the button** (0.9.0): use it as often as its gauge allows; switching is free.
+- **Overuse locks out** (0.9.0): no warnings, no affordability shown. The player learns what a gauge holds; pressing past it costs a few seconds without that active.
 - **Mana is rent, and it carries over:** the player's power ebbs and flows by when they spend, not by healing. Banking costs HP, which a duel week prices.
 - **Enemies have no mana** (0.7.0): an enemy adds one technique a round and uses everything it has. How it chooses what to add is for later (decision making by the enemy).
 - **Breaking is by limb:** a limb with several techniques on it breaks once, all of them together, at the most any of them needs.
@@ -246,8 +246,9 @@ Battle → moments (events) → BattleStage
 ### Details settled while building
 
 - Taking a technique off the button, or switching, spends nothing. Neither while a hold or a zone is under way.
-- A guard held as long as it can be drops while still held, and spends a whole use.
-- A gauge keeps refilling while its active is on the button, up to what it holds.
+- A guard held as long as it can be (`maxMs`) drops while still held.
+- A gauge keeps refilling while its active is on the button, but not while its hold is under way; locked out, it keeps refilling.
+- A hold that costs nothing to start (Sprint) still needs something in its gauge, or it locks out.
 - A tap still waiting to be told from a hold goes off as a tap the moment an attack is about to land.
 - Thorns hurt while the button is held as a guard or a charge with the indicator over them (not during the short wait before a hold is recognised).
 - A loadout carried over that costs more than the mana closes Fight rather than being trimmed.
@@ -256,6 +257,6 @@ Battle → moments (events) → BattleStage
 
 The rules for changing the battle's code and data. Read them before touching `model/battle/`, `data/battle.ts`, `data/enemies/` or `scenes/battle/`.
 
-- The escalating duel (`docs/living/battle.md`), fought in rounds: rules in `model/battle/` (`match` is the fight: mana, preparing before each round, the rounds; `duel` is one round, the player's side, returning events the scene plays; `enemy` is the enemy's side), tuning in `data/battle.ts`, enemies in `data/enemies/` (one file each, `EnemyDef` with a `behavior` block: its cadence (opening, bursts), its `moves` (which ready active it takes: conditions and weights), its plain `rotation`, its `aim`, and its `picks` between rounds (pool, weights, `counter` style, set rounds); their techniques in one table, `techniques.ts`, referenced by ID), scene in `scenes/battle/`. **Every player active is a `TechniqueDef`** (an `ActionDef`, a tap and/or a hold, built from blow, answer, guard and charge, plus its gauge and its uses; no limb: the player puts each on a quadrant); the button does only what the active on it does. Passives (`PASSIVES`) and enemy techniques (`ENEMY_TECHNIQUES`: actives act on their cooldowns, one per limb; passives are always on) are data by ID. New behaviour goes into those parts, not into special cases in the duel. **Every enemy effect is a module** in `model/battle/effects/` (its shape, hooks, how it shows and its Boot check, listed in `ENEMY_EFFECTS` with `BLOW_ORDER`); the duel only tells the enemy what happened. The scene (`Battle`) only orchestrates: the store holds state only, `BattleStage` (Phaser) and `BattleView` (React) read it dumbly, and moments reach the stage as the duel's events. How the duel and the preparation look is worked out in `model/battle/view.ts` (pure, tested); how things look lives in `data/battleLook.ts`, what the game is in `data/battle.ts`, every word in `data/battleText.ts` (`BATTLE_TEXT`). Between rounds the enemy talks (its ink story, `EnemyDef.story`: `battle-<enemy>.ink`, a knot `round_<n>` for each round after the first, played in the box by the scene's `StoryPlayer`; `battle-rounds` when dressed as someone), then shows the technique it took up (`BattleStage.reveal`: the name, its pose and a sound), then the player prepares (`store.interlude` until then). **Mana fields the player's techniques, a round at a time** (`Match`: `PLAYER.income`, every player technique's `cost`): income is added before each round, what's fielded is paid for when it starts, and the rest carries over, so saving now is power later; nothing heals between rounds but Second Wind. Every quadrant has a free basic action (`BASICS`: Block, Punch, Sprint, Kick); the player fields actives over them and passives from everything they own (everything in a test fight, `owned` in a duel week), with no limit but mana, every round. Every enemy opens with its own techniques, picks one more between rounds (its `picks`; an active replaces the one on its limb), and fields everything it owns: enemies have no mana. Enemy poses are stills (`images/stills/`, `EnemyDef.pose`). It doesn't touch game state or saves: the duel week does, with its `FightOutcome`. Desktop keys: space is the button, 1–4 the quadrants.
+- The escalating duel (`docs/living/battle.md`), fought in rounds: rules in `model/battle/` (`match` is the fight: mana, preparing before each round, the rounds; `duel` is one round, the player's side, returning events the scene plays; `enemy` is the enemy's side), tuning in `data/battle.ts`, enemies in `data/enemies/` (one file each, `EnemyDef` with a `behavior` block: its cadence (opening, bursts), its `moves` (which ready active it takes: conditions and weights), its plain `rotation`, its `aim`, and its `picks` between rounds (pool, weights, `counter` style, set rounds); their techniques in one table, `techniques.ts`, referenced by ID), scene in `scenes/battle/`. **Every player active is a `TechniqueDef`** (an `ActionDef`, a tap and/or a hold, built from blow, answer, guard and charge, plus its gauge's refill and its costs; no limb: the player puts each on a quadrant); the button does only what the active on it does. Passives (`PASSIVES`) and enemy techniques (`ENEMY_TECHNIQUES`: actives act on their cooldowns, one per limb; passives are always on) are data by ID. New behaviour goes into those parts, not into special cases in the duel. **Every enemy effect is a module** in `model/battle/effects/` (its shape, hooks, how it shows and its Boot check, listed in `ENEMY_EFFECTS` with `BLOW_ORDER`); the duel only tells the enemy what happened. The scene (`Battle`) only orchestrates: the store holds state only, `BattleStage` (Phaser) and `BattleView` (React) read it dumbly, and moments reach the stage as the duel's events. How the duel and the preparation look is worked out in `model/battle/view.ts` (pure, tested); how things look lives in `data/battleLook.ts`, what the game is in `data/battle.ts`, every word in `data/battleText.ts` (`BATTLE_TEXT`). Between rounds the enemy talks (its ink story, `EnemyDef.story`: `battle-<enemy>.ink`, a knot `round_<n>` for each round after the first, played in the box by the scene's `StoryPlayer`; `battle-rounds` when dressed as someone), then shows the technique it took up (`BattleStage.reveal`: the name, its pose and a sound), then the player prepares (`store.interlude` until then). **Mana fields the player's techniques, a round at a time** (`Match`: `PLAYER.income`, every player technique's `cost`): income is added before each round, what's fielded is paid for when it starts, and the rest carries over, so saving now is power later; nothing heals between rounds but Second Wind. Every quadrant has a free basic action (`BASICS`: Block, Punch, Sprint, Kick); the player fields actives over them and passives from everything they own (everything in a test fight, `owned` in a duel week), with no limit but mana, every round. Every enemy opens with its own techniques, picks one more between rounds (its `picks`; an active replaces the one on its limb), and fields everything it owns: enemies have no mana. Enemy poses are stills (`images/stills/`, `EnemyDef.pose`). It doesn't touch game state or saves: the duel week does, with its `FightOutcome`. Desktop keys: space is the button, 1–4 the quadrants.
 - **Never delete a battle technique to try a new one: store it** in `STORED_TECHNIQUES` (`data/battle.ts`), where it still works and is checked at Boot but is never offered. Pitch new techniques for approval before coding them.
 - **Every battle change gets a patch:** bump the patch number in `BATTLE_VERSION` (`data/battle.ts`) and add notes to `docs/living/battle-changelog.md`, newest first, under **Added**, **Removed**, **Buff**, **Nerf** and **Changed** (one line each: what, old → new numbers). Changes made and undone in the same round don't get notes.

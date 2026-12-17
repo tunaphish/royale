@@ -57,7 +57,6 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
     // the thief's big one: 30 in one arc
     name: 'Crescent Cleave', limb: 'right-arm', icon: '🌙', breakDamage: 30,
     description: 'One huge, slow blow.',
-    counters: ['flurry', 'triple-strike'],
     effect: {
       kind: 'attack',
       cooldownMs: 10000,
@@ -69,7 +68,7 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
     // and it still lands: evade it, parry it, or shield it
     name: 'Oathblade', limb: 'right-arm', icon: '⚔️', breakDamage: 30,
     description: 'A heavy blow with super armor: light blows and charges go through at half damage and it still lands. Evade, parry or shield it.',
-    counters: ['charge', 'sunder', 'triple-strike', 'flurry'],
+    counters: ['charge', 'sunder'],
     effect: {
       kind: 'attack',
       cooldownMs: 11000,
@@ -104,7 +103,6 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
     // the beast's: one wide, heavy swipe
     name: 'Maul', limb: 'right-arm', icon: '🐾', breakDamage: 24,
     description: 'One wide, heavy swipe.',
-    counters: ['flurry', 'triple-strike'],
     effect: {
       kind: 'attack',
       cooldownMs: 12000,
@@ -118,7 +116,7 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
     // break it with a full Charge
     name: 'Vigil', limb: 'right-leg', icon: '👁️', breakDamage: 24,
     description: 'A stance: for a while, every blow on its limbs is parried and struck back at. Wait it out, or break it with a full Charge.',
-    counters: ['flurry', 'triple-strike', 'sunder'],
+    counters: ['sunder'],
     effect: {
       kind: 'stance',
       durationMs: 3000,
@@ -156,7 +154,6 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
     // two limbs at random, anew each round: 3 off every blow, toward breaking too
     name: 'Plate Armor', limb: 'left-arm', icon: '🛡️', breakDamage: 24,
     description: 'Two limbs take less from every blow, toward breaking too.',
-    counters: ['flurry', 'triple-strike'],
     effect: { kind: 'armor', reduction: 3, limbs: 2 },
   },
   momentum: {
@@ -170,7 +167,6 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
     // Rena reads you: the same limb twice in a row is caught bare-handed, and sets the player's actives back 2s
     name: "Mind's Eye", limb: 'right-leg', icon: '👁️', breakDamage: 24,
     description: 'Hit the same limb twice in a row and she catches it, setting your actives back 2 seconds.',
-    counters: ['flurry', 'triple-strike'],
     effect: { kind: 'read', delayMs: 2000 },
   },
   quickstep: {
@@ -184,7 +180,7 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
     // the thief's: every hit of hers 40% narrower, so there's less room to clash or answer it (guards don't care)
     name: 'Razor Edge', limb: 'right-arm', icon: '🔪', breakDamage: 24,
     description: 'Her blows are much narrower on the ring: harder to clash, evade or parry.',
-    counters: ['parry', 'evade', 'triple-strike'],
+    counters: ['parry', 'evade'],
     effect: { kind: 'narrow', multiplier: 0.6 },
   },
   bristle: {

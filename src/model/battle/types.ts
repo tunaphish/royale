@@ -84,7 +84,7 @@ export type HoldDef =
    * up the same way, to `maxIndicatorSpeed`.
    */
   | { kind: 'charge'; chargeMs: number; damage: number; maxDamage: number; critBonus: number; clashFactor: number; maxIndicatorSpeed: number }
-  /** A sprint: the indicator goes at `indicatorSpeed` while it's held, for as long as its gauge lasts (`uses` `gauge`). */
+  /** A sprint: the indicator goes at `indicatorSpeed` while it's held, for as long as its gauge lasts. */
   | { kind: 'sprint'; indicatorSpeed: number };
 
 /**
@@ -100,31 +100,24 @@ export interface ActionDef {
   indicatorSpeed?: number;
 }
 
-/** How long a committed technique lasts on the button. */
-export type UsesDef =
-  /** One tap, or one hold (until let go). */
-  | { kind: 'once' }
-  /** This many taps. */
-  | { kind: 'taps'; count: number }
-  /**
-   * Its first blow must land on a limb; then every tap while the indicator is
-   * still in that limb's zone is the same blow again, free, at `indicatorSpeed`.
-   * It ends when the indicator leaves.
-   */
-  | { kind: 'zone'; indicatorSpeed: number }
-  /**
-   * A gauge in place of a cooldown: it stays on the button until it's taken
-   * off. Its hold drains the gauge (`ms` of it, `startMs` at the start of a
-   * round, full if left out), and the gauge refills when it isn't held, empty
-   * to full in `refillMs`. Ready while there's any left.
-   */
-  | { kind: 'gauge'; ms: number; refillMs: number; startMs?: number };
+/**
+ * What using an active spends from its gauge, in points (`GAUGE` full,
+ * `data/battle.ts`). A cost it can't cover locks it out (`LOCKOUT_MS`).
+ */
+export type CostsDef = {
+  /** Every press of the button with it on: a tap, or the start of a hold. */
+  press: number;
+  /** A second, while its hold is under way. */
+  hold?: number;
+  /** Letting a charge go. */
+  release?: number;
+};
 
 /**
- * A player active. It has no limb of its own: the player puts it on a
+ * A player active. It has no limb of its own: the player puts each on a
  * quadrant, one per quadrant. Tapping its slot puts it on the button (its tap
- * and hold are what the button does) for its `uses`; each time they're used,
- * they spend from its own gauge (`charges`, `refillMs`).
+ * and hold are what the button does), where it stays, used as often as its
+ * gauge allows, until another takes its place or it's tapped off.
  */
 export interface TechniqueDef extends ActionDef {
   /** What it does, for the player picking it: a line, in plain words. */
@@ -132,17 +125,13 @@ export interface TechniqueDef extends ActionDef {
   /** Mana to field it for a round (0 for the basics). */
   cost: number;
   /**
-   * Its own gauge, in uses: it holds up to `charges` (1 if left out), each
-   * refilling over `refillMs` (Quick Hands shortens it), and starts a round
-   * empty (full in an ambush). It can go on the button with one whole use in
-   * it. A tap's use spends one (an answer that `refund`s spends nothing); a
-   * hold spends its share of a whole one, held for its `maxMs` or `chargeMs`,
-   * and at least `HOLD_MIN_SPEND` (`data/battle.ts`). A `gauge` (Sprint) has
-   * its own, and ignores these.
+   * Its own gauge (`GAUGE` points, the same size for all): it refills empty to
+   * full over `refillMs` (Quick Hands shortens it), but not while its hold is
+   * under way, and starts a round empty (full in an ambush).
    */
-  charges?: number;
   refillMs: number;
-  uses: UsesDef;
+  /** What using it spends from its gauge. */
+  costs: CostsDef;
 }
 
 /** An active on the quadrant the player put it on, as a round plays it. */

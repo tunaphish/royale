@@ -2,6 +2,24 @@
 
 Patch notes for the battle (`docs/living/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.9.0 (2026-12-17)
+
+Costs on a gauge: actives stay on the button, and overuse locks them out.
+
+**Changed**
+- **One gauge size for all** (`GAUGE`, 100 points), each active refilling empty to full over its `refillMs`, not while its hold is under way. Charges, pips and `HOLD_MIN_SPEND` are gone.
+- **Costs** (`costs`): every press costs `press` (a tap, or the start of a hold), a hold `hold` a second, letting a charge go `release`. A clean answer (Parry landing, Evade on a crit) gives its press cost back.
+- **An active stays on the button** after it's used, as often as its gauge allows; tapping its slot takes it off, tapping another switches. Neither costs.
+- **Lockout:** a press the gauge can't pay for does nothing and locks the active out for `LOCKOUT_MS` (3s): red slot, no presses, can't be put back on the button. No warnings: the player learns what a gauge holds.
+- **A hold run dry:** a guard drops, a sprint stops, a charge goes off by itself. Letting a charge go without enough for `release` still lands it, and locks it out.
+- **Sprint** is an active like the others (0 a press, 50 a second, 8s refill): its own `gauge` uses are gone.
+- **A read** takes 2s of refilling from every gauge.
+- **The numbers** (cost a press, a second, to let go; refill): Charge 15, 25, 25 (7s); Shield 25, 35 (8s); Riposte 25, 35 (9s); Evade 40 (6s); Sunder 40 (7s); Parry 70 (6s); Deathblow 60 (7s); Sweep 100 (12s); Block 20, 100 (3s); Punch 35 (6s); Kick 60 (8s); Sprint 0, 50 (8s).
+
+**Removed**
+- **Triple Strike** and **Flurry** (multi-hits come back later), deleted, not stored; out of enemy techniques' `counters`. Save v18 takes them out of a duel week's techniques, spoils and shop.
+- `uses` (`once`, `taps`, `zone`, `gauge`), the taps counter on the slot.
+
 ## 0.8.0 (2026-12-17)
 
 Every active has its own gauge, like Sprint's, in place of its cooldown.

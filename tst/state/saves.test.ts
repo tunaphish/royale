@@ -28,7 +28,7 @@ describe('save migrations', () => {
 
     const state = new SaveManager(storage).load('main');
 
-    expect(SAVE_VERSION).toBe(17);
+    expect(SAVE_VERSION).toBe(18);
     expect(state).toEqual({ gold: 12, stats: { nerve: 2 }, flags: { met_witch: true }, week: null });
   });
 
@@ -71,6 +71,21 @@ describe('save migrations', () => {
       phase: 'week',
       schedule: { sessions: [{ id: 'session-0', start: 0, activities: ['training', 'event'] }] },
     });
+  });
+
+  it("drops Triple Strike and Flurry from a v17 week's techniques, spoils and shop", () => {
+    const storage = memoryStorage();
+    const pending = { kind: 'reward', items: [{ kind: 'gold', amount: 5 }, { kind: 'technique', offer: ['flurry', 'sunder', 'triple-strike'] }] };
+    const week = { phase: 'week', techniques: ['charge', 'triple-strike', 'parry'], pending };
+    storage.set('royale:save:main', JSON.stringify({ version: 17, savedAt: 0, state: { gold: 3, stats: {}, flags: {}, week } }));
+    expect(new SaveManager(storage).load('main')?.week).toEqual({
+      phase: 'week',
+      techniques: ['charge', 'parry'],
+      pending: { kind: 'reward', items: [{ kind: 'gold', amount: 5 }, { kind: 'technique', offer: ['sunder'] }] },
+    });
+    const shop = { kind: 'shop', stock: [{ kind: 'technique', id: 'flurry', price: 50 }, { kind: 'relic', id: 'medic-token', price: 100 }] };
+    storage.set('royale:save:main', JSON.stringify({ version: 17, savedAt: 0, state: { gold: 3, stats: {}, flags: {}, week: { techniques: [], pending: shop } } }));
+    expect(new SaveManager(storage).load('main')?.week?.pending).toEqual({ kind: 'shop', stock: [{ kind: 'relic', id: 'medic-token', price: 100 }] });
   });
 
   it('takes a v1 save all the way up', () => {

@@ -337,8 +337,10 @@ export class BattleStage {
         this.popup(event.name, 'technique');
         return;
       case 'uncommit':
-      case 'zone-end':
         this.scene.sound.play(SOUNDS.uncommit);
+        return;
+      case 'locked':
+        this.scene.sound.play(SOUNDS.locked);
         return;
       case 'end':
         return;

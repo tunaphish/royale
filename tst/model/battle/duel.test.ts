@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 // these tests are timed against a half-second announcement, whatever the game's is
 vi.mock('../../../src/data/battle', async (importOriginal) => ({ ...(await importOriginal<object>()), ANNOUNCE_MS: 500 }));
-import { chargesOf, Duel, type DuelEvent, type DuelSetup } from '../../../src/model/battle/duel';
-import { HOLD_MIN_SPEND, LIMBS, PLAYER } from '../../../src/data/battle';
+import { Duel, type DuelEvent, type DuelSetup } from '../../../src/model/battle/duel';
+import { GAUGE, LIMBS, LOCKOUT_MS, PLAYER } from '../../../src/data/battle';
 import {
   LIMB_ORDER,
   type DuelRules,
@@ -17,21 +17,22 @@ import {
 } from '../../../src/model/battle/types';
 
 /** Every kind of technique, so the rules are tested beyond the data's. */
-const CHARGE: PlacedTechnique = { name: 'Charge', description: '', cost: 0, limb: 'right-arm', refillMs: 3000, uses: { kind: 'once' }, hold: { kind: 'charge', chargeMs: 1200, damage: 12, maxDamage: 30, critBonus: 12, clashFactor: 1, maxIndicatorSpeed: 360 } };
-const PARRY: PlacedTechnique = { name: 'Parry', description: '', cost: 0, limb: 'left-arm', refillMs: 4000, uses: { kind: 'once' }, indicatorSpeed: 280, tap: { kind: 'answer', all: false, refund: 'always', look: 'parry' } };
-const EVADE: PlacedTechnique = { name: 'Evade', description: '', cost: 0, limb: 'left-leg', refillMs: 2000, uses: { kind: 'once' }, indicatorSpeed: 200, tap: { kind: 'answer', all: false, refund: 'crit', look: 'evade' } };
-const TRIPLE: PlacedTechnique = { name: 'Triple Strike', description: '', cost: 0, limb: 'right-leg', refillMs: 3000, uses: { kind: 'taps', count: 3 }, tap: { kind: 'blow', blow: { damage: 4, critDamage: 8, clashFactor: 3 } } };
-const FLURRY: PlacedTechnique = { name: 'Flurry', description: '', cost: 0, limb: 'right-leg', refillMs: 3000, uses: { kind: 'zone', indicatorSpeed: 30 }, tap: { kind: 'blow', blow: { damage: 3, critDamage: 6, clashFactor: 0 } } };
-const SUNDER: PlacedTechnique = { name: 'Sunder', description: '', cost: 0, limb: 'right-leg', refillMs: 0, uses: { kind: 'once' }, tap: { kind: 'blow', blow: { damage: 4, critDamage: 8, clashFactor: 0, breakMultiplier: 3 } } };
-const DEATHBLOW: PlacedTechnique = { name: 'Deathblow', description: '', cost: 0, limb: 'right-leg', refillMs: 3000, uses: { kind: 'once' }, indicatorSpeed: 80, tap: { kind: 'blow', blow: { damage: 0, critDamage: 28, clashFactor: 0, critOnly: true } } };
-const SHIELD: PlacedTechnique = { name: 'Shield', description: '', cost: 0, limb: 'left-arm', refillMs: 3000, uses: { kind: 'once' }, hold: { kind: 'guard', takes: 0, maxMs: 2000, counter: false } };
-const RIPOSTE: PlacedTechnique = { name: 'Riposte', description: '', cost: 0, limb: 'right-leg', refillMs: 3000, uses: { kind: 'once' }, hold: { kind: 'guard', takes: 0.5, maxMs: 2000, counter: true } };
-const SWEEP: PlacedTechnique = { name: 'Sweep', description: '', cost: 0, limb: 'left-leg', refillMs: 3000, uses: { kind: 'once' }, tap: { kind: 'answer', all: true, refund: 'never', look: 'sweep' } };
+const CHARGE: PlacedTechnique = { name: 'Charge', description: '', cost: 0, limb: 'right-arm', refillMs: 3000, costs: { press: 10, hold: 20, release: 10 }, hold: { kind: 'charge', chargeMs: 1200, damage: 12, maxDamage: 30, critBonus: 12, clashFactor: 1, maxIndicatorSpeed: 360 } };
+const PARRY: PlacedTechnique = { name: 'Parry', description: '', cost: 0, limb: 'left-arm', refillMs: 4000, costs: { press: 40 }, indicatorSpeed: 280, tap: { kind: 'answer', all: false, refund: 'always', look: 'parry' } };
+const EVADE: PlacedTechnique = { name: 'Evade', description: '', cost: 0, limb: 'left-leg', refillMs: 2000, costs: { press: 30 }, indicatorSpeed: 200, tap: { kind: 'answer', all: false, refund: 'crit', look: 'evade' } };
+/** A light blow that clashes at three times its damage. */
+const STRIKE: PlacedTechnique = { name: 'Strike', description: '', cost: 0, limb: 'right-leg', refillMs: 3000, costs: { press: 20 }, tap: { kind: 'blow', blow: { damage: 4, critDamage: 8, clashFactor: 3 } } };
+const SUNDER: PlacedTechnique = { name: 'Sunder', description: '', cost: 0, limb: 'right-leg', refillMs: 0, costs: { press: 20 }, tap: { kind: 'blow', blow: { damage: 4, critDamage: 8, clashFactor: 0, breakMultiplier: 3 } } };
+const DEATHBLOW: PlacedTechnique = { name: 'Deathblow', description: '', cost: 0, limb: 'right-leg', refillMs: 3000, costs: { press: 30 }, indicatorSpeed: 80, tap: { kind: 'blow', blow: { damage: 0, critDamage: 28, clashFactor: 0, critOnly: true } } };
+const SHIELD: PlacedTechnique = { name: 'Shield', description: '', cost: 0, limb: 'left-arm', refillMs: 3000, costs: { press: 10, hold: 20 }, hold: { kind: 'guard', takes: 0, maxMs: 2000, counter: false } };
+const RIPOSTE: PlacedTechnique = { name: 'Riposte', description: '', cost: 0, limb: 'right-leg', refillMs: 3000, costs: { press: 10, hold: 20 }, hold: { kind: 'guard', takes: 0.5, maxMs: 2000, counter: true } };
+const SWEEP: PlacedTechnique = { name: 'Sweep', description: '', cost: 0, limb: 'left-leg', refillMs: 3000, costs: { press: 50 }, tap: { kind: 'answer', all: true, refund: 'never', look: 'sweep' } };
 
-const SPRINT: PlacedTechnique = { name: 'Sprint', description: '', cost: 0, limb: 'left-leg', refillMs: 0, uses: { kind: 'gauge', ms: 1000, refillMs: 4000 }, hold: { kind: 'sprint', indicatorSpeed: 300 } };
+/** A full gauge is 1s of sprinting. */
+const SPRINT: PlacedTechnique = { name: 'Sprint', description: '', cost: 0, limb: 'left-leg', refillMs: 4000, costs: { press: 0, hold: 100 }, hold: { kind: 'sprint', indicatorSpeed: 300 } };
 
 /** The loadout most tests use: one of each, a quadrant each. */
-const LOADOUT = [CHARGE, PARRY, EVADE, TRIPLE];
+const LOADOUT = [CHARGE, PARRY, EVADE, STRIKE];
 
 const passive = (effect: PassiveDef['effect']): PassiveDef => ({ name: 'Test', description: '', cost: 0, limb: 'left-arm', icon: '?', effect });
 
@@ -99,7 +100,7 @@ const rules = ({ foe = enemy(), techniques = [], loadout = LOADOUT, passives = [
  */
 const duelWith = (fixture: Fixture & { cooling?: boolean } = {}): Duel => {
   const duel = new Duel(rules(fixture), fixture.setup ?? {}, () => 0);
-  if (!fixture.cooling) for (const t of duel.loadout) if (t.uses.kind !== 'gauge') duel.stock[t.limb] = chargesOf(t);
+  if (!fixture.cooling) for (const t of duel.loadout) duel.stock[t.limb] = GAUGE;
   return duel;
 };
 
@@ -142,7 +143,7 @@ describe('the action button', () => {
 
   it('takes a technique with a tap of its slot, and gives it up with another, unused', () => {
     const duel = duelWith();
-    expect(duel.tapSlot('right-leg')).toEqual([{ kind: 'commit', limb: 'right-leg', name: 'Triple Strike', switchedFrom: null }]);
+    expect(duel.tapSlot('right-leg')).toEqual([{ kind: 'commit', limb: 'right-leg', name: 'Strike', switchedFrom: null }]);
     expect(duel.buttonMode).toBe('technique');
     expect(kinds(duel.tapSlot('right-leg'))).toEqual(['uncommit']);
     expect(duel.committed).toBeNull();
@@ -164,86 +165,79 @@ describe('the action button', () => {
 });
 
 describe('gauges', () => {
-  it('all start empty at the beginning of a round: every active waits for its first use', () => {
+  it('all start empty at the beginning of a round, and refill empty to full over refillMs', () => {
     const duel = duelWith({ loadout: [CHARGE, EVADE], cooling: true });
-    expect(duel.slotView('right-arm')).toMatchObject({ ready: false, cooldown: 1 });
-    expect(duel.tapSlot('right-arm')).toEqual([]);
-    run(duel, EVADE.refillMs);
-    expect(duel.slotView('left-leg').ready).toBe(true);
-    expect(duel.slotView('right-arm').ready).toBe(false);
-    run(duel, CHARGE.refillMs - EVADE.refillMs);
-    expect(duel.slotView('right-arm').ready).toBe(true);
+    expect(duel.stock['right-arm']).toBe(0);
+    expect(duel.slotView('right-arm')).toMatchObject({ ready: true, cooldown: 1 });
+    run(duel, EVADE.refillMs / 2);
+    expect(duel.stock['left-leg']).toBeCloseTo(GAUGE / 2);
+    run(duel, EVADE.refillMs * 2);
+    expect(duel.stock['left-leg']).toBe(GAUGE);
   });
 
   it('refill sooner with quick hands, and start full when the player ambushed the enemy', () => {
-    const quick = duelWith({ loadout: [CHARGE], passives: [passive({ kind: 'cooldown', multiplier: 0.8 })], cooling: true });
-    run(quick, CHARGE.refillMs * 0.8);
-    expect(quick.slotView('right-arm').ready).toBe(true);
-    const ambushing = duelWith({ loadout: [{ ...CHARGE, charges: 2 }], setup: { ambush: 'you' }, cooling: true });
-    expect(ambushing.slotView('right-arm')).toMatchObject({ ready: true, charges: 2, maxCharges: 2 });
+    const quick = duelWith({ loadout: [CHARGE], passives: [passive({ kind: 'cooldown', multiplier: 0.5 })], cooling: true });
+    run(quick, CHARGE.refillMs / 2);
+    expect(quick.stock['right-arm']).toBeCloseTo(GAUGE);
+    const ambushing = duelWith({ loadout: [CHARGE], setup: { ambush: 'you' }, cooling: true });
+    expect(ambushing.stock['right-arm']).toBe(GAUGE);
   });
 
-  it('a use spends one, and it can go on the button again once one has refilled', () => {
+  it('every press spends its press cost, and the active stays on the button to be used again', () => {
     const duel = duelWith();
-    duel.tapSlot('left-leg');
-    expect(kinds(tap(duel, 0))).toEqual(['miss']);
-    expect(duel.committed).toBeNull();
-    expect(duel.canCommit('left-leg')).toBe(false);
-    expect(duel.tapSlot('left-leg')).toEqual([]);
-    expect(duel.slotView('left-leg').cooldown).toBe(1);
-    run(duel, 1000);
-    expect(duel.slotView('left-leg').cooldown).toBeCloseTo(0.5);
-    run(duel, 1000);
-    expect(duel.canCommit('left-leg')).toBe(true);
+    duel.tapSlot('right-leg');
+    expect(kinds(tap(duel, RIGHT_ARM))).toEqual(['strike']);
+    expect(kinds(tap(duel, RIGHT_ARM))).toEqual(['strike']);
+    expect(duel.committed?.limb).toBe('right-leg');
+    expect(duel.stock['right-leg']).toBe(GAUGE - 2 * STRIKE.costs.press);
   });
 
-  it('refill sooner with a cooldown passive', () => {
-    const duel = duelWith({ passives: [passive({ kind: 'cooldown', multiplier: 0.5 })] });
-    duel.tapSlot('left-leg');
-    tap(duel, 0);
-    run(duel, 1000);
-    expect(duel.canCommit('left-leg')).toBe(true);
-  });
-
-  it('hold several uses: used back to back, then refilling one at a time, never past full', () => {
-    const duel = duelWith({ loadout: [{ ...EVADE, charges: 2 }] });
-    expect(duel.slotView('left-leg')).toMatchObject({ ready: true, charges: 2, maxCharges: 2, cooldown: 0 });
-    duel.tapSlot('left-leg');
-    tap(duel, 0);
-    expect(duel.slotView('left-leg')).toMatchObject({ ready: true, charges: 1 });
-    duel.tapSlot('left-leg');
-    tap(duel, 0);
-    expect(duel.slotView('left-leg')).toMatchObject({ ready: false, charges: 0, cooldown: 1 });
-    run(duel, EVADE.refillMs);
-    expect(duel.slotView('left-leg')).toMatchObject({ ready: true, charges: 1 });
-    run(duel, EVADE.refillMs * 3);
-    expect(duel.stock['left-leg']).toBe(2);
-  });
-
-  it('a hold spends its share of a use, at least the least a hold spends', () => {
-    const duel = duelWith({ loadout: [SHIELD], foe: enemy((d) => (d.behavior.openingMs = [60000, 60000])) });
-    duel.tapSlot('left-arm');
-    duel.pressButton(0);
-    run(duel, 1500);
-    duel.releaseButton(0);
-    // held 1.5s of its 2s
-    expect(duel.stock['left-arm']).toBeCloseTo(0.25);
-    run(duel, SHIELD.refillMs * 0.75);
-    duel.tapSlot('left-arm');
-    duel.pressButton(0);
+  it("used without enough in its gauge, nothing happens and it's locked out for a while", () => {
+    const duel = duelWith();
+    duel.tapSlot('right-leg');
+    duel.stock['right-leg'] = STRIKE.costs.press - 1;
+    expect(tap(duel, RIGHT_ARM)).toEqual([{ kind: 'locked', limb: 'right-leg' }]);
+    expect(duel.enemy.health).toBe(100);
+    expect(duel.slotView('right-leg')).toMatchObject({ locked: true, committed: true });
+    // locked: presses do nothing, even once it has refilled, and it can't be put back on the button
+    run(duel, LOCKOUT_MS - 100);
+    expect(duel.stock['right-leg']).toBeGreaterThan(STRIKE.costs.press);
+    expect(kinds(tap(duel, RIGHT_ARM))).toEqual(['empty']);
+    duel.tapSlot('right-leg');
+    expect(duel.tapSlot('right-leg')).toEqual([]);
     run(duel, 100);
-    duel.releaseButton(0);
-    expect(duel.stock['left-arm']).toBeCloseTo(1 - HOLD_MIN_SPEND);
+    expect(duel.slotView('right-leg').locked).toBe(false);
+    duel.tapSlot('right-leg');
+    expect(kinds(tap(duel, RIGHT_ARM))).toEqual(['strike']);
   });
 
-  it('a guard held as long as it can be spends a whole use', () => {
+  it('a hold spends its press cost to start, then its hold cost a second, and refills only once let go', () => {
     const duel = duelWith({ loadout: [SHIELD], foe: enemy((d) => (d.behavior.openingMs = [60000, 60000])) });
     duel.tapSlot('left-arm');
     duel.pressButton(0);
-    run(duel, 2100);
+    expect(duel.stock['left-arm']).toBe(GAUGE - SHIELD.costs.press);
+    run(duel, 1000);
+    expect(duel.stock['left-arm']).toBeCloseTo(GAUGE - SHIELD.costs.press - SHIELD.costs.hold!);
+    duel.releaseButton(0);
+    run(duel, 300);
+    expect(duel.stock['left-arm']).toBeGreaterThan(GAUGE - SHIELD.costs.press - SHIELD.costs.hold!);
+  });
+
+  it('a hold whose gauge runs dry drops', () => {
+    const duel = duelWith({ loadout: [SHIELD], foe: enemy((d) => (d.behavior.openingMs = [60000, 60000])) });
+    duel.tapSlot('left-arm');
+    duel.stock['left-arm'] = SHIELD.costs.press + 10;
+    duel.pressButton(0);
+    // 10 left, at 20 a second
+    expect(kinds(run(duel, 600))).toContain('guard-end');
     expect(duel.guarding).toBe(false);
-    // spent whole when it dropped, refilling since
-    expect(duel.stock['left-arm']).toBeLessThan(0.1);
+    expect(duel.slotView('left-arm').locked).toBe(false);
+  });
+
+  it('a hold that costs nothing to start still needs something in its gauge', () => {
+    const duel = duelWith({ loadout: [SPRINT], cooling: true });
+    duel.tapSlot('left-leg');
+    expect(duel.pressButton(0)).toEqual([{ kind: 'locked', limb: 'left-leg' }]);
   });
 
   it("can't be dodged by switching mid-charge", () => {
@@ -259,23 +253,7 @@ describe('gauges', () => {
 
 describe('sprint', () => {
   // the enemy's first attack is on the ring at 1.5s: these all finish before it lands
-  const sprinter = (): Duel => duelWith({ loadout: [CHARGE, PARRY, SPRINT, TRIPLE] });
-
-  it('starts full and ready, even at the start of a round', () => {
-    const duel = duelWith({ loadout: [SPRINT], cooling: true });
-    expect(duel.gauge['left-leg']).toBe(1000);
-    expect(duel.isReady('left-leg')).toBe(true);
-    expect(duel.cooldown('left-leg')).toBe(0);
-  });
-
-  it('starts at its startMs, not ready while empty, and refills', () => {
-    const duel = duelWith({ loadout: [{ ...SPRINT, uses: { kind: 'gauge', ms: 1000, refillMs: 4000, startMs: 0 } }], cooling: true });
-    expect(duel.gauge['left-leg']).toBe(0);
-    expect(duel.isReady('left-leg')).toBe(false);
-    run(duel, 400);
-    expect(duel.gauge['left-leg']).toBe(100);
-    expect(duel.isReady('left-leg')).toBe(true);
-  });
+  const sprinter = (): Duel => duelWith({ loadout: [CHARGE, PARRY, SPRINT, STRIKE] });
 
   it('goes on the button like any active, and speeds the indicator while held, draining its gauge', () => {
     const duel = sprinter();
@@ -285,17 +263,17 @@ describe('sprint', () => {
     expect(duel.sprinting).toBe(true);
     expect(duel.indicatorSpeed).toBe(300);
     run(duel, 400);
-    expect(duel.gauge['left-leg']).toBe(600);
+    expect(duel.stock['left-leg']).toBeCloseTo(60);
     expect(duel.cooldown('left-leg')).toBeCloseTo(0.4);
     // let go: back to normal speed, still on the button, refilling
     duel.releaseButton(0);
     expect(duel.sprinting).toBe(false);
     expect(duel.committed?.limb).toBe('left-leg');
     run(duel, 400);
-    expect(duel.gauge['left-leg']).toBe(700);
+    expect(duel.stock['left-leg']).toBeCloseTo(70);
   });
 
-  it('ends when its gauge runs dry, and does nothing held again until some has come back', () => {
+  it('ends when its gauge runs dry', () => {
     const duel = sprinter();
     duel.tapSlot('left-leg');
     duel.pressButton(0);
@@ -303,10 +281,6 @@ describe('sprint', () => {
     expect(events).toContainEqual({ kind: 'sprint-end' });
     expect(duel.sprinting).toBe(false);
     expect(duel.indicatorSpeed).toBe(PLAYER.indicatorSpeed);
-    duel.releaseButton(0);
-    duel.gauge['left-leg'] = 0;
-    expect(duel.pressButton(0)).toEqual([]);
-    expect(duel.sprinting).toBe(false);
   });
 
   it('switches off for another active, which then does its own thing', () => {
@@ -315,7 +289,7 @@ describe('sprint', () => {
     duel.pressButton(0);
     run(duel, 200);
     duel.releaseButton(0);
-    expect(duel.tapSlot('right-leg')).toEqual([{ kind: 'commit', limb: 'right-leg', name: 'Triple Strike', switchedFrom: 'left-leg' }]);
+    expect(duel.tapSlot('right-leg')).toEqual([{ kind: 'commit', limb: 'right-leg', name: 'Strike', switchedFrom: 'left-leg' }]);
     expect(duel.indicatorSpeed).toBe(PLAYER.indicatorSpeed);
   });
 });
@@ -376,17 +350,14 @@ describe('enemy attacks', () => {
 });
 
 describe('techniques', () => {
-  it('a triple strike gives three taps: blows on limbs, or clashes at three times; then it cools down', () => {
+  it('a strike is a blow on a limb, or a clash at three times its damage', () => {
     const duel = duelWith();
     duel.tapSlot('right-leg');
-    expect(duel.committed?.usesLeft).toBe(3);
     expect(tap(duel, RIGHT_ARM)[0]).toMatchObject({ kind: 'strike', damage: 4 });
     expect(kinds(tap(duel, 0))).toEqual(['miss']);
     run(duel, 1600);
-    // the last: into the poke (10), at 3 × 4 = 12: nothing spills
+    // into the poke (10), at 3 × 4 = 12: nothing spills
     expect(tap(duel, POKE_EDGE)[0]).toMatchObject({ kind: 'clash', spill: 0 });
-    expect(duel.committed).toBeNull();
-    expect(duel.canCommit('right-leg')).toBe(false);
   });
 
   it('crits in the small band at the centre of a limb', () => {
@@ -404,24 +375,24 @@ describe('techniques', () => {
     expect(tap(focused, RIGHT_ARM_CRIT + 2)[0]).toMatchObject({ crit: true });
   });
 
-  it('a parry deals nothing, and one that lands is ready again at once', () => {
+  it('a parry deals nothing, and one that lands gives its press cost back', () => {
     const duel = duelWith();
     run(duel, 1600);
     duel.tapSlot('left-arm');
     expect(tap(duel, LEFT_ARM)[0]).toMatchObject({ kind: 'answer', look: 'parry', refund: true });
-    expect(duel.canCommit('left-arm')).toBe(true);
+    expect(duel.stock['left-arm']).toBe(GAUGE);
     expect(duel.enemy.health).toBe(100);
     expect(kinds(run(duel, 1000))).not.toContain('hurt');
   });
 
-  it('a parry that misses cools down', () => {
+  it('a parry that misses spends its press cost', () => {
     const duel = duelWith();
     duel.tapSlot('left-arm');
     expect(kinds(tap(duel, 0))).toEqual(['miss']);
-    expect(duel.canCommit('left-arm')).toBe(false);
+    expect(duel.stock['left-arm']).toBe(GAUGE - PARRY.costs.press);
   });
 
-  it('a parry on the button spins the indicator faster, until it is used', () => {
+  it('a parry on the button spins the indicator faster, used or not, until it comes off', () => {
     const duel = duelWith();
     expect(duel.indicatorSpeed).toBe(PLAYER.indicatorSpeed);
     duel.tapSlot('left-arm');
@@ -429,10 +400,12 @@ describe('techniques', () => {
     run(duel, 500);
     expect(duel.indicator).toBeCloseTo(140);
     tap(duel, 0);
+    expect(duel.indicatorSpeed).toBe(280);
+    duel.tapSlot('left-arm');
     expect(duel.indicatorSpeed).toBe(PLAYER.indicatorSpeed);
   });
 
-  it('a charge builds while held and lands heavy where it is let go, then cools down', () => {
+  it('a charge builds while held and lands heavy where it is let go, paying to let go', () => {
     const duel = duelWith();
     duel.tapSlot('right-arm');
     expect(kinds(duel.pressButton(0))).toEqual(['charge']);
@@ -440,8 +413,22 @@ describe('techniques', () => {
     expect(duel.charge).toBe(1);
     const [strike] = duel.releaseButton(LIMBS['right-leg'].angle - 8);
     expect(strike).toMatchObject({ kind: 'strike', charged: true, damage: 30 });
-    expect(duel.committed).toBeNull();
-    expect(duel.canCommit('right-arm')).toBe(false);
+    expect(duel.committed?.limb).toBe('right-arm');
+    // 10 to press, 20 a second for 1.2s, 10 to let go
+    expect(duel.stock['right-arm']).toBeCloseTo(GAUGE - 10 - 24 - 10);
+  });
+
+  it('a charge goes off by itself when its gauge runs dry; without enough to let go, it still lands, and is locked out', () => {
+    const duel = duelWith();
+    duel.tapSlot('right-arm');
+    duel.stock['right-arm'] = 10 + 10;
+    duel.pressButton(0);
+    // 10 left, at 20 a second: dry at 0.5s
+    const events = run(duel, 600);
+    expect(kinds(events)).toContain('locked');
+    expect(events.some((e) => e.kind === 'strike' || e.kind === 'miss')).toBe(true);
+    expect(duel.charge).toBeNull();
+    expect(duel.slotView('right-arm').locked).toBe(true);
   });
 
   it('a charge builds exponentially, and speeds the indicator up as it does', () => {
@@ -465,57 +452,26 @@ describe('techniques', () => {
     expect(duel.releaseButton(LEFT_ARM)[0]).toMatchObject({ kind: 'clash', spill: 0 });
   });
 
-  it("an evade makes a blow miss, however hard it hits; in its crit zone, it's ready again at once", () => {
+  it("an evade makes a blow miss, however hard it hits; in its crit zone, it gives its press cost back", () => {
     const crit = duelWith({ foe: enemy((def) => (def.behavior.rotation[0].hits[0].damage = 30)) });
     run(crit, 1600);
     crit.tapSlot('left-leg');
     expect(crit.indicatorSpeed).toBe(200);
     expect(tap(crit, LEFT_ARM)[0]).toMatchObject({ kind: 'answer', look: 'evade', crit: true, refund: true });
-    expect(crit.canCommit('left-leg')).toBe(true);
+    expect(crit.stock['left-leg']).toBe(GAUGE);
     expect(kinds(run(crit, 1000))).not.toContain('hurt');
     const edge = duelWith();
     run(edge, 1600);
     edge.tapSlot('left-leg');
     expect(tap(edge, POKE_EDGE)[0]).toMatchObject({ kind: 'answer', crit: false, refund: false });
-    expect(edge.canCommit('left-leg')).toBe(false);
+    expect(edge.stock['left-leg']).toBe(GAUGE - EVADE.costs.press);
   });
 
-  it('an evade outside any arc is a miss, and still used', () => {
+  it('an evade outside any arc is a miss, and still paid for', () => {
     const duel = duelWith();
     duel.tapSlot('left-leg');
     expect(kinds(tap(duel, 0))).toEqual(['miss']);
-    expect(duel.committed).toBeNull();
-  });
-
-  it('a flurry lands on a limb, slows the indicator, and hits again on every tap in that zone', () => {
-    const duel = duelWith({ loadout: [FLURRY] });
-    duel.tapSlot('right-leg');
-    const start = LIMBS['right-arm'].angle - 10;
-    expect(tap(duel, start)[0]).toMatchObject({ kind: 'strike', limb: 'right-arm', damage: 3 });
-    expect(duel.committed).toMatchObject({ limb: 'right-leg', zone: 'right-arm' });
-    expect(duel.indicatorSpeed).toBe(30);
-    for (let i = 0; i < 5; i++) expect(tap(duel, start + i)[0]).toMatchObject({ kind: 'strike', limb: 'right-arm' });
-    expect(duel.enemy.health).toBe(100 - 6 * 3);
-  });
-
-  it('a flurry ends when the indicator leaves the zone, and cools down', () => {
-    const duel = duelWith({ loadout: [FLURRY] });
-    duel.tapSlot('right-leg');
-    duel.indicator = LIMBS['right-arm'].angle;
-    tap(duel, duel.indicator);
-    expect(duel.committed?.zone).toBe('right-arm');
-    // 11° to the zone's edge at 30°/s
-    expect(kinds(run(duel, 500))).toContain('zone-end');
-    expect(duel.committed).toBeNull();
-    expect(duel.indicatorSpeed).toBe(PLAYER.indicatorSpeed);
-    expect(duel.canCommit('right-leg')).toBe(false);
-  });
-
-  it('a flurry that misses is used up', () => {
-    const duel = duelWith({ loadout: [FLURRY] });
-    duel.tapSlot('right-leg');
-    expect(kinds(tap(duel, 0))).toEqual(['miss']);
-    expect(duel.committed).toBeNull();
+    expect(duel.stock['left-leg']).toBe(GAUGE - EVADE.costs.press);
   });
 
   it("a sunder hits light but counts triple toward breaking the limb", () => {
@@ -549,18 +505,17 @@ describe('techniques', () => {
     // up 2s at most: down at 3s, still held
     expect(kinds(run(duel, 500))).toContain('guard-end');
     expect(duel.guarding).toBe(false);
-    expect(duel.canCommit('left-arm')).toBe(false);
+    expect(duel.committed?.limb).toBe('left-arm');
   });
 
-  it('a shield ends when let go, and cools down', () => {
+  it('a shield ends when let go, staying on the button', () => {
     const duel = duelWith({ loadout: [SHIELD] });
     duel.tapSlot('left-arm');
     duel.pressButton(0);
     run(duel, 500);
     expect(duel.releaseButton(0)).toEqual([]);
-    expect(duel.committed).toBeNull();
+    expect(duel.committed?.limb).toBe('left-arm');
     expect(duel.guarding).toBe(false);
-    expect(duel.canCommit('left-arm')).toBe(false);
   });
 
   it('a riposte takes half, and strikes back at the limb nearest each blow blocked', () => {
@@ -619,7 +574,6 @@ describe("the enemy's techniques", () => {
     expect(duel.enemy.breakDamage('left-arm')).toBe(20);
     duel.tapSlot('right-leg');
     expect(kinds(tap(duel, LEFT_ARM - 8))).toEqual(['strike']);
-    duel.tapSlot('right-leg');
     const events = tap(duel, LEFT_ARM - 8);
     expect(events.find((e) => e.kind === 'enemy-broken')).toMatchObject({ limb: 'left-arm', names: ['Ward', 'Thorns'] });
     expect(duel.isWarded('right-arm')).toBe(false);
@@ -760,7 +714,7 @@ describe("the enemy's techniques", () => {
     it('sees the player holding the button', () => {
       // a charge held from the start
       const holding = first([{ use: 'vigil', when: { playerHolding: true } }], 0, (d) => {
-        d.stock['right-arm'] = 1;
+        d.stock['right-arm'] = GAUGE;
         d.tapSlot('right-arm');
         d.pressButton(0);
       });
@@ -884,20 +838,19 @@ describe("the enemy's techniques", () => {
   });
 
   it("a read catches a blow on the same limb as the last, setting the player's actives back", () => {
-    const duel = duelWith({ techniques: [technique({ kind: 'read', delayMs: 2000 })] });
+    const duel = duelWith({ techniques: [technique({ kind: 'read', delayMs: 2000 })], loadout: [CHARGE, PARRY, EVADE, { ...STRIKE, refillMs: 10000 }] });
     duel.tapSlot('left-leg');
     tap(duel, 0);
-    run(duel, 1000);
     const evadeStock = duel.stock['left-leg']!;
     const parryStock = duel.stock['left-arm']!;
     duel.tapSlot('right-leg');
     expect(kinds(tap(duel, RIGHT_ARM))).toEqual(['strike']);
     expect(tap(duel, RIGHT_ARM)[0]).toMatchObject({ kind: 'caught', limb: 'right-arm', delayMs: 2000 });
     expect(duel.enemy.health).toBe(96);
-    // the one refilling loses 2s of refilling, and so does the one on the button; a full one keeps it
-    expect(duel.stock['left-leg']).toBeCloseTo(Math.max(0, evadeStock - 2000 / EVADE.refillMs));
-    expect(duel.stock['right-leg']).toBeCloseTo(1 - 2000 / TRIPLE.refillMs);
-    expect(duel.stock['left-arm']).toBe(parryStock);
+    // every gauge loses 2s of refilling
+    expect(duel.stock['left-leg']).toBeCloseTo(Math.max(0, evadeStock - (GAUGE * 2000) / EVADE.refillMs));
+    expect(duel.stock['right-leg']).toBeCloseTo(GAUGE - 2 * STRIKE.costs.press - (GAUGE * 2000) / 10000);
+    expect(duel.stock['left-arm']).toBeCloseTo(parryStock - (GAUGE * 2000) / PARRY.refillMs);
   });
 
   it('without a read, the same limb twice lands twice', () => {
@@ -1036,19 +989,12 @@ describe('the end of a round', () => {
 describe('what the view asks', () => {
   it('says how each slot looks', () => {
     const duel = duelWith();
-    expect(duel.slotView('left-leg')).toEqual({ ready: true, committed: false, taps: 0, cooldown: 0, charges: 1, maxCharges: 1 });
+    expect(duel.slotView('left-leg')).toEqual({ ready: true, committed: false, locked: false, cooldown: 0 });
     duel.tapSlot('left-leg');
     expect(duel.slotView('left-leg')).toMatchObject({ ready: false, committed: true });
     tap(duel, 0);
-    expect(duel.slotView('left-leg')).toMatchObject({ ready: false, committed: false, cooldown: 1 });
-  });
-
-  it('counts the taps left on a technique with several', () => {
-    const duel = duelWith();
-    duel.tapSlot('right-leg');
-    expect(duel.slotView('right-leg').taps).toBe(3);
-    tap(duel, 0);
-    expect(duel.slotView('right-leg').taps).toBe(2);
+    expect(duel.slotView('left-leg')).toMatchObject({ ready: false, committed: true });
+    expect(duel.slotView('left-leg').cooldown).toBeCloseTo(EVADE.costs.press / GAUGE);
   });
 
   it('says what the button is doing', () => {
