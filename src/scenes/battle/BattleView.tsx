@@ -1,5 +1,4 @@
 import * as React from 'react';
-import { HpBar } from '../ui/HpBar';
 import { SceneFade } from '../ui/SceneFade';
 import { AnimatePresence, motion } from 'framer-motion';
 import { observer } from 'mobx-react-lite';
@@ -11,7 +10,8 @@ import type { Battle } from './Battle';
 import { LIMB_ORDER } from '../../model/battle/types';
 import { Choice, ChoiceList } from '../ui/Choices';
 import { PREPARE_TABS, type EnemyTechniqueView, type HitMarker, type LoadoutSlot, type PrepareView } from './battleStore';
-import { MenuTabs } from '../ui/GameMenu';
+import { MenuTabs, SettingsTab } from '../ui/GameMenu';
+import { Hud } from '../ui/Hud';
 import { ATTACK_COLOR, HEAVY_ATTACK_COLOR } from '../../data/battleLook';
 import { BATTLE_TEXT } from '../../data/battleText';
 
@@ -19,14 +19,14 @@ const cssColor = (color: number): string => `#${color.toString(16).padStart(6, '
 
 /**
  * The battle screen, laid out like every story screen (Dialogue, the week): the
- * stage fills the screen (enemy and ring, drawn by Phaser), the enemy's health,
- * its techniques, its attack and the hits' countdowns over the part in view; the
- * message box over the bottom with the player's health and the round, then either the preparation
- * before a round or the technique slots and the one action button at the
- * bottom, in reach of a thumb.
+ * stage fills the screen (enemy and ring, drawn by Phaser, with the enemy's
+ * name and health at the top, behind its portrait: `BattleStage`), its
+ * techniques, its attack and the hits' countdowns over the part in view; the message box over the bottom with either the preparation
+ * before a round or the technique slots and the one action button, in reach of
+ * a thumb, and under them the run's HUD (the player's HP, gold, the day, the menu).
  */
 export const BattleView = observer(({ battle }: { battle: Battle }): React.JSX.Element => {
-  const { result, interlude, prepare } = battle.store;
+  const { result, interlude, prepare, menu } = battle.store;
   useKeyboard(battle);
 
   return (
@@ -36,18 +36,22 @@ export const BattleView = observer(({ battle }: { battle: Battle }): React.JSX.E
       </StageView>
       <div className={`${story.menu} ${styles.box}`}>
         <div className={styles.boxContent}>
-          <PlayerBars battle={battle} />
-          {result ? <ResultView battle={battle} />
-            : interlude ? <Interlude battle={battle} />
-            : prepare ? <Prepare battle={battle} prepare={prepare} />
-            : <Controls battle={battle} />}
+          {menu ? <BattleMenu battle={battle} /> : (
+            <>
+              {result ? <ResultView battle={battle} />
+                : interlude ? <Interlude battle={battle} />
+                : prepare ? <Prepare battle={battle} prepare={prepare} />
+                : <Controls battle={battle} />}
+            </>
+          )}
         </div>
         {/* preparing: Fight stays at the bottom, in reach of a thumb, while the list scrolls above it */}
-        {!result && !interlude && prepare && (
+        {!menu && !result && !interlude && prepare && (
           <button className={styles.fight} onClick={() => battle.startRound()} disabled={!prepare.canStart}>
             {BATTLE_TEXT.prepare.fight}
           </button>
         )}
+        <BattleHud battle={battle} />
       </div>
     </SceneFade>
   );
@@ -55,16 +59,13 @@ export const BattleView = observer(({ battle }: { battle: Battle }): React.JSX.E
 
 /** What's drawn over the stage: the enemy's health and techniques, its attack, the hits' countdowns. (Popups are drawn in Phaser, by `BattleStage`.) */
 const StageOverlay = observer(({ battle }: { battle: Battle }): React.JSX.Element => {
-  const { enemyName, enemyHealth, enemyMaxHealth, enemyAction, enemyActionKind, announceStyle, announceRevealed, markers, enemyTechniques } = battle.store;
+  const { enemyAction, enemyActionKind, announceStyle, announceRevealed, markers, enemyTechniques } = battle.store;
   const announceClass =
     enemyActionKind === 'stance' ? styles.announceStance
     : announceStyle === 'ink' ? styles.announceInk
     : '';
   return (
     <>
-      <div className={styles.enemyBar}>
-        <HpBar label={enemyName} value={enemyHealth} max={enemyMaxHealth} />
-      </div>
       {enemyTechniques.map((technique, i) => (
         <EnemyTechniqueBadge key={i} technique={technique} />
       ))}
@@ -129,19 +130,31 @@ const MarkerView = observer(({ marker, battle }: { marker: HitMarker; battle: Ba
 });
 
 /** HP, and the round. */
-const PlayerBars = observer(({ battle }: { battle: Battle }): React.JSX.Element => {
-  const { health, maxHealth, hurtCount, healCount, round, rounds, prepare } = battle.store;
+/**
+ * The run's HUD (`ui/Hud`), as on every screen of the week: the player's HP
+ * (shaking on a hurt, glowing on a heal), the run's gold and day if a run
+ * started the fight, and the menu button, dimmed during a round or the enemy's talk.
+ */
+const BattleHud = observer(({ battle }: { battle: Battle }): React.JSX.Element => {
+  const { health, maxHealth, hurtCount, healCount, menu, canMenu } = battle.store;
+  const { hud } = battle;
   return (
-    <div className={styles.bars}>
-      {/* a new key on each hurt or heal replays its animation */}
-      <div key={`${hurtCount}-${healCount}`} className={healCount > 0 && hurtCount === 0 ? styles.healBar : hurtCount > 0 ? styles.hurtBar : undefined}>
-        <HpBar label={BATTLE_TEXT.hud.hp} value={health} max={maxHealth} />
-      </div>
-      {/* the round only shows during one, not while preparing */}
-      {!prepare && <div className={styles.round}>{BATTLE_TEXT.hud.round(round, rounds)}</div>}
-    </div>
+    <Hud
+      hp={{ label: BATTLE_TEXT.hud.hp, value: Math.ceil(health), max: maxHealth }}
+      // a new key on each hurt or heal replays its animation
+      hpKey={`${hurtCount}-${healCount}`}
+      hpClassName={healCount > 0 && hurtCount === 0 ? styles.healBar : hurtCount > 0 ? styles.hurtBar : undefined}
+      gold={hud?.gold}
+      when={hud?.when}
+      menu={{ open: menu, onToggle: () => battle.toggleMenu(), labels: BATTLE_TEXT.menu, disabled: !menu && !canMenu }}
+    />
   );
 });
+
+/** The menu, in the box: the shared settings, and quitting to the main menu. */
+const BattleMenu = observer(({ battle }: { battle: Battle }) => (
+  <SettingsTab settings={battle.session.settings} onChange={(changes) => battle.updateSettings(changes)} quit={BATTLE_TEXT.menu.quit} onQuit={() => battle.leave()} />
+));
 
 /**
  * Before a round: the mana (what there is, what the loadout costs, what

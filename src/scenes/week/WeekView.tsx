@@ -6,8 +6,8 @@ import { WEEK_TEXT as T } from '../../data/week/text';
 import type { WeekViewModel } from '../../model/week/view';
 import { StoryBox, StageView } from '../story/StoryViews';
 import { Choice, ChoiceList } from '../ui/Choices';
-import { MenuButton, MenuTabs, SettingsTab } from '../ui/GameMenu';
-import { HpBar } from '../ui/HpBar';
+import { MenuTabs, SettingsTab } from '../ui/GameMenu';
+import { Hud } from '../ui/Hud';
 import { Lines } from '../ui/Lines';
 import { RewardView } from '../ui/RewardView';
 import { SceneFade } from '../ui/SceneFade';
@@ -37,10 +37,8 @@ export const WeekView = observer(({ week }: Props): React.JSX.Element => {
         <div className={styles.boxContent}>
           {view && <BoxContent week={week} view={view} />}
         </div>
+        {view && <WeekHud week={week} view={view} />}
       </div>
-      {store.canPick && view && (
-        <MenuButton open={store.menu !== null} when={view.when} onToggle={() => week.toggleMenu()} labels={T.menu} />
-      )}
     </SceneFade>
   );
 });
@@ -63,7 +61,6 @@ const BoxContent = observer(({ week, view }: ViewProps) => {
     case 'pick':
       return (
         <>
-          <Status view={view} />
           <Lines lines={[T.camp.where]} dim />
           <ChoiceList>
             {view.choices.map(({ id, label, note }) => <Choice key={id} onPick={() => week.pickCamp(id)} note={note}>{label}</Choice>)}
@@ -83,7 +80,6 @@ const BoxContent = observer(({ week, view }: ViewProps) => {
     case 'reward':
       return (
         <>
-          <Status view={view} />
           <Lines lines={[T.reward.title]} dim />
           <ChoiceList>
             {view.rewards.map(({ index, label, note, disabled }) => (
@@ -106,7 +102,6 @@ const BoxContent = observer(({ week, view }: ViewProps) => {
     case 'results':
       return (
         <>
-          <Status view={view} />
           <Lines lines={[T.results.title, ...week.store.results]} />
           <ChoiceList>
             <Choice onPick={() => week.continueOn()}>{T.results.continue}</Choice>
@@ -136,14 +131,15 @@ const BoxContent = observer(({ week, view }: ViewProps) => {
   }
 });
 
-/** HP, gold and who's waiting on Saturday. */
-const Status = ({ view }: { view: WeekViewModel }) => (
-  <div className={styles.status}>
-    <HpBar label={T.hud.hp} value={view.hp} max={view.maxHp} />
-    <div>{view.gold}</div>
-    <div className={styles.dim}>{view.opponent}</div>
-  </div>
-);
+/** The run's HUD (`ui/Hud`), on every screen of the week; the menu button is dimmed while it can't open (a story, leaving). */
+const WeekHud = observer(({ week, view }: ViewProps) => (
+  <Hud
+    hp={{ label: T.hud.hp, value: view.hp, max: view.maxHp }}
+    gold={view.gold}
+    when={view.when}
+    menu={{ open: week.store.menu !== null, onToggle: () => week.toggleMenu(), labels: T.menu, disabled: !week.store.canPick }}
+  />
+));
 
 /** The open technique offer as cards over the stage; the box lists them too, with Back. */
 const Cards = ({ week, view }: ViewProps) => (
@@ -165,7 +161,7 @@ const Menu = observer(({ week, view }: ViewProps) => {
       <MenuTabs tabs={MENU_TABS} names={T.menu.tabs} current={tab} onPick={(id) => week.openMenu(id)} />
       {tab === 'build' && (
         <>
-          <Status view={view} />
+          <div className={`${styles.entry} ${styles.dim}`}>{view.opponent}</div>
           <div className={styles.heading}>{T.menu.techniques}</div>
           {view.build.techniques.map(({ name, description, kind }) => (
             <div key={name} className={styles.entry}>{name} <span>({kind}) {description}</span></div>

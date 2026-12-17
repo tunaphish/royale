@@ -1,0 +1,37 @@
+/* the HUD along the bottom of the box: health, gold, the day, the menu button */
+.hud {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 10px 8px;
+  border-top: 1px solid color-mix(in srgb, var(--dust-gray) 50%, transparent);
+  font-size: 15px;
+}
+
+.hp {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.track {
+  flex: 1;
+  min-width: 24px;
+  display: flex;
+  height: 6px;
+  background: #333;
+}
+
+.fill {
+  display: block;
+  height: 100%;
+  background: #e8505b;
+}
+
+.item {
+  flex-shrink: 0;
+  white-space: nowrap;
+}

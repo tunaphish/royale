@@ -2,6 +2,19 @@
 
 Patch notes for the battle (`docs/living/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.6.4 (2026-12-17)
+
+**Changed**
+- **The box is a fixed third:** always the same height; preparing's list scrolls in it.
+- **The run's HUD along the bottom of the box** (`ui/Hud`, as on every screen of the duel week): the player's HP (shaking on a hurt, glowing on a heal, as before), the run's gold and day when a run started the fight (`BattleData.hud`), and the menu button.
+- **The enemy's title:** its name, large, at the top of the stage, its health bar under it, drawn behind its portrait (`BattleStage`, `TITLE`), so the portrait can cover it. The enemy's bar at the bottom of the stage is gone; the attack's announcement moved down under the title.
+
+**Removed**
+- **The round** ("Round 2/3").
+
+**Added**
+- **A menu** from the HUD's button: the shared settings, and quitting to the main menu. It opens while preparing or once the fight is over, never during a round or the enemy's talk.
+
 ## 0.6.3 (2026-12-17)
 
 **Changed**

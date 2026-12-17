@@ -370,6 +370,8 @@ export class Week extends Phaser.Scene {
       owned: [...this.run.techniques],
       place: WEEK_PLACES[fight.stakes],
       returnTo: 'Week',
+      // the run's HUD stays on screen through the fight
+      hud: this.store.view ? { gold: this.store.view.gold, when: this.store.view.when } : undefined,
     };
     this.exit.to('Battle', data);
   }

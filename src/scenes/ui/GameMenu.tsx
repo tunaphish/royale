@@ -12,15 +12,26 @@ import { SettingsPanel } from './SettingsPanel';
  * fills its own tabs; Settings (with the way out) is the same everywhere.
  */
 
-/** Opens and closes the menu (tap it again to close), with one thing worth a glance: the day, the next bell. */
-export const MenuButton = ({ open, when, onToggle, labels }: {
+/**
+ * Opens and closes the menu (tap it again to close), with one thing worth a
+ * glance: the day, the next bell (`when`; left out where a HUD shows it).
+ * In the screen's corner, or `inline` in a HUD row.
+ */
+export const MenuButton = ({ open, when, onToggle, labels, inline = false, disabled = false }: {
   open: boolean;
-  when: string;
+  when?: string;
   onToggle: () => void;
   labels: { open: string; close: string };
+  inline?: boolean;
+  disabled?: boolean;
 }): React.JSX.Element => (
-  <button className={`${styles.menuButton} ${open ? styles.active : ''}`} onClick={onToggle} aria-label={open ? labels.close : labels.open}>
-    <span className={styles.when}>{when}</span>
+  <button
+    className={`${styles.menuButton} ${inline ? styles.inline : ''} ${open ? styles.active : ''}`}
+    onClick={onToggle}
+    disabled={disabled}
+    aria-label={open ? labels.close : labels.open}
+  >
+    {when && <span className={styles.when}>{when}</span>}
     <span className={styles.icon}>{open ? '✕' : '☰'}</span>
   </button>
 );

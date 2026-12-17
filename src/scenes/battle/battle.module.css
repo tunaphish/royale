@@ -1,16 +1,11 @@
 /* The layout is the story screen's (story.module.css: container, stage, menu); these are battle's own parts. */
 
 /* the enemy's health, along the bottom of the stage under the ring */
-.enemyBar {
-  position: absolute;
-  bottom: 8px;
-  left: 8px;
-  right: 8px;
-}
 
 .announce {
   position: absolute;
-  top: 8px;
+  /* under the enemy's title (name and health: BattleStage) */
+  top: 84px;
   left: 0;
   right: 0;
   display: flex;
@@ -97,12 +92,6 @@
 }
 
 
-.bars {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 10px 10px 4px;
-}
 
 /* a shatter healing: the HP bar glows */
 .healBar {
@@ -261,12 +250,6 @@
 .mode-guard { border-color: #4ea8de; box-shadow: 0 0 10px rgba(78, 168, 222, 0.8); }
 .mode-charge { border-color: #ffd25e; }
 .mode-technique { border-color: #ffd25e; box-shadow: 0 0 10px rgba(255, 210, 94, 0.8); }
-
-/* the round, under HP */
-.round {
-  padding-left: 2px;
-  color: var(--dust-gray);
-}
 
 /* preparing before a round: lines, then the choices */
 .prepare {

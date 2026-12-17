@@ -1,16 +1,17 @@
 /*
  * Every stage screen (stories, the week, Battle): the art
  * fills the screen and the message box sits over its bottom on a dark scrim. A
- * grid: the stage spans both rows, the box takes the bottom row (at least 28% of
- * the screen, growing with what's in it), and what's drawn over the stage (maps,
- * the battle's HUD) takes the top row, the part in view, so the box never covers it.
+ * grid: the stage spans both rows, the box takes the bottom third (always the
+ * same height, so nothing jumps; what doesn't fit scrolls), and what's drawn over
+ * the stage (maps, the battle's HUD) takes the top two thirds, the part in view,
+ * so the box never covers it.
  */
 .container {
   position: relative;
   display: grid;
   height: 100%;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(25%, 1fr) minmax(28%, auto);
+  grid-template-rows: minmax(0, 2fr) minmax(0, 1fr);
 }
 
 .stage {
@@ -65,13 +66,15 @@
   position: relative;
   z-index: 2;
   min-height: 0;
+  /* a scene's own scrolling content (boxContent) scrolls inside; anything else, the box itself */
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
-  padding-top: 40px;
+  padding-top: 16px;
   background: linear-gradient(
     to bottom,
     color-mix(in srgb, var(--ink-black) 0%, transparent) 0,
-    color-mix(in srgb, var(--ink-black) 62%, transparent) 40px,
+    color-mix(in srgb, var(--ink-black) 62%, transparent) 16px,
     color-mix(in srgb, var(--ink-black) 80%, transparent) 100%
   );
 }

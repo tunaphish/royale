@@ -261,6 +261,11 @@ Earlier findings from play are under Decisions.
   - **Ink:** `game.ink` has `stat`, `add_stat`, `flag`, `set_flag`, `name_of`, `gold`, `add_gold` and the week's functions; School's and the royale's functions and shared endings are gone. `forest.ink` keeps the witch's trust as a stat.
   - **The main menu:** Continue and New game go to the week; the separate "Duel week" item is gone.
 
+- **2026-12-17, presentation:**
+  - **Full-bleed on every stage screen:** the art fills the screen, the box is a fixed bottom third over it on a scrim (what doesn't fit scrolls); see `docs/living/ink.md`.
+  - **A HUD along the bottom of the box, on every screen of the week:** health, gold, the day and slot, and the menu button (dimmed during stories). It replaces the status block on the camp pick, spoils and results screens and the corner button; who's waiting on Saturday moved to the menu's Build tab.
+  - **Fights keep the HUD** (`ui/Hud`, shared with the week; `BattleData.hud` carries the run's gold and day), with a settings menu that opens outside rounds. Battle's own screen: the enemy's name and health at the top, behind its portrait; no round counter (battle 0.6.4).
+
 ## Brain Dump
 - Holy shit. Everybody gets assigned a duel. And the preparation and training. You have a match on the upcoming Friday. And you spend the week finding out what they’re preparing to do. Or helping your friends with their duels. It can be an assigned grudge match. Friendly rivalry. Your ELO ranking can go up or down. Man fuck all this battle royale bullshit. 
 	- You still have all the anime drama. Making bets. Someone asks you to make a bet on who’s going to win between mage and witch. They’re angry at each other. Blah blah blah. 

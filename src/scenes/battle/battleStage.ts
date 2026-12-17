@@ -35,6 +35,24 @@ const LOW_MIDDLE = { x: 0.5, y: 0.8 };
 const POPUP_FONT = 'rainyhearts';
 
 /**
+ * The enemy's title at the top of the stage: its name, large, and its health
+ * bar under it. Drawn behind the enemy's portrait
+ * (`DEPTH.behind`), so the portrait can cover it, like a fighting game's banner.
+ */
+const TITLE = {
+  /** From the stage's top to the name's top, in stage pixels. */
+  top: 14,
+  nameSize: 34,
+  /** The bar's width as a share of the stage's, at most `barMax` pixels. */
+  barShare: 0.72,
+  barMax: 340,
+  barHeight: 8,
+  gap: 6,
+  barBack: 0x333333,
+  barFill: 0xe8505b,
+} as const;
+
+/**
  * The battle as Phaser draws it: the ring, the FX, the enemy's shake and
  * pose, the indicator's light, sounds, and popups. It's the stage's
  * counterpart of `BattleView`: dumb. Each frame it draws what the store says
@@ -52,6 +70,8 @@ export class BattleStage {
   private shake = { at: 0, ms: 0, px: 0 };
   /** The announcement whose letters have blipped so far, and how many. */
   private blipped = { name: null as string | null, letters: 0 };
+  /** The enemy's title: its name and health bar (`TITLE`). */
+  private readonly title: { name: Phaser.GameObjects.Text; bar: Phaser.GameObjects.Graphics };
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -70,6 +90,20 @@ export class BattleStage {
     this.indicatorLight = this.fx.addLight({ x: 0, y: 0, color: '#ffe8c0', intensity: 1.6, radius: 360, height: 0.2 });
     this.voicebox = new Voicebox(scene);
     this.voicebox.voice = resolveVoice(enemy.character);
+    this.title = {
+      name: scene.add
+        .text(0, 0, '', {
+          fontFamily: POPUP_FONT,
+          fontSize: `${TITLE.nameSize}px`,
+          color: '#f7f6f2',
+          stroke: '#1c1c1c',
+          strokeThickness: 4,
+          resolution: Math.max(1, window.devicePixelRatio),
+        })
+        .setOrigin(0.5, 0)
+        .setDepth(DEPTH.behind),
+      bar: scene.add.graphics().setDepth(DEPTH.behind),
+    };
   }
 
   destroy(): void {
@@ -87,6 +121,21 @@ export class BattleStage {
     this.moveIndicatorLight(store.indicator);
     this.shakeEnemy();
     this.blipAnnouncement();
+    this.drawTitle();
+  }
+
+  /** The enemy's name and its health bar under it, at the top of the stage (`TITLE`). */
+  private drawTitle(): void {
+    const { store } = this;
+    const { name, bar } = this.title;
+    const x = this.stage.width / 2;
+    name.setText(store.enemyName).setPosition(x, TITLE.top);
+    const width = Math.min(this.stage.width * TITLE.barShare, TITLE.barMax);
+    const barY = TITLE.top + name.height + TITLE.gap;
+    const share = store.enemyMaxHealth ? Phaser.Math.Clamp(store.enemyHealth / store.enemyMaxHealth, 0, 1) : 0;
+    bar.clear();
+    bar.fillStyle(TITLE.barBack).fillRect(x - width / 2, barY, width, TITLE.barHeight);
+    bar.fillStyle(TITLE.barFill).fillRect(x - width / 2, barY, width * share, TITLE.barHeight);
   }
 
   /** Puts the indicator light on the indicator's tip. */

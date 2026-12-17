@@ -17,10 +17,21 @@
   cursor: pointer;
 }
 
-.menuButton:hover,
+.menuButton:hover:not(:disabled),
 .menuButton.active {
   border-color: yellow;
   color: yellow;
+}
+
+/* in a HUD row instead of the corner */
+.menuButton.inline {
+  position: static;
+  flex-shrink: 0;
+}
+
+.menuButton:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 
 .when {

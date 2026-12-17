@@ -20,6 +20,7 @@ import { characterName } from '../../data/characters';
 import { BattleStore } from './battleStore';
 import { BattleStage } from './battleStage';
 import { BattleView } from './BattleView';
+import type { Settings } from '../../state/saves';
 
 /** The story that tells how a fight ended: a knot for each result (`won`, `lost`, `fled`). */
 const RESULT_STORY = 'battle-result';
@@ -56,6 +57,8 @@ export type BattleData = {
   maxHp?: number;
   /** The techniques and passives the player owns, to field from, by ID (a duel week's run); every one if left out. */
   owned?: string[];
+  /** The run's HUD, worded by the run (a duel week's gold and day); the HUD shows only HP and the menu without it. */
+  hud?: { gold: string; when: string };
 };
 
 /** How long the screen fades in and out, like every scene's. */
@@ -225,6 +228,7 @@ export class Battle extends Phaser.Scene {
 
   /** Starts the next round. */
   startRound(): void {
+    if (this.store.menu) return;
     const before = this.match.health;
     const duel = this.match.startRound();
     if (!duel) return;
@@ -282,6 +286,22 @@ export class Battle extends Phaser.Scene {
   restart(): void {
     this.sound.play('choice-select');
     this.scene.restart();
+  }
+
+  /** Opens and closes the menu (settings, the way out), from the HUD's button: never during a round. */
+  toggleMenu(): void {
+    if (!this.store.menu && !this.store.canMenu) return;
+    this.sound.play('choice-select');
+    this.store.setMenu(!this.store.menu);
+  }
+
+  updateSettings(changes: Partial<Settings>): void {
+    this.session.updateSettings(changes);
+  }
+
+  /** The run's HUD words (gold, the day), if a run started this fight. */
+  get hud(): BattleData['hud'] {
+    return this.setup.hud;
   }
 
   /** Fades out, like every scene, then goes back to the main menu. */

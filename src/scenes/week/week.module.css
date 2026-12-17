@@ -17,13 +17,7 @@
   flex-direction: column;
 }
 
-.status {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 0 10px;
-  font-size: 18px;
-}
+
 
 .dim {
   color: var(--dust-gray);

@@ -6,10 +6,10 @@
  * The game's font draws `·` and `×` as hearts and has no `−`: use `/`, `x` and `-`.
  */
 export const BATTLE_TEXT = {
+  /** The menu, from the HUD's button: settings, and the way out. */
+  menu: { open: 'Open the menu', close: 'Close the menu', quit: 'Quit to the main menu' },
   hud: {
     hp: 'HP',
-    /** The round under way, of how many. */
-    round: (round: number, rounds: number) => `Round ${round}/${rounds}`,
     /** A big hit's countdown: its name and a mark. */
     bigHit: (name: string) => `${name} ◆`,
     /** Free taps left on a committed technique. */

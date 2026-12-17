@@ -93,6 +93,8 @@ export class BattleStore {
   /** A countdown for each hit on the ring that's still coming. */
   markers: HitMarker[] = [];
   result: BattleResult = null;
+  /** The menu (settings, the way out) is open in the box, from the HUD's button. */
+  menu = false;
   /** Between rounds, before preparing: the enemy's talk in the box, then the technique it picked shown. */
   interlude = false;
   /** Blows that have hurt the player so far, so the HP bar can replay its shake on each. */
@@ -131,6 +133,15 @@ export class BattleStore {
     // whole points, like the player's: a rest heals in fractions
     this.enemyHealth = Math.ceil(health);
     this.enemyMaxHealth = max;
+  }
+
+  /** The menu can open while preparing or once it's over, never during a round or the enemy's talk. */
+  get canMenu(): boolean {
+    return this.phase !== 'round' && !this.interlude && (this.prepare !== null || this.result !== null);
+  }
+
+  setMenu(open: boolean): void {
+    this.menu = open && this.canMenu;
   }
 
   setPhase(phase: MatchPhase, round: number, rounds: number): void {
@@ -245,6 +256,7 @@ export class BattleStore {
   }
 
   reset(): void {
+    this.menu = false;
     this.clock = 0;
     this.phase = 'prepare';
     this.round = 1;

@@ -31,7 +31,7 @@ export const StageView = observer((props: { player: Pick<StoryPlayer, 'stage'>; 
     if (!element || !view) return;
     const report = () => player.stage.setRectFromElement(element, view);
     report();
-    // the box moves when the layout or the window changes size, and the part in view when the message box grows
+    // the box moves when the layout or the window changes size, and the part in view with it
     const observer = new ResizeObserver(report);
     observer.observe(element);
     observer.observe(view);
