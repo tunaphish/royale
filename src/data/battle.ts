@@ -11,7 +11,7 @@ import type { LimbDef, LimbId, Loadout, PassiveDef, PlayerTuning, TechniqueDef }
  * The battle's version. Bump the patch number with every change to the battle
  * (the minor for a restructuring) and add its notes to `docs/living/battle-changelog.md`.
  */
-export const BATTLE_VERSION = '0.7.0';
+export const BATTLE_VERSION = '0.7.1';
 
 /** The patch notes, rendered on GitHub; the main menu links to them. */
 export const PATCH_NOTES_URL = 'https://github.com/tunaphish/royale/blob/main/docs/living/battle-changelog.md';
@@ -31,6 +31,13 @@ export const PLAYER: PlayerTuning = {
   attackCritWidth: 3,
   income: [6, 7, 8],
 };
+
+/**
+ * How long every enemy action (an attack, a stance, a rest, a rush) is
+ * announced at the top of the stage before it starts: the same for every
+ * enemy, so the player always has the same time to react.
+ */
+export const ANNOUNCE_MS = 1000;
 
 /** The player's HP: a duel week's run starts with it. */
 export const PLAYER_HEALTH = PLAYER.health;

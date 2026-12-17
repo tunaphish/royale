@@ -11,11 +11,12 @@
 The game has no world to walk around, so it says which layer is the world (decided 2026-12-17):
 
 - **The world is the stage and the text.** The stage (`src/stage/`: background, characters, foreground, lit and with FX) shows where you are and who's in front of you. The text (lines, narration) says what happens there. Together they are the place the game happens.
-- **Everything else is an abstraction over that world:** choices, the HUD (health, gold, the day), the menu, rewards, the week's map, battle controls. They show what you can do and what you hold. They are laid over the world; they don't stand in for it.
+- **Everything else is an abstraction over that world:** choices, the HUD (health, gold, potions, relics), the corner calendar (the day and slot), the menu, rewards, the week's schedule, battle controls. They show what you can do and what you hold. They are laid over the world; they don't stand in for it.
 - **What follows from it:**
 	- The stage stays up. A step of the week changes what's on it (a new place, a new opponent, the time of day), like a set change, rather than swapping it for a screen of UI.
 	- UI sits in the same places over the stage every time, so it reads as one layer on top of the world, not as a series of screens.
-	- Something you consult, like the week's map, is shown over the stage, with the stage still there behind it.
+	- Something you consult, like the week's schedule, is shown over the stage, with the stage still there behind it.
+	- **The text box is for flavour.** What happens in game terms (a hurt, gold, a find, a technique to pick) is shown by the game's UI, the way it is in a fight, never told in the box. Choices say what they do in a line under them. No captions explaining the UI either: the UI says it.
 
 ## Concept
 
@@ -74,8 +75,8 @@ You build toward beating one opponent:
 
 Every slot is one activity:
 
-- **Training:** a quick fight, one round. Gold and a pick of techniques.
-- **Elite:** a harder fight, two rounds. As training, plus a relic.
+- **Training:** a quick fight against a beast, one round. Gold and a pick of techniques.
+- **Sparring** (an elite): a harder fight against another student, two rounds. As training, plus a relic.
 - **Event:** a situation with choices (ink). Anything can come of it.
 - **Treasure:** a relic, midweek, always.
 - **Shop:** spend gold on techniques, relics, potions.
@@ -85,11 +86,11 @@ Every slot is one activity:
 ## The schedule
 
 - **It's a war academy.** Each week the school is assigned a **duel master** (they rotate; Lorn for now), who runs the week and posts the schedule on Sunday.
-- **Sessions:** the schedule is a set of instructors' camps on the calendar, each a run of activities over several slots. Instructors leave to fight on the front lines and hold them when they're back.
+- **Sessions:** the schedule is a set of sessions on the calendar, each just a run of activities over several slots. Nobody is signed up for them; the calendar alone says what's in them.
 - **Sessions overlap,** so joining one shuts out the others running alongside it. Between sessions you can join any one that hasn't started yet; you see its activities first.
 - **No choices inside.** Once you join, its activities play in order until it ends.
 - **Dead slots:** a slot outside any session is a random activity, unknown until you get there. Waiting for a better session costs them.
-- **The instructor and the students shape the session:** who signed up decides which fights and events come up; later, an instructor or the duel master may set its rules (a drill instructor's is fight-heavy, a field medic's has more infirmary).
+- **Who you fight:** training is against beasts; sparring is against other students (never your opponent). Later, the duel master may set the schedule's rules.
 
 # Setting
 
@@ -136,5 +137,5 @@ Meta-progression is set aside until the week itself is fun (004's scope). These 
 - What carries from one week to the next, and what a campaign of weeks looks like.
 - What losing a duel means beyond the run ending.
 - Scouting and intel on the opponent during the week.
-- Elites' flavour (sparring a student in the session, for now).
+- Sparring's flavour beyond who it's against.
 - Does faction rank stay as a system? How are faction leaders revealed and fought?

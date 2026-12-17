@@ -32,7 +32,7 @@ Each zone has a small crit band (3°) at its **centre**.
 
 **One action button** sits at the bottom of the screen, between the four slots, with no text: its border says what it does (dim with nothing on it, gold with a technique on it, blue guarding). **With nothing on it, it does nothing:** every blow, clash and answer comes from an active.
 
-**Enemy attacks** work as before: an announced action whose hits appear on the ring as arcs with a countdown.
+**Enemy attacks** work as before: an announced action whose hits appear on the ring as arcs with a countdown. **Every action is announced for the same time, whoever the enemy** (`ANNOUNCE_MS` in `data/battle.ts`, 1s; a rush shortens it): announcing is how the player gets time to react, so it isn't part of an enemy's behaviour. An enemy's pace is its cadence and its windups, and they leave room to react too.
 
 **Clash:** a blow while the indicator is inside an incoming attack's arc meets it: the attack is cancelled, and **what the blow didn't cover spills over as damage**: the attack's damage less the blow's × its clash factor (less armor).
 
@@ -108,7 +108,7 @@ The stage and the text are the world; the battle's UI is laid over it, in the sa
 
 ## Preparing
 
-**Before every round** the player fields their loadout on the controls they'll fight with: the mana above them (a pip for each point: lit for what the loadout spends, hollow for what carries over, red for what it costs too much; and a line saying so), the four quadrants as slots (an active filled, a basic plain). Tapping a quadrant pops up its **picker** over the stage (the quadrant gold while it's open): every active they own, each with its cost and a line on what it does (`description`), the one on this quadrant highlighted and one on another named; then the passives that sit on this quadrant. Picking an active puts it on the quadrant and closes the picker; one already on another quadrant swaps with what's there; picking the one already there takes it off, back to the basic. Passives toggle and leave it open. A tap elsewhere on the stage closes it. A new active or passive the mana doesn't cover (counting what it would replace) can't be picked. The first round starts on the basics; every round after starts on the last one's loadout.
+**Before every round** the player fields their loadout on the controls they'll fight with: the mana above them (a pip for each point: lit for what the loadout spends, hollow for what carries over, red for what it costs too much; no words: the pips say it), the four quadrants as slots (an active filled, a basic plain). Tapping a quadrant pops up its **picker** over the stage (the quadrant gold while it's open): every active they own, each with its cost and a line on what it does (`description`), the one on this quadrant highlighted and one on another named; then the passives that sit on this quadrant. Picking an active puts it on the quadrant and closes the picker; one already on another quadrant swaps with what's there; picking the one already there takes it off, back to the basic. Passives toggle and leave it open. A tap elsewhere on the stage closes it. A new active or passive the mana doesn't cover (counting what it would replace) can't be picked. The first round starts on the basics; every round after starts on the last one's loadout.
 
 **Between rounds**, first the enemy:
 
@@ -177,7 +177,7 @@ Every enemy: 3 rounds of 80 HP.
 
 | Enemy | Cadence | Rotation | Moves | Opens with | Picks |
 | --- | --- | --- | --- | --- | --- |
-| **Thief** | frenetic: 3–5 actions 0.4–0.7s apart, 3–4s rests | Needle Jab (10) at the indicator | Hundred Cuts whenever it's ready | Hundred Cuts, Momentum | set: Razor Edge before round 2, Thousand Cuts (replacing Hundred Cuts) before round 3 |
+| **Thief** | quick: 1–2 actions 1.2–1.6s apart, 6.5–8s rests | Needle Jab (10, wound up 2.8s) at the indicator | Hundred Cuts whenever it's ready | Hundred Cuts, Momentum | set: Razor Edge before round 2, Thousand Cuts (replacing Hundred Cuts) before round 3 |
 | **Knight** | bursts: 2–3 actions 0.5–0.8s apart, 6.5–8s rests | Pommel Strike (10), Shield Bash (14) at the limb you last struck | Vigil only while you aren't holding the button, favoured | Oathblade, Vigil, Plate Armor, Momentum | Iron Ward (favoured), Maul, Quickstep, Mind's Eye |
 | **Rena** | calm: 1–2 actions 0.9–1.4s apart, 5.5–7s rests; ink announcements | Draw Cut (8) at the indicator, Kesa Slash (7 + 7) | Tea Time only once she's under 75% | Swallow Return, Tea Time, Mind's Eye, Iron Ward | Iai always before round 3; else Quickstep, Vigil, Plate Armor, by counter |
 | **Beast** | uneven: 2–4 actions 0.5–1.2s apart, 3.5–6s rests; no pose | Snap (7), Swipe (10) | Maul favoured | Maul, Hundred Cuts, Bristle, Momentum | Quickstep, Plate Armor, Bramble Skin |

@@ -1,4 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+// these tests are timed against a half-second announcement, whatever the game's is
+vi.mock('../../../src/data/battle', async (importOriginal) => ({ ...(await importOriginal<object>()), ANNOUNCE_MS: 500 }));
 import { Duel, type DuelEvent, type DuelSetup } from '../../../src/model/battle/duel';
 import { LIMBS, PLAYER } from '../../../src/data/battle';
 import {
@@ -51,7 +54,6 @@ const enemy = (change: (def: EnemyDef) => void = () => {}): EnemyDef => {
     behavior: {
       pacing: { actions: [1, 1], gapMs: [1000, 1000], restMs: [5000, 5000] },
       openingMs: [1000, 1000],
-      announceMs: 500,
       rotation: [
         { name: 'Poke', hits: [{ offset: 0, width: 30, windupMs: 1000, damage: 10 }] },
         { name: 'Prod', hits: [{ offset: 0, width: 30, windupMs: 1000, damage: 10 }] },

@@ -1,3 +1,4 @@
+import type { MarkupNode } from '../ui/markup';
 import * as React from 'react';
 import { observer } from 'mobx-react-lite';
 import { motion } from 'framer-motion';
@@ -138,13 +139,21 @@ const MessageLine = observer(({ message, typing, answered }: { message: Message;
   );
 });
 
+/**
+ * The story's choices. A choice's `<outcome>` (what picking it does, in game
+ * terms) shows on its own line under the flavour: `Participate<outcome>Lose 8 HP</outcome>`.
+ */
 export const ChoicesView = observer(({ player }: { player: StoryPlayer }): React.JSX.Element => (
   <ChoiceList>
-    {player.store.choices?.map((choice) => (
-      <Choice key={choice.index} onPick={() => player.selectChoice(choice)}>
-        <RichText nodes={choice.nodes} />
-      </Choice>
-    ))}
+    {player.store.choices?.map((choice) => {
+      const isOutcome = (node: MarkupNode) => node.kind === 'element' && node.tag === 'outcome';
+      const outcome = choice.nodes.filter(isOutcome).flatMap((node) => (node.kind === 'element' ? node.children : []));
+      return (
+        <Choice key={choice.index} onPick={() => player.selectChoice(choice)} detail={outcome.length > 0 ? <RichText nodes={outcome} /> : undefined}>
+          <RichText nodes={choice.nodes.filter((node) => !isOutcome(node))} />
+        </Choice>
+      );
+    })}
   </ChoiceList>
 ));
 

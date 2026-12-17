@@ -1,3 +1,4 @@
+import { ANNOUNCE_MS } from '../../../data/battle';
 import { randomBetween } from '../random';
 import type { EffectContext, EnemyEffectModule } from './types';
 
@@ -24,7 +25,7 @@ export const rush: EnemyEffectModule<RushEffect> = {
   // not while a rush is under way
   blocked: (_effect, { enemy }) => enemy.rush !== null,
   take: (effect, { enemy, index, def }, clock) => {
-    const from = clock + enemy.def.behavior.announceMs;
+    const from = clock + ANNOUNCE_MS;
     enemy.rush = { index, at: clock, until: from + effect.durationMs };
     enemy.nextAttackAt = from;
     return [{ kind: 'rush', name: def.name, at: clock, until: enemy.rush.until }];

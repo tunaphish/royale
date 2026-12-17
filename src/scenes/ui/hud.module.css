@@ -1,12 +1,25 @@
-/* the HUD along the bottom of the box: health, gold, the day, the menu button */
-.hud {
+/* the HUD along the bottom of the box: the relics' bar, then health, gold, potions, the menu button */
+.wrap {
   flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid color-mix(in srgb, var(--dust-gray) 50%, transparent);
+}
+
+.hud {
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 6px 10px 8px;
-  border-top: 1px solid color-mix(in srgb, var(--dust-gray) 50%, transparent);
   font-size: 15px;
+}
+
+/* the relics, a row of icons above the HUD */
+.relics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 6px 10px 0;
 }
 
 .hp {
@@ -29,9 +42,151 @@
   display: block;
   height: 100%;
   background: #e8505b;
+  transition: width 0.3s ease-out;
 }
 
-.item {
+.gold {
   flex-shrink: 0;
   white-space: nowrap;
+  color: #f2d36b;
+}
+
+/* gold just changed */
+.goldPulse {
+  animation: goldPulse 0.6s ease-out;
+}
+
+@keyframes goldPulse {
+  0% { transform: scale(1); }
+  30% { transform: scale(1.35); color: #fff3b0; }
+  100% { transform: scale(1); }
+}
+
+.potions {
+  flex-shrink: 0;
+  display: flex;
+  gap: 4px;
+}
+
+.itemWrap {
+  position: relative;
+  display: flex;
+}
+
+.icon {
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  font-family: inherit;
+  font-size: 18px;
+  line-height: 1;
+  color: inherit;
+  background: color-mix(in srgb, var(--ink-black) 60%, transparent);
+  border: 1px solid #4a4658;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.iconOpen,
+.icon:hover {
+  border-color: yellow;
+}
+
+/* something just gotten pops in */
+.fresh {
+  animation: popIn 0.7s ease-out;
+}
+
+@keyframes popIn {
+  0% { transform: scale(0.2); opacity: 0; }
+  50% { transform: scale(1.35); opacity: 1; border-color: yellow; box-shadow: 0 0 12px rgba(255, 240, 120, 0.8); }
+  100% { transform: scale(1); }
+}
+
+.emptySlot {
+  width: 30px;
+  height: 30px;
+  box-sizing: border-box;
+  border: 1px dashed #4a4658;
+  border-radius: 6px;
+}
+
+/* a relic's or potion's tooltip, above its icon, until anything else is tapped */
+.tooltip {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  z-index: 20;
+  width: max-content;
+  max-width: min(240px, 70vw);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  font-size: 14px;
+  background: #1c1a24;
+  border: 1px solid #d9c27a;
+  border-radius: 6px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+}
+
+/* relics sit on the left, potions on the right: each tooltip opens toward the middle */
+.tooltipLeft {
+  left: 0;
+}
+
+.tooltipRight {
+  right: 0;
+}
+
+.tooltipName {
+  color: #f2d36b;
+}
+
+.tooltipText {
+  color: var(--paper-offwhite);
+  line-height: 1.3;
+}
+
+.drink {
+  align-self: flex-start;
+  margin-top: 2px;
+  padding: 4px 12px;
+  font-family: inherit;
+  font-size: 14px;
+  color: var(--ink-black);
+  background: #d9c27a;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.drink:hover {
+  background: yellow;
+}
+
+/* the HP bar on a hurt: a shake and a red flash, as in a fight */
+.hurt {
+  animation: hurtShake 0.4s ease-out;
+}
+
+@keyframes hurtShake {
+  0% { transform: translateX(0); background: rgba(255, 42, 60, 0.45); }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(5px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(2px); }
+  100% { transform: translateX(0); background: transparent; }
+}
+
+/* the HP bar on a heal: a green glow */
+.heal {
+  animation: healGlow 0.6s ease-out;
+}
+
+@keyframes healGlow {
+  0% { background: rgba(127, 211, 138, 0.6); transform: scale(1.03); }
+  100% { background: transparent; transform: scale(1); }
 }

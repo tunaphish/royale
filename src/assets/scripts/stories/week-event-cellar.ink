@@ -5,10 +5,10 @@ INCLUDE game.ink
 
 #place library
 Behind a shelf in the library, a stair goes down to a cellar nobody mentions.
-* [Go down (lose 12 HP)]
+* [Go down<outcome>Lose 12 HP, find a random relic</outcome>]
     ~ add_hp(-12)
     ~ add_relic("")
     Something down there bites. You come back up with something anyway.
-* [Leave it]
+* [Leave it<outcome>Nothing happens</outcome>]
     Some doors stay shut for a reason.
 - -> END

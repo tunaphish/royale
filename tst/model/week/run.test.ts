@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { WEEK } from '../../../src/data/week';
 import {
   addHp, buy, choices, claimReward, drink, endOf, enter, finishStory, join, leaveRewards, leaveShop, newWeekRun, nextSlot, nextStep, pickBoon, resolveFight,
-  restSaturday, sessionOf, startDuel,
+  restSaturday, sessionOf, startDuel, takeTechnique, techniqueOffer,
 } from '../../../src/model/week/run';
 import type { WeekRun } from '../../../src/model/week/types';
 
@@ -196,7 +196,7 @@ describe('a duel week', () => {
     const played: string[] = [];
     const eventAt = (slot: number) => {
       const id = `e${slot}`;
-      run.schedule.sessions.push({ id, start: slot, activities: ['event'], instructor: 'kass', students: [] });
+      run.schedule.sessions.push({ id, start: slot, activities: ['event'] });
       run.session = id;
       return enter(run, WEEK);
     };
@@ -237,5 +237,43 @@ describe('a duel week', () => {
     drink(run, WEEK, 0);
     expect(run.hp).toBe(30);
     expect(run.potions).toEqual([]);
+  });
+
+  it('trains against beasts, and spars with students who are never the opponent', () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      const run = newWeekRun(seed, WEEK);
+      run.phase = 'week';
+      run.pending = null;
+      for (const [slot, activity] of [[5, 'training'], [6, 'elite']] as const) {
+        const id = `f${slot}`;
+        run.schedule.sessions.push({ id, start: slot, activities: [activity] });
+        run.session = id;
+        run.played = Array.from({ length: slot }, () => ({ activity: 'event' as const, session: null }));
+        enter(run, WEEK);
+        const fight = run.pending as WeekRun['pending'];
+        if (fight?.kind !== 'fight') throw new Error('no fight');
+        if (activity === 'training') {
+          expect(WEEK.enemies.training).toContain(fight.enemy);
+          expect(fight.dressAs).toBeNull();
+        } else {
+          const student = fight.dressAs ?? fight.enemy;
+          expect(WEEK.students).toContain(student);
+          expect(student).not.toBe(run.opponent);
+          // a student with a fight of their own fights as themselves
+          if (WEEK.fighters.includes(student)) expect(fight).toMatchObject({ enemy: student, dressAs: null });
+        }
+        run.pending = null;
+      }
+    }
+  });
+
+  it('offers techniques the player does not have, and takes the one picked', () => {
+    const run = newWeekRun(5, WEEK);
+    const offer = techniqueOffer(run, WEEK);
+    expect(offer).toHaveLength(WEEK.tuning.offer);
+    for (const id of offer) expect(run.techniques).not.toContain(id);
+    expect(takeTechnique(run, WEEK, offer[1])).toEqual([{ kind: 'got', what: 'technique', id: offer[1] }]);
+    expect(run.techniques).toContain(offer[1]);
+    expect(takeTechnique(run, WEEK, offer[1])).toEqual([]);
   });
 });

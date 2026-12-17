@@ -22,8 +22,6 @@ export const WEEK_TUNING: WeekTuning = {
     noInfirmary: [14],
   },
   potionSlots: 3,
-  // Wednesday morning on: StS's first three fights come from an easy pool
-  hardFrom: 6,
   gold: { training: [10, 20], elite: [25, 35] },
   rounds: { training: 1, elite: 2, duel: 3 },
   offer: 3,

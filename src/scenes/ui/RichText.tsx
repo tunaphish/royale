@@ -22,6 +22,8 @@ const TAGS: Record<string, TagDefinition> = {
   b: { component: Bold },
   i: { component: Italic },
   frenzy: { perLetter: true, component: Frenzy },
+  // on a choice: what picking it does, in game terms, under the choice (`ChoicesView`); elsewhere it reads inline
+  outcome: { component: Span },
 };
 
 const HIDDEN: React.CSSProperties = { visibility: 'hidden' };

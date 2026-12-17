@@ -1,3 +1,4 @@
+import { ANNOUNCE_MS } from '../../../data/battle';
 import type { EnemyEvent } from '../enemy';
 import type { EnemyAttackDef } from '../types';
 import type { EffectContext, EnemyEffectModule } from './types';
@@ -32,7 +33,7 @@ const breakStance = (ctx: EffectContext, clock: number): EnemyEvent[] => {
 export const stance: EnemyEffectModule<StanceEffect> = {
   kind: 'stance',
   take: (effect, { enemy, index, def }, clock) => {
-    const from = clock + enemy.def.behavior.announceMs;
+    const from = clock + ANNOUNCE_MS;
     enemy.stance = { index, at: clock, from, until: from + effect.durationMs };
     return [{ kind: 'stance', name: def.name, from, until: enemy.stance.until }];
   },

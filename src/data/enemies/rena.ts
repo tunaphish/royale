@@ -10,7 +10,7 @@ export const RENA: EnemyDef = {
   character: 'rena',
   story: 'battle-rena',
   background: 'cafeteria',
-  health: 80,
+  health: 20,
   rounds: 3,
   pose: 'rena-pose',
   announceStyle: 'ink',
@@ -20,7 +20,6 @@ export const RENA: EnemyDef = {
     openingMs: [5000, 6000],
     // calm: one or two cuts, unhurried, then she waits
     pacing: { actions: [1, 2], gapMs: [900, 1400], restMs: [5500, 7000] },
-    announceMs: 1000,
     rotation: [
       // the draw meets you where you are
       { name: 'Draw Cut', aim: 'indicator', hits: [{ offset: 0, width: 26, windupMs: 1600, damage: 8 }] },

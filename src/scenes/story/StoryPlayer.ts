@@ -290,6 +290,8 @@ export class StoryPlayer {
     if (!this.story || !this.store.playing) return;
     this.playSound('choice-select');
     this.store.setMessage(null);
+    // gone at once, so nothing else can be picked while a hold plays out
+    this.store.setChoices(null);
     this.story.ChooseChoiceIndex(choice.index);
     this.continueStory();
   }
@@ -311,9 +313,33 @@ export class StoryPlayer {
     ];
   }
 
-  /** Reads ink up to the next blocking moment, then runs what it found. */
+  /**
+   * Holds the story until `task` is done: for what ink's functions show in
+   * the game's own UI (a hurt, a card to pick) before the next line. Called
+   * while ink runs (an external function); tasks run in order, once the
+   * commands so far have been read, and taps don't skip them.
+   */
+  hold(task: () => Promise<void>): void {
+    this.holds.push(task);
+  }
+
+  private holds: (() => Promise<void>)[] = [];
+
+  /** Reads ink up to the next blocking moment, then runs what it found, after anything held. */
   private continueStory(): void {
-    this.runCommands(this.collectCommands());
+    const commands = this.collectCommands();
+    if (this.holds.length === 0) {
+      this.runCommands(commands);
+      return;
+    }
+    const tasks = this.holds;
+    this.holds = [];
+    this.holding = true;
+    void (async () => {
+      for (const task of tasks) await task();
+      this.holding = false;
+      if (this.store.playing) this.runCommands(commands);
+    })();
   }
 
   /** Runs commands in order; a `#wait` holds the rest until it's over. */

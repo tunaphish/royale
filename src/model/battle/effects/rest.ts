@@ -1,3 +1,4 @@
+import { ANNOUNCE_MS } from '../../../data/battle';
 import type { EffectContext, EnemyEffectModule } from './types';
 
 /**
@@ -21,7 +22,7 @@ const mine = ({ enemy, index }: EffectContext) => (enemy.rest?.index === index ?
 export const rest: EnemyEffectModule<RestEffect> = {
   kind: 'rest',
   take: (effect, { enemy, index, def }, clock) => {
-    const from = clock + enemy.def.behavior.announceMs;
+    const from = clock + ANNOUNCE_MS;
     enemy.rest = { index, at: clock, from, until: from + effect.durationMs, healed: 0 };
     return [{ kind: 'rest', name: def.name, from, until: enemy.rest.until }];
   },

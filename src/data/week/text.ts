@@ -1,22 +1,23 @@
 import type { Activity } from '../../model/week/types';
 
-/** Every word the duel week shows outside its stories. */
+/**
+ * Every word the duel week shows outside its stories. Game terms only: what
+ * happens is told by the stories, and shown by the HUD, cards and the calendar.
+ */
 export const WEEK_TEXT = {
-  days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'],
-  slots: ['morning', 'afternoon', 'evening'],
-  /** Across the top of the calendar. */
-  slotsShort: ['Morn', 'Aft', 'Eve'],
-  sunday: 'Sun',
-  saturday: 'Sat',
+  days: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'],
+  slots: ['Morning', 'Afternoon', 'Evening'],
+  sunday: 'Sunday',
+  saturday: 'Saturday',
   activities: {
     training: 'Training',
-    elite: 'Elite spar',
+    elite: 'Sparring',
     event: 'Event',
     infirmary: 'Infirmary',
     shop: 'Shop',
     treasure: 'Treasure',
   } satisfies Record<Activity, string>,
-  /** The marks on the calendar's own line, one per activity, and `dead` for a dead slot ahead (rolled when it comes). */
+  /** The calendar's own column, one per slot: what was played, and `dead` for a dead slot ahead (rolled when it comes). */
   marks: {
     training: '•',
     elite: '!',
@@ -26,64 +27,42 @@ export const WEEK_TEXT = {
     treasure: '*',
     dead: '?',
   } satisfies Record<Activity | 'dead', string>,
-  session: {
-    schedule: (master: string) => `${master}'s schedule`,
-    span: (from: string, to: string, slots: number) => `${from} to ${to}, ${slots} slots`,
-    students: (names: string) => `Signed up: ${names}`,
-    wait: (slots: number) => `Until it starts: ${slots} ${slots === 1 ? 'slot' : 'slots'} of whatever turns up.`,
-    where: 'Which session next?',
+  calendar: {
+    title: (master: string) => `${master}'s schedule`,
+    open: 'Open the schedule',
     join: 'Join',
-    notNow: 'Not now',
+    close: 'Close',
   },
   boon: { title: 'A gift before the week starts. Pick one.' },
   reward: {
-    title: 'Spoils. Tap each to take it.',
+    title: 'Spoils',
     gold: (amount: number) => `${amount} gold`,
-    potion: (name: string) => `Potion: ${name}`,
-    relic: (name: string) => `Relic: ${name}`,
     technique: 'Pick a technique',
     potionsFull: 'potions full',
     leave: 'Move on',
-    pick: 'Pick a technique.',
+    skip: 'Skip',
     back: 'Back',
     passive: 'passive',
     active: 'active',
+    /** Under a technique that was given, not picked. */
+    take: 'Take',
   },
-  /** What an event came to, line by line, after its story. */
-  results: {
-    title: 'What came of it:',
-    nothing: 'Nothing changed.',
-    continue: 'Continue',
-    gold: (amount: number) => (amount >= 0 ? `+${amount} gold` : `${amount} gold`),
-    heal: (amount: number) => `+${amount} HP`,
-    hurt: (amount: number) => `-${amount} HP`,
-    maxHp: (amount: number) => `+${amount} max HP`,
-    got: (what: string, name: string) => `Got ${what}: ${name}`,
-  },
+  /** Icons for the spoils that aren't a relic or potion. */
+  icons: { gold: '🪙', technique: '🃏' },
   shop: {
-    title: (gold: number) => `The shop. You have ${gold} gold.`,
-    item: (name: string) => name,
+    /** Flavour only: the gold is on the HUD. */
+    title: 'A peddler has spread a blanket by the gate.',
     price: (price: number) => `${price} gold`,
     kinds: { technique: 'technique', relic: 'relic', potion: 'potion' },
     leave: 'Leave',
   },
-  hud: { hp: 'HP', gold: (gold: number) => `${gold} gold`, opponent: (name: string) => `Saturday: ${name}` },
+  hud: { hp: 'HP', opponent: (name: string) => `Saturday: ${name}`, drink: 'Drink' },
   menu: {
     open: 'Open the menu',
     close: 'Close the menu',
-    tabs: { build: 'Build', bag: 'Bag', settings: 'Settings' },
+    tabs: { build: 'Build', settings: 'Settings' },
     quit: 'Save and quit',
     techniques: 'Techniques',
-    relics: 'Relics',
-    potions: (count: number, slots: number) => `Potions (${count}/${slots})`,
-    none: 'None',
-    drink: (name: string) => `Drink: ${name}`,
-  },
-  banners: {
-    heal: (amount: number) => `+${amount} HP`,
-    hurt: (amount: number) => `-${amount} HP`,
-    maxHp: (amount: number) => `+${amount} max HP`,
-    got: (name: string) => `Got: ${name}`,
   },
   over: { menu: 'Back to the main menu' },
 };

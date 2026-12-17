@@ -26,24 +26,14 @@ export const rolls = (seed: number): (() => number) => {
 /** Activities that can't follow themselves. */
 const SPECIAL: ReadonlySet<Activity> = new Set(['elite', 'infirmary', 'shop']);
 
-/** Who runs sessions and who signs up. */
-export type Cast = { instructors: readonly string[]; students: readonly string[]; studentsPerSession: number };
-
 /** The week's schedule, from a seed: the same seed always makes the same week. */
-export const generateWeek = (seed: number, tuning: ScheduleTuning, cast: Cast): WeekSchedule => {
+export const generateWeek = (seed: number, tuning: ScheduleTuning): WeekSchedule => {
   const roll = rolls(seed);
-  const instructors = shuffled(cast.instructors, roll);
   const sessions: Session[] = [];
   for (const [start, length] of layLanes(tuning, roll)) {
     const activities: Activity[] = [];
     for (let i = 0; i < length; i++) activities.push(rollActivity(start + i, activities[i - 1] ?? null, tuning, roll));
-    sessions.push({
-      id: `session-${sessions.length}`,
-      start,
-      activities,
-      instructor: instructors[sessions.length % instructors.length] ?? '',
-      students: shuffled(cast.students, roll).slice(0, cast.studentsPerSession),
-    });
+    sessions.push({ id: `session-${sessions.length}`, start, activities });
   }
   return { sessions: sessions.sort((a, b) => a.start - b.start || a.id.localeCompare(b.id)) };
 };
@@ -84,13 +74,4 @@ export const rollActivity = (slot: number, before: Activity | null, tuning: Sche
     if (!breaks(pick)) return pick;
   }
   return 'training';
-};
-
-const shuffled = <T>(items: readonly T[], roll: () => number): T[] => {
-  const out = [...items];
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(roll() * (i + 1));
-    [out[i], out[j]] = [out[j], out[i]];
-  }
-  return out;
 };

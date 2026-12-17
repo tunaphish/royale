@@ -119,7 +119,6 @@ const StageOverlay = observer(({ battle }: { battle: Battle }): React.JSX.Elemen
       ))}
       {prepare && !menu && picking && <Picker battle={battle} prepare={prepare} limb={picking} />}
       {prepare && !menu && inspecting !== null && prepare.enemy[inspecting] && <EnemyCard prepare={prepare} index={inspecting} onClose={() => battle.closePopup()} />}
-      {prepare && !menu && !popup && prepare.opening && <p className={styles.caption}>{BATTLE_TEXT.prepare.opening}</p>}
       {battle.fleeable && (phase === 'round' || (prepare && !menu)) && (
         <button className={styles.flee} onClick={() => battle.flee()}>
           {BATTLE_TEXT.flee.label} <span className={styles.fleeNote}>{BATTLE_TEXT.flee.note}</span>
@@ -166,8 +165,8 @@ const MarkerView = observer(({ marker, battle }: { marker: HitMarker; battle: Ba
 
 /**
  * The run's HUD (`ui/Hud`), as on every screen of the week: the player's HP
- * (shaking on a hurt, glowing on a heal), the run's gold and day if a run
- * started the fight, and the menu button, dimmed during a round or the enemy's talk.
+ * (shaking on a hurt, glowing on a heal), the run's relics, gold and potions if a run
+ * started the fight (potions can't be drunk in it yet), and the menu button, dimmed during a round or the enemy's talk.
  */
 const BattleHud = observer(({ battle }: { battle: Battle }): React.JSX.Element => {
   const { health, maxHealth, hurtCount, healCount, menu, canMenu } = battle.store;
@@ -178,8 +177,7 @@ const BattleHud = observer(({ battle }: { battle: Battle }): React.JSX.Element =
       // a new key on each hurt or heal replays its animation
       hpKey={`${hurtCount}-${healCount}`}
       hpClassName={healCount > 0 && hurtCount === 0 ? styles.healBar : hurtCount > 0 ? styles.hurtBar : undefined}
-      gold={hud?.gold}
-      when={hud?.when}
+      bag={hud}
       menu={{ open: menu, onToggle: () => battle.toggleMenu(), labels: BATTLE_TEXT.menu, disabled: !menu && !canMenu }}
     />
   );
@@ -233,17 +231,16 @@ const Controls = observer(({ battle }: { battle: Battle }): React.JSX.Element =>
 
 /**
  * The mana while preparing: a pip for each point, lit for what the loadout
- * spends, hollow for what carries over, red for what it costs too much; and the line saying so.
+ * spends, hollow for what carries over, red for what it costs too much. No words: the pips say it.
  */
 const ManaLine = ({ prepare }: { prepare: PrepareView }): React.JSX.Element => {
-  const { mana, cost, left } = prepare.mana;
+  const { mana, cost } = prepare.mana;
   const pips = Array.from({ length: Math.max(mana, cost) }, (_, i) => (i >= mana ? styles.pipOver : i < cost ? styles.pipSpent : styles.pipCarry));
   return (
     <div className={styles.mana}>
       <div className={styles.pips} aria-hidden>
         {pips.map((kind, i) => <span key={i} className={`${styles.pip} ${kind}`} />)}
       </div>
-      <p className={`${styles.manaText} ${left < 0 ? styles.overBudget : ''}`}>{BATTLE_TEXT.prepare.mana(mana, cost, left)}</p>
     </div>
   );
 };

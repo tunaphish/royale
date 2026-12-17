@@ -248,8 +248,6 @@ export interface EnemyBehavior {
    * then it rests for `restMs`. Each range is picked from at random.
    */
   pacing: { actions: [number, number]; gapMs: [number, number]; restMs: [number, number] };
-  /** How long an action (an attack, a stance, a rest, a rush) is announced before it starts. */
-  announceMs: number;
   /** Its plain attacks, no cooldowns: used in turn whenever none of its actives is ready (or allowed). */
   rotation: EnemyAttackDef[];
   /**

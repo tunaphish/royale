@@ -28,7 +28,7 @@ describe('save migrations', () => {
 
     const state = new SaveManager(storage).load('main');
 
-    expect(SAVE_VERSION).toBe(16);
+    expect(SAVE_VERSION).toBe(17);
     expect(state).toEqual({ gold: 12, stats: { nerve: 2 }, flags: { met_witch: true }, week: null });
   });
 
@@ -60,6 +60,17 @@ describe('save migrations', () => {
     const week = { phase: 'week', map: { nodes: {}, camps: [] } };
     storage.set('royale:save:main', JSON.stringify({ version: 15, savedAt: 0, state: { gold: 3, stats: {}, flags: { met_witch: true }, week } }));
     expect(new SaveManager(storage).load('main')).toEqual({ gold: 3, stats: {}, flags: { met_witch: true }, week: null });
+  });
+
+  it("strips a v16 week's sessions to their activities", () => {
+    const storage = memoryStorage();
+    const session = { id: 'session-0', start: 0, activities: ['training', 'event'], instructor: 'kass', students: ['mage', 'witch'] };
+    const week = { phase: 'week', schedule: { sessions: [session] } };
+    storage.set('royale:save:main', JSON.stringify({ version: 16, savedAt: 0, state: { gold: 3, stats: {}, flags: {}, week } }));
+    expect(new SaveManager(storage).load('main')?.week).toEqual({
+      phase: 'week',
+      schedule: { sessions: [{ id: 'session-0', start: 0, activities: ['training', 'event'] }] },
+    });
   });
 
   it('takes a v1 save all the way up', () => {

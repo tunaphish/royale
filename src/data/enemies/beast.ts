@@ -6,15 +6,14 @@ export const BEAST: EnemyDef = {
   character: 'beast',
   story: 'battle-beast',
   background: 'forest',
-  health: 80,
+  health: 20,
   rounds: 3,
   music: 'knight',
-  techniques: ['maul', 'hundred-cuts', 'bristle', 'momentum'],
+  techniques: ['maul'],
   behavior: {
     openingMs: [3000, 4000],
     // restless: uneven bursts, uneven gaps
     pacing: { actions: [2, 4], gapMs: [500, 1200], restMs: [3500, 6000] },
-    announceMs: 900,
     rotation: [
       { name: 'Snap', hits: [{ offset: 0, width: 28, windupMs: 2200, damage: 7 }] },
       { name: 'Swipe', hits: [{ offset: 0, width: 36, windupMs: 2800, damage: 10 }] },

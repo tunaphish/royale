@@ -12,11 +12,11 @@ Nothing on the schedule for you this slot. Something else turns up.
 -> END
 
 === training ===
-{name_of(them)} is your partner for this one. One round.
+The handlers drag something out of the pens and cut it loose in the yard.
 -> END
 
 === elite ===
-{name_of(them)} has been waiting for a real fight. Two rounds.
+{name_of(them)} has been waiting for a real fight. Sparring, they call it.
 -> END
 
 === infirmary ===
@@ -28,7 +28,7 @@ Midweek, the instructors hand out what came back from the front.
 -> END
 
 === no_events ===
-Nothing's going on this time: every event this week has already happened. You take the slot to rest.
+Nothing's going on. You take the slot to rest.
 -> END
 
 === saturday ===
@@ -36,7 +36,7 @@ Saturday morning. The infirmary patches you up for the afternoon.
 -> END
 
 === duel ===
-The whole school is watching. {name_of(them)} steps into the ring. Three rounds.
+The whole school is watching. {name_of(them)} steps into the ring.
 -> END
 
 === won ===

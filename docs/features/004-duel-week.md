@@ -298,6 +298,21 @@ Earlier findings from play are under Decisions.
   - **The calendar over the stage (feel):** in slice 1: the stage stays up, the calendar sits in the box.
   - **Dead days (rule):** any slot outside a session is a random activity, hidden as **?** until reached. The owner chose that you can join any session not yet started, so waiting through dead slots for a better one is a choice.
 
+### 2026-12-17 (2)
+
+- **Played:** the schedule (slice 1) and the duel week's fights, battle 0.7.0.
+- **Notes:**
+  - The thief attacks far too fast, and Needle Jab is too fast: attacks need to leave time to react. The announcement should be one standard time, not part of an enemy's behaviour.
+  - No captions explaining the UI ("Field what your mana covers", "Mana 6: fielding 5, 1 carries over"), now or later.
+  - Training should be against beasts; sparring against other students.
+  - Sessions are just a run of activities: nobody signs up, and the box describing one goes. The calendar says it all, in its own modal: a row per slot (Monday Morning, Monday Afternoon…), a column per option.
+  - Between slots everything fades but a calendar in the top right corner, which turns to the next slot (like Persona 5), then the stage fades back in.
+  - Technique picks are cards pulled down over the stage, not choices in the box; the spoils are a modal.
+  - The HUD: potions as icons, relics as their own bar of icons (a default icon for now), a tooltip on tap until something else is tapped; no "HP" label, no date. The menu loses its bag and potion tabs. Gold, relics and potions show arriving on the HUD instead of the reward jingle and banner.
+  - Events: each choice is the flavour with what it does under it ("Participate / Lose 8 HP, select a reward technique"). Results show as the rest of the game shows them (a hurt like a hurt in a fight, the technique cards), then flavour in the box. No game terms in the box: it's for flavour.
+  - The main menu needs a glossary of every enemy and technique with all its data (maybe an editor later).
+- **So:** all built as asked (see Decisions, "2026-12-17, the schedule as a calendar").
+
 ## Decisions
 
 - **2026-12-15, the proof of concept as built:**
@@ -328,6 +343,17 @@ Earlier findings from play are under Decisions.
   - **The no-repeat rule** (no elite, infirmary or shop right after the same kind) holds inside a session and for a dead slot after whatever was just played, but not from the end of one session into the start of the next: a session's activities are shown before it's joined, so they aren't changed on arrival.
   - **A dead slot** plays `week-news`'s `dead_slot` line, then its activity; a fight there is dressed as any student but the opponent.
   - **Code:** `Session` and `WeekSchedule` replace `WeekNode`, `Camp` and `WeekMap`; the run keeps `master`, `schedule`, `session` and `played` (a slot's activity and session). `weekMap.tsx` became `Calendar.tsx`. Duel masters are `DUEL_MASTERS` (`data/week/content.ts`: their character and Sunday story); Lorn is a character with a voice. Save v16 drops runs on the old map.
+
+- **2026-12-17, the schedule as a calendar** (playtest 2026-12-17 (2)); differences from Design and slice 1:
+  - **Sessions are runs of activities only:** no instructors or students (`INSTRUCTORS` and `Session.instructor`/`students` are gone; save v17 strips them). Picking one shows nothing in the box: the calendar is the whole story.
+  - **The calendar is a modal over the stage, rows down, sessions across:** a row per slot, Monday Morning to Friday Evening, the player's marks beside it, then a column per session running at once (`Calendar.tsx`). Tap a session to pick it, Join to join. Outside the pick it opens from the corner calendar to look.
+  - **The corner calendar** (top right, "Monday / Morning") replaces the HUD's day. Between slots the stage and every bit of UI but it fade out (`store.shifting`), it turns to the next slot, then the stage fades back in (`Week.shift`).
+  - **Who you fight:** training is against `enemies.training` (the beast); sparring (`elite`) is against a student other than the opponent, as their own fight if they have one (`fighters`), else a sparring fight dressed as them. The easy and hard pools and `hardFrom` are gone.
+  - **The spoils are a modal; technique offers are cards** pulled down over the stage (`CardPrompt`: the spoils' offer, an event's `pick_technique()` offer, or a technique given by a boon or event, taken with a tap).
+  - **The HUD** (`ui/Hud`): the relics' bar above it, then HP (no label), gold, the potions' icons (empty slots hollow). Tapping one shows its tooltip until something else is tapped; a potion's has Drink. Things gotten pop in, gold pulses. Icons default to `DEFAULT_ICONS` (`data/week/content.ts`) until a relic or potion has its own `icon`. The menu is Build and Settings. `Rewards` and `RewardView` (the gold pop-up and banners) are gone.
+  - **Events:** choices carry `<outcome>` lines; what ink changes is shown as it happens (a hurt shakes the HP bar and stage and floats its damage, as in a fight) and holds the story until seen (`StoryPlayer.hold`); `pick_technique()` puts up cards and waits. The event results box (playtest 2026-12-16) is gone: the UI shows the results. The crossroads event became Participate (lose 8 HP, pick a technique) or Abstain (a random potion).
+  - **The glossary** (main menu): every enemy and technique, all their data (`model/glossary.ts`, `scenes/glossary/`).
+  - **Battle 0.7.1:** one announcement time for all (`ANNOUNCE_MS`), a slower thief, no mana captions.
 
 ## Brain Dump
 - Holy shit. Everybody gets assigned a duel. And the preparation and training. You have a match on the upcoming Friday. And you spend the week finding out what they’re preparing to do. Or helping your friends with their duels. It can be an assigned grudge match. Friendly rivalry. Your ELO ranking can go up or down. Man fuck all this battle royale bullshit. 

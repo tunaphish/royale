@@ -6,7 +6,7 @@ export const KNIGHT: EnemyDef = {
   character: 'knight',
   story: 'battle-knight',
   background: 'forest',
-  health: 80,
+  health: 20,
   rounds: 3,
   pose: 'knight-pose',
   music: 'knight',
@@ -15,7 +15,6 @@ export const KNIGHT: EnemyDef = {
     openingMs: [5000, 6000],
     // bursts: two or three heavy blows in quick succession, then a long wait
     pacing: { actions: [2, 3], gapMs: [500, 800], restMs: [6500, 8000] },
-    announceMs: 1000,
     rotation: [
       { name: 'Pommel Strike', hits: [{ offset: 0, width: 28, windupMs: 2200, damage: 10 }] },
       // the bash answers the limb you hit last

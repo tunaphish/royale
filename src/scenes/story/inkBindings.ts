@@ -20,6 +20,8 @@ export type WeekInk = {
   addTechnique(id: string): void;
   addRelic(id: string): void;
   addPotion(id: string): void;
+  /** Technique cards to pick one from (or skip), as after a fight; the story waits for the pick. */
+  pickTechnique(): void;
 };
 
 /**
@@ -59,4 +61,5 @@ const bindWeekFunctions = (story: Story, week: WeekInk | undefined): void => {
   story.BindExternalFunction('add_technique', (id: string) => week?.addTechnique(id), false);
   story.BindExternalFunction('add_relic', (id: string) => week?.addRelic(id), false);
   story.BindExternalFunction('add_potion', (id: string) => week?.addPotion(id), false);
+  story.BindExternalFunction('pick_technique', () => week?.pickTechnique(), false);
 };

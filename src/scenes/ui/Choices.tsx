@@ -16,6 +16,8 @@ type ChoiceProps = {
   children: React.ReactNode;
   /** Grey text after the label: "(free)", "×2", "(closed)". */
   note?: React.ReactNode;
+  /** A line under the label: what picking it does (an event's outcome). */
+  detail?: React.ReactNode;
   /** Small things on the right: who's at a place. */
   aside?: React.ReactNode;
   /** Stands out, in yellow: a star ready to play. */
@@ -26,7 +28,7 @@ type ChoiceProps = {
   onHover?: () => void;
 };
 
-export const Choice = ({ onPick, children, note, aside, highlight, disabled, onHover }: ChoiceProps): React.JSX.Element => (
+export const Choice = ({ onPick, children, note, detail, aside, highlight, disabled, onHover }: ChoiceProps): React.JSX.Element => (
   <button
     role="listitem"
     className={[styles.choice, highlight ? styles.highlight : ''].join(' ')}
@@ -41,6 +43,7 @@ export const Choice = ({ onPick, children, note, aside, highlight, disabled, onH
     <span className={styles.label}>
       {children}
       {note && <span className={styles.note}> {note}</span>}
+      {detail && <span className={styles.detail}>{detail}</span>}
     </span>
     {aside && <span className={styles.aside}>{aside}</span>}
   </button>

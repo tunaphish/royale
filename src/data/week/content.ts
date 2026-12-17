@@ -4,7 +4,7 @@ import type { BoonDef, PotionDef, RelicDef, WeekData } from '../../model/week/ty
 /**
  * What a duel week is made of: techniques (Battle's, as cards), relics,
  * potions, Sunday's boons, the duel masters who post the schedule, the
- * instructors who run sessions, the students who sign up, who's fought, and the events.
+ * students to spar with, who's fought, and the events.
  */
 
 /** Every technique and passive the player can own, from Battle's data. */
@@ -23,7 +23,7 @@ export const RELICS: Record<string, RelicDef> = {
   'scholar-lens': { name: "Scholar's Lens", description: 'One more technique to pick from after every fight.', effect: { kind: 'offer', extra: 1 } },
 };
 
-/** Drunk from the menu, outside fights. Potions in fights wait for the new combat. */
+/** Drunk from their icons on the HUD, outside fights. Potions in fights wait for the new combat. */
 export const POTIONS: Record<string, PotionDef> = {
   draught: { name: 'Healing Draught', description: 'Heal 20 HP.', effect: { kind: 'heal', amount: 20 } },
   salve: { name: 'Field Salve', description: 'Heal half your max HP.', effect: { kind: 'healShare', share: 0.5 } },
@@ -45,33 +45,24 @@ export const DUEL_MASTERS: WeekData['masters'] = {
   lorn: { character: 'lorn', sunday: 'week-sunday' },
 };
 
-/** Back from the front, running sessions. Names only, for now; `short` is what fits on the calendar. */
-export const INSTRUCTORS: WeekData['instructors'] = {
-  kass: { name: 'Drillmaster Kass', short: 'Kass' },
-  ilse: { name: 'Medic Ilse', short: 'Ilse' },
-  hollis: { name: 'Old Hollis', short: 'Hollis' },
-  bram: { name: 'Forgemaster Bram', short: 'Bram' },
-  wren: { name: 'Scholar Wren', short: 'Wren' },
-  oduya: { name: 'Captain Oduya', short: 'Oduya' },
-  marrow: { name: 'Sergeant Marrow', short: 'Marrow' },
-  teague: { name: 'Lieutenant Teague', short: 'Teague' },
-};
+/** What the HUD shows for a relic or potion without an `icon` of its own. */
+export const DEFAULT_ICONS = { relic: '💠', potion: '🧪' };
 
 export const WEEK_CONTENT: Omit<WeekData, 'tuning'> = {
   techniques: WEEK_TECHNIQUES,
   relics: RELICS,
   potions: POTIONS,
   boons: BOONS,
-  instructors: INSTRUCTORS,
   masters: DUEL_MASTERS,
-  // characters with art, who can sign up for sessions (the opponent doesn't)
+  // characters with art, to spar with (never the opponent)
   students: ['mage', 'witch', 'rena', 'knight', 'thief'],
-  // only these enemies have fights of their own; the rest of the cast fights as them
+  // only these students have fights of their own; the rest spar as a sparring fight dressed as them
+  fighters: ['knight', 'rena', 'thief'],
   enemies: {
     duel: ['knight', 'rena', 'thief'],
-    elite: ['knight', 'rena'],
-    easy: ['beast', 'thief'],
-    hard: ['thief', 'knight', 'rena'],
+    // training is against beasts
+    training: ['beast'],
+    sparring: ['knight', 'rena'],
   },
   events: ['week-event-crossroads', 'week-event-letter', 'week-event-cellar', 'week-event-wager'],
   start: { hp: PLAYER.health, gold: 99, techniques: ['charge', 'parry', 'iron-skin'] },

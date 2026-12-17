@@ -2,6 +2,17 @@
 
 Patch notes for the battle (`docs/living/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.7.1 (2026-12-17)
+
+Room to react, and no explanations on screen.
+
+**Changed**
+- **One announcement time for every enemy:** `ANNOUNCE_MS` (`data/battle.ts`, 1s), replacing each enemy's `behavior.announceMs` (thief, knight and Rena 1s, the beast 0.9s).
+- **The thief** is quick but readable: 1–2 actions 1.2–1.6s apart, then 6.5–8s rests (was 3–5 actions 0.4–0.7s apart, 3–4s rests). **Needle Jab** winds up 2.8s (was 2s).
+
+**Removed**
+- **The mana's words:** the opening caption ("Field what your mana covers…") and the line under the pips ("Mana 6: fielding 5, 1 carries over."). The pips say it.
+
 ## 0.7.0 (2026-12-17)
 
 Enemies have no mana, and the thief gets a scripted progression.

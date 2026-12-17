@@ -1,3 +1,4 @@
+import { ANNOUNCE_MS } from '../../data/battle';
 import { BIG_HIT } from '../../data/battleLook';
 import type { Duel } from './duel';
 import type { Match } from './match';
@@ -123,14 +124,13 @@ const round = (n: number): number => Math.round(n * 1000) / 1000;
  */
 export function announcementOf(duel: Duel, letterMs: number, into: Announcement): Announcement {
   const { enemy, clock } = duel;
-  const def = duel.rules.enemy;
   into.name = null;
   into.kind = 'attack';
   into.revealed = 0;
   if (duel.result) return into;
   const { loadout } = enemy;
   let at = 0;
-  const ms = def.behavior.announceMs;
+  const ms = ANNOUNCE_MS;
   if (enemy.announced) {
     into.name = enemy.announced.attack.name;
     at = enemy.announced.at;

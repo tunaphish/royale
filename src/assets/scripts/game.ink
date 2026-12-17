@@ -23,6 +23,10 @@
 //   ~ add_technique("")            a random technique the player doesn't have; or name one ("sunder")
 //   ~ add_relic("")                a random relic; or name one (data/week/content.ts)
 //   ~ add_potion("")               a random potion, if there's a free slot; or name one
+//   ~ pick_technique()             technique cards to pick one from (or skip); the story waits for the pick
+//
+// Every change shows in the game's UI (the HUD, a card, a hurt), so lines say what it felt like, never the numbers.
+// A choice's <outcome> says what picking it does, under it: * [Go down<outcome>Lose 12 HP, find a relic</outcome>]
 
 EXTERNAL stat(name)
 EXTERNAL add_stat(name, points)
@@ -38,6 +42,7 @@ EXTERNAL add_max_hp(amount)
 EXTERNAL add_technique(id)
 EXTERNAL add_relic(id)
 EXTERNAL add_potion(id)
+EXTERNAL pick_technique()
 
 // Who the story is about (their key, "thief"), set by the game before it plays.
 VAR them = ""
@@ -82,4 +87,7 @@ VAR them = ""
 ~ return
 
 === function add_potion(id) ===
+~ return
+
+=== function pick_technique() ===
 ~ return

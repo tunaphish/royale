@@ -20,11 +20,6 @@ export const BATTLE_TEXT = {
 
   /** Preparing before a round: the controls, the picker over the stage, the enemy's techniques by the ring. */
   prepare: {
-    /** Before the first round: how mana works. */
-    opening: 'Field what your mana covers. What you don\'t spend carries over to the next round.',
-    /** The player's mana: what there is, what the loadout costs, and what carries over (or how much too much it costs). */
-    mana: (mana: number, cost: number, left: number) =>
-      left >= 0 ? `Mana ${mana}: fielding ${cost}, ${left} carries over.` : `Mana ${mana}: fielding ${cost}, ${-left} too much.`,
     /** Above an enemy technique, popped up from its badge. */
     enemyTab: 'Their technique',
     /** A technique's cost, on the right of its line. */

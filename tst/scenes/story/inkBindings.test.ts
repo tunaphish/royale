@@ -40,6 +40,7 @@ describe('game.ink bindings', () => {
       addTechnique: (id) => void run.got.push(`technique:${id}`),
       addRelic: (id) => void run.got.push(`relic:${id}`),
       addPotion: (id) => void run.got.push(`potion:${id}`),
+      pickTechnique: () => void run.got.push('pick'),
     };
     const { state, text } = play(`
 ~ add_hp(-5)
@@ -48,11 +49,12 @@ describe('game.ink bindings', () => {
 ~ add_technique("")
 ~ add_relic("lens")
 ~ add_potion("")
+~ pick_technique()
 {hp()} {max_hp()} {gold()}
 `, undefined, week);
     expect(text).toBe('25 65 8');
     expect(state.gold).toBe(0);
-    expect(run.got).toEqual(['technique:', 'relic:lens', 'potion:']);
+    expect(run.got).toEqual(['technique:', 'relic:lens', 'potion:', 'pick']);
   });
 
   it('reads as nothing outside a week', () => {

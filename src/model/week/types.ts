@@ -8,8 +8,8 @@
 export type Activity = 'training' | 'elite' | 'event' | 'infirmary' | 'shop' | 'treasure';
 
 /**
- * A session on the duel master's schedule: an instructor's camp, a run of
- * activities over consecutive slots. Joined as a whole; its slots play in order.
+ * A session on the duel master's schedule: a run of activities over
+ * consecutive slots, nothing more. Joined as a whole; its slots play in order.
  */
 export type Session = {
   id: string;
@@ -17,10 +17,6 @@ export type Session = {
   start: number;
   /** One per slot, in order from `start`. */
   activities: Activity[];
-  /** Who runs it (a key in the week's instructors). */
-  instructor: string;
-  /** The students who signed up (character keys): elites and training partners are drawn from them. */
-  students: string[];
 };
 
 /** The finished week: what the rest of the game reads. How it was made stays in `generate.ts`. */
@@ -51,7 +47,7 @@ export type ScheduleTuning = {
 /** A slot the player has played: what it was, and the session it was in (null for a dead slot). */
 export type PlayedSlot = { activity: Activity; session: string | null };
 
-/** A fight waiting to start: who, dressed as whom, for how many rounds. */
+/** A fight waiting to start: who, dressed as whom, for how many rounds. Training is against beasts; sparring (`elite`) against a student. */
 export type WeekFight = {
   kind: 'fight';
   /** A key in `ENEMIES`. */
@@ -59,7 +55,7 @@ export type WeekFight = {
   /** The student it's dressed as, if any. */
   dressAs: string | null;
   rounds: number;
-  /** Training, an elite, or Saturday's duel. */
+  /** Training, sparring, or Saturday's duel. */
   stakes: 'training' | 'elite' | 'duel';
 };
 
@@ -132,13 +128,17 @@ export type WeekData = {
   relics: Record<string, RelicDef>;
   potions: Record<string, PotionDef>;
   boons: Record<string, BoonDef>;
-  instructors: Record<string, { name: string; short: string }>;
   /** Who can be the week's duel master: their character, and the Sunday story that introduces them. */
   masters: Record<string, { character: string; sunday: string }>;
-  /** Students who can sign up for sessions (character keys). */
+  /** Students who can be sparred with (character keys): one with a fight of its own (`ENEMIES`) fights as itself. */
   students: string[];
-  /** Enemies by stakes: who can be the opponent, elites, training before and after `hardFrom`. */
-  enemies: { duel: string[]; elite: string[]; easy: string[]; hard: string[] };
+  /**
+   * Enemies by stakes: who can be the opponent, the beasts training is
+   * against, and the fights students without one of their own fight as, dressed as them.
+   */
+  enemies: { duel: string[]; training: string[]; sparring: string[] };
+  /** Students with a fight of their own (keys in `ENEMIES`). */
+  fighters: string[];
   /** Event stories. */
   events: string[];
   start: { hp: number; gold: number; techniques: string[] };
@@ -147,8 +147,6 @@ export type WeekData = {
 export type WeekTuning = {
   schedule: ScheduleTuning;
   potionSlots: number;
-  /** Training from this slot on draws from the hard pool. */
-  hardFrom: number;
   gold: { training: [number, number]; elite: [number, number] };
   rounds: { training: number; elite: number; duel: number };
   offer: number;
@@ -174,16 +172,18 @@ export type RelicEffect =
   | { kind: 'shopDiscount'; share: number }
   | { kind: 'offer'; extra: number };
 
-export type RelicDef = { name: string; description: string; effect: RelicEffect };
+/** `icon` is what the HUD shows (a default if left out). */
+export type RelicDef = { name: string; description: string; effect: RelicEffect; icon?: string };
 
-/** What drinking a potion does (outside fights, from the menu). */
+/** What drinking a potion does (outside fights, from its icon on the HUD). */
 export type PotionEffect =
   | { kind: 'heal'; amount: number }
   | { kind: 'healShare'; share: number }
   | { kind: 'maxHp'; amount: number }
   | { kind: 'insight'; extra: number };
 
-export type PotionDef = { name: string; description: string; effect: PotionEffect };
+/** `icon` is what the HUD shows (a default if left out). */
+export type PotionDef = { name: string; description: string; effect: PotionEffect; icon?: string };
 
 /** What a Sunday boon gives. */
 export type BoonEffect =

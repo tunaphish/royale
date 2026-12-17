@@ -284,7 +284,6 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
     if (!music.has(enemy.music)) fail(`${where}.music`, `no song "${enemy.music}" in src/assets/audio/music`);
     positive(`${where}.health`, enemy.health);
     const { behavior } = enemy;
-    notNegative(`${where}.behavior.announceMs`, behavior.announceMs);
     range(`${where}.behavior.openingMs`, behavior.openingMs);
     range(`${where}.behavior.pacing.gapMs`, behavior.pacing.gapMs);
     range(`${where}.behavior.pacing.restMs`, behavior.pacing.restMs);

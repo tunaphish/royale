@@ -13,7 +13,7 @@ Dialogue is written in ink. Built with Vite and TypeScript.
 - `npm test` — Vitest, once (`npm run test:watch` to keep it running). Tests live in `tst/`, which mirrors `src/`: `src/model/storyTags.ts` is tested by `tst/model/storyTags.test.ts`.
 - `npm run lint` — ESLint 9 (`eslint.config.mjs`: typescript-eslint and React hooks, no formatting rules), fixing what it can.
 
-The game starts at `MainMenu` (continue and new game go to the duel week; Battle, the story list, the FX lab). The story list, the FX lab and the week's settings tab lead back to it.
+The game starts at `MainMenu` (continue and new game go to the duel week; Battle, the story list, the glossary, the FX lab). The story list, the glossary, the FX lab and the week's settings tab lead back to it.
 
 Dev-only URL params (ignored in production builds):
 
@@ -29,8 +29,9 @@ Dev-only URL params (ignored in production builds):
 
 - `src/scenes/<name>/` — one folder per scene: the scene class, its MobX store, its views, a CSS module.
 - `src/scenes/week/` — the duel week, the game's loop (`docs/features/004-duel-week.md`): the scene, its store, the duel master's schedule (`Calendar`) and views; rules in `src/model/week/` (`generate` is the only place the schedule is made), data in `src/data/week/`.
+- `src/scenes/glossary/` — the glossary, from the main menu: every enemy and technique with all its data, laid out by `src/model/glossary.ts` from the data as it is.
 - `src/scenes/story/` — the story screen shared by scenes: `StoryPlayer` (plays ink on a `Stage` and message box: typing, voices, tags, FX, sounds), `StoryStore`, the stage and message box views, ink bindings and tag assets. Dialogue, the week and Battle use it.
-- `src/scenes/ui/` — React pieces every scene shares: `Choices`, `Lines`, `HpBar`, `GameMenu` (the menu button, tabs, the settings tab), `RewardView` and `Rewards` (the Phaser side of rewards: the gold pop-up, banners), `SceneFade`, `SettingsPanel`, `RichText`. `src/scenes/common/` holds the Phaser helpers: `SceneExit`, `SceneSong`.
+- `src/scenes/ui/` — React pieces every scene shares: `Choices`, `Lines`, `HpBar`, `GameMenu` (the menu button, tabs, the settings tab), `Hud` (the run's HUD: relics, HP, gold, potions, the menu button), `SceneFade`, `SettingsPanel`, `RichText`. `src/scenes/common/` holds the Phaser helpers: `SceneExit`, `SceneSong`.
 - `src/plugins/` — global Phaser plugins: `ReactOverlay` (`this.reactOverlay`), `GameSession` (`this.session`)
 - `src/fx/` — the FX and lighting package, types and pure helpers included: the `FxSystem` scene plugin (`this.fx`), lit materials and their shaders, the light map
 - `src/stage/` — `Stage`: the background, character and foreground of story scenes, drawn in Phaser so they can be lit
@@ -57,7 +58,8 @@ Dev-only URL params (ignored in production builds):
 - Settings (`royale:settings`) live in `GameSession` (`session.settings`, changed with `updateSettings`). `SettingsPanel` (`scenes/ui/`) shows them; the main menu and the game menu's settings tab (`SettingsTab` in `GameMenu`, the week) use it.
 - **Leaving a scene is one 500ms fade to black** (`SceneExit` in `scenes/common/sceneExit.ts`: `exit.to(key, data)`, `exit.fadeIn()`, `SCENE_FADE_MS`), every scene's UI fading with it (`SceneFade`, given `exit.leaving`). Don't start scenes another way.
 - **The main menu and the story list** are a title and a `ChoiceList`; their wording, and the settings', is in `data/menuText.ts` (`MENU_TEXT`). The main menu shows one panel at a time in place of its items (`panel`: the settings, or Battle's opponents, every enemy in `ENEMIES`).
-- **One menu for the game:** `GameMenu` (the menu button, tabs, the settings tab), each scene with its own tabs. The duel week's button sits in its HUD along the bottom of the screen (under the box; in Battle, under the controls) (health, gold, the day and slot, the menu button: `ui/Hud`), on every screen of the week and in its fights; it's dimmed while the menu can't open (stories, rounds). HP bars are `HpBar` elsewhere.
+- **One menu for the game:** `GameMenu` (the menu button, tabs, the settings tab), each scene with its own tabs. The duel week's button sits in its HUD along the bottom of the screen (under the box; in Battle, under the controls) (the relics' bar, health, gold, the potions' icons with tooltips, the menu button: `ui/Hud`), on every screen of the week and in its fights; it's dimmed while the menu can't open (stories, rounds). The day and slot are the calendar in the stage's top right corner.
+- **The box is for flavour; the UI says what happens.** Hurts, gold, finds and technique picks show in the game's UI (as in a fight), never as lines in the box, and no captions explain the UI (`docs/living/design.md`, "Presentation"). Don't add explanatory text like "Mana 6: fielding 5, 1 carries over." HP bars are `HpBar` elsewhere.
 - Text is 12px unless a class says otherwise: `index.html` sets it on `body`, and everything inherits (buttons and inputs too).
 - One-off sounds use `this.sound.play(key)`. Only music uses `this.sound.add`, and it must be destroyed on the scene's `shutdown` event, because Phaser's sound manager is global: a scene's song is a `SceneSong` (`scenes/common/sceneSong.ts`), which does that, and pauses for a story's own `#music` (`pauseFor(player)`).
 - **`Choice` plays its own sounds:** hovering plays `choice-hover` (`playUiSound`, `scenes/ui/uiSound.ts`); views don't pass hover handlers.

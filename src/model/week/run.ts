@@ -45,11 +45,7 @@ export const newWeekRun = (seed: number, data: WeekData): WeekRun => {
   const masters = Object.keys(data.masters);
   const master = pickOne(masters, seededRoll(seed, 'master')) ?? masters[0];
   const opponent = pickOne(data.enemies.duel, seededRoll(seed, 'opponent')) ?? data.enemies.duel[0];
-  const schedule = generateWeek(seed, data.tuning.schedule, {
-    instructors: Object.keys(data.instructors),
-    students: data.students.filter((s) => s !== opponent),
-    studentsPerSession: 2,
-  });
+  const schedule = generateWeek(seed, data.tuning.schedule);
   return {
     seed,
     master,
@@ -234,15 +230,21 @@ const deadSlot = (run: WeekRun, data: WeekData, slot: number): Activity => {
   return rollActivity(slot, run.played[slot - 1]?.activity ?? null, data.tuning.schedule, () => roll(run, 'dead', slot, tries++));
 };
 
-/** Who's fought in a slot: training from the easy or hard pool, an elite from the elites, dressed as a student in the session (any student in a dead slot). */
+/**
+ * Who's fought in a slot. Training is against a beast. Sparring (`elite`) is
+ * against a student, never the opponent: one with a fight of its own fights
+ * as itself, the rest as a sparring fight dressed as them.
+ */
 const fightAt = (run: WeekRun, data: WeekData, slot: number, activity: Activity): WeekFight => {
-  const elite = activity === 'elite';
-  const pool = elite ? data.enemies.elite : slot < data.tuning.hardFrom ? data.enemies.easy : data.enemies.hard;
-  const choices = pool.filter((e) => e !== run.opponent);
-  const enemy = pickOne(choices.length > 0 ? choices : pool, roll(run, 'enemy', slot)) ?? pool[0];
-  const students = sessionOf(run, run.played[slot]?.session ?? null)?.students ?? data.students.filter((s) => s !== run.opponent);
-  const dressAs = pickOne(students, roll(run, 'student', slot)) ?? null;
-  return { kind: 'fight', enemy, dressAs, rounds: elite ? data.tuning.rounds.elite : data.tuning.rounds.training, stakes: elite ? 'elite' : 'training' };
+  if (activity !== 'elite') {
+    const enemy = pickOne(data.enemies.training, roll(run, 'enemy', slot)) ?? data.enemies.training[0];
+    return { kind: 'fight', enemy, dressAs: null, rounds: data.tuning.rounds.training, stakes: 'training' };
+  }
+  const students = data.students.filter((s) => s !== run.opponent);
+  const student = pickOne(students, roll(run, 'student', slot)) ?? students[0];
+  const own = data.fighters.includes(student);
+  const enemy = own ? student : pickOne(data.enemies.sparring, roll(run, 'enemy', slot)) ?? data.enemies.sparring[0];
+  return { kind: 'fight', enemy, dressAs: own ? null : student, rounds: data.tuning.rounds.elite, stakes: 'elite' };
 };
 
 /** The infirmary: heals a share of max HP (more with a relic). */
@@ -399,7 +401,7 @@ export const leaveShop = (run: WeekRun, data: WeekData): void => {
 
 // #region The build
 
-/** Drinks the potion at this index (outside fights, from the menu). */
+/** Drinks the potion at this index (outside fights, from its icon on the HUD). */
 export const drink = (run: WeekRun, data: WeekData, index: number): WeekEvent[] => {
   const id = run.potions[index];
   const def: PotionDef | undefined = id ? data.potions[id] : undefined;
@@ -483,6 +485,14 @@ export const addTechnique = (run: WeekRun, data: WeekData, id: string): WeekEven
   const pick = id || pickSome(unowned(run, data), 1, run, 'ink-technique', run.played.length)[0];
   return pick && data.techniques[pick] ? [gainTechnique(run, pick)] : [];
 };
+
+/** Ink's `pick_technique`: the techniques offered to pick one from (as after a fight), seeded by the slot. */
+export const techniqueOffer = (run: WeekRun, data: WeekData): string[] =>
+  pickSome(unowned(run, data), data.tuning.offer, run, 'ink-offer', run.played.length, run.techniques.length);
+
+/** Takes a technique picked from an offer outside the spoils (an event's). */
+export const takeTechnique = (run: WeekRun, data: WeekData, id: string): WeekEvent[] =>
+  data.techniques[id] && !run.techniques.includes(id) ? [gainTechnique(run, id)] : [];
 
 /** Ink's `add_relic`: a random new one with "", or that one. */
 export const addRelic = (run: WeekRun, data: WeekData, id: string): WeekEvent[] => {

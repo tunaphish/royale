@@ -21,7 +21,7 @@ const sceneConfig: Phaser.Types.Scenes.SettingsConfig = {
 };
 
 /** Where each menu item goes. */
-type Destination = 'continue' | 'new-game' | 'stories' | 'fx-lab';
+type Destination = 'continue' | 'new-game' | 'stories' | 'glossary' | 'fx-lab';
 
 /** What shows under the title: the menu's items, or a panel in their place (the settings, the opponents to fight). */
 type Panel = 'items' | 'settings' | 'battle';
@@ -30,7 +30,7 @@ type Panel = 'items' | 'settings' | 'battle';
  * The game's front door, where Boot goes once loading finishes: continue the
  * save, start a new game (both into the duel week), the story list, a
  * battle (its opponents, every enemy in `ENEMIES`, listed in place of the
- * menu), the FX lab, or the settings (shown in place of the menu).
+ * menu), the glossary (every enemy and technique), the FX lab, or the settings (shown in place of the menu).
  * Its items are the game's choices (`ChoiceList`), and it leaves like every
  * scene (`SceneExit`).
  */
@@ -107,6 +107,9 @@ export class MainMenu extends Phaser.Scene {
       case 'stories':
         this.exit.to('DialogueList');
         return;
+      case 'glossary':
+        this.exit.to('Glossary');
+        return;
       case 'fx-lab':
         this.exit.to('FxLab');
         return;
@@ -153,6 +156,7 @@ const MainMenuView = observer(({ menu }: { menu: MainMenu }) => {
             {item('new-game', menu.confirmingNewGame.get() ? T.main.confirmNewGame : T.main.newGame)}
             {item('stories', T.main.stories)}
             <Choice onPick={() => menu.show('battle')}>{T.main.battle}</Choice>
+            {item('glossary', T.main.glossary)}
             {item('fx-lab', T.main.fxLab)}
             <Choice onPick={() => menu.show('settings')}>{T.main.settings}</Choice>
           </ChoiceList>

@@ -23,7 +23,7 @@ export const localStorageStorage: SaveStorage = {
 };
 
 /** Bump this whenever GameStateData changes shape, and add a migration below. */
-export const SAVE_VERSION = 16;
+export const SAVE_VERSION = 17;
 
 /**
  * Upgrades a save from version N to N + 1. To change the save format:
@@ -103,6 +103,14 @@ const MIGRATIONS: Record<number, (state: any) => any> = {
   14: ({ gold, stats, flags, week }) => ({ gold: gold ?? 0, stats: stats ?? {}, flags: flags ?? {}, week: week ?? null }),
   // v16 replaced the week's route map with the duel master's schedule: a run on the old map is dropped (a new one starts)
   15: (state) => ({ ...state, week: null }),
+  // v17 made sessions plain runs of activities: their instructors and students are dropped
+  16: (state) => {
+    type OldSession = { instructor?: unknown; students?: unknown };
+    const week = state.week as { schedule?: { sessions?: OldSession[] } } | null | undefined;
+    if (!week?.schedule?.sessions) return state;
+    const sessions = week.schedule.sessions.map(({ instructor: _instructor, students: _students, ...session }) => session);
+    return { ...state, week: { ...week, schedule: { ...week.schedule, sessions } } };
+  },
 };
 
 export type SaveFile = { version: number; savedAt: number; state: GameStateData };

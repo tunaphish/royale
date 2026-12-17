@@ -1,3 +1,4 @@
+import type { HudBag } from '../ui/Hud';
 import * as Phaser from 'phaser';
 import * as React from 'react';
 import { SceneExit } from '../common/sceneExit';
@@ -57,8 +58,8 @@ export type BattleData = {
   maxHp?: number;
   /** The techniques and passives the player owns, to field from, by ID (a duel week's run); every one if left out. */
   owned?: string[];
-  /** The run's HUD, worded by the run (a duel week's gold and day); the HUD shows only HP and the menu without it. */
-  hud?: { gold: string; when: string };
+  /** The run's gold, potions and relics for the HUD (a duel week's); the HUD shows only HP and the menu without them. */
+  hud?: HudBag;
 };
 
 /** How long the screen fades in and out, like every scene's. */
@@ -322,7 +323,7 @@ export class Battle extends Phaser.Scene {
     this.session.updateSettings(changes);
   }
 
-  /** The run's HUD words (gold, the day), if a run started this fight. */
+  /** The run's gold, potions and relics, if a run started this fight. */
   get hud(): BattleData['hud'] {
     return this.setup.hud;
   }

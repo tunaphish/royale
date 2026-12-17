@@ -67,3 +67,11 @@
   opacity: 0.35;
   cursor: default;
 }
+
+/* what a choice does, on its own line under it */
+.detail {
+  display: block;
+  margin-top: 2px;
+  font-size: 15px;
+  color: #d9c27a;
+}

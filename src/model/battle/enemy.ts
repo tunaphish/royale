@@ -8,6 +8,7 @@
  * ring and lands them, and tells the enemy what happened.
  */
 import { BLOW_ORDER, effectModule, type Blow, type EffectContext, type EnemyEffect, type EnemyEffectModule } from './effects';
+import { ANNOUNCE_MS } from '../../data/battle';
 import { wrapAngle, type Arc } from './ring';
 import { randomBetween, randomCount } from './random';
 import { LIMB_ORDER, type EnemyAttackDef, type EnemyDef, type EnemyTechniqueDef, type LimbDef, type LimbId, type MoveCondition } from './types';
@@ -438,9 +439,9 @@ export class Enemy {
     return true;
   }
 
-  /** For effects: an attack is announced, its hits coming `announceMs` later (sooner in a rush). */
+  /** For effects: an attack is announced, its hits coming `ANNOUNCE_MS` later (sooner in a rush). */
   announce(attack: EnemyAttackDef, clock: number): EnemyEvent[] {
-    this.announced = { attack, at: clock, hitsAt: clock + this.def.behavior.announceMs * this.announceHaste };
+    this.announced = { attack, at: clock, hitsAt: clock + ANNOUNCE_MS * this.announceHaste };
     return [{ kind: 'announce', attack }];
   }
 

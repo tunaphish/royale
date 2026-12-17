@@ -7,8 +7,7 @@ import { SettingsPanel } from './SettingsPanel';
 
 /**
  * The game's menu, the same in every scene that has one (the duel week): a button in the corner
- * opens it in the message box, tabs along the top, the open tab below; the
- * gold shows in the stage's corner while it's open (`RewardView`). Each scene
+ * opens it in the message box, tabs along the top, the open tab below. Each scene
  * fills its own tabs; Settings (with the way out) is the same everywhere.
  */
 
