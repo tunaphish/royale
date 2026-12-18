@@ -13,7 +13,7 @@ Dialogue is written in ink. Built with Vite and TypeScript.
 - `npm test` — Vitest, once (`npm run test:watch` to keep it running). Tests live in `tst/`, which mirrors `src/`: `src/model/storyTags.ts` is tested by `tst/model/storyTags.test.ts`.
 - `npm run lint` — ESLint 9 (`eslint.config.mjs`: typescript-eslint and React hooks, no formatting rules), fixing what it can.
 
-The game starts at `MainMenu` (continue and new game go to the duel week; Battle, the story list, the glossary, the FX lab). The story list, the glossary, the FX lab and the week's settings tab lead back to it.
+The game starts at `MainMenu` (continue and new game go to the duel week; Battle, the story list, the FX lab). The story list, the FX lab and the week's settings tab lead back to it.
 
 Dev-only URL params (ignored in production builds):
 
@@ -29,7 +29,6 @@ Dev-only URL params (ignored in production builds):
 
 - `src/scenes/<name>/` — one folder per scene: the scene class, its MobX store, its views, a CSS module.
 - `src/scenes/week/` — the duel week, the game's loop (`docs/features/004-duel-week.md`): the scene, its store, the duel master's schedule (`Calendar`) and views; rules in `src/model/week/` (`generate` is the only place the schedule is made), data in `src/data/week/`.
-- `src/scenes/glossary/` — the glossary, from the main menu: every enemy and technique with all its data, laid out by `src/model/glossary.ts` from the data as it is.
 - `src/scenes/story/` — the story screen shared by scenes: `StoryPlayer` (plays ink on a `Stage` and message box: typing, voices, tags, FX, sounds), `StoryStore`, the stage and message box views, ink bindings and tag assets. Dialogue, the week and Battle use it.
 - `src/scenes/ui/` — React pieces every scene shares: `Choices`, `Lines`, `HpBar`, `GameMenu` (the menu button, tabs, the settings tab), `Hud` (the run's HUD: relics, HP, gold, potions, the menu button), `SceneFade`, `SettingsPanel`, `RichText`. `src/scenes/common/` holds the Phaser helpers: `SceneExit`, `SceneSong`.
 - `src/plugins/` — global Phaser plugins: `ReactOverlay` (`this.reactOverlay`), `GameSession` (`this.session`)

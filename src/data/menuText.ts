@@ -9,7 +9,6 @@ export const MENU_TEXT = {
     confirmNewGame: 'Replace your save? Tap again',
     stories: 'Stories',
     battle: 'Battle',
-    glossary: 'Glossary',
     fxLab: 'FX lab',
     settings: 'Settings',
     back: 'Back',
@@ -19,21 +18,6 @@ export const MENU_TEXT = {
     /** Its HP a round, and how many rounds. */
     health: (hp: number, rounds: number) => `${rounds} x ${hp} HP`,
     back: 'Back',
-  },
-  /** Every enemy and technique, with all their data (`scenes/glossary/`). */
-  glossary: {
-    title: 'glossary',
-    tabs: { enemies: 'Enemies', techniques: 'Techniques' },
-    sections: {
-      enemies: 'Enemies',
-      actives: 'Player actives',
-      basics: 'Basics (free, always offered)',
-      passives: 'Player passives',
-      enemyTechniques: 'Enemy techniques',
-    },
-    /** Every enemy's: the same for all. */
-    announce: 'announce (every enemy)',
-    back: 'Main menu',
   },
   stories: {
     title: 'stories',
