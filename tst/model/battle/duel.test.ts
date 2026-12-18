@@ -16,15 +16,16 @@ import type {
 } from '../../../src/model/battle/types';
 
 /** Every kind of technique, so the rules are tested beyond the data's. Slots 0–3 for the usual loadout. */
-const CHARGE: PlacedTechnique = { name: 'Charge', description: '', cost: 0, slot: 0, atb: 1, atbPerSecond: 0.5, uses: { kind: 'once' }, hold: { kind: 'charge', chargeMs: 1200, damage: 12, maxDamage: 30, critBonus: 12, clashFactor: 1, maxIndicatorSpeed: 360 } };
+const CHARGE: PlacedTechnique = { name: 'Charge', description: '', cost: 0, slot: 0, atb: 1, atbPerSecond: 0.5, uses: { kind: 'once' }, hold: { kind: 'charge', chargeMs: 1200, damage: 12, maxDamage: 30, critBonus: 12, maxIndicatorSpeed: 360 } };
 const PARRY: PlacedTechnique = { name: 'Parry', description: '', cost: 0, slot: 1, atb: 2, uses: { kind: 'once' }, indicatorSpeed: 280, tap: { kind: 'answer', all: false, refund: 'always', look: 'parry' } };
 const EVADE: PlacedTechnique = { name: 'Evade', description: '', cost: 0, slot: 2, atb: 1, uses: { kind: 'once' }, indicatorSpeed: 200, tap: { kind: 'answer', all: false, refund: 'crit', look: 'evade' } };
-const TRIPLE: PlacedTechnique = { name: 'Triple Strike', description: '', cost: 0, slot: 3, atb: 1.5, uses: { kind: 'taps', count: 3 }, tap: { kind: 'blow', blow: { damage: 4, critDamage: 8, clashFactor: 3 } } };
-const FLURRY: PlacedTechnique = { name: 'Flurry', description: '', cost: 0, slot: 3, atb: 2, uses: { kind: 'zone', indicatorSpeed: 30 }, tap: { kind: 'blow', blow: { damage: 3, critDamage: 6, clashFactor: 0 } } };
-const DEATHBLOW: PlacedTechnique = { name: 'Deathblow', description: '', cost: 0, slot: 3, atb: 1.5, uses: { kind: 'once' }, indicatorSpeed: 80, tap: { kind: 'blow', blow: { damage: 0, critDamage: 28, clashFactor: 0, critOnly: true } } };
+const TRIPLE: PlacedTechnique = { name: 'Triple Strike', description: '', cost: 0, slot: 3, atb: 1.5, uses: { kind: 'taps', count: 3 }, tap: { kind: 'blow', blow: { damage: 4, critDamage: 8 } } };
+const FLURRY: PlacedTechnique = { name: 'Flurry', description: '', cost: 0, slot: 3, atb: 2, uses: { kind: 'zone', indicatorSpeed: 30 }, tap: { kind: 'blow', blow: { damage: 3, critDamage: 6 } } };
+const DEATHBLOW: PlacedTechnique = { name: 'Deathblow', description: '', cost: 0, slot: 3, atb: 1.5, uses: { kind: 'once' }, indicatorSpeed: 80, tap: { kind: 'blow', blow: { damage: 0, critDamage: 28, critOnly: true } } };
 const SHIELD: PlacedTechnique = { name: 'Shield', description: '', cost: 0, slot: 1, atb: 1, uses: { kind: 'once' }, hold: { kind: 'guard', takes: 0, maxMs: 2000, counter: false } };
 const RIPOSTE: PlacedTechnique = { name: 'Riposte', description: '', cost: 0, slot: 3, atb: 1, uses: { kind: 'once' }, hold: { kind: 'guard', takes: 0.5, maxMs: 2000, counter: true } };
 const SWEEP: PlacedTechnique = { name: 'Sweep', description: '', cost: 0, slot: 2, atb: 3, uses: { kind: 'once' }, tap: { kind: 'answer', all: true, refund: 'never', look: 'sweep' } };
+const DASH: PlacedTechnique = { name: 'Evade', description: '', cost: 0, slot: 2, atb: 1, atbPerSecond: 1, uses: { kind: 'once' }, tap: { kind: 'answer', all: false, refund: 'half', look: 'evade' }, hold: { kind: 'sprint', indicatorSpeed: 300, tapOnRelease: true } };
 const SPRINT: PlacedTechnique = { name: 'Sprint', description: '', cost: 0, slot: 4, atb: 0, atbPerSecond: 1, uses: { kind: 'once' }, hold: { kind: 'sprint', indicatorSpeed: 300 } };
 
 /** The loadout most tests use: one of each, a slot each. */
@@ -128,38 +129,60 @@ const POKE_EDGE = 10;
 const POKE_CRIT = 0;
 
 describe('the action button', () => {
-  it('blocks with nothing on it, held: every blow whole, each paid for from the bar by its damage', () => {
+  it('blocks with nothing on it, held: every blow whole, a bar to raise it', () => {
     const duel = duelWith();
     expect(duel.buttonMode).toBe('idle');
-    expect(duel.pressButton(RESTING)).toEqual([{ kind: 'guard', counter: false }]);
+    run(duel, 2200);
+    // a press is a tap until it's held 150ms; then the block is up, for a bar
+    expect(duel.pressButton(RESTING)).toEqual([]);
+    expect(kinds(run(duel, 150))).toContain('guard');
     expect(duel.buttonMode).toBe('guard');
     expect(duel.blocking).toBe(true);
-    // Poke lands at 2.5s: blocked whole, costing 10 × 0.05 = half a bar
-    const events = run(duel, 2600);
+    expect(duel.atb.value).toBeLessThan(2);
+    // Poke lands at 2.5s: blocked whole
+    const events = run(duel, 300);
     expect(events.find((e) => e.kind === 'hurt')).toMatchObject({ damage: 0, blocked: true });
     expect(duel.health).toBe(PLAYER.health);
-    expect(duel.atb.value).toBeCloseTo(2.5, 1);
     expect(duel.releaseButton(RESTING)).toEqual([]);
     expect(duel.buttonMode).toBe('idle');
     expect(duel.enemy.health).toBe(100);
   });
 
-  it("costs nothing to block until a blow is blocked, and doesn't drain", () => {
-    const duel = duelWith({ empty: true });
+  it('drains the bar fast while blocking, and drops the block when it runs out, locking the player out', () => {
+    const duel = duelWith();
     duel.pressButton(0);
-    run(duel, 2000);
-    expect(duel.atb.value).toBeCloseTo(0.8);
+    // a bar to raise it, then 2 a second (less the 0.4 a second refilling): a full bar lasts about 1.4s
+    run(duel, 1000);
+    expect(duel.blocking).toBe(true);
+    expect(duel.atb.value).toBeLessThan(1);
+    const events = run(duel, 1000);
+    // overspent by a sliver: locked out until the bar refills that sliver
+    expect(kinds(events)).toEqual(expect.arrayContaining(['overspent', 'guard-end']));
+    expect(duel.blocking).toBe(false);
   });
 
-  it('drops a block that a blow overspends, locking the player out', () => {
-    const duel = duelWith({ empty: true, foe: enemy((def) => (def.behavior.rotation = [{ attack: attack('Haymaker', 30) }])) });
-    // the bar has refilled to 1 by the time the 30 lands: 1.5 bars to block it
-    duel.pressButton(0);
-    const events = run(duel, 2600);
-    expect(kinds(events)).toEqual(expect.arrayContaining(['hurt', 'overspent', 'guard-end']));
-    expect(events.find((e) => e.kind === 'hurt')).toMatchObject({ damage: 0, blocked: true });
+  it('jabs with nothing on it, tapped: nothing while no enemy hit is on the ring', () => {
+    const duel = duelWith();
+    expect(tap(duel, RESTING)).toEqual([]);
+    expect(duel.atb.value).toBe(3);
+  });
+
+  it('jabs for free on a zone while a hit is on the ring; a jab off a zone misses, for a bar', () => {
+    const duel = duelWith();
+    // Poke is on the ring from 1.5s
+    run(duel, 1600);
+    expect(tap(duel, RESTING)[0]).toMatchObject({ kind: 'strike', damage: PLAYER.jab.damage });
+    expect(duel.atb.value).toBe(3);
+    expect(kinds(tap(duel, 0))).toEqual(['miss']);
+    expect(duel.atb.value).toBe(2);
+    expect(duel.enemy.health).toBe(100 - PLAYER.jab.damage);
+  });
+
+  it('a jab miss can overspend, locking the player out', () => {
+    const duel = duelWith({ empty: true });
+    run(duel, 1600);
+    expect(kinds(tap(duel, 0))).toEqual(['miss', 'overspent']);
     expect(duel.atb.locked).toBe(true);
-    expect(duel.blocking).toBe(false);
   });
 
   it('takes a technique with a tap of its slot, and gives it up with another, unused and unpaid', () => {
@@ -322,80 +345,55 @@ describe('enemy attacks', () => {
 
   it('let a tap still waiting to be told from a hold go off before the blow lands', () => {
     const duel = duelWith();
-    duel.tapSlot(3);
+    duel.tapSlot(2);
     run(duel, 2450);
     duel.pressButton(POKE_EDGE);
     const events = run(duel, 100);
-    expect(kinds(events)).toContain('clash');
+    expect(kinds(events)).toContain('answer');
     expect(kinds(events)).not.toContain('hurt');
   });
 });
 
-describe('clashes', () => {
-  const big = () => duelWith({ foe: enemy((def) => (def.behavior.rotation = [{ attack: attack('Haymaker', 30) }])) });
-
-  it('cancel an attack, and what the blow times its clash factor leaves of it spills over onto the player', () => {
-    const duel = big();
+describe('blows', () => {
+  it('pass through attacks: one in an arc lands on the zone under it, and the attack still comes', () => {
+    // Poke over the zone at 45°
+    const duel = duelWith({ foe: enemy((def) => (def.behavior.rotation = [{ attack: attack('Poke', 10, (a) => (a.hits[0].offset = 45)) }])) });
     run(duel, 1600);
     duel.tapSlot(3);
-    // a triple strike's cut (4) at three times into a 30: 18 spills
-    expect(tap(duel, POKE_EDGE)[0]).toMatchObject({ kind: 'clash', spill: 18, crit: false });
-    expect(duel.health).toBe(PLAYER.health - 18);
-    expect(duel.hits[0].answered).toBe(true);
-    expect(kinds(run(duel, 1000))).not.toContain('hurt');
+    expect(tap(duel, 50)[0]).toMatchObject({ kind: 'strike', damage: 4 });
+    expect(duel.hits[0].answered).toBe(false);
+    expect(run(duel, 1000).find((e) => e.kind === 'hurt')).toMatchObject({ damage: 10 });
   });
 
-  it('spill nothing when the blow covers the attack', () => {
+  it('miss in an arc with no zone under it', () => {
     const duel = duelWith();
     run(duel, 1600);
     duel.tapSlot(3);
-    expect(tap(duel, POKE_EDGE)[0]).toMatchObject({ kind: 'clash', spill: 0 });
-    expect(duel.health).toBe(PLAYER.health);
-    expect(duel.enemy.health).toBe(100);
-  });
-
-  it('spill nothing in the crit zone at the middle of the arc', () => {
-    const duel = big();
-    run(duel, 1600);
-    duel.tapSlot(3);
-    expect(tap(duel, POKE_CRIT)[0]).toMatchObject({ kind: 'clash', spill: 0, crit: true });
-    expect(duel.health).toBe(PLAYER.health);
-  });
-
-  it('spill less with an armor passive', () => {
-    const duel = duelWith({ foe: enemy((def) => (def.behavior.rotation = [{ attack: attack('Haymaker', 30) }])), passives: [passive({ kind: 'armor', reduction: 2 })] });
-    run(duel, 1600);
-    duel.tapSlot(3);
-    expect(tap(duel, POKE_EDGE)[0]).toMatchObject({ kind: 'clash', spill: 16 });
-  });
-
-  it("don't happen for blows that pass through arcs: they land on the zone under it", () => {
-    // Poke over the zone at 45°
-    const duel = duelWith({ foe: enemy((def) => (def.behavior.rotation = [{ attack: attack('Poke', 10, (a) => (a.hits[0].offset = 45)) }])), loadout: [FLURRY] });
-    run(duel, 1600);
-    duel.tapSlot(3);
-    expect(tap(duel, 50)[0]).toMatchObject({ kind: 'strike', damage: 3 });
-  });
-
-  it('take a big attack whole with a full charge', () => {
-    const duel = big();
-    run(duel, 1000);
-    duel.tapSlot(0);
-    duel.pressButton(0);
-    run(duel, 1200);
-    expect(duel.releaseButton(POKE_EDGE)[0]).toMatchObject({ kind: 'clash', spill: 0 });
+    expect(kinds(tap(duel, POKE_EDGE))).toEqual(['miss']);
+    expect(kinds(run(duel, 1000))).toContain('hurt');
   });
 });
 
 describe('techniques', () => {
-  it('a triple strike gives three taps: blows on zones, or clashes at three times', () => {
+  it('a triple strike gives three taps, each a blow', () => {
     const duel = duelWith();
     duel.tapSlot(3);
     expect(duel.committed?.usesLeft).toBe(3);
     expect(tap(duel, RESTING)[0]).toMatchObject({ kind: 'strike', damage: 4 });
     expect(kinds(tap(duel, 0))).toEqual(['miss']);
-    run(duel, 1600);
-    expect(tap(duel, POKE_EDGE)[0]).toMatchObject({ kind: 'clash', spill: 0 });
+    expect(tap(duel, RESTING)[0]).toMatchObject({ kind: 'strike', damage: 4 });
+    // used up, it stays on the button, its three taps back, to be paid for again
+    expect(duel.committed).toMatchObject({ slot: 3, usesLeft: 3, paid: false });
+    tap(duel, RESTING);
+    expect(duel.atb.value).toBe(0);
+  });
+
+  it('a used technique comes off the button when the player is locked out', () => {
+    const duel = duelWith();
+    duel.tapSlot(1);
+    tap(duel, 0);
+    tap(duel, 0);
+    expect(duel.atb.locked).toBe(true);
     expect(duel.committed).toBeNull();
   });
 
@@ -406,7 +404,7 @@ describe('techniques', () => {
     expect(duel.atb.value).toBe(1);
   });
 
-  it('a parry on the button spins the indicator faster, until it is used', () => {
+  it('a parry on the button spins the indicator faster, used or not, until it comes off', () => {
     const duel = duelWith();
     expect(duel.indicatorSpeed).toBe(PLAYER.indicatorSpeed);
     duel.tapSlot(1);
@@ -414,6 +412,8 @@ describe('techniques', () => {
     run(duel, 500);
     expect(duel.indicator).toBeCloseTo(140);
     tap(duel, 0);
+    expect(duel.indicatorSpeed).toBe(280);
+    duel.tapSlot(1);
     expect(duel.indicatorSpeed).toBe(PLAYER.indicatorSpeed);
   });
 
@@ -425,7 +425,7 @@ describe('techniques', () => {
     expect(duel.charge).toBe(1);
     // Poke has opened its zone by now
     expect(duel.releaseButton(OPENING)[0]).toMatchObject({ kind: 'strike', charged: true, damage: 30 });
-    expect(duel.committed).toBeNull();
+    expect(duel.committed).toMatchObject({ slot: 0, paid: false });
   });
 
   it('a charge builds exponentially, and speeds the indicator up as it does', () => {
@@ -455,6 +455,41 @@ describe('techniques', () => {
     expect(edge.atb.value).toBe(2);
   });
 
+  it('an evade held sprints, and let go inside an attack dodges it, giving half of what it cost back', () => {
+    const duel = duelWith({ loadout: [CHARGE, PARRY, DASH, TRIPLE] });
+    run(duel, 1600);
+    duel.tapSlot(2);
+    duel.pressButton(duel.indicator);
+    expect(kinds(run(duel, 500))).toContain('sprint');
+    expect(duel.indicatorSpeed).toBe(300);
+    const before = duel.atb.value;
+    const spent = duel.committed!.spent;
+    expect(spent).toBeGreaterThan(1);
+    expect(duel.releaseButton(POKE_EDGE)[0]).toMatchObject({ kind: 'answer', look: 'evade', refund: true });
+    expect(duel.atb.value).toBeCloseTo(before + spent / 2);
+    expect(kinds(run(duel, 1000))).not.toContain('hurt');
+    // it stays on the button, its next use paid for again
+    expect(duel.committed).toMatchObject({ slot: 2, paid: false, spent: 0 });
+  });
+
+  it('an evade let go outside any attack misses, and gives nothing back', () => {
+    const duel = duelWith({ loadout: [CHARGE, PARRY, DASH, TRIPLE] });
+    duel.tapSlot(2);
+    duel.pressButton(0);
+    run(duel, 500);
+    const before = duel.atb.value;
+    expect(kinds(duel.releaseButton(RESTING))).toEqual(['miss']);
+    expect(duel.atb.value).toBe(before);
+  });
+
+  it('an evade tapped dodges where the indicator is, for a bar, half of it back', () => {
+    const duel = duelWith({ loadout: [CHARGE, PARRY, DASH, TRIPLE] });
+    run(duel, 1600);
+    duel.tapSlot(2);
+    expect(tap(duel, POKE_EDGE)[0]).toMatchObject({ kind: 'answer', refund: true });
+    expect(duel.atb.value).toBeCloseTo(2.5);
+  });
+
   it('a flurry lands on a zone, slows the indicator, and hits again on every tap in it', () => {
     const duel = duelWith({ loadout: [FLURRY] });
     duel.tapSlot(3);
@@ -473,7 +508,7 @@ describe('techniques', () => {
     tap(left, 135);
     // 11° to the zone's edge at 30°/s
     expect(kinds(run(left, 500))).toContain('zone-end');
-    expect(left.committed).toBeNull();
+    expect(left.committed).toMatchObject({ slot: 3, zone: null, paid: false });
     expect(left.indicatorSpeed).toBe(PLAYER.indicatorSpeed);
   });
 
@@ -481,7 +516,7 @@ describe('techniques', () => {
     const duel = duelWith({ loadout: [FLURRY] });
     duel.tapSlot(3);
     expect(kinds(tap(duel, 0))).toEqual(['miss']);
-    expect(duel.committed).toBeNull();
+    expect(duel.committed).toMatchObject({ zone: null, paid: false });
   });
 
   it('a deathblow slows the indicator, lands big on a crit band, and misses anywhere else', () => {
@@ -663,7 +698,7 @@ describe("the enemy's techniques", () => {
     expect(tap(duel, 143)[0]).toMatchObject({ kind: 'strike', damage: 4, armored: 0 });
   });
 
-  it("a super-armored attack can't be clashed: a blow goes through to the zone under it at half, and it still lands", () => {
+  it('a blow through a super-armored attack goes to the zone under it at half, and it still lands', () => {
     // over the zone at 45°
     const duel = duelWith({ techniques: [bigSwing((a) => {
       a.superArmor = 0.5;
@@ -737,14 +772,13 @@ describe("the enemy's techniques", () => {
     expect(drunk.events.find((e) => e.kind === 'enemy-heal')).toMatchObject({ heal: 14 });
     expect(drunk.duel.enemy.health).toBe(64);
     expect(drunk.duel.health).toBe(PLAYER.health);
-    // clashed: a cup with no damage is cancelled by any blow
-    const clashed = tea((d) => {
+    const evaded = tea((d) => {
       run(d, 1600);
-      d.tapSlot(3);
+      d.tapSlot(2);
       tap(d, POKE_EDGE);
     });
-    expect(clashed.events.some((e) => e.kind === 'enemy-heal')).toBe(false);
-    expect(clashed.duel.enemy.health).toBe(50);
+    expect(evaded.events.some((e) => e.kind === 'enemy-heal')).toBe(false);
+    expect(evaded.duel.enemy.health).toBe(50);
   });
 
   it('momentum stacks with every blow that lands, speeding the enemy up, and cancelling one takes it away', () => {
@@ -755,8 +789,8 @@ describe("the enemy's techniques", () => {
     expect(duel.enemy.haste).toBeCloseTo(0.9);
     expect(announced(run(duel, 4500))).toEqual(['Poke']);
     run(duel, 500);
-    duel.tapSlot(3);
-    expect(tap(duel, duel.hits[0].angle + 5)[0]).toMatchObject({ kind: 'clash', spill: 0 });
+    duel.tapSlot(2);
+    expect(tap(duel, duel.hits[0].angle + 5)[0]).toMatchObject({ kind: 'answer' });
     expect(duel.enemy.momentum).toBe(0);
   });
 
@@ -766,14 +800,14 @@ describe("the enemy's techniques", () => {
     expect(duel.enemy.momentum).toBe(2);
   });
 
-  it('narrowing makes every hit narrower, so a tap near its edge no longer clashes', () => {
+  it('narrowing makes every hit narrower, so an answer near its edge misses', () => {
     const narrowed = duelWith({ techniques: [technique({ kind: 'narrow', multiplier: 0.6 })] });
     run(narrowed, 1600);
     const [hit] = narrowed.hits;
     expect(hit.width).toBeCloseTo(18);
     expect(hit.critWidth).toBeLessThanOrEqual(hit.width);
-    narrowed.tapSlot(3);
-    expect(kinds(tap(narrowed, POKE_EDGE))).not.toContain('clash');
+    narrowed.tapSlot(2);
+    expect(kinds(tap(narrowed, POKE_EDGE))).toEqual(['miss']);
   });
 
   it('a draw is hidden until its last moments, with its own crit zone', () => {
@@ -788,15 +822,15 @@ describe("the enemy's techniques", () => {
     expect(hit.critWidth).toBe(9);
   });
 
-  it('a crit clash on a hit that staggers puts off the next action', () => {
+  it('a crit answer on a hit that staggers puts off the next action', () => {
     const duel = duelWith({ techniques: [bigSwing((a) => {
       a.staggerMs = 2000;
       a.hits[0].critWidth = 9;
     })] });
     run(duel, 1600);
-    duel.tapSlot(3);
+    duel.tapSlot(2);
     const events = tap(duel, 3);
-    expect(events.find((e) => e.kind === 'clash')).toMatchObject({ crit: true });
+    expect(events.find((e) => e.kind === 'answer')).toMatchObject({ crit: true });
     expect(events.find((e) => e.kind === 'stagger')).toMatchObject({ ms: 2000 });
     // it would have come at 7.5s (5s after the swing lands at 2.5s): staggered, at 9.5s
     expect(announcedAt(duel, 9000)[0]).toBe(9500);
@@ -829,7 +863,7 @@ describe("the enemy's techniques", () => {
     expect(at).toBe(8500);
   });
 
-  it('a turning cut jumps round the ring, and can only be clashed once it has', () => {
+  it('a turning cut jumps round the ring, and can only be answered once it has', () => {
     // starting over the zone at 45°
     const duel = duelWith({ techniques: [bigSwing((a) => {
       a.turn = { afterMs: 500, by: 180 };
@@ -838,12 +872,12 @@ describe("the enemy's techniques", () => {
     run(duel, 1600);
     const [hit] = duel.hits;
     expect(hit.angle).toBe(45);
-    duel.tapSlot(3);
-    // before it turns, a blow in its arc goes through to the zone under it
-    expect(kinds(tap(duel, 50))).toEqual(['strike']);
+    duel.tapSlot(2);
+    // before it turns, an answer in its arc misses
+    expect(kinds(tap(duel, 50))).toEqual(['miss']);
     expect(run(duel, 450).find((e) => e.kind === 'turn')).toMatchObject({ from: 45 });
     expect(hit.angle).toBe(225);
-    expect(kinds(tap(duel, 230))).toContain('clash');
+    expect(kinds(tap(duel, 230))).toContain('answer');
   });
 });
 

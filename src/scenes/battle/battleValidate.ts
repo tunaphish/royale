@@ -105,7 +105,6 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
       const { blow } = def.tap;
       notNegative(`${where}.tap.blow.damage`, blow.damage);
       notNegative(`${where}.tap.blow.critDamage`, blow.critDamage);
-      notNegative(`${where}.tap.blow.clashFactor`, blow.clashFactor);
     }
     if (def.hold?.kind === 'guard') {
       if (!(def.hold.takes >= 0 && def.hold.takes <= 1)) fail(`${where}.hold.takes`, `must be 0 to 1 (is ${def.hold.takes})`);
@@ -117,7 +116,6 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
       notNegative(`${where}.hold.damage`, charge.damage);
       if (charge.maxDamage < charge.damage) fail(`${where}.hold.maxDamage`, `${charge.maxDamage} is less than damage ${charge.damage}`);
       notNegative(`${where}.hold.critBonus`, charge.critBonus);
-      notNegative(`${where}.hold.clashFactor`, charge.clashFactor);
       positive(`${where}.hold.maxIndicatorSpeed`, charge.maxIndicatorSpeed);
     }
   };
@@ -142,7 +140,11 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
   income('PLAYER.income', player.income);
   if (!(Number.isInteger(player.atb.bars) && player.atb.bars >= 1)) fail('PLAYER.atb.bars', `must be a whole number, at least 1 (is ${player.atb.bars})`);
   positive('PLAYER.atb.refillMs', player.atb.refillMs);
-  notNegative('PLAYER.blockAtbPerDamage', player.blockAtbPerDamage);
+  notNegative('PLAYER.jab.damage', player.jab.damage);
+  notNegative('PLAYER.jab.critDamage', player.jab.critDamage);
+  notNegative('PLAYER.jab.missAtb', player.jab.missAtb);
+  notNegative('PLAYER.block.atb', player.block.atb);
+  positive('PLAYER.block.atbPerSecond', player.block.atbPerSecond);
   zones('ZONES', content.zones);
   if (content.zones.length === 0) fail('ZONES', 'needs at least one: there would be nothing to hit');
 
@@ -150,7 +152,7 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
   const technique = (where: string, def: TechniqueDef) => {
     if (!def.description.trim()) fail(`${where}.description`, 'needs a description: the pick shows it');
     cost(`${where}.cost`, def.cost);
-    notNegative(`${where}.atb`, def.atb);
+    if (!Number.isInteger(def.atb) || def.atb < 0) fail(`${where}.atb`, `must be a whole number of circles, 0 or more (is ${def.atb})`);
     if (def.atb > player.atb.bars) fail(`${where}.atb`, `${def.atb} is more than the whole bar (${player.atb.bars})`);
     if (def.atbPerSecond !== undefined) {
       positive(`${where}.atbPerSecond`, def.atbPerSecond);
@@ -167,6 +169,7 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
     if (def.hold?.kind === 'sprint') {
       positive(`${where}.hold.indicatorSpeed`, def.hold.indicatorSpeed);
       if (!(def.atbPerSecond! > 0)) fail(`${where}.atbPerSecond`, 'a sprint needs a drain, or it runs forever');
+      if (def.hold.tapOnRelease && !def.tap) fail(`${where}.hold.tapOnRelease`, 'goes off as its tap when let go, but it has no tap');
     }
   };
   for (const [id, def] of Object.entries(content.basics)) {

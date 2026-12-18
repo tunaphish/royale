@@ -32,10 +32,9 @@ export const HURT_JUICE: Record<'hurt' | 'blocked', Juice> = {
 
 /**
  * What answering a blow looks like: the arc flashes, an FX where it would have
- * landed, a sound. A clash, parry and sweep also shake the enemy.
+ * landed, a sound. A parry and sweep also shake the enemy.
  */
-export const DEFEND_JUICE: Record<'clash' | 'parry' | 'evade' | 'sweep', Juice> = {
-  clash: { fx: 'parry-clash', sound: 'block', shakePx: 6, shakeMs: 200 },
+export const DEFEND_JUICE: Record<'parry' | 'evade' | 'sweep', Juice> = {
   parry: { fx: 'parry-clash', sound: 'block', shakePx: 10, shakeMs: 300 },
   evade: { fx: 'evade-dash', sound: 'window-advance' },
   sweep: { fx: 'parry-clash', sound: 'bomb', shakePx: 12, shakeMs: 350 },
@@ -85,14 +84,14 @@ export const ATTACK_COLOR = 0xe8505b;
 export const BIG_HIT = 20;
 export const HEAVY_ATTACK_COLOR = 0xa01830;
 
-/** Ring flash colors: a blow landing, a crit, a hurt, a guard, an evade, a clash. */
+/** Ring flash colors: a blow landing, a crit, a hurt, a guard, an evade, a parry. */
 export const FLASH = {
   hit: 0xf7f6f2,
   crit: 0xffd25e,
   hurt: 0xff2a3c,
   guard: 0x4ea8de,
   evade: 0x7fd38a,
-  clash: 0xf7f6f2,
+  parry: 0xf7f6f2,
 };
 
 /**
@@ -100,7 +99,7 @@ export const FLASH = {
  * drawn in Phaser. `motion`: `rise` floats up and fades; `slam` lands big and
  * tilted, then rises; `jolt` shakes in, then sinks; `dash` slides across.
  */
-export type PopupStyle = 'hit' | 'crit' | 'miss' | 'avoid' | 'parry' | 'hurt' | 'block' | 'clash' | 'technique' | 'broken' | 'heal';
+export type PopupStyle = 'hit' | 'crit' | 'miss' | 'avoid' | 'parry' | 'hurt' | 'block' | 'technique' | 'broken' | 'heal';
 export const POPUPS: Record<PopupStyle, { color: string; size: number; motion: 'rise' | 'slam' | 'jolt' | 'dash'; glow?: string }> = {
   hit: { color: '#fdfcfa', size: 28, motion: 'rise' },
   crit: { color: '#ffd25e', size: 36, motion: 'slam' },
@@ -109,7 +108,6 @@ export const POPUPS: Record<PopupStyle, { color: string; size: number; motion: '
   parry: { color: '#fdfcfa', size: 34, motion: 'slam', glow: '#4ea8de' },
   hurt: { color: '#ff4d5e', size: 32, motion: 'jolt' },
   block: { color: '#4ea8de', size: 24, motion: 'rise' },
-  clash: { color: '#fdfcfa', size: 30, motion: 'slam' },
   technique: { color: '#c58cff', size: 26, motion: 'slam' },
   broken: { color: '#ffd25e', size: 28, motion: 'slam' },
   heal: { color: '#7fd38a', size: 30, motion: 'rise' },

@@ -1,7 +1,7 @@
 /**
  * What an enemy effect module is: everything one kind of effect does, in one
  * place. The enemy (`enemy.ts`) runs its techniques' hooks; the duel only
- * tells the enemy what happened (a blow, a hit landing, a clash). Every hook
+ * tells the enemy what happened (a blow, a hit landing, an answer). Every hook
  * is optional but `check`.
  */
 import type { Enemy, EnemyEvent, EnemyTechniqueState } from '../enemy';
@@ -65,7 +65,7 @@ export interface EnemyEffectModule<E extends { kind: string }> {
   onBlow?(effect: E, ctx: EffectContext, blow: Blow): BlowOutcome | null;
   /** A blow has landed on a zone (after it's reported). */
   afterStrike?(effect: E, ctx: EffectContext, clock: number): EnemyEvent[];
-  /** The player got the better of the enemy: an attack cancelled by a clash or an answer. */
+  /** The player got the better of the enemy: an attack cancelled by an answer. */
   countered?(effect: E, ctx: EffectContext): void;
   /** One of the enemy's blows got through (it hurt, or was blocked). */
   hitLanded?(effect: E, ctx: EffectContext): void;

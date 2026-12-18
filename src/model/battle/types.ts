@@ -30,26 +30,23 @@ export interface PlayerTuning {
    */
   atb: { bars: number; refillMs: number };
   /**
-   * Block: the button held with nothing on it. Every blow is blocked whole,
-   * each costing its damage × `blockAtbPerDamage` in bars, which can lock the
-   * player out (and then the block drops).
+   * Jab: the button tapped with nothing on it. Free, and only while an enemy
+   * hit's arc is on the ring: on a zone, a blow; off one, a miss that costs
+   * `missAtb` bars. With no arc on the ring, a tap does nothing.
    */
-  blockAtbPerDamage: number;
+  jab: BlowDef & { missAtb: number };
+  /**
+   * Block: the button held with nothing on it. Every blow that lands is
+   * blocked whole (no damage); raising it costs `atb` bars, and it drains
+   * `atbPerSecond` while it's held. Overspent, it drops and the player is locked out.
+   */
+  block: { atb: number; atbPerSecond: number };
 }
 
-/**
- * A blow: on a hit zone, it deals damage; into an attack's arc, it clashes,
- * cancelling the attack: what the blow didn't cover spills over onto the player.
- */
+/** A blow: on a hit zone, it deals damage. It passes through attacks' arcs, to the zones under them. */
 export interface BlowDef {
   damage: number;
   critDamage: number;
-  /**
-   * Into an attack's arc, a clash: the attack is cancelled, and its damage
-   * less `clashFactor` × the blow's spills over onto the player (nothing in
-   * its crit zone). 0: the blow passes through arcs, to the zones under them.
-   */
-  clashFactor: number;
   /** Lands only on a crit band; anywhere else it misses. */
   critOnly?: boolean;
 }
@@ -59,11 +56,12 @@ export type TapDef =
   | { kind: 'blow'; blow: BlowDef }
   /**
    * An answer: tapped inside an attack's arc, it cancels that attack (`all`:
-   * every attack on the ring), however hard it hits, dealing nothing. Its
-   * ATB comes back `always` when it lands, on a `crit` (in the attack's crit
-   * zone), or `never`. `look` is only how it's shown.
+   * every attack on the ring), however hard it hits, dealing nothing. What
+   * this use cost (its `atb`, and a hold's drain) comes back when it lands:
+   * all of it `always`, all of it on a `crit` (in the attack's crit zone),
+   * `half` of it, or `never`. `look` is only how it's shown.
    */
-  | { kind: 'answer'; all: boolean; refund: 'always' | 'crit' | 'never'; look: 'parry' | 'evade' | 'sweep' };
+  | { kind: 'answer'; all: boolean; refund: 'always' | 'crit' | 'half' | 'never'; look: 'parry' | 'evade' | 'sweep' };
 
 /** What a hold does, for as long as it's held. */
 export type HoldDef =
@@ -79,9 +77,12 @@ export type HoldDef =
    * `maxDamage`, building exponentially over `chargeMs`; the indicator speeds
    * up the same way, to `maxIndicatorSpeed`.
    */
-  | { kind: 'charge'; chargeMs: number; damage: number; maxDamage: number; critBonus: number; clashFactor: number; maxIndicatorSpeed: number }
-  /** A sprint: the indicator goes at `indicatorSpeed` while it's held. */
-  | { kind: 'sprint'; indicatorSpeed: number };
+  | { kind: 'charge'; chargeMs: number; damage: number; maxDamage: number; critBonus: number; maxIndicatorSpeed: number }
+  /**
+   * A sprint: the indicator goes at `indicatorSpeed` while it's held.
+   * `tapOnRelease`: let go, the technique's tap goes off where the indicator is (Evade).
+   */
+  | { kind: 'sprint'; indicatorSpeed: number; tapOnRelease?: boolean };
 
 /**
  * What the button does with a technique on it: a tap, a hold, or both. With
@@ -192,26 +193,25 @@ export interface EnemyAttackDef {
   name: string;
   hits: HitDef[];
   /**
-   * Super armor: its hits can't be clashed. A blow into one of its arcs goes
-   * through to the zone under it at this share of its damage (0.5: half), and
-   * the hit still comes. Answers (Evade, Parry, Sweep) and guards work as usual.
+   * Super armor: a blow into one of its arcs goes through to the zone under
+   * it at this share of its damage (0.5: half). Answers (Evade, Parry, Sweep)
+   * and guards work as usual.
    */
   superArmor?: number;
   /** Where it aims: the enemy's `aim` if left out. */
   aim?: Aim;
   /**
-   * A heal: its hits do no damage; each that lands without being clashed or
-   * answered heals the enemy this much (a guard doesn't stop it).
+   * A heal: its hits do no damage; each that lands without being answered
+   * heals the enemy this much (a guard doesn't stop it).
    */
   heal?: number;
   /** A draw: its hits stay hidden until this long before they land (no arc, no countdown). */
   hiddenMs?: number;
-  /** A crit clash or a crit answer on it staggers the enemy: its next action comes this much later. */
+  /** A crit answer on it staggers the enemy: its next action comes this much later. */
   staggerMs?: number;
   /**
    * A turning cut: `afterMs` after its hits are on the ring they jump `by`
-   * degrees round it. Until then they can't be clashed or answered (blows
-   * pass through to the zones); after, as usual.
+   * degrees round it. Until then they can't be answered; after, as usual.
    */
   turn?: { afterMs: number; by: number };
 }

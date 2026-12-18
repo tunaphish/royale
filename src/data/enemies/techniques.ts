@@ -15,6 +15,33 @@ import type { EnemyTechniqueDef } from '../../model/battle/types';
  */
 export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
   // ---- signature attacks: in the rotation, with the enemy's plain attacks
+  lunge: {
+    // the knight's, testing positioning: the far side of the ring, with time to sprint there (and jab on the way)
+    name: 'Lunge', icon: '🏹',
+    description: 'A thrust at the far side of the ring, with time to get there.',
+    counters: ['evade'],
+    effect: { kind: 'attack', attack: { name: 'Lunge', aim: 'away', hits: [{ offset: 0, width: 28, windupMs: 2600, damage: 12 }] } },
+  },
+  'twin-cut': {
+    // the knight's, testing budgeting and timing: two cuts on one arc, half a second apart; two evades, or one and a hurt
+    name: 'Twin Cut', icon: '✂️',
+    description: 'Two cuts on the same arc, half a second apart.',
+    counters: ['evade', 'parry'],
+    effect: {
+      kind: 'attack',
+      attack: { name: 'Twin Cut', hits: [{ offset: 0, width: 28, windupMs: 2000, damage: 8 }, { offset: 0, width: 28, windupMs: 2500, damage: 8 }] },
+    },
+  },
+  'crossing-strikes': {
+    // the knight's, testing Block: two blows on opposite sides, landing together. Only one can be evaded
+    name: 'Crossing Strikes', icon: '❌',
+    description: 'Two blows on opposite sides of the ring, landing together.',
+    counters: ['evade', 'parry'],
+    effect: {
+      kind: 'attack',
+      attack: { name: 'Crossing Strikes', hits: [{ offset: 0, width: 30, windupMs: 2600, damage: 14 }, { offset: 180, width: 30, windupMs: 2600, damage: 14 }] },
+    },
+  },
   'hundred-cuts': {
     // the thief's: three quick cuts in a run along one stretch of the ring, each a little later
     name: 'Hundred Cuts', icon: '🗡️',
@@ -62,7 +89,7 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
     },
   },
   oathblade: {
-    // the knight's: super armor. Taps and charges into it don't clash, they go through at half damage
+    // the knight's: super armor. Taps and charges into it go through at half damage
     // and it still lands: evade it, parry it, or block it
     name: 'Oathblade', icon: '⚔️',
     description: 'A heavy blow with super armor: light blows and charges go through at half damage and it still lands. Evade, parry or block it.',
@@ -74,7 +101,7 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
   },
   'swallow-return': {
     // Rena's: a cut that turns back like a swallow: 1.6s in it jumps to the other side of the ring and lands
-    // 1s later. Untouchable until it turns: wait for it, then clash, evade or block
+    // 1s later. Untouchable until it turns: wait for it, then evade, parry or block
     name: 'Swallow Return', icon: '🐦',
     description: "A cut that jumps to the other side of the ring partway through. You can't touch it until it turns.",
     counters: ['parry', 'sweep'],
@@ -85,9 +112,9 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
   },
   iai: {
     // Rena's quick draw: sheathed, hidden until its last 0.7s, landing 3s after it's on the ring. Its crit zone
-    // is three times as wide: a crit clash (or evade) cuts it off clean and staggers her 2.5s
+    // is three times as wide: a crit evade (or parry) cuts it off clean and staggers her 2.5s
     name: 'Iai: Severing Draw', icon: '🌸',
-    description: 'A draw hidden until its last moments. Its crit zone is wide: a crit clash or evade cuts it off and staggers her.',
+    description: 'A draw hidden until its last moments. Its crit zone is wide: a crit evade or parry cuts it off and staggers her.',
     counters: ['evade', 'parry', 'sweep'],
     effect: {
       kind: 'attack',
@@ -121,10 +148,10 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
     },
   },
   'tea-time': {
-    // Rena pours a cup: a slow mark on the ring that does no damage. Clash it or answer it, or she drinks and
+    // Rena pours a cup: a slow mark on the ring that does no damage. Answer it, or she drinks and
     // heals 14. Guarding doesn't stop it
     name: 'Tea Time', icon: '🍵',
-    description: "Pours a cup of tea: a slow mark on the ring. Clash it or answer it, or she drinks it and heals. Guarding won't stop it.",
+    description: "Pours a cup of tea: a slow mark on the ring. Evade or parry it, or she drinks it and heals. Guarding won't stop it.",
     counters: ['riposte', 'charge'],
     effect: { kind: 'attack', attack: { name: 'Tea Time', heal: 14, aim: 'away', hits: [{ offset: 0, width: 30, windupMs: 3000, damage: 0 }] } },
   },
@@ -160,9 +187,9 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
     effect: { kind: 'haste', multiplier: 0.85 },
   },
   'razor-edge': {
-    // the thief's: every hit of hers 40% narrower, so there's less room to clash or answer it (guards don't care)
+    // the thief's: every hit of hers 40% narrower, so there's less room to answer it (guards don't care)
     name: 'Razor Edge', icon: '🔪',
-    description: 'Her blows are much narrower on the ring: harder to clash, evade or parry.',
+    description: 'Her blows are much narrower on the ring: harder to evade or parry.',
     counters: ['parry', 'evade', 'triple-strike'],
     effect: { kind: 'narrow', multiplier: 0.6 },
   },

@@ -3,9 +3,9 @@
  * the active on it does (its tap and hold: `model/battle/types.ts`); the
  * player's actives, one in each slot, tapped onto the button; one ATB bar
  * (`atb.ts`) that pays for them, which locks the player out when it's
- * overspent; and the passives, always on. With nothing on the button, held,
- * it blocks: every blow blocked whole, each paid for from the bar by its
- * damage. The enemy's side is `Enemy` (`enemy.ts`): blows land on its four
+ * overspent; and the passives, always on. With nothing on the button, a tap
+ * jabs (free, while an enemy hit is on the ring) and a hold blocks (every
+ * blow blocked whole, the bar draining fast). The enemy's side is `Enemy` (`enemy.ts`): blows land on its four
  * zones. The fight around the rounds is `Match` (`match.ts`). The scene
  * feeds this input and time and plays the events it returns.
  */
@@ -39,8 +39,10 @@ export interface Committed {
   usesLeft: number;
   /** For `zone` uses: the zone its first blow landed on, once it has. */
   zone: Zone | null;
-  /** Its ATB is paid: on its first use. */
+  /** Its ATB is paid: on its first use, and again on the first after each time it's used up. */
   paid: boolean;
+  /** What this use has cost so far (its `atb` and a hold's drain): what a clean answer gives back a share of. */
+  spent: number;
 }
 
 /** How a technique slot looks. */
@@ -67,19 +69,14 @@ export type DuelEvent =
   /**
    * A blow landed on a zone (`charged`: a charge's), at `arc` (the
    * zone, or its crit band). `halved`: it went through a super-armored hit's
-   * arc instead of clashing; `armored`: what armor took off.
+   * arc; `armored`: what armor took off.
    */
   | { kind: 'strike'; crit: boolean; damage: number; arc: Arc; charged: boolean; halved: boolean; armored: number }
-  /** A crit clash or answer on a hit that staggers: the enemy's next action comes `ms` later. */
+  /** A crit answer on a hit that staggers: the enemy's next action comes `ms` later. */
   | { kind: 'stagger'; hit: IncomingHit; ms: number }
   /** A turning cut jumped round the ring, from `from` to where it is now. */
   | { kind: 'turn'; hit: IncomingHit; from: number }
   | { kind: 'miss' }
-  /**
-   * A blow met an attack and cancelled it; what the blow didn't cover
-   * spilled over as `spill` damage to the player. A `crit` (in its crit zone) spills nothing.
-   */
-  | { kind: 'clash'; hit: IncomingHit; spill: number; crit: boolean }
   /** An answer: these attacks cancelled. `refund`: its ATB given back. `look` is how it's shown. */
   | { kind: 'answer'; hits: IncomingHit[]; crit: boolean; refund: boolean; look: 'parry' | 'evade' | 'sweep' }
   /** An enemy heal landed unanswered: it got `heal` HP back. */
@@ -116,8 +113,11 @@ export interface DuelSetup {
   ambush?: 'you' | 'them';
 }
 
-/** Block: what the button does with nothing on it, held. Every blow blocked whole; the bar pays for each. */
-const BLOCK: ActionDef = { name: 'Block', hold: { kind: 'guard', takes: 0, counter: false } };
+/**
+ * The button with nothing on it: a tap jabs (`PlayerTuning.jab`, played by
+ * `jab`, not as a technique's tap) and a hold blocks: every blow blocked whole.
+ */
+const NEUTRAL: ActionDef = { name: 'Block', tap: { kind: 'blow', blow: { damage: 0, critDamage: 0 } }, hold: { kind: 'guard', takes: 0, counter: false } };
 
 /** Every passive effect of a kind, in the loadout. */
 const effectsOf = <K extends PassiveEffect['kind']>(rules: DuelRules, kind: K): Extract<PassiveEffect, { kind: K }>[] =>
@@ -178,9 +178,9 @@ export class Duel {
     return this.rules.techniques.find((t) => t.slot === slot);
   }
 
-  /** What the button does now: the committed technique, or with nothing on it, block. */
+  /** What the button does now: the committed technique, or with nothing on it, jab and block. */
   get action(): ActionDef {
-    return this.committed?.def ?? BLOCK;
+    return this.committed?.def ?? NEUTRAL;
   }
 
   /** Blocking: the button held with nothing on it. */
@@ -284,6 +284,8 @@ export class Duel {
     const hold = this.hold;
     if (hold?.kind === 'charge') return this.releaseCharge(angle);
     this.press = null;
+    // a sprint that ends in its tap (Evade): the tap goes off where it's let go
+    if (hold?.kind === 'sprint' && hold.tapOnRelease) return this.tap(angle);
     // a guard or a sprint is used up when it's let go
     if (hold) this.useUp();
     return [];
@@ -304,7 +306,7 @@ export class Duel {
     const def = this.technique(slot);
     if (!def || !this.canCommit(slot)) return [];
     const switchedFrom = this.committed?.slot ?? null;
-    this.committed = { slot, def, usesLeft: def.uses.kind === 'taps' ? def.uses.count : 1, zone: null, paid: false };
+    this.committed = { slot, def, usesLeft: def.uses.kind === 'taps' ? def.uses.count : 1, zone: null, paid: false, spent: 0 };
     return [{ kind: 'commit', slot, name: def.name, switchedFrom }];
   }
 
@@ -369,8 +371,9 @@ export class Duel {
       else press.mode = 'held';
     }
     if (press.mode !== 'hold') return;
-    // a hold drains the bar while it's held: overspent, it ends (a charge goes off where it is)
-    const drain = this.committed?.def.atbPerSecond ?? 0;
+    // a hold drains the bar while it's held (a block, fast): overspent, it ends (a charge goes off where it is)
+    const drain = this.committed ? (this.committed.def.atbPerSecond ?? 0) : this.rules.player.block.atbPerSecond;
+    if (this.committed) this.committed.spent += drain * seconds;
     if (drain > 0 && this.pay(drain * seconds, events)) {
       events.push(...this.endHold());
       return;
@@ -430,38 +433,55 @@ export class Duel {
     return true;
   }
 
-  /** The committed technique's first use: its cost, once. Returns whether that locked the player out. */
+  /**
+   * The committed technique's first use: its cost, once. With nothing on the
+   * button, raising a block. Returns whether that locked the player out.
+   */
   private payFirstUse(events: DuelEvent[]): boolean {
     const committed = this.committed;
-    if (!committed || committed.paid) return false;
+    if (!committed) return this.press?.mode === 'hold' ? this.pay(this.rules.player.block.atb, events) : false;
+    if (committed.paid) return false;
     committed.paid = true;
+    committed.spent += committed.def.atb;
     return this.pay(committed.def.atb, events);
   }
 
   // ---- the player's taps and holds
 
-  /** The committed technique is spent: off the button, and its ATB given back if it was `refund`ed. */
-  private useUp(refund = false): void {
+  /**
+   * The committed technique is used up: `refund` (a share) of what this use
+   * cost given back, and it stays on the button, ready to be used (and paid
+   * for) again. Locked out, it comes off.
+   */
+  private useUp(refund = 0): void {
     const committed = this.committed;
     if (!committed) return;
-    this.committed = null;
-    if (refund) this.atb.refund(committed.def.atb);
+    if (refund > 0) this.atb.refund(committed.spent * refund);
+    committed.spent = 0;
+    if (this.atb.locked) {
+      this.committed = null;
+      return;
+    }
+    committed.usesLeft = committed.def.uses.kind === 'taps' ? committed.def.uses.count : 1;
+    committed.zone = null;
+    committed.paid = false;
   }
 
-  /** One use of the committed technique done; it's spent when it has none left. */
-  private useOne(refund = false): void {
+  /** One use of the committed technique done; it's used up when it has none left (`refund`: a share of its cost back). */
+  private useOne(refund = 0): void {
     const committed = this.committed;
     if (!committed) return;
     committed.usesLeft -= 1;
     if (committed.usesLeft <= 0) this.useUp(refund);
   }
 
-  /** A tap: the committed technique's tap at `angle`. Its first use pays for it. */
+  /** A tap: the committed technique's tap at `angle` (its first use pays for it), or with nothing on the button, a jab. */
   private tap(angle: number): DuelEvent[] {
     const events: DuelEvent[] = [];
     const committed = this.committed;
+    if (!committed) return this.jab(angle);
     const tap: TapDef | undefined = this.action.tap;
-    if (!committed || !tap) return [];
+    if (!tap) return [];
     this.payFirstUse(events);
     // a zone running: taps in it are the same blow again; elsewhere they miss
     if (committed.zone) {
@@ -485,20 +505,13 @@ export class Duel {
   }
 
   /**
-   * A blow at `angle`: into an attack's arc it clashes (unless it passes
-   * through, `clashFactor` 0); into a super-armored one it can't, and goes
-   * through to the zone under it at the hit's share of its damage; else on a
-   * zone it strikes (a crit-only blow misses off a crit band). `built`:
+   * A blow at `angle`: it passes through attacks' arcs (a super-armored
+   * one's at the hit's share of its damage) and strikes the zone under it
+   * (a crit-only blow misses off a crit band). `built`:
    * how far a charge built, 0 to 1. Returns the zone it landed on, if any.
    */
   private blow(angle: number, blow: BlowDef, charged: boolean, events: DuelEvent[], built = 0): Zone | null {
-    const clashes = blow.clashFactor > 0;
-    const hit = clashes ? this.hitAt(angle, false) : null;
-    if (hit) {
-      this.clash(hit, angle, blow.damage * blow.clashFactor, events);
-      return null;
-    }
-    const armored = clashes ? this.hitAt(angle, true) : null;
+    const armored = this.hitAt(angle, true);
     const struck = strikeAt(angle, this.enemy.zones);
     if (!struck || (blow.critOnly && !struck.crit)) {
       events.push({ kind: 'miss' });
@@ -510,33 +523,35 @@ export class Duel {
   }
 
   /**
-   * A blow meets an attack: it's cancelled, and what's left of it, its damage
-   * less `power` (the blow's × its clash factor) and armor, spills over onto
-   * the player. In the attack's crit zone, nothing spills.
+   * A jab: free, and only while an enemy hit's arc is on the ring; with none,
+   * nothing happens. On a zone, a blow; off one, a miss that costs bars.
    */
-  private clash(hit: IncomingHit, angle: number, power: number, events: DuelEvent[]): void {
-    hit.answered = true;
-    const crit = this.inCritZone(angle, hit);
-    const spill = crit ? 0 : Math.max(0, hit.damage - power - this.armor);
-    events.push({ kind: 'clash', hit, spill, crit });
-    this.enemy.countered();
-    if (crit) this.stagger(hit, events);
-    if (spill > 0) this.lastBlow = this.hurt(spill);
+  private jab(angle: number): DuelEvent[] {
+    const { jab } = this.rules.player;
+    if (!this.hits.some((hit) => !hit.answered && !hit.landed && this.clock >= hit.revealAt)) return [];
+    const events: DuelEvent[] = [];
+    if (!strikeAt(angle, this.enemy.zones)) {
+      events.push({ kind: 'miss' });
+      this.pay(jab.missAtb, events);
+      return events;
+    }
+    this.blow(angle, jab, false, events);
+    return events;
   }
 
-  /** An answer: the attack at `angle` (or every attack) cancelled. Returns whether its ATB comes back. */
-  private answer(angle: number, tap: Extract<TapDef, { kind: 'answer' }>, events: DuelEvent[]): boolean {
+  /** An answer: the attack at `angle` (or every attack) cancelled. Returns the share of its cost that comes back. */
+  private answer(angle: number, tap: Extract<TapDef, { kind: 'answer' }>, events: DuelEvent[]): number {
     const at = this.hitAt(angle);
     const hits = tap.all ? this.hits.filter((hit) => !hit.answered && !hit.landed) : at ? [at] : [];
     if (hits.length === 0) {
       events.push({ kind: 'miss' });
-      return false;
+      return 0;
     }
     for (const hit of hits) hit.answered = true;
     this.enemy.countered();
     const crit = !tap.all && !!at && this.inCritZone(angle, at);
-    const refund = tap.refund === 'always' || (tap.refund === 'crit' && crit);
-    events.push({ kind: 'answer', hits, crit, refund, look: tap.look });
+    const refund = tap.refund === 'always' || (tap.refund === 'crit' && crit) ? 1 : tap.refund === 'half' ? 0.5 : 0;
+    events.push({ kind: 'answer', hits, crit, refund: refund > 0, look: tap.look });
     if (crit && at) this.stagger(at, events);
     return refund;
   }
@@ -557,7 +572,7 @@ export class Duel {
     // exponential: weak if let go early, steep at the end
     const damage = Math.round(hold.damage + (hold.maxDamage - hold.damage) * exponential(built));
     const events: DuelEvent[] = [];
-    this.blow(angle, { damage, critDamage: damage + hold.critBonus, clashFactor: hold.clashFactor }, true, events, built);
+    this.blow(angle, { damage, critDamage: damage + hold.critBonus }, true, events, built);
     return events;
   }
 
@@ -604,15 +619,15 @@ export class Duel {
 
   /**
    * The soonest unanswered hit whose arc `angle` is in: of any kind, or only
-   * super-armored ones (`superArmor` true) or only ones that can be clashed (false).
+   * super-armored ones (`superArmored`).
    */
-  private hitAt(angle: number, superArmor?: boolean): IncomingHit | null {
+  private hitAt(angle: number, superArmored = false): IncomingHit | null {
     let target: IncomingHit | null = null;
     for (const hit of this.hits) {
       if (hit.answered || hit.landed || !inArc(angle, hit)) continue;
       // a turning cut can't be touched until it has turned
       if (!hit.turned && hit.turnAt !== Infinity) continue;
-      if (superArmor !== undefined && superArmor !== (hit.superArmor > 0)) continue;
+      if (superArmored && hit.superArmor <= 0) continue;
       if (!target || hit.landsAt < target.landsAt) target = hit;
     }
     return target;
@@ -651,8 +666,7 @@ export class Duel {
   /**
    * A blow lands: its damage, less armor; guarded, only the guard's share of
    * it (a countering guard strikes back at the nearest zone). Blocked (the
-   * button held with nothing on it), it's paid for from the bar by its damage:
-   * overspent, the block drops.
+   * button held with nothing on it), none of it: the block pays as it's held.
    */
   private takeHit(hit: IncomingHit, events: DuelEvent[]): void {
     // a heal: the enemy gets it back, whatever the player's guard
@@ -667,7 +681,6 @@ export class Duel {
     if (damage > 0) this.lastBlow = damage;
     this.enemy.hitLanded();
     events.push({ kind: 'hurt', hit, damage, blocked: !!guard });
-    if (guard && !this.committed && this.pay(hit.damage * this.rules.player.blockAtbPerDamage, events)) events.push(...this.endHold());
     const zone = guard?.counter ? nearestZone(hit.angle, this.enemy.zones) : null;
     if (zone) this.strikeZone(zone, zone.angle, hit.damage, false, false, events);
   }

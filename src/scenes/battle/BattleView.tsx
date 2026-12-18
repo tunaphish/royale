@@ -224,6 +224,13 @@ const ManaLine = ({ prepare }: { prepare: PrepareView }): React.JSX.Element => {
   );
 };
 
+/** A technique's ATB cost: its bars (always whole), drawn like the button's segments, red while the button is `short` of them. */
+const AtbCost = ({ atb, short = false, className = '' }: { atb: number; short?: boolean; className?: string }): React.JSX.Element => (
+  <span className={`${styles.atbCost} ${short ? styles.atbShort : ''} ${className}`} aria-label={`${atb} ATB`}>
+    {Array.from({ length: atb }, (_, i) => <span key={i} className={styles.atbCostBar} />)}
+  </span>
+);
+
 /** A slot while preparing: what's in it; tap to open its picker (gold while open). */
 const PrepareSlot = observer(({ battle, prepare, slot }: { battle: Battle; prepare: PrepareView; slot: number }): React.JSX.Element => {
   const { name } = prepare.slots[slot];
@@ -269,7 +276,7 @@ const Picker = observer(({ battle, prepare, slot }: { battle: Battle; prepare: P
             disabled={choice.disabled}
             onPick={() => battle.choose(choice.id)}
             note={choice.slot !== null && choice.slot !== slot + 1 ? `(${choice.slot})` : undefined}
-            aside={T.cost(choice.cost, choice.atb)}
+            aside={<span className={styles.pickCost}>{T.cost(choice.cost)}<AtbCost atb={choice.atb} /></span>}
           >
             {choice.name}
             <span className={styles.description}>{choice.description}</span>
@@ -320,7 +327,7 @@ const SlotButton = observer((props: { battle: Battle; slot: number }): React.JSX
       <span className={styles.slotName}>{name}</span>
       {/* free taps left on it, while it's committed */}
       {slot.taps > 0 && <span className={styles.slotTaps}>{BATTLE_TEXT.hud.taps(slot.taps)}</span>}
-      {name && <span className={`${styles.slotCost} ${slot.short ? styles.slotShort : ''}`}>{BATTLE_TEXT.hud.atb(slot.cost)}</span>}
+      {name && <AtbCost atb={slot.cost} short={slot.short} className={styles.slotCost} />}
     </button>
   );
 });

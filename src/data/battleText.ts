@@ -14,8 +14,6 @@ export const BATTLE_TEXT = {
     bigHit: (name: string) => `${name} ◆`,
     /** Free taps left on a committed technique. */
     taps: (taps: number) => `(${taps})`,
-    /** A technique's ATB cost, on its slot. */
-    atb: (atb: number) => `${atb}`,
     /** The action button while locked out. */
     locked: 'LOCKED',
   },
@@ -26,8 +24,8 @@ export const BATTLE_TEXT = {
   prepare: {
     /** Above an enemy technique, popped up from its badge. */
     enemyTab: 'Their technique',
-    /** A technique's costs, on the right of its line: mana to field it, ATB to use it. */
-    cost: (cost: number, atb: number) => `${cost} mana / ${atb} ATB`,
+    /** A technique's mana cost, on the right of its line (its ATB cost follows as bars). */
+    cost: (cost: number) => `${cost} mana`,
     /** A passive's cost. */
     passiveCost: (cost: number) => `${cost} mana`,
     /** Closes the picker or an enemy technique. */
@@ -53,10 +51,8 @@ export const BATTLE_TEXT = {
     /** A stance broken by a full charge. */
     broken: (name: string) => `${name} broken!`,
     miss: 'miss',
-    clash: 'CLASH',
     /** Overspent the ATB bar: locked out. */
     overspent: 'LOCKED OUT',
-    critClash: 'CRIT CLASH!',
     sweep: 'SWEEP',
     parry: (crit: boolean) => `${crit ? 'CRIT ' : ''}PARRY`,
     evade: (crit: boolean) => `${crit ? 'CRIT ' : ''}EVADE`,

@@ -71,10 +71,8 @@ const hitStopFor = (event: DuelEvent): number => {
   switch (event.kind) {
     case 'strike':
       return event.charged ? HIT_STOP_MS.charged : event.crit ? HIT_STOP_MS.crit : HIT_STOP_MS.hit;
-    case 'clash':
-      return event.spill > 0 ? HIT_STOP_MS.clash : HIT_STOP_MS.cleanClash;
     case 'answer':
-      return event.look === 'sweep' ? HIT_STOP_MS.sweep : event.look === 'parry' ? HIT_STOP_MS.cleanClash : HIT_STOP_MS.evade;
+      return event.look === 'sweep' ? HIT_STOP_MS.sweep : event.look === 'parry' ? HIT_STOP_MS.parry : HIT_STOP_MS.evade;
     case 'hurt':
       return event.blocked ? HIT_STOP_MS.blocked : HIT_STOP_MS.hurt;
     case 'stagger':
@@ -343,7 +341,7 @@ export class Battle extends Phaser.Scene {
     let ended = false;
     for (const event of events) {
       hitStop = Math.max(hitStop, hitStopFor(event));
-      if ((event.kind === 'hurt' && event.damage > 0) || (event.kind === 'clash' && event.spill > 0)) this.store.hurt();
+      if (event.kind === 'hurt' && event.damage > 0) this.store.hurt();
       if (event.kind === 'end') ended = true;
     }
     if (hitStop > 0) this.hitStopUntil = Math.max(this.hitStopUntil, performance.now() + hitStop);

@@ -262,7 +262,7 @@ export class BattleStage {
         return;
       case 'turn':
         // the cut doubles back: a flash where it was and where it is now
-        this.ring.flash(event.from, event.hit.width, FLASH.clash, clock);
+        this.ring.flash(event.from, event.hit.width, FLASH.parry, clock);
         this.ring.flash(event.hit.angle, event.hit.width, FLASH.hurt, clock);
         this.scene.sound.play(SOUNDS.turn);
         return;
@@ -270,20 +270,15 @@ export class BattleStage {
         this.popup(BATTLE_TEXT.popup.miss, 'miss');
         this.scene.sound.play(SOUNDS.miss);
         return;
-      case 'clash':
-        // a clean clash (nothing spilled over) rings out like a parry; what spilled shows as a hurt
-        this.answer(event.hit, event.spill > 0 ? DEFEND_JUICE.clash : DEFEND_JUICE.parry, event.crit ? FLASH.crit : FLASH.clash, event.crit ? BATTLE_TEXT.popup.critClash : BATTLE_TEXT.popup.clash, event.crit ? 'crit' : 'clash');
-        if (event.spill > 0) this.popup(BATTLE_TEXT.popup.hurt(event.spill), 'hurt', this.ring.placeAt(event.hit.angle, POPUP_INSET));
-        return;
       case 'answer': {
         // how an answer looks is its `look`: a parry, an evade, a sweep of the whole ring
         if (event.look === 'sweep') {
-          for (const hit of event.hits) this.ring.flash(hit.angle, hit.width, FLASH.clash, clock);
+          for (const hit of event.hits) this.ring.flash(hit.angle, hit.width, FLASH.parry, clock);
           this.juice(DEFEND_JUICE.sweep, this.ringCentre());
           this.popup(BATTLE_TEXT.popup.sweep, 'parry');
           return;
         }
-        if (event.look === 'parry') this.answer(event.hits[0], DEFEND_JUICE.parry, event.crit ? FLASH.crit : FLASH.clash, BATTLE_TEXT.popup.parry(event.crit), 'parry');
+        if (event.look === 'parry') this.answer(event.hits[0], DEFEND_JUICE.parry, event.crit ? FLASH.crit : FLASH.parry, BATTLE_TEXT.popup.parry(event.crit), 'parry');
         else this.answer(event.hits[0], DEFEND_JUICE.evade, event.crit ? FLASH.crit : FLASH.evade, BATTLE_TEXT.popup.evade(event.crit), 'avoid');
         return;
       }
@@ -367,7 +362,7 @@ export class BattleStage {
     this.shakeFor(juice);
   }
 
-  /** Answering an attack (a clash, a parry, an evade): its arc flashes, an FX where it would have landed, the word there. */
+  /** Answering an attack (a parry, an evade): its arc flashes, an FX where it would have landed, the word there. */
   private answer(hit: IncomingHit, juice: Juice, flash: number, text: string, style: PopupStyle): void {
     this.ring.flash(hit.angle, hit.width, flash, this.store.clock);
     this.juice(juice, this.ring.placeAt(hit.angle, 0));

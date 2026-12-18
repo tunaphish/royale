@@ -146,12 +146,33 @@
 .slotCost {
   position: absolute;
   right: 4px;
-  bottom: 1px;
-  font-size: 12px;
+  bottom: 4px;
   pointer-events: none;
 }
 
-.slotShort { color: #ff6b6b; }
+/* a technique's costs in the picker: its mana, then its bars */
+.pickCost {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* a technique's ATB cost: its bars, drawn like the button's segments, red while the button is short of them */
+.atbCost {
+  display: inline-flex;
+  gap: 2px;
+  vertical-align: middle;
+  color: #4ea8de;
+}
+
+.atbCostBar {
+  width: 10px;
+  height: 6px;
+  background: currentColor;
+  outline: 1px solid #1c1c1c;
+}
+
+.atbShort { color: #ff6b6b; }
 
 .slot:disabled { cursor: default; }
 .slotFull { color: var(--paper-offwhite); border-color: #8f7bff; }

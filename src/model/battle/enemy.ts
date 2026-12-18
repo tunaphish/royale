@@ -19,9 +19,9 @@ export interface IncomingHit {
   id: number;
   name: string;
   angle: number;
-  /** Its arc's width: a clash whittles it down. */
+  /** Its arc's width. */
   width: number;
-  /** Its damage: a clash whittles it down. */
+  /** Its damage. */
   damage: number;
   /** Its crit zone's width, at the centre of its arc: a defensive tap there is a crit. */
   critWidth: number;
@@ -30,7 +30,7 @@ export interface IncomingHit {
   /** Cancelled by the player: drawn no more, lands harmlessly. */
   answered: boolean;
   landed: boolean;
-  /** Super armor: it can't be clashed; a blow into it goes through at this share (0: none). */
+  /** Super armor: a blow into it goes through at this share (0: none). */
   superArmor: number;
   /** A stance's counter: it isn't one of the round's attacks. */
   counter: boolean;
@@ -38,7 +38,7 @@ export interface IncomingHit {
   heal: number;
   /** When it shows on the ring: `shownAt`, or later for a draw (hidden until the last `hiddenMs`). */
   revealAt: number;
-  /** A crit clash or answer on it staggers the enemy this long (0: it doesn't). */
+  /** A crit answer on it staggers the enemy this long (0: it doesn't). */
   staggerMs: number;
   /** A turning cut: when it jumps (Infinity: never), and how far. Untouchable until it has. */
   turnAt: number;
@@ -262,7 +262,7 @@ export class Enemy {
     return events;
   }
 
-  /** The player got the better of it: an attack cancelled, by a clash or an answer. */
+  /** The player got the better of it: an attack cancelled by an answer. */
   countered(): void {
     for (let i = 0; i < this.loadout.length; i++) this.modules[i].countered?.(this.loadout[i].effect, this.contexts[i]);
   }

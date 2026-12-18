@@ -66,7 +66,7 @@ describe('checkBattleData', () => {
 
   it('catches a sprint with no drain, a drain with no hold, and costs past the whole bar', () => {
     const problems = problemsWith((c) => {
-      delete c.basics.sprint.atbPerSecond;
+      delete c.techniques.sprint.atbPerSecond;
       c.basics.attack.atbPerSecond = 1;
       c.techniques.sweep.atb = 4;
       c.player.atb.refillMs = 0;
@@ -74,8 +74,8 @@ describe('checkBattleData', () => {
     expect(problems).toEqual([
       'PLAYER.atb.refillMs: must be > 0 (is 0)',
       'BASICS.attack.atbPerSecond: drains while held, but it has no hold',
-      'BASICS.sprint.atbPerSecond: a sprint needs a drain, or it runs forever',
       'TECHNIQUES.sweep.atb: 4 is more than the whole bar (3)',
+      'TECHNIQUES.sprint.atbPerSecond: a sprint needs a drain, or it runs forever',
     ]);
   });
 
@@ -105,13 +105,13 @@ describe('checkBattleData', () => {
     const problems = problemsWith((c) => {
       c.techniques.sweep.cost = -1;
       c.basics.attack.cost = 1;
-      c.player.blockAtbPerDamage = -1;
+      c.player.jab.missAtb = -1;
       c.passives.focus.cost = 1.5;
       c.player.income = [];
     });
     expect(problems).toEqual([
       "PLAYER.income: needs at least one round's income",
-      "PLAYER.blockAtbPerDamage: can't be negative (is -1)",
+      "PLAYER.jab.missAtb: can't be negative (is -1)",
       'BASICS.attack.cost: basics are free (is 1)',
       'TECHNIQUES.sweep.cost: must be a whole number, at least 0 (is -1)',
       'PASSIVES.focus.cost: must be a whole number, at least 0 (is 1.5)',

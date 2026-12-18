@@ -12,8 +12,8 @@ const thief = (change: (def: EnemyDef) => void = () => {}): EnemyDef => {
   return def;
 };
 
-/** Mana for anything: for tests that aren't about mana. */
-const RICH: MatchContent = { ...MATCH_CONTENT, player: { ...PLAYER, income: [99] } };
+/** Mana for anything, and four slots filled: for tests that aren't about mana. */
+const RICH: MatchContent = { ...MATCH_CONTENT, player: { ...PLAYER, income: [99] }, opening: { actives: ['attack', 'evade', 'charge', 'parry'], passives: [] } };
 
 /** Basics and an active from the start (the game opens on the basics alone), with mana for anything. */
 const FULL: MatchContent = {
@@ -38,11 +38,11 @@ const winRound = (match: Match): void => {
 const costOf = (...ids: string[]): number => ids.reduce((sum, id) => sum + (MATCH_CONTENT.techniques[id] ?? MATCH_CONTENT.passives[id]).cost, 0);
 
 describe('a match', () => {
-  it("opens preparing the first round, on the basics in four slots, full HP and the first round's income", () => {
+  it("opens preparing the first round, on Attack and Evade with two slots empty, full HP and the first round's income", () => {
     const match = matchWith(thief(), PLAIN);
     expect(match.phase).toBe('prepare');
     expect(match.opening).toBe(true);
-    expect(match.loadout).toEqual({ actives: ['attack', 'evade', 'charge', 'parry'], passives: [] });
+    expect(match.loadout).toEqual({ actives: ['attack', 'evade', null, null], passives: [] });
     expect(match.health).toBe(PLAYER.health);
     expect(match.mana).toBe(PLAYER.income[0]);
     expect(match.cost).toBe(0);
@@ -86,7 +86,7 @@ describe('a match', () => {
     const match = matchWith(thief(), PLAIN);
     match.select(3);
     match.choose('attack');
-    expect(match.loadout.actives).toEqual(['parry', 'evade', 'charge', 'attack']);
+    expect(match.loadout.actives).toEqual([null, 'evade', null, 'attack']);
     expect(match.cost).toBe(0);
   });
 
@@ -98,7 +98,7 @@ describe('a match', () => {
     expect(duel.loadout.map((t) => [t.slot, t.name])).toEqual([[0, 'Attack'], [1, 'Charge'], [3, 'Triple Strike']]);
     expect(duel.technique(2)).toBeUndefined();
     const bare = matchWith(thief(), PLAIN).startRound()!;
-    expect(bare.loadout.map((t) => t.name)).toEqual(['Attack', 'Evade', 'Charge', 'Parry']);
+    expect(bare.loadout.map((t) => t.name)).toEqual(['Attack', 'Evade']);
   });
 
   it("plays each round as a duel from what's fielded, the enemy at full HP, the player's HP carried", () => {
@@ -337,7 +337,7 @@ describe('prepareViewOf', () => {
     const match = matchWith(thief(), PLAIN);
     let view = prepareViewOf(match);
     expect(view.mana).toEqual({ mana: 6, cost: 0, left: 6 });
-    expect(view.slots.map((s) => s.name)).toEqual(['Attack', 'Evade', 'Charge', 'Parry']);
+    expect(view.slots.map((s) => s.name)).toEqual(['Attack', 'Evade', null, null]);
     match.choose('sweep');
     match.select(1);
     view = prepareViewOf(match);

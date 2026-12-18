@@ -1,30 +1,30 @@
 import type { EnemyDef } from '../../model/battle/types';
 
 /**
- * The knight: a wall. Light blows and clashing don't work on her; big blows
- * and answers do. She comes in bursts with long waits, and takes her stance
- * against a player who isn't holding a charge back.
+ * The knight: the baseline, a jack of all trades. She tests the basics one
+ * at a time, then together: Straight Cut (timing, at the indicator) and Lunge
+ * (positioning, the far side) with long rests (Attack, budgeting) in round 1;
+ * Twin Cut (budgeting, two cuts on one arc) from round 2; Crossing Strikes
+ * (Block: two blows that land together on opposite sides) from round 3.
  */
 export const KNIGHT: EnemyDef = {
   name: 'Knight',
   character: 'knight',
   story: 'battle-knight',
   background: 'forest',
-  health: 20,
+  health: 40,
   rounds: 3,
   pose: 'knight-pose',
   music: 'knight',
-  techniques: ['oathblade', 'vigil', 'plate-armor', 'momentum'],
+  techniques: ['lunge'],
   behavior: {
-    openingMs: [5000, 6000],
-    pacing: { actions: [2, 3], gapMs: [500, 800], restMs: [6500, 8000] },
+    openingMs: [3000, 4000],
+    pacing: { actions: [1, 2], gapMs: [900, 1300], restMs: [6000, 7000] },
     rotation: [
-      { attack: { name: 'Pommel Strike', hits: [{ offset: 0, width: 28, windupMs: 2200, damage: 10 }] } },
-      // the bash answers where you hit last
-      { attack: { name: 'Shield Bash', aim: 'last', hits: [{ offset: 0, width: 34, windupMs: 2600, damage: 14 }] } },
-      // her stance, against a player who isn't holding a charge back
-      { use: 'vigil', when: { playerHolding: false }, weight: 2 },
+      // where you are: a test of the release
+      { attack: { name: 'Straight Cut', aim: 'indicator', hits: [{ offset: 0, width: 28, windupMs: 2200, damage: 10 }] } },
     ],
-    picks: { pool: ['maul', 'quickstep'] },
+    // a set progression, a new test each round
+    picks: { rounds: { 2: { add: 'twin-cut' }, 3: { add: 'crossing-strikes' } } },
   },
 };

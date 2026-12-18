@@ -2,6 +2,45 @@
 
 Patch notes for the battle (`docs/living/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.13.0 (2026-12-18)
+
+The basics rebuilt around the core skills (reading, positioning, weaving, budgeting), and the knight rebuilt as the baseline that tests them.
+
+**Added**
+- **Jab:** the empty button, tapped. Free, only while an enemy hit's arc is on the ring: a blow on a zone (2, 4 on a crit); off one, a miss that costs a bar. With no arc on the ring a tap does nothing.
+- **Knight techniques:** Lunge (12, at the far side, 2.6s), Twin Cut (8 + 8 on one arc, 0.5s apart), Crossing Strikes (14 + 14 on opposite sides, landing together).
+
+**Removed**
+- **Charge, Parry and Sprint as basics:** they're techniques now (3, 3 and 1 mana). The default loadout is Attack and Evade, with two slots empty.
+- The knight's Pommel Strike, Shield Bash, Oathblade, Vigil, Plate Armor and Momentum (the techniques stay in the table).
+
+**Nerf**
+- **Block:** a bar to raise and 2 bars a second while held, blocking every blow whole (it cost each blow's damage × 0.05, with no drain).
+
+**Changed**
+- **Evade:** hold to sprint (300°/s, a bar a second), let go inside an attack to dodge it; a tap dodges where the indicator is. A bar on use; half of everything it cost back when it lands (free on a crit, at 200°/s on the button).
+- **Knight:** the baseline, testing the basics one at a time. 20 → 40 HP a round; opens with Lunge, Straight Cut (10, at the indicator) as her plain attack; bursts of 1–2, 0.9–1.3s apart, rests 6–7s; adds Twin Cut before round 2 and Crossing Strikes before round 3.
+- **The duel week** starts with Charge, Parry and Iron Skin (Iron Skin alone).
+
+## 0.12.1 (2026-12-18)
+
+**Nerf**
+- **Attack** 0.5 → 1 ATB. **Triple Strike, Deathblow, Riposte** 1.5 → 2 ATB.
+
+**Changed**
+- **ATB costs are whole bars, drawn as bars like the button's segments** on the slots and in the picker (they were numbers, some halves).
+
+## 0.12.0 (2026-12-18)
+
+**Removed**
+- **Clashes:** a blow into an attack's arc no longer cancels it. Every blow passes through to the zone under it, and the attack still lands; only answers and blocks deal with attacks. Techniques lose their `clashFactor`.
+
+**Changed**
+- **Techniques stay on the button after they're used,** each use paying again; they come off only when their slot is tapped again, when switching, or when the player is locked out (they came off once used).
+- **Super armor** halves every blow into its arc, Flurry's and Deathblow's included (they passed through at full).
+- **Attack:** "a light blow, or a clash" → a light blow. **Triple Strike:** three light blows (no clash at ×3).
+- **Tea Time** is stopped only by an answer; **Severing Draw** and other staggers only by a crit answer; **Momentum** is cleared only by an answer.
+
 ## 0.11.0 (2026-12-18)
 
 Back from Open Guard's zones and whittling, keeping its ATB: four fixed zones, clashes that spill, Block on the button, four slots.

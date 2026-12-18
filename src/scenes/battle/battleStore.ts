@@ -35,7 +35,7 @@ const sameSlot = (a: SlotView, b: SlotView): boolean => a.ready === b.ready && a
 /**
  * The battle's state, and only state: the scene writes it every frame from
  * the match and its duel (`model/battle/match.ts`, `duel.ts`); `BattleView`
- * (React) and `BattleStage` (Phaser) read it, dumbly. Moments (a crit, a clash) aren't stored:
+ * (React) and `BattleStage` (Phaser) read it, dumbly. Moments (a crit, a parry) aren't stored:
  * the scene hands them to `BattleStage` as the duel's events.
  *
  * What React shows is observable, rounded so it re-renders only on change.

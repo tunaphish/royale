@@ -11,14 +11,14 @@ import type { Loadout, PassiveDef, PlayerTuning, TechniqueDef, ZoneDef } from '.
  * The battle's version. Bump the patch number with every change to the battle
  * (the minor for a restructuring) and add its notes to `docs/living/battle-changelog.md`.
  */
-export const BATTLE_VERSION = '0.11.0';
+export const BATTLE_VERSION = '0.13.0';
 
 /** The patch notes, rendered on GitHub; the main menu links to them. */
 export const PATCH_NOTES_URL = 'https://github.com/tunaphish/royale/blob/main/docs/living/battle-changelog.md';
 
 /**
  * The player's side: the button does what the active on it does (with
- * nothing on it, held, it blocks), and every active is paid for from one ATB bar. HP carries across every round, and nothing heals
+ * nothing on it, a tap jabs and a hold blocks), and every active is paid for from one ATB bar. HP carries across every round, and nothing heals
  * between rounds (a duel week's HP is the run's). Mana fields techniques: each
  * round's income is added, the loadout's cost is spent when the round starts,
  * and the rest carries over.
@@ -27,13 +27,15 @@ export const PLAYER: PlayerTuning = {
   health: 60,
   indicatorSpeed: 120,
   holdMs: 150,
-  // the crit zone at the centre of every enemy hit: a clash there spills nothing
+  // the crit zone at the centre of every enemy hit: an answer there is a crit
   attackCritWidth: 3,
   income: [6, 7, 8],
   // 3 bars, one every 2.5s: a full bar in 7.5s
   atb: { bars: 3, refillMs: 2500 },
-  // blocking a blow costs its damage / 20 in bars: a 10 jab half a bar, a 30 cleave a bar and a half
-  blockAtbPerDamage: 0.05,
+  // the empty button's tap: free while an enemy hit's arc is on the ring; a miss costs a bar
+  jab: { damage: 2, critDamage: 4, missAtb: 1 },
+  // the empty button held: no damage, but a bar to raise and two a second held: a full bar lasts about a second
+  block: { atb: 1, atbPerSecond: 2 },
 };
 
 /** The enemy's four hit zones, at the ring's diagonals, each with a small crit band at its centre. */
@@ -64,13 +66,13 @@ export const PLAYER_HEALTH = PLAYER.health;
  */
 export const TECHNIQUES: Record<string, TechniqueDef> = {
   'triple-strike': {
-    // three taps, paid for on the first: each a light blow on a zone, or a clash at three times its damage
+    // three taps, paid for on the first: each a light blow on a zone
     name: 'Triple Strike',
-    description: 'Three taps, each a light blow, or a clash at triple strength inside an attack.',
+    description: 'Three taps, each a light blow.',
     cost: 2,
-    atb: 1.5,
+    atb: 2,
     uses: { kind: 'taps', count: 3 },
-    tap: { kind: 'blow', blow: { damage: 4, critDamage: 8, clashFactor: 3 } },
+    tap: { kind: 'blow', blow: { damage: 4, critDamage: 8 } },
   },
   flurry: {
     // land it on an open zone and the indicator slows; every tap until it leaves the zone hits again
@@ -79,17 +81,17 @@ export const TECHNIQUES: Record<string, TechniqueDef> = {
     cost: 3,
     atb: 2,
     uses: { kind: 'zone', indicatorSpeed: 30 },
-    tap: { kind: 'blow', blow: { damage: 3, critDamage: 6, clashFactor: 0 } },
+    tap: { kind: 'blow', blow: { damage: 3, critDamage: 6 } },
   },
   deathblow: {
     // crits only, hard; the indicator slows down to give a crit band a chance
     name: 'Deathblow',
     description: 'Hits only on a crit band, but hard. The ring slows to help.',
     cost: 2,
-    atb: 1.5,
+    atb: 2,
     uses: { kind: 'once' },
     indicatorSpeed: 80,
-    tap: { kind: 'blow', blow: { damage: 0, critDamage: 28, clashFactor: 0, critOnly: true } },
+    tap: { kind: 'blow', blow: { damage: 0, critDamage: 28, critOnly: true } },
   },
   sweep: {
     // clears every attack on the ring: the strongest answer, a whole bar
@@ -105,10 +107,42 @@ export const TECHNIQUES: Record<string, TechniqueDef> = {
     name: 'Riposte',
     description: 'Hold to guard for up to 2 seconds: blows take half, and each strikes back.',
     cost: 3,
-    atb: 1.5,
+    atb: 2,
     atbPerSecond: 0.5,
     uses: { kind: 'once' },
     hold: { kind: 'guard', takes: 0.5, maxMs: 2000, counter: true },
+  },
+  charge: {
+    // offence: a big blow, building exponentially over 2s (weak let go early, steep
+    // at the end), the indicator speeding up the same way, so a big one is hard to aim
+    name: 'Charge',
+    description: 'Hold to charge, let go to strike: the longer the hold, the harder the blow. The ring speeds up as it builds.',
+    cost: 3,
+    atb: 1,
+    atbPerSecond: 1,
+    uses: { kind: 'once' },
+    hold: { kind: 'charge', chargeMs: 2000, damage: 8, maxDamage: 40, critBonus: 10, maxIndicatorSpeed: 360 },
+  },
+  parry: {
+    // defence: the indicator spins faster; cancels any attack, and a parry that lands gives its ATB back.
+    // A miss is dear
+    name: 'Parry',
+    description: 'Tap inside an attack to cancel it. Free if it lands; a miss is dear.',
+    cost: 3,
+    atb: 2,
+    uses: { kind: 'once' },
+    indicatorSpeed: 280,
+    tap: { kind: 'answer', all: false, refund: 'always', look: 'parry' },
+  },
+  sprint: {
+    // nothing to start, then a bar a second while it's held
+    name: 'Sprint',
+    description: 'Hold to spin the ring much faster. It drains your ATB while held.',
+    cost: 1,
+    atb: 0,
+    atbPerSecond: 1,
+    uses: { kind: 'once' },
+    hold: { kind: 'sprint', indicatorSpeed: 300 },
   },
 };
 
@@ -145,67 +179,36 @@ export const PASSIVES: Record<string, PassiveDef> = {
 
 /**
  * The basics, by ID: free (no mana), always on offer whatever the player
- * owns. Attack, Evade, Charge and Parry fill the four slots to start;
- * anything can replace them.
+ * owns. Attack and Evade fill two slots to start; anything can replace them.
+ * Jab and Block are the empty button (`PLAYER.jab`, `PLAYER.block`).
  * Kept apart from `TECHNIQUES` so a duel week never offers them as finds.
  */
 export const BASICS: Record<string, TechniqueDef> = {
   attack: {
     name: 'Attack',
-    description: 'A light blow, or a clash inside an attack.',
+    description: 'A light blow.',
     cost: 0,
-    atb: 0.5,
+    atb: 1,
     uses: { kind: 'once' },
-    tap: { kind: 'blow', blow: { damage: 5, critDamage: 10, clashFactor: 1 } },
+    tap: { kind: 'blow', blow: { damage: 5, critDamage: 10 } },
   },
   evade: {
-    // defence: the indicator spins faster; one blow cancelled, however hard it hits.
-    // A crit gives its ATB back
+    // hold to sprint (the indicator fast, a bar a second), let go to evade the attack it's let go in;
+    // a bar on release (a tap evades where it is), half of everything spent back when it lands
     name: 'Evade',
-    description: 'Tap inside an attack to dodge it, however hard it hits. Free on a crit.',
-    cost: 0,
-    atb: 1,
-    uses: { kind: 'once' },
-    indicatorSpeed: 200,
-    tap: { kind: 'answer', all: false, refund: 'crit', look: 'evade' },
-  },
-  charge: {
-    // offence: a big blow (and so a big clash), building exponentially over 2s (weak let go early, steep
-    // at the end), the indicator speeding up the same way, so a big one is hard to aim
-    name: 'Charge',
-    description: 'Hold to charge, let go to strike: the longer the hold, the harder the blow. The ring speeds up as it builds.',
+    description: 'Hold to sprint round the ring, let go inside an attack to dodge it. Half your ATB back if it lands.',
     cost: 0,
     atb: 1,
     atbPerSecond: 1,
     uses: { kind: 'once' },
-    hold: { kind: 'charge', chargeMs: 2000, damage: 8, maxDamage: 40, critBonus: 10, clashFactor: 1, maxIndicatorSpeed: 360 },
-  },
-  parry: {
-    // defence: the indicator spins faster; cancels any attack, and a parry that lands gives its ATB back.
-    // A miss is dear
-    name: 'Parry',
-    description: 'Tap inside an attack to cancel it. Free if it lands; a miss is dear.',
-    cost: 0,
-    atb: 2,
-    uses: { kind: 'once' },
-    indicatorSpeed: 280,
-    tap: { kind: 'answer', all: false, refund: 'always', look: 'parry' },
-  },
-  sprint: {
-    // nothing to start, then a bar a second while it's held
-    name: 'Sprint',
-    description: 'Hold to spin the ring much faster. It drains your ATB while held.',
-    cost: 0,
-    atb: 0,
-    atbPerSecond: 1,
-    uses: { kind: 'once' },
-    hold: { kind: 'sprint', indicatorSpeed: 300 },
+    tap: { kind: 'answer', all: false, refund: 'half', look: 'evade' },
+    hold: { kind: 'sprint', indicatorSpeed: 300, tapOnRelease: true },
   },
 };
 
-/** What the first round's preparing starts on: four basics. Each round after starts on the last one's loadout. */
+/** What the first round's preparing starts on: Attack and Evade, two slots empty. Each round after starts on the last one's loadout. */
 export const OPENING_LOADOUT: Loadout = {
-  actives: ['attack', 'evade', 'charge', 'parry'],
+  actives: ['attack', 'evade', null, null],
   passives: [],
 };
 
@@ -230,9 +233,7 @@ export const HIT_STOP_MS = {
   hit: 45,
   crit: 120,
   charged: 160,
-  clash: 70,
-  /** A clash that cancels the attack, and a parry. */
-  cleanClash: 110,
+  parry: 110,
   evade: 30,
   sweep: 140,
   hurt: 80,

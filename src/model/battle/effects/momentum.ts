@@ -4,7 +4,7 @@ import type { EnemyEffectModule } from './types';
  * Momentum: every blow of the enemy's that isn't cancelled (it hurts or is
  * blocked) is a stack, up to `maxStacks`; each makes wind-ups, gaps and
  * rests `perStack` shorter (0.1: 10%). An
- * attack cancelled, by a clash or an answer, takes every stack away.
+ * attack cancelled by an answer takes every stack away.
  */
 export interface MomentumEffect {
   kind: 'momentum';

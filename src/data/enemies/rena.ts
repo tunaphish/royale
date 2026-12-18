@@ -23,7 +23,7 @@ export const RENA: EnemyDef = {
     rotation: [
       // the draw meets you where you are
       { attack: { name: 'Draw Cut', aim: 'indicator', hits: [{ offset: 0, width: 26, windupMs: 1600, damage: 8 }] } },
-      // two cuts on the same arc, half a second apart: clash twice
+      // two cuts on the same arc, half a second apart: answer twice
       { attack: { name: 'Kesa Slash', hits: [{ offset: 0, width: 28, windupMs: 2000, damage: 7 }, { offset: 0, width: 28, windupMs: 2500, damage: 7 }] } },
       // tea once she's been hurt
       { use: 'tea-time', when: { hpBelow: 0.75 } },
