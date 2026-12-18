@@ -1,10 +1,9 @@
 import type { EnemyDef } from '../../model/battle/types';
 
 /**
- * The thief: quick. Short bursts with room to react between them, Momentum that
- * speeds her up while her blows get through, and a set progression: Razor
- * Edge before round 2 (her blows narrower), Thousand Cuts before round 3
- * (Hundred Cuts grown to five cuts).
+ * The thief: quick. Short bursts, a jab or her cuts, with Momentum speeding her up while her blows get through, and a
+ * set progression: Razor Edge before round 2 (her blows narrower), Thousand
+ * Cuts in place of Hundred Cuts before round 3.
  */
 export const THIEF: EnemyDef = {
   name: 'Thief',
@@ -18,13 +17,15 @@ export const THIEF: EnemyDef = {
   techniques: ['hundred-cuts', 'momentum'],
   behavior: {
     openingMs: [4000, 5000],
-    // quick, but readable: a jab or two with room between, then a breather
     pacing: { actions: [1, 2], gapMs: [1200, 1600], restMs: [6500, 8000] },
-    // the jab goes where you are
-    rotation: [{ name: 'Needle Jab', aim: 'indicator', hits: [{ offset: 0, width: 26, windupMs: 2800, damage: 10 }] }],
-    // one active at a time: the cuts whenever they're ready
-    moves: [],
+    rotation: [
+      // the jab goes where you are
+      { attack: { name: 'Needle Jab', aim: 'indicator', hits: [{ offset: 0, width: 26, windupMs: 2800, damage: 10 }] } },
+    ],
     // set picks; the pool is only a fallback
-    picks: { pool: ['quickstep', 'swallow-return', 'plate-armor', 'minds-eye'], rounds: { 2: 'razor-edge', 3: 'thousand-cuts' } },
+    picks: {
+      pool: ['quickstep', 'swallow-return', 'plate-armor'],
+      rounds: { 2: { add: 'razor-edge' }, 3: { add: 'thousand-cuts', drop: 'hundred-cuts' } },
+    },
   },
 };

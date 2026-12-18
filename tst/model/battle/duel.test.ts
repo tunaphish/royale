@@ -3,43 +3,47 @@ import { describe, expect, it, vi } from 'vitest';
 // these tests are timed against a half-second announcement, whatever the game's is
 vi.mock('../../../src/data/battle', async (importOriginal) => ({ ...(await importOriginal<object>()), ANNOUNCE_MS: 500 }));
 import { Duel, type DuelEvent, type DuelSetup } from '../../../src/model/battle/duel';
-import { LIMBS, PLAYER } from '../../../src/data/battle';
-import {
-  LIMB_ORDER,
-  type DuelRules,
-  type EnemyAttackDef,
-  type EnemyDef,
-  type EnemyEffect,
-  type EnemyTechniqueDef,
-  type LimbId,
-  type PassiveDef,
-  type PlacedTechnique,
+import { PLAYER, ZONES } from '../../../src/data/battle';
+import type {
+  DuelRules,
+  EnemyAttackDef,
+  EnemyDef,
+  EnemyEffect,
+  EnemyTechniqueDef,
+  PassiveDef,
+  PlacedTechnique,
+  RotationEntry,
 } from '../../../src/model/battle/types';
 
-/** Every kind of technique, so the rules are tested beyond the data's. */
-const CHARGE: PlacedTechnique = { name: 'Charge', description: '', cost: 0, limb: 'right-arm', cooldownMs: 3000, uses: { kind: 'once' }, hold: { kind: 'charge', chargeMs: 1200, damage: 12, maxDamage: 30, critBonus: 12, clashFactor: 1, maxIndicatorSpeed: 360 } };
-const PARRY: PlacedTechnique = { name: 'Parry', description: '', cost: 0, limb: 'left-arm', cooldownMs: 4000, uses: { kind: 'once' }, indicatorSpeed: 280, tap: { kind: 'answer', all: false, refund: 'always', look: 'parry' } };
-const EVADE: PlacedTechnique = { name: 'Evade', description: '', cost: 0, limb: 'left-leg', cooldownMs: 2000, uses: { kind: 'once' }, indicatorSpeed: 200, tap: { kind: 'answer', all: false, refund: 'crit', look: 'evade' } };
-const TRIPLE: PlacedTechnique = { name: 'Triple Strike', description: '', cost: 0, limb: 'right-leg', cooldownMs: 3000, uses: { kind: 'taps', count: 3 }, tap: { kind: 'blow', blow: { damage: 4, critDamage: 8, clashFactor: 3 } } };
-const FLURRY: PlacedTechnique = { name: 'Flurry', description: '', cost: 0, limb: 'right-leg', cooldownMs: 3000, uses: { kind: 'zone', indicatorSpeed: 30 }, tap: { kind: 'blow', blow: { damage: 3, critDamage: 6, clashFactor: 0 } } };
-const SUNDER: PlacedTechnique = { name: 'Sunder', description: '', cost: 0, limb: 'right-leg', cooldownMs: 0, uses: { kind: 'once' }, tap: { kind: 'blow', blow: { damage: 4, critDamage: 8, clashFactor: 0, breakMultiplier: 3 } } };
-const DEATHBLOW: PlacedTechnique = { name: 'Deathblow', description: '', cost: 0, limb: 'right-leg', cooldownMs: 3000, uses: { kind: 'once' }, indicatorSpeed: 80, tap: { kind: 'blow', blow: { damage: 0, critDamage: 28, clashFactor: 0, critOnly: true } } };
-const SHIELD: PlacedTechnique = { name: 'Shield', description: '', cost: 0, limb: 'left-arm', cooldownMs: 3000, uses: { kind: 'once' }, hold: { kind: 'guard', takes: 0, maxMs: 2000, counter: false } };
-const RIPOSTE: PlacedTechnique = { name: 'Riposte', description: '', cost: 0, limb: 'right-leg', cooldownMs: 3000, uses: { kind: 'once' }, hold: { kind: 'guard', takes: 0.5, maxMs: 2000, counter: true } };
-const SWEEP: PlacedTechnique = { name: 'Sweep', description: '', cost: 0, limb: 'left-leg', cooldownMs: 3000, uses: { kind: 'once' }, tap: { kind: 'answer', all: true, refund: 'never', look: 'sweep' } };
+/** Every kind of technique, so the rules are tested beyond the data's. Slots 0–3 for the usual loadout. */
+const CHARGE: PlacedTechnique = { name: 'Charge', description: '', cost: 0, slot: 0, atb: 1, atbPerSecond: 0.5, uses: { kind: 'once' }, hold: { kind: 'charge', chargeMs: 1200, damage: 12, maxDamage: 30, critBonus: 12, clashFactor: 1, maxIndicatorSpeed: 360 } };
+const PARRY: PlacedTechnique = { name: 'Parry', description: '', cost: 0, slot: 1, atb: 2, uses: { kind: 'once' }, indicatorSpeed: 280, tap: { kind: 'answer', all: false, refund: 'always', look: 'parry' } };
+const EVADE: PlacedTechnique = { name: 'Evade', description: '', cost: 0, slot: 2, atb: 1, uses: { kind: 'once' }, indicatorSpeed: 200, tap: { kind: 'answer', all: false, refund: 'crit', look: 'evade' } };
+const TRIPLE: PlacedTechnique = { name: 'Triple Strike', description: '', cost: 0, slot: 3, atb: 1.5, uses: { kind: 'taps', count: 3 }, tap: { kind: 'blow', blow: { damage: 4, critDamage: 8, clashFactor: 3 } } };
+const FLURRY: PlacedTechnique = { name: 'Flurry', description: '', cost: 0, slot: 3, atb: 2, uses: { kind: 'zone', indicatorSpeed: 30 }, tap: { kind: 'blow', blow: { damage: 3, critDamage: 6, clashFactor: 0 } } };
+const DEATHBLOW: PlacedTechnique = { name: 'Deathblow', description: '', cost: 0, slot: 3, atb: 1.5, uses: { kind: 'once' }, indicatorSpeed: 80, tap: { kind: 'blow', blow: { damage: 0, critDamage: 28, clashFactor: 0, critOnly: true } } };
+const SHIELD: PlacedTechnique = { name: 'Shield', description: '', cost: 0, slot: 1, atb: 1, uses: { kind: 'once' }, hold: { kind: 'guard', takes: 0, maxMs: 2000, counter: false } };
+const RIPOSTE: PlacedTechnique = { name: 'Riposte', description: '', cost: 0, slot: 3, atb: 1, uses: { kind: 'once' }, hold: { kind: 'guard', takes: 0.5, maxMs: 2000, counter: true } };
+const SWEEP: PlacedTechnique = { name: 'Sweep', description: '', cost: 0, slot: 2, atb: 3, uses: { kind: 'once' }, tap: { kind: 'answer', all: true, refund: 'never', look: 'sweep' } };
+const SPRINT: PlacedTechnique = { name: 'Sprint', description: '', cost: 0, slot: 4, atb: 0, atbPerSecond: 1, uses: { kind: 'once' }, hold: { kind: 'sprint', indicatorSpeed: 300 } };
 
-const SPRINT: PlacedTechnique = { name: 'Sprint', description: '', cost: 0, limb: 'left-leg', cooldownMs: 0, uses: { kind: 'gauge', ms: 1000, refillMs: 4000 }, hold: { kind: 'sprint', indicatorSpeed: 300 } };
-
-/** The loadout most tests use: one of each, a quadrant each. */
+/** The loadout most tests use: one of each, a slot each. */
 const LOADOUT = [CHARGE, PARRY, EVADE, TRIPLE];
 
-const passive = (effect: PassiveDef['effect']): PassiveDef => ({ name: 'Test', description: '', cost: 0, limb: 'left-arm', icon: '?', effect });
+const passive = (effect: PassiveDef['effect']): PassiveDef => ({ name: 'Test', description: '', cost: 0, icon: '?', effect });
+
+/** An attack: one 30° hit, landing 1s after it's on the ring. */
+const attack = (name: string, damage = 10, change: (attack: EnemyAttackDef) => void = () => {}): EnemyAttackDef => {
+  const def: EnemyAttackDef = { name, hits: [{ offset: 0, width: 30, windupMs: 1000, damage }] };
+  change(def);
+  return def;
+};
 
 /**
- * A small enemy, on the real player tuning: two light attacks in rotation.
- * With `random` at 0 its first attack is announced at 1s, on the ring at
- * 1.5s and lands at 2.5s on the left arm (315°), the first limb; then a 5s
- * rest, the next at 7.5s.
+ * A small enemy, on the real player tuning and the four zones at the
+ * diagonals. It acts once, then rests 5s (2s between actions in a burst of
+ * more). With `random` at 0 it aims at 0°: Poke is announced at 1s, on the
+ * ring at 1.5s, and lands at 2.5s; the next is announced at 7.5s.
  */
 const enemy = (change: (def: EnemyDef) => void = () => {}): EnemyDef => {
   const def: EnemyDef = {
@@ -52,13 +56,9 @@ const enemy = (change: (def: EnemyDef) => void = () => {}): EnemyDef => {
     music: 'knight',
     techniques: [],
     behavior: {
-      pacing: { actions: [1, 1], gapMs: [1000, 1000], restMs: [5000, 5000] },
       openingMs: [1000, 1000],
-      rotation: [
-        { name: 'Poke', hits: [{ offset: 0, width: 30, windupMs: 1000, damage: 10 }] },
-        { name: 'Prod', hits: [{ offset: 0, width: 30, windupMs: 1000, damage: 10 }] },
-      ],
-      moves: [],
+      pacing: { actions: [1, 1], gapMs: [2000, 2000], restMs: [5000, 5000] },
+      rotation: [{ attack: attack('Poke') }],
       picks: {},
     },
   };
@@ -66,40 +66,36 @@ const enemy = (change: (def: EnemyDef) => void = () => {}): EnemyDef => {
   return def;
 };
 
-/** An enemy technique, on the right leg unless said, breaking at 10. */
-const technique = (effect: EnemyEffect, limb: LimbId = 'right-leg', breakDamage = 10, name = 'Test'): EnemyTechniqueDef => ({ name, description: '', icon: '?', limb, breakDamage, effect });
+/** An enemy technique. */
+const technique = (effect: EnemyEffect, name = 'Test'): EnemyTechniqueDef => ({ name, description: '', icon: '?', effect });
 
-/** A signature attack, Big Swing (30 damage, 12s cooldown): online from the start, so it's the first attack (1s). */
-const bigSwing = (change: (attack: EnemyAttackDef) => void = () => {}): EnemyTechniqueDef => {
-  const attack: EnemyAttackDef = { name: 'Big Swing', hits: [{ offset: 0, width: 30, windupMs: 1000, damage: 30 }] };
-  change(attack);
-  return technique({ kind: 'attack', cooldownMs: 12000, attack }, 'right-leg', 50, 'Big Swing');
-};
+/** A signature attack, Big Swing (30 damage): with `random` at 0 it comes first, its actives before its plain attacks. */
+const bigSwing = (change: (attack: EnemyAttackDef) => void = () => {}): EnemyTechniqueDef => technique({ kind: 'attack', attack: attack('Big Swing', 30, change) }, 'Big Swing');
 
 interface Fixture {
   foe?: EnemyDef;
   techniques?: EnemyTechniqueDef[];
+  /** Their IDs, for rotation rules by ID. */
+  ids?: string[];
   loadout?: PlacedTechnique[];
   passives?: PassiveDef[];
   setup?: DuelSetup;
 }
 
-const rules = ({ foe = enemy(), techniques = [], loadout = LOADOUT, passives = [] }: Fixture = {}): DuelRules => ({
+const rules = ({ foe = enemy(), techniques = [], loadout = LOADOUT, passives = [], ids }: Fixture = {}): DuelRules => ({
   player: PLAYER,
-  limbs: LIMBS,
+  zones: ZONES,
   techniques: loadout,
   passives,
   enemy: foe,
   enemyTechniques: techniques,
+  enemyTechniqueIds: ids,
 });
 
-/**
- * A duel with `random` at 0. Its actives start the round cooling, as in the
- * game; most tests want them ready, so they are, unless `cooling`.
- */
-const duelWith = (fixture: Fixture & { cooling?: boolean } = {}): Duel => {
+/** A duel with `random` at 0. Its ATB starts the round empty, as in the game; most tests want it full, so it is, unless `empty`. */
+const duelWith = (fixture: Fixture & { empty?: boolean } = {}): Duel => {
   const duel = new Duel(rules(fixture), fixture.setup ?? {}, () => 0);
-  if (!fixture.cooling) for (const limb of LIMB_ORDER) if (duel.readyAt[limb] !== undefined) duel.readyAt[limb] = 0;
+  if (!fixture.empty) duel.atb.value = duel.atb.bars;
   return duel;
 };
 
@@ -114,7 +110,7 @@ const tap = (duel: Duel, angle: number): DuelEvent[] => [...duel.pressButton(ang
 
 const kinds = (events: DuelEvent[]): string[] => events.map((e) => e.kind);
 
-const announced = (events: DuelEvent[]): string[] => events.flatMap((e) => (e.kind === 'announce' ? [e.attack.name] : []));
+const announced = (events: DuelEvent[]): string[] => events.flatMap((e) => (e.kind === 'announce' ? [e.attack.name] : e.kind === 'stance' || e.kind === 'rest' ? [e.name] : []));
 
 /** When each attack is announced, in battle time. */
 const announcedAt = (duel: Duel, ms: number): number[] => {
@@ -123,168 +119,196 @@ const announcedAt = (duel: Duel, ms: number): number[] => {
   return at;
 };
 
-/** On the right arm, clear of its crit band (at the centre). */
-const RIGHT_ARM = LIMBS['right-arm'].angle - 8;
-/** The right arm's crit band, at its centre. */
-const RIGHT_ARM_CRIT = LIMBS['right-arm'].angle;
-const LEFT_ARM = LIMBS['left-arm'].angle;
-const LEFT_LEG = LIMBS['left-leg'].angle - 8;
-/** In the opening poke's arc (30° wide, on the left arm), clear of its crit zone. */
-const POKE_EDGE = LIMBS['left-arm'].angle + 10;
+/** The zone at 135°, clear of its crit band (at its centre). */
+const RESTING = 135 - 8;
+/** The zone at 45°, beside Poke's arc, clear of its crit band. */
+const OPENING = 45 + 8;
+/** In Poke's arc (30° wide, at 0°), clear of its crit zone; and its crit zone. */
+const POKE_EDGE = 10;
+const POKE_CRIT = 0;
 
 describe('the action button', () => {
-  it('does nothing with nothing on it', () => {
+  it('blocks with nothing on it, held: every blow whole, each paid for from the bar by its damage', () => {
     const duel = duelWith();
     expect(duel.buttonMode).toBe('idle');
-    expect(kinds(tap(duel, RIGHT_ARM))).toEqual(['empty']);
+    expect(duel.pressButton(RESTING)).toEqual([{ kind: 'guard', counter: false }]);
+    expect(duel.buttonMode).toBe('guard');
+    expect(duel.blocking).toBe(true);
+    // Poke lands at 2.5s: blocked whole, costing 10 × 0.05 = half a bar
+    const events = run(duel, 2600);
+    expect(events.find((e) => e.kind === 'hurt')).toMatchObject({ damage: 0, blocked: true });
+    expect(duel.health).toBe(PLAYER.health);
+    expect(duel.atb.value).toBeCloseTo(2.5, 1);
+    expect(duel.releaseButton(RESTING)).toEqual([]);
+    expect(duel.buttonMode).toBe('idle');
     expect(duel.enemy.health).toBe(100);
   });
 
-  it('takes a technique with a tap of its slot, and gives it up with another, unused', () => {
+  it("costs nothing to block until a blow is blocked, and doesn't drain", () => {
+    const duel = duelWith({ empty: true });
+    duel.pressButton(0);
+    run(duel, 2000);
+    expect(duel.atb.value).toBeCloseTo(0.8);
+  });
+
+  it('drops a block that a blow overspends, locking the player out', () => {
+    const duel = duelWith({ empty: true, foe: enemy((def) => (def.behavior.rotation = [{ attack: attack('Haymaker', 30) }])) });
+    // the bar has refilled to 1 by the time the 30 lands: 1.5 bars to block it
+    duel.pressButton(0);
+    const events = run(duel, 2600);
+    expect(kinds(events)).toEqual(expect.arrayContaining(['hurt', 'overspent', 'guard-end']));
+    expect(events.find((e) => e.kind === 'hurt')).toMatchObject({ damage: 0, blocked: true });
+    expect(duel.atb.locked).toBe(true);
+    expect(duel.blocking).toBe(false);
+  });
+
+  it('takes a technique with a tap of its slot, and gives it up with another, unused and unpaid', () => {
     const duel = duelWith();
-    expect(duel.tapSlot('right-leg')).toEqual([{ kind: 'commit', limb: 'right-leg', name: 'Triple Strike', switchedFrom: null }]);
+    expect(duel.tapSlot(3)).toEqual([{ kind: 'commit', slot: 3, name: 'Triple Strike', switchedFrom: null }]);
     expect(duel.buttonMode).toBe('technique');
-    expect(kinds(duel.tapSlot('right-leg'))).toEqual(['uncommit']);
+    expect(kinds(duel.tapSlot(3))).toEqual(['uncommit']);
     expect(duel.committed).toBeNull();
-    expect(duel.isReady('right-leg')).toBe(true);
+    expect(duel.atb.value).toBe(3);
   });
 
-  it('switches to another ready technique, dropping the one on it unused', () => {
+  it('switches to another technique, dropping the one on it unused', () => {
     const duel = duelWith();
-    duel.tapSlot('right-arm');
-    expect(duel.tapSlot('left-leg')[0]).toMatchObject({ kind: 'commit', limb: 'left-leg', switchedFrom: 'right-arm' });
-    expect(duel.isReady('right-arm')).toBe(true);
+    duel.tapSlot(0);
+    expect(duel.tapSlot(2)[0]).toMatchObject({ kind: 'commit', slot: 2, switchedFrom: 0 });
+    expect(duel.canCommit(0)).toBe(true);
   });
 
-  it('only has slots for the quadrants the loadout fills', () => {
+  it('only has slots the loadout fills', () => {
     const duel = duelWith({ loadout: [EVADE] });
-    expect(duel.tapSlot('right-arm')).toEqual([]);
-    expect(duel.canCommit('right-arm')).toBe(false);
+    expect(duel.tapSlot(0)).toEqual([]);
+    expect(duel.canCommit(0)).toBe(false);
   });
 });
 
-describe('cooldowns', () => {
-  it('all start at the beginning of a round: every active waits out its cooldown first', () => {
-    const duel = duelWith({ loadout: [CHARGE, EVADE], cooling: true });
-    expect(duel.slotView('right-arm')).toMatchObject({ ready: false, cooldown: 1 });
-    expect(duel.tapSlot('right-arm')).toEqual([]);
-    run(duel, EVADE.cooldownMs);
-    expect(duel.slotView('left-leg').ready).toBe(true);
-    expect(duel.slotView('right-arm').ready).toBe(false);
-    run(duel, CHARGE.cooldownMs - EVADE.cooldownMs);
-    expect(duel.slotView('right-arm').ready).toBe(true);
+describe('the ATB bar', () => {
+  it('starts a round empty, refills a bar every 2.5s, and starts full when the player ambushed the enemy', () => {
+    const duel = duelWith({ empty: true });
+    expect(duel.atb.value).toBe(0);
+    run(duel, 2500);
+    expect(duel.atb.value).toBeCloseTo(1);
+    expect(duelWith({ empty: true, setup: { ambush: 'you' } }).atb.value).toBe(3);
   });
 
-  it('are shorter at the start with quick hands too, and skipped when the player ambushed the enemy', () => {
-    const quick = duelWith({ loadout: [CHARGE], passives: [passive({ kind: 'cooldown', multiplier: 0.8 })], cooling: true });
-    expect(quick.readyAt['right-arm']).toBeCloseTo(CHARGE.cooldownMs * 0.8);
-    const ambushing = duelWith({ loadout: [CHARGE], setup: { ambush: 'you' }, cooling: true });
-    expect(ambushing.slotView('right-arm').ready).toBe(true);
+  it('refills faster with Quick Hands', () => {
+    const duel = duelWith({ empty: true, passives: [passive({ kind: 'refill', multiplier: 1.2 })] });
+    run(duel, 2500);
+    expect(duel.atb.value).toBeCloseTo(1.2);
   });
 
-  it('start when a technique is used, and it can go on the button again once they are over', () => {
+  it('pays for a technique on its first use, used or missed', () => {
     const duel = duelWith();
-    duel.tapSlot('left-leg');
-    expect(kinds(tap(duel, 0))).toEqual(['miss']);
-    expect(duel.committed).toBeNull();
-    expect(duel.canCommit('left-leg')).toBe(false);
-    expect(duel.tapSlot('left-leg')).toEqual([]);
-    expect(duel.slotView('left-leg').cooldown).toBe(1);
-    run(duel, 1000);
-    expect(duel.slotView('left-leg').cooldown).toBeCloseTo(0.5);
-    run(duel, 1000);
-    expect(duel.canCommit('left-leg')).toBe(true);
+    duel.tapSlot(2);
+    expect(kinds(tap(duel, RESTING))).toEqual(['miss']);
+    expect(duel.atb.value).toBe(2);
   });
 
-  it('are shorter with a cooldown passive', () => {
-    const duel = duelWith({ passives: [passive({ kind: 'cooldown', multiplier: 0.5 })] });
-    duel.tapSlot('left-leg');
-    tap(duel, 0);
+  it('pays for a technique with several taps on its first', () => {
+    const duel = duelWith();
+    duel.tapSlot(3);
+    tap(duel, RESTING);
+    expect(duel.atb.value).toBe(1.5);
+    tap(duel, RESTING);
+    tap(duel, RESTING);
+    expect(duel.atb.value).toBe(1.5);
+  });
+
+  it('drains while a hold is held, on top of its first cost', () => {
+    const duel = duelWith();
+    duel.tapSlot(0);
+    duel.pressButton(0);
     run(duel, 1000);
-    expect(duel.canCommit('left-leg')).toBe(true);
+    // 1 to start, half a bar a second, and the bar refilling 0.4 meanwhile
+    expect(duel.atb.value).toBeCloseTo(3 - 1 - 0.5 + 0.4);
+  });
+
+  it('gives back a clean answer: a parry that lands costs nothing', () => {
+    const duel = duelWith();
+    run(duel, 1600);
+    duel.tapSlot(1);
+    expect(tap(duel, POKE_EDGE)[0]).toMatchObject({ kind: 'answer', look: 'parry', refund: true });
+    expect(duel.atb.value).toBe(3);
+  });
+
+  it('says on a slot what it costs, and when the bar falls short of it', () => {
+    const duel = duelWith({ empty: true });
+    expect(duel.slotView(1)).toEqual({ ready: true, committed: false, taps: 0, cost: 2, short: true });
+    duel.atb.value = 2;
+    expect(duel.slotView(1).short).toBe(false);
+  });
+
+  describe('overspent', () => {
+    it('locks the player out: the button does nothing until the bar refills to empty', () => {
+      const duel = duelWith({ empty: true });
+      duel.atb.value = 0.5;
+      duel.tapSlot(3);
+      expect(kinds(tap(duel, RESTING))).toEqual(['overspent', 'strike']);
+      expect(duel.atb.locked).toBe(true);
+      expect(duel.buttonMode).toBe('locked');
+      // the triple strike's other taps wait out the lockout too
+      expect(tap(duel, RESTING)).toEqual([{ kind: 'locked' }]);
+      run(duel, 2500);
+      expect(duel.atb.locked).toBe(false);
+      expect(kinds(tap(duel, OPENING))).toEqual(['strike']);
+    });
+
+    it('doubles every blow taken while locked out', () => {
+      const duel = duelWith({ empty: true });
+      duel.atb.value = -2;
+      expect(run(duel, 2600).find((e) => e.kind === 'hurt')).toMatchObject({ damage: 20 });
+    });
+
+    it('cuts a hold short: a sprint stops when it drains the bar below empty', () => {
+      const duel = duelWith({ empty: true, loadout: [SPRINT] });
+      duel.atb.value = 0.2;
+      duel.tapSlot(4);
+      expect(duel.pressButton(0)).toEqual([{ kind: 'sprint' }]);
+      expect(duel.indicatorSpeed).toBe(300);
+      expect(kinds(run(duel, 400))).toEqual(['overspent', 'sprint-end']);
+      expect(duel.sprinting).toBe(false);
+    });
   });
 
   it("can't be dodged by switching mid-charge", () => {
     const duel = duelWith();
-    duel.tapSlot('right-arm');
+    duel.tapSlot(0);
     duel.pressButton(0);
     run(duel, 200);
-    expect(duel.tapSlot('left-leg')).toEqual([]);
-    expect(duel.tapSlot('right-arm')).toEqual([]);
-    expect(duel.committed?.limb).toBe('right-arm');
+    expect(duel.tapSlot(2)).toEqual([]);
+    expect(duel.tapSlot(0)).toEqual([]);
+    expect(duel.committed?.slot).toBe(0);
   });
 });
 
-describe('sprint', () => {
-  // the enemy's first attack is on the ring at 1.5s: these all finish before it lands
-  const sprinter = (): Duel => duelWith({ loadout: [CHARGE, PARRY, SPRINT, TRIPLE] });
-
-  it('starts full and ready, even at the start of a round', () => {
-    const duel = duelWith({ loadout: [SPRINT], cooling: true });
-    expect(duel.gauge['left-leg']).toBe(1000);
-    expect(duel.isReady('left-leg')).toBe(true);
-    expect(duel.cooldown('left-leg')).toBe(0);
+describe("the enemy's zones", () => {
+  it('are four, at the diagonals, the same all round: a blow there lands, anywhere else misses', () => {
+    const duel = duelWith();
+    expect(duel.enemy.zones.map((zone) => zone.angle)).toEqual([45, 135, 225, 315]);
+    duel.tapSlot(3);
+    expect(tap(duel, RESTING)[0]).toMatchObject({ kind: 'strike', damage: 4, crit: false });
+    expect(kinds(tap(duel, 90))).toEqual(['miss']);
+    expect(duel.enemy.health).toBe(96);
+    run(duel, 1050);
+    expect(duel.enemy.zones.map((zone) => zone.angle)).toEqual([45, 135, 225, 315]);
+    expect(tap(duel, OPENING)[0]).toMatchObject({ kind: 'strike', damage: 4 });
   });
 
-  it('starts at its startMs, not ready while empty, and refills', () => {
-    const duel = duelWith({ loadout: [{ ...SPRINT, uses: { kind: 'gauge', ms: 1000, refillMs: 4000, startMs: 0 } }], cooling: true });
-    expect(duel.gauge['left-leg']).toBe(0);
-    expect(duel.isReady('left-leg')).toBe(false);
-    run(duel, 400);
-    expect(duel.gauge['left-leg']).toBe(100);
-    expect(duel.isReady('left-leg')).toBe(true);
-  });
-
-  it('goes on the button like any active, and speeds the indicator while held, draining its gauge', () => {
-    const duel = sprinter();
-    duel.tapSlot('left-leg');
-    expect(duel.indicatorSpeed).toBe(PLAYER.indicatorSpeed);
-    expect(duel.pressButton(0)).toEqual([{ kind: 'sprint' }]);
-    expect(duel.sprinting).toBe(true);
-    expect(duel.indicatorSpeed).toBe(300);
-    run(duel, 400);
-    expect(duel.gauge['left-leg']).toBe(600);
-    expect(duel.cooldown('left-leg')).toBeCloseTo(0.4);
-    // let go: back to normal speed, still on the button, refilling
-    duel.releaseButton(0);
-    expect(duel.sprinting).toBe(false);
-    expect(duel.committed?.limb).toBe('left-leg');
-    run(duel, 400);
-    expect(duel.gauge['left-leg']).toBe(700);
-  });
-
-  it('ends when its gauge runs dry, and does nothing held again until some has come back', () => {
-    const duel = sprinter();
-    duel.tapSlot('left-leg');
-    duel.pressButton(0);
-    const events = run(duel, 1100);
-    expect(events).toContainEqual({ kind: 'sprint-end' });
-    expect(duel.sprinting).toBe(false);
-    expect(duel.indicatorSpeed).toBe(PLAYER.indicatorSpeed);
-    duel.releaseButton(0);
-    duel.gauge['left-leg'] = 0;
-    expect(duel.pressButton(0)).toEqual([]);
-    expect(duel.sprinting).toBe(false);
-  });
-
-  it('switches off for another active, which then does its own thing', () => {
-    const duel = sprinter();
-    duel.tapSlot('left-leg');
-    duel.pressButton(0);
-    run(duel, 200);
-    duel.releaseButton(0);
-    expect(duel.tapSlot('right-leg')).toEqual([{ kind: 'commit', limb: 'right-leg', name: 'Triple Strike', switchedFrom: 'left-leg' }]);
-    expect(duel.indicatorSpeed).toBe(PLAYER.indicatorSpeed);
+  it('crit in the band at their centre, wider with focus', () => {
+    const duel = duelWith();
+    duel.tapSlot(3);
+    expect(tap(duel, 135)[0]).toMatchObject({ kind: 'strike', crit: true, damage: 8 });
+    expect(tap(duel, 137)[0]).toMatchObject({ crit: false });
+    const focused = duelWith({ passives: [passive({ kind: 'focus', multiplier: 2 })] });
+    focused.tapSlot(3);
+    expect(tap(focused, 137)[0]).toMatchObject({ crit: true });
   });
 });
 
 describe('enemy attacks', () => {
-  it('come in a rotation', () => {
-    const duel = duelWith();
-    // an attack a burst, 5s rests: at 1s, 7.5s, 14s
-    expect(announced(run(duel, 16000)).slice(0, 3)).toEqual(['Poke', 'Prod', 'Poke']);
-  });
-
   it('take HP straight off when they land', () => {
     const duel = duelWith();
     expect(run(duel, 2600).find((e) => e.kind === 'hurt')).toMatchObject({ damage: 10, blocked: false });
@@ -296,93 +320,96 @@ describe('enemy attacks', () => {
     expect(run(duel, 2600).find((e) => e.kind === 'hurt')).toMatchObject({ damage: 8 });
   });
 
-  it("clash with a blow in their arc: the attack cancelled, what the blow didn't cover spilling over as damage", () => {
-    const duel = duelWith({ foe: enemy((def) => (def.behavior.rotation[0].hits[0].damage = 30)) });
-    run(duel, 1600);
-    duel.tapSlot('right-leg');
-    // a triple strike's cut (4) at three times into a 30: 18 spills over
-    expect(tap(duel, POKE_EDGE)[0]).toMatchObject({ kind: 'clash', crit: false, spill: 18 });
-    expect(duel.health).toBe(PLAYER.health - 18);
-    expect(kinds(run(duel, 1000))).not.toContain('hurt');
-    expect(duel.enemy.health).toBe(100);
-  });
-
-  it("crit in the middle of their arc: a crit clash spills nothing, however big the attack", () => {
-    const duel = duelWith({ foe: enemy((def) => (def.behavior.rotation[0].hits[0].damage = 30)) });
-    run(duel, 1600);
-    duel.tapSlot('right-leg');
-    expect(tap(duel, LEFT_ARM)[0]).toMatchObject({ kind: 'clash', crit: true, spill: 0 });
-    expect(duel.health).toBe(PLAYER.health);
-  });
-
-  it('spill less with an armor passive', () => {
-    const duel = duelWith({ foe: enemy((def) => (def.behavior.rotation[0].hits[0].damage = 30)), passives: [passive({ kind: 'armor', reduction: 2 })] });
-    run(duel, 1600);
-    duel.tapSlot('right-leg');
-    expect(tap(duel, POKE_EDGE)[0]).toMatchObject({ kind: 'clash', spill: 16 });
-  });
-
   it('let a tap still waiting to be told from a hold go off before the blow lands', () => {
     const duel = duelWith();
-    duel.tapSlot('right-leg');
+    duel.tapSlot(3);
     run(duel, 2450);
-    duel.pressButton(LEFT_ARM);
+    duel.pressButton(POKE_EDGE);
     const events = run(duel, 100);
     expect(kinds(events)).toContain('clash');
     expect(kinds(events)).not.toContain('hurt');
   });
 });
 
-describe('techniques', () => {
-  it('a triple strike gives three taps: blows on limbs, or clashes at three times; then it cools down', () => {
-    const duel = duelWith();
-    duel.tapSlot('right-leg');
-    expect(duel.committed?.usesLeft).toBe(3);
-    expect(tap(duel, RIGHT_ARM)[0]).toMatchObject({ kind: 'strike', damage: 4 });
-    expect(kinds(tap(duel, 0))).toEqual(['miss']);
+describe('clashes', () => {
+  const big = () => duelWith({ foe: enemy((def) => (def.behavior.rotation = [{ attack: attack('Haymaker', 30) }])) });
+
+  it('cancel an attack, and what the blow times its clash factor leaves of it spills over onto the player', () => {
+    const duel = big();
     run(duel, 1600);
-    // the last: into the poke (10), at 3 × 4 = 12: nothing spills
-    expect(tap(duel, POKE_EDGE)[0]).toMatchObject({ kind: 'clash', spill: 0 });
-    expect(duel.committed).toBeNull();
-    expect(duel.canCommit('right-leg')).toBe(false);
-  });
-
-  it('crits in the small band at the centre of a limb', () => {
-    const duel = duelWith();
-    duel.tapSlot('right-leg');
-    expect(tap(duel, RIGHT_ARM_CRIT)[0]).toMatchObject({ kind: 'strike', crit: true, damage: 8 });
-  });
-
-  it('crit in a wider band with a focus passive', () => {
-    const plain = duelWith();
-    plain.tapSlot('right-leg');
-    expect(tap(plain, RIGHT_ARM_CRIT + 2)[0]).toMatchObject({ crit: false });
-    const focused = duelWith({ passives: [passive({ kind: 'focus', multiplier: 2 })] });
-    focused.tapSlot('right-leg');
-    expect(tap(focused, RIGHT_ARM_CRIT + 2)[0]).toMatchObject({ crit: true });
-  });
-
-  it('a parry deals nothing, and one that lands is ready again at once', () => {
-    const duel = duelWith();
-    run(duel, 1600);
-    duel.tapSlot('left-arm');
-    expect(tap(duel, LEFT_ARM)[0]).toMatchObject({ kind: 'answer', look: 'parry', refund: true });
-    expect(duel.canCommit('left-arm')).toBe(true);
-    expect(duel.enemy.health).toBe(100);
+    duel.tapSlot(3);
+    // a triple strike's cut (4) at three times into a 30: 18 spills
+    expect(tap(duel, POKE_EDGE)[0]).toMatchObject({ kind: 'clash', spill: 18, crit: false });
+    expect(duel.health).toBe(PLAYER.health - 18);
+    expect(duel.hits[0].answered).toBe(true);
     expect(kinds(run(duel, 1000))).not.toContain('hurt');
   });
 
-  it('a parry that misses cools down', () => {
+  it('spill nothing when the blow covers the attack', () => {
     const duel = duelWith();
-    duel.tapSlot('left-arm');
+    run(duel, 1600);
+    duel.tapSlot(3);
+    expect(tap(duel, POKE_EDGE)[0]).toMatchObject({ kind: 'clash', spill: 0 });
+    expect(duel.health).toBe(PLAYER.health);
+    expect(duel.enemy.health).toBe(100);
+  });
+
+  it('spill nothing in the crit zone at the middle of the arc', () => {
+    const duel = big();
+    run(duel, 1600);
+    duel.tapSlot(3);
+    expect(tap(duel, POKE_CRIT)[0]).toMatchObject({ kind: 'clash', spill: 0, crit: true });
+    expect(duel.health).toBe(PLAYER.health);
+  });
+
+  it('spill less with an armor passive', () => {
+    const duel = duelWith({ foe: enemy((def) => (def.behavior.rotation = [{ attack: attack('Haymaker', 30) }])), passives: [passive({ kind: 'armor', reduction: 2 })] });
+    run(duel, 1600);
+    duel.tapSlot(3);
+    expect(tap(duel, POKE_EDGE)[0]).toMatchObject({ kind: 'clash', spill: 16 });
+  });
+
+  it("don't happen for blows that pass through arcs: they land on the zone under it", () => {
+    // Poke over the zone at 45°
+    const duel = duelWith({ foe: enemy((def) => (def.behavior.rotation = [{ attack: attack('Poke', 10, (a) => (a.hits[0].offset = 45)) }])), loadout: [FLURRY] });
+    run(duel, 1600);
+    duel.tapSlot(3);
+    expect(tap(duel, 50)[0]).toMatchObject({ kind: 'strike', damage: 3 });
+  });
+
+  it('take a big attack whole with a full charge', () => {
+    const duel = big();
+    run(duel, 1000);
+    duel.tapSlot(0);
+    duel.pressButton(0);
+    run(duel, 1200);
+    expect(duel.releaseButton(POKE_EDGE)[0]).toMatchObject({ kind: 'clash', spill: 0 });
+  });
+});
+
+describe('techniques', () => {
+  it('a triple strike gives three taps: blows on zones, or clashes at three times', () => {
+    const duel = duelWith();
+    duel.tapSlot(3);
+    expect(duel.committed?.usesLeft).toBe(3);
+    expect(tap(duel, RESTING)[0]).toMatchObject({ kind: 'strike', damage: 4 });
     expect(kinds(tap(duel, 0))).toEqual(['miss']);
-    expect(duel.canCommit('left-arm')).toBe(false);
+    run(duel, 1600);
+    expect(tap(duel, POKE_EDGE)[0]).toMatchObject({ kind: 'clash', spill: 0 });
+    expect(duel.committed).toBeNull();
+  });
+
+  it('a parry deals nothing; one that misses is paid for', () => {
+    const duel = duelWith();
+    duel.tapSlot(1);
+    expect(kinds(tap(duel, 0))).toEqual(['miss']);
+    expect(duel.atb.value).toBe(1);
   });
 
   it('a parry on the button spins the indicator faster, until it is used', () => {
     const duel = duelWith();
     expect(duel.indicatorSpeed).toBe(PLAYER.indicatorSpeed);
-    duel.tapSlot('left-arm');
+    duel.tapSlot(1);
     expect(duel.indicatorSpeed).toBe(280);
     run(duel, 500);
     expect(duel.indicator).toBeCloseTo(140);
@@ -390,373 +417,317 @@ describe('techniques', () => {
     expect(duel.indicatorSpeed).toBe(PLAYER.indicatorSpeed);
   });
 
-  it('a charge builds while held and lands heavy where it is let go, then cools down', () => {
+  it('a charge builds while held and lands heavy where it is let go', () => {
     const duel = duelWith();
-    duel.tapSlot('right-arm');
+    duel.tapSlot(0);
     expect(kinds(duel.pressButton(0))).toEqual(['charge']);
     run(duel, 1200);
     expect(duel.charge).toBe(1);
-    const [strike] = duel.releaseButton(LIMBS['right-leg'].angle - 8);
-    expect(strike).toMatchObject({ kind: 'strike', charged: true, damage: 30 });
+    // Poke has opened its zone by now
+    expect(duel.releaseButton(OPENING)[0]).toMatchObject({ kind: 'strike', charged: true, damage: 30 });
     expect(duel.committed).toBeNull();
-    expect(duel.canCommit('right-arm')).toBe(false);
   });
 
   it('a charge builds exponentially, and speeds the indicator up as it does', () => {
     const duel = duelWith();
-    duel.tapSlot('right-arm');
+    duel.tapSlot(0);
     duel.pressButton(0);
     run(duel, 600);
     expect(duel.indicatorSpeed).toBeGreaterThan(PLAYER.indicatorSpeed);
     expect(duel.indicatorSpeed).toBeLessThan((PLAYER.indicatorSpeed + 360) / 2);
-    const [strike] = duel.releaseButton(LIMBS['right-leg'].angle - 8);
+    const [strike] = duel.releaseButton(RESTING);
     expect(strike.kind === 'strike' && strike.damage).toBeLessThan(18);
     expect(duel.indicatorSpeed).toBe(PLAYER.indicatorSpeed);
   });
 
-  it('a full charge clashes a big attack with nothing spilling over', () => {
-    const duel = duelWith({ foe: enemy((def) => (def.behavior.rotation[0].hits[0] = { offset: 0, width: 30, windupMs: 3000, damage: 30 })) });
-    run(duel, 1600);
-    duel.tapSlot('right-arm');
-    duel.pressButton(0);
-    run(duel, 1200);
-    expect(duel.releaseButton(LEFT_ARM)[0]).toMatchObject({ kind: 'clash', spill: 0 });
-  });
-
-  it("an evade makes a blow miss, however hard it hits; in its crit zone, it's ready again at once", () => {
-    const crit = duelWith({ foe: enemy((def) => (def.behavior.rotation[0].hits[0].damage = 30)) });
+  it("an evade makes a blow miss, however hard it hits; in its crit zone, it's free", () => {
+    const crit = duelWith();
     run(crit, 1600);
-    crit.tapSlot('left-leg');
+    crit.tapSlot(2);
     expect(crit.indicatorSpeed).toBe(200);
-    expect(tap(crit, LEFT_ARM)[0]).toMatchObject({ kind: 'answer', look: 'evade', crit: true, refund: true });
-    expect(crit.canCommit('left-leg')).toBe(true);
+    expect(tap(crit, POKE_CRIT)[0]).toMatchObject({ kind: 'answer', look: 'evade', crit: true, refund: true });
+    expect(crit.atb.value).toBe(3);
     expect(kinds(run(crit, 1000))).not.toContain('hurt');
     const edge = duelWith();
     run(edge, 1600);
-    edge.tapSlot('left-leg');
+    edge.tapSlot(2);
     expect(tap(edge, POKE_EDGE)[0]).toMatchObject({ kind: 'answer', crit: false, refund: false });
-    expect(edge.canCommit('left-leg')).toBe(false);
+    expect(edge.atb.value).toBe(2);
   });
 
-  it('an evade outside any arc is a miss, and still used', () => {
-    const duel = duelWith();
-    duel.tapSlot('left-leg');
-    expect(kinds(tap(duel, 0))).toEqual(['miss']);
-    expect(duel.committed).toBeNull();
-  });
-
-  it('a flurry lands on a limb, slows the indicator, and hits again on every tap in that zone', () => {
+  it('a flurry lands on a zone, slows the indicator, and hits again on every tap in it', () => {
     const duel = duelWith({ loadout: [FLURRY] });
-    duel.tapSlot('right-leg');
-    const start = LIMBS['right-arm'].angle - 10;
-    expect(tap(duel, start)[0]).toMatchObject({ kind: 'strike', limb: 'right-arm', damage: 3 });
-    expect(duel.committed).toMatchObject({ limb: 'right-leg', zone: 'right-arm' });
+    duel.tapSlot(3);
+    const start = 135 - 10;
+    expect(tap(duel, start)[0]).toMatchObject({ kind: 'strike', damage: 3 });
+    expect(duel.committed?.zone).toBe(duel.enemy.zones[1]);
     expect(duel.indicatorSpeed).toBe(30);
-    for (let i = 0; i < 5; i++) expect(tap(duel, start + i)[0]).toMatchObject({ kind: 'strike', limb: 'right-arm' });
+    for (let i = 0; i < 5; i++) expect(tap(duel, start + i)[0]).toMatchObject({ kind: 'strike' });
     expect(duel.enemy.health).toBe(100 - 6 * 3);
   });
 
-  it('a flurry ends when the indicator leaves the zone, and cools down', () => {
-    const duel = duelWith({ loadout: [FLURRY] });
-    duel.tapSlot('right-leg');
-    duel.indicator = LIMBS['right-arm'].angle;
-    tap(duel, duel.indicator);
-    expect(duel.committed?.zone).toBe('right-arm');
+  it('a flurry ends when the indicator leaves its zone', () => {
+    const left = duelWith({ loadout: [FLURRY] });
+    left.tapSlot(3);
+    left.indicator = 135;
+    tap(left, 135);
     // 11° to the zone's edge at 30°/s
-    expect(kinds(run(duel, 500))).toContain('zone-end');
-    expect(duel.committed).toBeNull();
-    expect(duel.indicatorSpeed).toBe(PLAYER.indicatorSpeed);
-    expect(duel.canCommit('right-leg')).toBe(false);
+    expect(kinds(run(left, 500))).toContain('zone-end');
+    expect(left.committed).toBeNull();
+    expect(left.indicatorSpeed).toBe(PLAYER.indicatorSpeed);
   });
 
   it('a flurry that misses is used up', () => {
     const duel = duelWith({ loadout: [FLURRY] });
-    duel.tapSlot('right-leg');
+    duel.tapSlot(3);
     expect(kinds(tap(duel, 0))).toEqual(['miss']);
     expect(duel.committed).toBeNull();
   });
 
-  it("a sunder hits light but counts triple toward breaking the limb", () => {
-    const duel = duelWith({ loadout: [SUNDER], techniques: [technique({ kind: 'thorns', damagePerSecond: 1, limbs: 1, spread: [0, 0] }, 'left-leg')] });
-    duel.tapSlot('right-leg');
-    const events = tap(duel, LEFT_LEG);
-    // 4 damage, 12 toward the break (10)
-    expect(events[0]).toMatchObject({ kind: 'strike', damage: 4 });
-    expect(events.find((e) => e.kind === 'enemy-broken')).toMatchObject({ limb: 'left-leg', names: ['Test'] });
-    expect(duel.enemy.health).toBe(96);
+  it('a deathblow slows the indicator, lands big on a crit band, and misses anywhere else', () => {
+    const duel = duelWith({ loadout: [DEATHBLOW] });
+    duel.tapSlot(3);
+    expect(duel.indicatorSpeed).toBe(80);
+    expect(tap(duel, 135)[0]).toMatchObject({ kind: 'strike', crit: true, damage: 28 });
+    const other = duelWith({ loadout: [DEATHBLOW] });
+    other.tapSlot(3);
+    expect(kinds(tap(other, RESTING))).toEqual(['miss']);
   });
 
-  it('a deathblow slows the indicator, lands big on a crit, and misses anywhere else', () => {
-    const duel = duelWith({ loadout: [DEATHBLOW] });
-    duel.tapSlot('right-leg');
-    expect(duel.indicatorSpeed).toBe(80);
-    expect(tap(duel, RIGHT_ARM_CRIT)[0]).toMatchObject({ kind: 'strike', crit: true, damage: 28 });
-    const other = duelWith({ loadout: [DEATHBLOW] });
-    other.tapSlot('right-leg');
-    expect(kinds(tap(other, RIGHT_ARM))).toEqual(['miss']);
+  it('a block with no time limit costs nothing to start, stays up while held, and drains the bar until it locks out', () => {
+    const BLOCK: PlacedTechnique = { name: 'Block', description: '', cost: 0, slot: 0, atb: 0, atbPerSecond: 1, uses: { kind: 'once' }, hold: { kind: 'guard', takes: 0, counter: false } };
+    const duel = duelWith({ loadout: [BLOCK] });
+    duel.tapSlot(0);
+    expect(kinds(duel.pressButton(0))).toEqual(['guard']);
+    expect(duel.atb.value).toBe(3);
+    // 1 a second out, 0.4 a second back: still up after 4s
+    run(duel, 4000);
+    expect(duel.guarding).toBe(true);
+    expect(duel.atb.value).toBeCloseTo(3 - 4 * 0.6, 1);
+    // past empty: locked out, and it drops
+    expect(kinds(run(duel, 1500))).toEqual(expect.arrayContaining(['overspent', 'guard-end']));
+    expect(duel.guarding).toBe(false);
   });
 
   it('a shield is raised the moment the button goes down, blocks blows whole, and drops at its most', () => {
     const duel = duelWith({ loadout: [SHIELD] });
     run(duel, 1000);
-    duel.tapSlot('left-arm');
+    duel.tapSlot(1);
     expect(kinds(duel.pressButton(0))).toEqual(['guard']);
     expect(duel.guarding).toBe(true);
     expect(run(duel, 1600).find((e) => e.kind === 'hurt')).toMatchObject({ blocked: true, damage: 0 });
     expect(duel.health).toBe(PLAYER.health);
-    // up 2s at most: down at 3s, still held
     expect(kinds(run(duel, 500))).toContain('guard-end');
     expect(duel.guarding).toBe(false);
-    expect(duel.canCommit('left-arm')).toBe(false);
   });
 
-  it('a shield ends when let go, and cools down', () => {
-    const duel = duelWith({ loadout: [SHIELD] });
-    duel.tapSlot('left-arm');
-    duel.pressButton(0);
-    run(duel, 500);
-    expect(duel.releaseButton(0)).toEqual([]);
-    expect(duel.committed).toBeNull();
-    expect(duel.guarding).toBe(false);
-    expect(duel.canCommit('left-arm')).toBe(false);
-  });
-
-  it('a riposte takes half, and strikes back at the limb nearest each blow blocked', () => {
+  it('a riposte takes half, and strikes back at the zone nearest each blow blocked', () => {
     const duel = duelWith({ loadout: [RIPOSTE] });
     run(duel, 1000);
-    duel.tapSlot('right-leg');
-    expect(kinds(duel.pressButton(0))).toEqual(['guard']);
+    duel.tapSlot(3);
+    duel.pressButton(0);
     const events = run(duel, 1600);
-    // the poke lands on the left arm: half taken, and struck back there for 10
+    // the poke lands at 0°: half taken, and struck back at the nearest zone (45°) for 10
     expect(events.find((e) => e.kind === 'hurt')).toMatchObject({ blocked: true, damage: 5 });
-    expect(events.find((e) => e.kind === 'strike')).toMatchObject({ limb: 'left-arm', damage: 10 });
-    expect(duel.health).toBe(PLAYER.health - 5);
+    expect(events.find((e) => e.kind === 'strike')).toMatchObject({ damage: 10, arc: { angle: 45 } });
     expect(duel.enemy.health).toBe(90);
   });
 
   it('a sweep clears the ring', () => {
     const duel = duelWith({ loadout: [SWEEP] });
     run(duel, 1600);
-    duel.tapSlot('left-leg');
-    expect(tap(duel, 0)[0]).toMatchObject({ kind: 'answer', look: 'sweep', hits: [expect.anything()] });
+    duel.tapSlot(2);
+    expect(tap(duel, 180)[0]).toMatchObject({ kind: 'answer', look: 'sweep', hits: [expect.anything()] });
     expect(kinds(run(duel, 1000))).not.toContain('hurt');
   });
 });
 
-describe("the enemy's techniques", () => {
-  it('are all online from the start of the round', () => {
-    const duel = duelWith({ techniques: [technique({ kind: 'ward', limbs: 3 }, 'left-arm')] });
-    expect(duel.enemy.techniques[0].online).toBe(true);
-    expect(duel.isWarded('right-arm')).toBe(true);
+describe("the enemy's pacing", () => {
+  it('acts first once its opening wait is over', () => {
+    expect(announcedAt(duelWith(), 3000)[0]).toBe(1000);
   });
 
-  it('a ward covers limbs at random each round, never its own', () => {
-    for (let seed = 1; seed <= 40; seed++) {
-      let state = seed;
-      const random = (): number => ((state = (state * 16807) % 2147483647) / 2147483647);
-      const duel = new Duel(rules({ techniques: [technique({ kind: 'ward', limbs: 1 }, 'left-arm')] }), {}, random);
-      const warded = LIMB_ORDER.filter((limb) => duel.isWarded(limb));
-      expect(warded).toHaveLength(1);
-      expect(warded).not.toContain('left-arm');
-    }
+  it('rests after the last action of a burst', () => {
+    expect(announcedAt(duelWith(), 10000)).toEqual([1000, 7500]);
   });
 
-  it('a ward makes a limb take no damage', () => {
-    const duel = duelWith({ techniques: [technique({ kind: 'ward', limbs: 3 }, 'left-arm')] });
-    duel.tapSlot('right-leg');
-    expect(kinds(tap(duel, RIGHT_ARM))).toEqual(['warded']);
-    expect(duel.enemy.health).toBe(100);
+  it('acts in bursts: a gap between its actions, a rest after the last', () => {
+    const foe = enemy((def) => (def.behavior.pacing.actions = [2, 2]));
+    // Poke lands at 2.5s; 2s later the next, landing at 6s; then a 5s rest
+    expect(announcedAt(duelWith({ foe }), 12000)).toEqual([1000, 4500, 11000]);
   });
 
-  it('break together: enough damage to a limb takes everything on it offline until the round ends', () => {
-    const duel = duelWith({
-      loadout: [SUNDER],
-      techniques: [technique({ kind: 'ward', limbs: 3 }, 'left-arm', 10, 'Ward'), technique({ kind: 'thorns', damagePerSecond: 5, limbs: 4, spread: [0, 0] }, 'left-arm', 20, 'Thorns')],
-    });
-    // the most of theirs, 20, breaks the limb: 12 doesn't
-    expect(duel.enemy.breakDamage('left-arm')).toBe(20);
-    duel.tapSlot('right-leg');
-    expect(kinds(tap(duel, LEFT_ARM - 8))).toEqual(['strike']);
-    duel.tapSlot('right-leg');
-    const events = tap(duel, LEFT_ARM - 8);
-    expect(events.find((e) => e.kind === 'enemy-broken')).toMatchObject({ limb: 'left-arm', names: ['Ward', 'Thorns'] });
-    expect(duel.isWarded('right-arm')).toBe(false);
-    expect(duel.enemy.thornsAt(LEFT_ARM)).toBe(0);
-    expect(duel.enemy.breakDamage('left-arm')).toBe(0);
-  });
-
-  it('a signature attack cuts in whenever it is off cooldown', () => {
-    const duel = duelWith({ techniques: [bigSwing()] });
-    // at once (1s), then Poke (7.5s), then it's off its 12s cooldown again (14s)
-    expect(announced(run(duel, 16000)).slice(0, 3)).toEqual(['Big Swing', 'Poke', 'Big Swing']);
-  });
-
-  it('ambushed, its actives start on their cooldowns', () => {
-    const duel = duelWith({ techniques: [bigSwing()], setup: { ambush: 'you' } });
-    expect(announced(run(duel, 1100))).toEqual(['Poke']);
-  });
-
-  it('ambushing the player, it attacks at once', () => {
+  it('ambushing the player, acts at once', () => {
     const duel = duelWith({ setup: { ambush: 'them' } });
     expect(announced(run(duel, 100))).toEqual(['Poke']);
   });
 
-  it('thorns cover limbs picked each round, spilling past their edges by their spread', () => {
-    const duel = duelWith({ techniques: [technique({ kind: 'thorns', damagePerSecond: 5, limbs: 4, spread: [6, 6] })] });
-    const arcs = duel.enemy.techniques[0].arcs;
-    expect(arcs).toHaveLength(4);
-    for (const arc of arcs) {
-      const limb = Object.values(LIMBS).find((l) => Math.abs(l.angle - arc.angle) < 1e-9)!;
-      expect(arc.width).toBeCloseTo(limb.width + 12);
-    }
-    // only where they are
-    expect(duel.enemy.thornsAt(LEFT_ARM + LIMBS['left-arm'].width / 2 + 5)).toBe(5);
-    expect(duel.enemy.thornsAt(0)).toBe(0);
+  it('takes its actives in its rotation, with its plain attacks', () => {
+    const duel = duelWith({ techniques: [bigSwing()] });
+    // the roll (0) takes the first: its actives come before its plain attacks
+    expect(announced(run(duel, 1100))).toEqual(['Big Swing']);
   });
 
-  it('thorns hurt only while the button is held over them', () => {
-    const duel = duelWith({ techniques: [technique({ kind: 'thorns', damagePerSecond: 5, limbs: 1, spread: [0, 0] })] });
-    // thorns over the whole ring
-    duel.enemy.techniques[0].arcs = [{ angle: 0, width: 360 }];
-    duel.tapSlot('right-arm');
-    expect(kinds(duel.pressButton(0))).toEqual(['charge']);
-    expect(kinds(run(duel, 1000))).toContain('thorns');
-    expect(duel.health).toBeCloseTo(PLAYER.health - 5);
-    duel.releaseButton(1000);
-    // not held: nothing
-    run(duel, 500);
-    expect(duel.health).toBeCloseTo(PLAYER.health - 5);
-  });
+  describe('its rotation', () => {
+    const VIGIL: EnemyEffect = { kind: 'stance', durationMs: 3000, breakCharge: 1, counter: { name: 'Riposte', hits: [{ offset: 0, width: 28, windupMs: 900, damage: 12 }] } };
 
-  it('thorns away from the indicator do nothing', () => {
-    const duel = duelWith({ techniques: [technique({ kind: 'thorns', damagePerSecond: 5, limbs: 1, spread: [0, 0] })] });
-    duel.enemy.techniques[0].arcs = [{ angle: 180, width: 1 }];
-    duel.tapSlot('right-arm');
-    duel.pressButton(0);
-    run(duel, 50);
-    expect(duel.health).toBe(PLAYER.health);
-  });
-
-  it('armor covers limbs picked at the start of the round, taking its reduction off every blow', () => {
-    const duel = duelWith({ techniques: [technique({ kind: 'armor', reduction: 3, limbs: 2 })] });
-    const covered = duel.enemy.techniques[0].limbs;
-    expect(covered).toHaveLength(2);
-    const bare = LIMB_ORDER.find((limb) => !covered.includes(limb))!;
-    duel.tapSlot('right-leg');
-    expect(tap(duel, LIMBS[covered[0]].angle - 8)[0]).toMatchObject({ kind: 'strike', damage: 1, armored: 3 });
-    expect(tap(duel, LIMBS[bare].angle - 8)[0]).toMatchObject({ kind: 'strike', damage: 4, armored: 0 });
-  });
-
-  it('armor counts toward breaking only what gets through', () => {
-    const duel = duelWith({ techniques: [technique({ kind: 'armor', reduction: 3, limbs: 4 })] });
-    duel.tapSlot('right-leg');
-    tap(duel, LIMBS['right-leg'].angle - 8);
-    expect(duel.enemy.limbDamage['right-leg']).toBe(1);
-  });
-
-  it("a super-armored attack can't be clashed: a blow goes through at half damage, and it still lands", () => {
-    const duel = duelWith({ techniques: [bigSwing((attack) => (attack.superArmor = 0.5))] });
-    run(duel, 1600);
-    duel.tapSlot('right-leg');
-    const events = tap(duel, LEFT_ARM + 5);
-    expect(kinds(events)).toEqual(['strike']);
-    expect(events[0]).toMatchObject({ damage: 2, halved: true });
-    expect(run(duel, 1000).find((e) => e.kind === 'hurt')).toMatchObject({ damage: 30 });
-  });
-
-  it('a super-armored attack can still be answered', () => {
-    const duel = duelWith({ techniques: [bigSwing((attack) => (attack.superArmor = 0.5))] });
-    run(duel, 1600);
-    duel.tapSlot('left-leg');
-    expect(kinds(tap(duel, LEFT_ARM + 5))).toEqual(['answer']);
-    expect(kinds(run(duel, 1000))).not.toContain('hurt');
-  });
-
-  const VIGIL: EnemyEffect = { kind: 'stance', durationMs: 3000, cooldownMs: 14000, breakCharge: 1, counter: { name: 'Riposte', hits: [{ offset: 0, width: 28, windupMs: 900, damage: 12 }] } };
-
-  it('a stance is taken in place of an attack, and parries blows with one counter at a time', () => {
-    const duel = duelWith({ techniques: [technique(VIGIL)] });
-    // at 1s, announced; up from 1.5s to 4.5s
-    const events = run(duel, 1600);
-    expect(events.find((e) => e.kind === 'stance')).toMatchObject({ name: 'Test', from: 1500, until: 4500 });
-    duel.tapSlot('right-leg');
-    expect(kinds(tap(duel, RIGHT_ARM))).toEqual(['parried', 'hits']);
-    expect(duel.enemy.health).toBe(100);
-    // another limb: parried, but no second counter while the first is on the ring
-    expect(kinds(tap(duel, LEFT_LEG))).toEqual(['parried']);
-    expect(run(duel, 1000).find((e) => e.kind === 'hurt')).toMatchObject({ damage: 12 });
-    expect(run(duel, 2000).find((e) => e.kind === 'stance-end')).toMatchObject({ broken: false });
-    // then the round goes on: a rest from 4.5s, the next attack at 9.5s
-    expect(announced(run(duel, 5100))).toEqual(['Poke']);
-  });
-
-  describe('its moves', () => {
-    /** What it does first at 1s, with Vigil and Big Swing both ready, `random` rolling `roll`. */
-    const first = (moves: EnemyDef['behavior']['moves'], roll = 0, change: (duel: Duel) => void = () => {}): string[] => {
-      const foe = enemy((def) => (def.behavior.moves = moves));
-      const duel = new Duel({ ...rules({ foe, techniques: [technique(VIGIL, 'right-leg', 10, 'Vigil'), bigSwing()] }), enemyTechniqueIds: ['vigil', 'big-swing'] }, {}, () => roll);
+    /** What it does first at 1s, with Vigil and Big Swing besides Poke, `random` rolling `roll`. */
+    const first = (rotation: RotationEntry[], roll = 0, change: (duel: Duel) => void = () => {}): string[] => {
+      const foe = enemy((def) => def.behavior.rotation.push(...rotation));
+      const duel = new Duel(rules({ foe, techniques: [technique(VIGIL, 'Vigil'), bigSwing()], ids: ['vigil', 'big-swing'] }), {}, () => roll);
       change(duel);
-      return run(duel, 1100).flatMap((e) => (e.kind === 'stance' ? [e.name] : e.kind === 'announce' ? [e.attack.name] : []));
+      return announced(run(duel, 1100));
     };
 
-    it('picks among its ready actives by weight', () => {
-      // equal weights: the roll decides, in loadout order
+    it('picks by weight, its actives at 1 unless named', () => {
+      // equal weights: the roll decides, in order (actives, then plain attacks)
       expect(first([], 0)).toEqual(['Vigil']);
-      expect(first([], 0.6)).toEqual(['Big Swing']);
-      // Vigil weighed 4 to 1: a roll of 0.6 still lands on it
-      expect(first([{ use: 'vigil', weight: 4 }], 0.6)).toEqual(['Vigil']);
+      expect(first([], 0.5)).toEqual(['Big Swing']);
+      expect(first([], 0.9)).toEqual(['Poke']);
+      expect(first([{ use: 'big-swing', weight: 10 }], 0.2)).toEqual(['Big Swing']);
     });
 
-    it('takes an active only while its condition holds, by ID or by kind', () => {
+    it('takes an entry only while its condition holds, by ID or by kind', () => {
       expect(first([{ use: 'stance', when: { hpBelow: 0.5 } }])).toEqual(['Big Swing']);
       expect(first([{ use: 'vigil', when: { hpBelow: 0.5 } }], 0, (d) => (d.enemy.health = 40))).toEqual(['Vigil']);
       expect(first([{ use: 'vigil', when: { playerHpBelow: 0.5 } }])).toEqual(['Big Swing']);
       // a later rule naming it is its fallback
-      expect(first([{ use: 'vigil', when: { hpBelow: 0.5 } }, { use: 'vigil', weight: 1 }])).toEqual(['Vigil']);
+      expect(first([{ use: 'vigil', when: { hpBelow: 0 } }, { use: 'vigil' }])).toEqual(['Vigil']);
     });
 
     it('sees the player holding the button', () => {
-      // a charge held from the start
       const holding = first([{ use: 'vigil', when: { playerHolding: true } }], 0, (d) => {
-        d.readyAt['right-arm'] = 0;
-        d.tapSlot('right-arm');
+        d.atb.value = 3;
+        d.tapSlot(0);
         d.pressButton(0);
       });
       expect(holding).toEqual(['Vigil']);
       expect(first([{ use: 'vigil', when: { playerHolding: true } }])).toEqual(['Big Swing']);
     });
 
-    it('falls back on its rotation when no active is allowed', () => {
+    it('falls back on its plain attacks when no active is allowed', () => {
       expect(first([{ use: 'stance', when: { hpBelow: 0.1 } }, { use: 'attack', when: { hpBelow: 0.1 } }])).toEqual(['Poke']);
     });
   });
 
   describe('its aim', () => {
     const aimed = (aim: EnemyAttackDef['aim'], change: (duel: Duel) => void = () => {}): number => {
-      const duel = duelWith({ foe: enemy((def) => (def.behavior.rotation[0].aim = aim)) });
+      const duel = duelWith({ foe: enemy((def) => (def.behavior.rotation = [{ attack: attack('Poke', 10, (a) => (a.aim = aim)) }])) });
       change(duel);
       const hits = run(duel, 1600).find((e) => e.kind === 'hits');
       return hits?.kind === 'hits' ? hits.hits[0].angle : NaN;
     };
 
-    it('at the indicator, away from it, at random, or at the limb last struck', () => {
-      // the hits go up at 1.5s: where the indicator is then
+    it('at the indicator, away from it, at random, or at the zone last struck', () => {
+      // announced at 1s: aimed where the indicator is then
       const duel = duelWith();
-      run(duel, 1500);
+      run(duel, 1000);
       expect(aimed('indicator')).toBeCloseTo(duel.indicator, 5);
       expect(aimed('away')).toBeCloseTo((duel.indicator + 180) % 360, 5);
-      // random at 0: the first limb
-      expect(aimed('random')).toBe(LIMBS['left-arm'].angle);
+      expect(aimed('random')).toBe(0);
       expect(aimed('last', (d) => {
-        d.tapSlot('right-leg');
-        tap(d, RIGHT_ARM);
-      })).toBe(LIMBS['right-arm'].angle);
+        d.tapSlot(3);
+        tap(d, RESTING);
+      })).toBe(135);
     });
+  });
+});
+
+describe("the enemy's techniques", () => {
+  it('thorns lie on stretches of the ring placed each round', () => {
+    const duel = duelWith({ techniques: [technique({ kind: 'thorns', damagePerSecond: 5, bands: 2, width: [30, 30] })] });
+    const { arcs } = duel.enemy.techniques[0];
+    expect(arcs).toHaveLength(2);
+    expect(arcs[0]).toEqual({ angle: 0, width: 30 });
+    expect(duel.enemy.thornsAt(10)).toBe(5);
+    expect(duel.enemy.thornsAt(90)).toBe(0);
+  });
+
+  it('thorns hurt only while the button is held over them', () => {
+    const duel = duelWith({ techniques: [technique({ kind: 'thorns', damagePerSecond: 5, bands: 1, width: [1, 1] })] });
+    duel.enemy.techniques[0].arcs = [{ angle: 0, width: 360 }];
+    duel.tapSlot(0);
+    expect(kinds(duel.pressButton(0))).toEqual(['charge']);
+    expect(kinds(run(duel, 1000))).toContain('thorns');
+    expect(duel.health).toBeCloseTo(PLAYER.health - 5);
+    duel.releaseButton(RESTING);
+    run(duel, 500);
+    expect(duel.health).toBeCloseTo(PLAYER.health - 5);
+  });
+
+  it('armor takes its reduction off a blow that comes down inside one of its bands', () => {
+    const duel = duelWith({ techniques: [technique({ kind: 'armor', reduction: 3, bands: 1, width: [20, 20] })] });
+    duel.enemy.techniques[0].arcs = [{ angle: 130, width: 20 }];
+    duel.tapSlot(3);
+    expect(tap(duel, 127)[0]).toMatchObject({ kind: 'strike', damage: 1, armored: 3 });
+    expect(tap(duel, 143)[0]).toMatchObject({ kind: 'strike', damage: 4, armored: 0 });
+  });
+
+  it("a super-armored attack can't be clashed: a blow goes through to the zone under it at half, and it still lands", () => {
+    // over the zone at 45°
+    const duel = duelWith({ techniques: [bigSwing((a) => {
+      a.superArmor = 0.5;
+      a.hits[0].offset = 45;
+    })] });
+    run(duel, 1600);
+    duel.tapSlot(3);
+    const events = tap(duel, 50);
+    expect(kinds(events)).toEqual(['strike']);
+    expect(events[0]).toMatchObject({ damage: 2, halved: true });
+    expect(run(duel, 1000).find((e) => e.kind === 'hurt')).toMatchObject({ damage: 30 });
+  });
+
+  it('a super-armored attack can still be answered', () => {
+    const duel = duelWith({ techniques: [bigSwing((a) => (a.superArmor = 0.5))] });
+    run(duel, 1600);
+    duel.tapSlot(2);
+    expect(kinds(tap(duel, 5))).toEqual(['answer']);
+    expect(kinds(run(duel, 1000))).not.toContain('hurt');
+  });
+
+  const VIGIL: EnemyEffect = { kind: 'stance', durationMs: 3000, breakCharge: 1, counter: { name: 'Riposte', hits: [{ offset: 0, width: 28, windupMs: 900, damage: 12 }] } };
+  const stanceDuel = () => duelWith({ techniques: [technique(VIGIL)] });
+
+  it('a stance is taken in place of an attack, and parries blows with one counter at a time', () => {
+    const duel = stanceDuel();
+    const events = run(duel, 1600);
+    expect(events.find((e) => e.kind === 'stance')).toMatchObject({ name: 'Test', from: 1500, until: 4500 });
+    duel.tapSlot(3);
+    expect(kinds(tap(duel, 40))).toEqual(['parried', 'hits']);
+    expect(duel.enemy.health).toBe(100);
+    // clear of the counter's arc: parried, but no second counter while the first is on the ring
+    expect(kinds(tap(duel, RESTING))).toEqual(['parried']);
+    expect(run(duel, 1000).find((e) => e.kind === 'hurt')).toMatchObject({ damage: 12 });
+    expect(run(duel, 2000).find((e) => e.kind === 'stance-end')).toMatchObject({ broken: false });
+  });
+
+  it('blows before the stance is up land as usual', () => {
+    const duel = stanceDuel();
+    run(duel, 1100);
+    duel.tapSlot(3);
+    expect(kinds(tap(duel, 40))).toEqual(['strike']);
+  });
+
+  it('a full charge breaks the stance and lands; a lesser one is parried', () => {
+    const duel = stanceDuel();
+    run(duel, 1600);
+    duel.tapSlot(0);
+    duel.pressButton(40);
+    run(duel, 1300);
+    const events = duel.releaseButton(40);
+    expect(kinds(events)).toEqual(['stance-end', 'strike']);
+    expect(duel.enemy.stance).toBeNull();
+    const short = stanceDuel();
+    run(short, 1600);
+    short.tapSlot(0);
+    short.pressButton(40);
+    run(short, 400);
+    expect(kinds(short.releaseButton(40))).toEqual(['parried', 'hits']);
   });
 
   it('a heal lands unless it is answered: the enemy gets HP back, the player takes nothing', () => {
     const tea = (change: (duel: Duel) => void = () => {}) => {
-      const foe = enemy((def) => (def.behavior.rotation = [{ name: 'Tea', heal: 14, hits: [{ offset: 0, width: 30, windupMs: 1000, damage: 0 }] }]));
+      const foe = enemy((def) => (def.behavior.rotation = [{ attack: attack('Tea', 0, (a) => (a.heal = 14)) }]));
       const duel = duelWith({ foe });
       duel.enemy.health = 50;
       change(duel);
@@ -766,73 +737,27 @@ describe("the enemy's techniques", () => {
     expect(drunk.events.find((e) => e.kind === 'enemy-heal')).toMatchObject({ heal: 14 });
     expect(drunk.duel.enemy.health).toBe(64);
     expect(drunk.duel.health).toBe(PLAYER.health);
-    // evaded: nothing
-    const evaded = tea((d) => {
+    // clashed: a cup with no damage is cancelled by any blow
+    const clashed = tea((d) => {
       run(d, 1600);
-      d.tapSlot('left-leg');
-      tap(d, LIMBS['left-arm'].angle);
+      d.tapSlot(3);
+      tap(d, POKE_EDGE);
     });
-    expect(evaded.events.some((e) => e.kind === 'enemy-heal')).toBe(false);
-    expect(evaded.duel.enemy.health).toBe(50);
+    expect(clashed.events.some((e) => e.kind === 'enemy-heal')).toBe(false);
+    expect(clashed.duel.enemy.health).toBe(50);
   });
 
-  it('blows before the stance is up land as usual', () => {
-    const duel = duelWith({ techniques: [technique(VIGIL)] });
-    run(duel, 1100);
-    expect(duel.enemy.stance).not.toBeNull();
-    duel.tapSlot('right-leg');
-    expect(kinds(tap(duel, RIGHT_ARM))).toEqual(['strike']);
-  });
-
-  it('a full charge breaks the stance and lands', () => {
-    const duel = duelWith({ techniques: [technique(VIGIL)] });
-    run(duel, 1600);
-    duel.tapSlot('right-arm');
-    duel.pressButton(RIGHT_ARM);
-    run(duel, 1300);
-    const events = duel.releaseButton(RIGHT_ARM);
-    expect(kinds(events)).toEqual(['stance-end', 'strike']);
-    expect(events[0]).toMatchObject({ broken: true });
-    expect(duel.enemy.stance).toBeNull();
-  });
-
-  it("a charge short of the stance's breakCharge is parried", () => {
-    const duel = duelWith({ techniques: [technique(VIGIL)] });
-    run(duel, 1600);
-    duel.tapSlot('right-arm');
-    duel.pressButton(RIGHT_ARM);
-    run(duel, 400);
-    expect(kinds(duel.releaseButton(RIGHT_ARM))).toEqual(['parried', 'hits']);
-  });
-
-  it('momentum stacks with every blow that lands, speeding the enemy up, and a clash takes it away', () => {
+  it('momentum stacks with every blow that lands, speeding the enemy up, and cancelling one takes it away', () => {
     const duel = duelWith({ techniques: [technique({ kind: 'momentum', perStack: 0.1, maxStacks: 3 })] });
-    // Poke lands at 2.5s: a stack, and the rest after it 10% shorter (4.5s): Prod at 7s
+    // Poke lands at 2.5s: a stack, and the rest after it 10% shorter (4.5s): the next at 7s
     run(duel, 2600);
     expect(duel.enemy.momentum).toBe(1);
     expect(duel.enemy.haste).toBeCloseTo(0.9);
-    expect(announced(run(duel, 4500))).toEqual(['Prod']);
-    // on the ring at 7.5s, on the left arm: a clash
-    run(duel, 550);
-    duel.tapSlot('right-leg');
-    expect(kinds(tap(duel, POKE_EDGE))).toContain('clash');
+    expect(announced(run(duel, 4500))).toEqual(['Poke']);
+    run(duel, 500);
+    duel.tapSlot(3);
+    expect(tap(duel, duel.hits[0].angle + 5)[0]).toMatchObject({ kind: 'clash', spill: 0 });
     expect(duel.enemy.momentum).toBe(0);
-  });
-
-  it('narrowing makes every hit narrower, so a tap near its edge no longer clashes', () => {
-    const narrowed = duelWith({ techniques: [technique({ kind: 'narrow', multiplier: 0.6 })] });
-    run(narrowed, 1600);
-    // the poke, 30° wide: 18° narrowed, its crit zone no wider
-    const [hit] = narrowed.hits;
-    expect(hit.width).toBeCloseTo(18);
-    expect(hit.critWidth).toBeLessThanOrEqual(hit.width);
-    // 10° off its centre: inside 30°, outside 18°
-    narrowed.tapSlot('right-leg');
-    expect(kinds(tap(narrowed, POKE_EDGE))).not.toContain('clash');
-    const plain = duelWith();
-    run(plain, 1600);
-    plain.tapSlot('right-leg');
-    expect(kinds(tap(plain, POKE_EDGE))).toContain('clash');
   });
 
   it('momentum stops at its most stacks', () => {
@@ -841,32 +766,20 @@ describe("the enemy's techniques", () => {
     expect(duel.enemy.momentum).toBe(2);
   });
 
-  it("a read catches a blow on the same limb as the last, setting the player's actives back", () => {
-    const duel = duelWith({ techniques: [technique({ kind: 'read', delayMs: 2000 })] });
-    duel.tapSlot('left-leg');
-    tap(duel, 0);
-    const evadeReady = duel.readyAt['left-leg']!;
-    duel.tapSlot('right-leg');
-    expect(kinds(tap(duel, RIGHT_ARM))).toEqual(['strike']);
-    expect(tap(duel, RIGHT_ARM)[0]).toMatchObject({ kind: 'caught', limb: 'right-arm', delayMs: 2000 });
-    expect(duel.enemy.health).toBe(96);
-    // the one cooling down waits 2s more; the one on the button will, when it starts
-    expect(duel.readyAt['left-leg']).toBe(evadeReady + 2000);
-    expect(kinds(tap(duel, LEFT_LEG))).toEqual(['strike']);
-    expect(duel.readyAt['right-leg']).toBe(duel.clock + TRIPLE.cooldownMs + 2000);
-  });
-
-  it('without a read, the same limb twice lands twice', () => {
-    const duel = duelWith();
-    duel.tapSlot('right-leg');
-    tap(duel, RIGHT_ARM);
-    expect(kinds(tap(duel, RIGHT_ARM))).toEqual(['strike']);
+  it('narrowing makes every hit narrower, so a tap near its edge no longer clashes', () => {
+    const narrowed = duelWith({ techniques: [technique({ kind: 'narrow', multiplier: 0.6 })] });
+    run(narrowed, 1600);
+    const [hit] = narrowed.hits;
+    expect(hit.width).toBeCloseTo(18);
+    expect(hit.critWidth).toBeLessThanOrEqual(hit.width);
+    narrowed.tapSlot(3);
+    expect(kinds(tap(narrowed, POKE_EDGE))).not.toContain('clash');
   });
 
   it('a draw is hidden until its last moments, with its own crit zone', () => {
-    const duel = duelWith({ techniques: [bigSwing((attack) => {
-      attack.hiddenMs = 700;
-      attack.hits[0].critWidth = 9;
+    const duel = duelWith({ techniques: [bigSwing((a) => {
+      a.hiddenMs = 700;
+      a.hits[0].critWidth = 9;
     })] });
     run(duel, 1600);
     const [hit] = duel.hits;
@@ -875,106 +788,70 @@ describe("the enemy's techniques", () => {
     expect(hit.critWidth).toBe(9);
   });
 
-  it('a crit clash on a hit that staggers puts off the next attack', () => {
-    const duel = duelWith({ techniques: [bigSwing((attack) => {
-      attack.staggerMs = 2000;
-      attack.hits[0].critWidth = 9;
+  it('a crit clash on a hit that staggers puts off the next action', () => {
+    const duel = duelWith({ techniques: [bigSwing((a) => {
+      a.staggerMs = 2000;
+      a.hits[0].critWidth = 9;
     })] });
     run(duel, 1600);
-    duel.tapSlot('right-leg');
-    const [hit] = duel.hits;
-    const events = tap(duel, hit.angle + 3);
+    duel.tapSlot(3);
+    const events = tap(duel, 3);
     expect(events.find((e) => e.kind === 'clash')).toMatchObject({ crit: true });
     expect(events.find((e) => e.kind === 'stagger')).toMatchObject({ ms: 2000 });
-    // it would have come at 7.5s (5s after the swing's landing at 2.5s): staggered, at 9.5s
-    const at = announcedAt(duel, 9000);
-    expect(Math.round(at[0] / 100) * 100).toBe(9500);
+    // it would have come at 7.5s (5s after the swing lands at 2.5s): staggered, at 9.5s
+    expect(announcedAt(duel, 9000)[0]).toBe(9500);
   });
 
-  it("a clash off the crit zone doesn't stagger", () => {
-    const duel = duelWith({ techniques: [bigSwing((attack) => (attack.staggerMs = 2000))] });
-    run(duel, 1600);
-    duel.tapSlot('right-leg');
-    expect(kinds(tap(duel, duel.hits[0].angle + 10))).not.toContain('stagger');
-  });
-
-  const TEA: EnemyEffect = { kind: 'rest', cooldownMs: 16000, durationMs: 3000, healPerSecond: 4, maxHeal: 10, flusterMs: 1500 };
+  const TEA: EnemyEffect = { kind: 'rest', durationMs: 3000, healPerSecond: 4, maxHeal: 10, flusterMs: 1500 };
+  const restDuel = () => duelWith({ techniques: [technique(TEA)] });
 
   it('a rest is taken in place of an attack, healing until it ends, up to its most', () => {
-    const duel = duelWith({ techniques: [technique(TEA)] });
+    const duel = restDuel();
     duel.enemy.health = 50;
-    // at 1s, announced; resting from 1.5s to 4.5s
     expect(run(duel, 1600).find((e) => e.kind === 'rest')).toMatchObject({ name: 'Test', from: 1500, until: 4500 });
     run(duel, 900);
     expect(duel.enemy.health).toBeCloseTo(54, 0);
-    // 3s at 4 a second is 12: capped at 10
     expect(run(duel, 2100).find((e) => e.kind === 'rest-end')).toMatchObject({ interrupted: false, healed: 10 });
     expect(duel.enemy.health).toBeCloseTo(60);
   });
 
   it('a blow that lands interrupts the rest, and flusters the enemy', () => {
-    const duel = duelWith({ techniques: [technique(TEA)] });
+    const duel = restDuel();
     run(duel, 2000);
-    duel.tapSlot('right-leg');
-    const events = tap(duel, RIGHT_ARM);
+    duel.tapSlot(3);
+    const events = tap(duel, RESTING);
     expect(kinds(events)).toEqual(['strike', 'rest-end']);
     expect(events[1]).toMatchObject({ interrupted: true });
     expect(duel.enemy.rest).toBeNull();
-    // the round goes on from 2s: a 5s rest, 1.5s more flustered: the next attack at 8.5s
-    const at = announcedAt(duel, 7000);
-    expect(Math.round(at[0] / 100) * 100).toBe(8500);
-  });
-
-  it("a blow during the rest's announcement doesn't interrupt it", () => {
-    const duel = duelWith({ techniques: [technique(TEA)] });
-    run(duel, 1100);
-    duel.tapSlot('right-leg');
-    expect(kinds(tap(duel, RIGHT_ARM))).toEqual(['strike']);
-    expect(duel.enemy.rest).not.toBeNull();
+    // from 2s: a 5s rest, 1.5s more flustered: the next (the rest again) at 8.5s
+    let at = 0;
+    for (let t = 0; t < 7000 && !at; t += 50) if (duel.tick(50).some((e) => e.kind === 'rest')) at = duel.clock;
+    expect(at).toBe(8500);
   });
 
   it('a turning cut jumps round the ring, and can only be clashed once it has', () => {
-    const duel = duelWith({ techniques: [bigSwing((attack) => (attack.turn = { afterMs: 500, by: 180 }))] });
-    // on the ring at 1.5s on the left arm (315°); it turns at 2s, to 135°, and lands at 2.5s
+    // starting over the zone at 45°
+    const duel = duelWith({ techniques: [bigSwing((a) => {
+      a.turn = { afterMs: 500, by: 180 };
+      a.hits[0].offset = 45;
+    })] });
     run(duel, 1600);
     const [hit] = duel.hits;
-    expect(hit.angle).toBe(315);
-    duel.tapSlot('right-leg');
-    // before it turns, a blow in its arc goes through to the limb
-    expect(kinds(tap(duel, LEFT_ARM + 5))).toEqual(['strike']);
-    expect(run(duel, 450).find((e) => e.kind === 'turn')).toMatchObject({ from: 315 });
-    expect(hit.angle).toBe(135);
-    expect(kinds(tap(duel, 140))).toContain('clash');
-  });
-
-  it('a rush brings attacks back to back for its duration, then its rest', () => {
-    const duel = duelWith({ techniques: [technique({ kind: 'rush', cooldownMs: 20000, durationMs: 3000, gapMs: [300, 300], haste: 1, restMs: 8000 })] });
-    // at 1s, the rush in place of an attack: its first attack after the announcement (1.5s), until 4.5s
-    expect(run(duel, 1100).find((e) => e.kind === 'rush')).toMatchObject({ name: 'Test', until: 4500 });
-    // 1.5s lands at 3s, the next 300ms later (3.3s) lands at 4.8s: past 4.5s, so the rest (8s): 12.8s
-    const at = announcedAt(duel, 13000);
-    expect(at.slice(0, 3).map((t) => Math.round(t / 100) * 100)).toEqual([1500, 3300, 12800]);
-    expect(duel.enemy.rush).toBeNull();
-  });
-
-  it('a rush speeds up announcements and wind-ups by its haste, but not its own gaps', () => {
-    const duel = duelWith({ techniques: [technique({ kind: 'rush', cooldownMs: 20000, durationMs: 3000, gapMs: [300, 300], haste: 0.5, restMs: 8000 })] });
-    // its first attack announced at 1.5s: on the ring 250ms later, landing 500ms after that
-    run(duel, 1800);
-    const [hit] = duel.hits;
-    expect(hit.shownAt).toBe(1750);
-    expect(hit.landsAt).toBe(2250);
-    // then 300ms (not 150) to the next: announced at 2.55s
-    const at = announcedAt(duel, 1000);
-    expect(Math.round(at[0] / 50) * 50).toBe(2550);
+    expect(hit.angle).toBe(45);
+    duel.tapSlot(3);
+    // before it turns, a blow in its arc goes through to the zone under it
+    expect(kinds(tap(duel, 50))).toEqual(['strike']);
+    expect(run(duel, 450).find((e) => e.kind === 'turn')).toMatchObject({ from: 45 });
+    expect(hit.angle).toBe(225);
+    expect(kinds(tap(duel, 230))).toContain('clash');
   });
 });
 
 describe('the end of a round', () => {
   it('is won when the enemy is down', () => {
     const duel = duelWith({ foe: enemy((def) => (def.health = 4)) });
-    duel.tapSlot('right-leg');
-    expect(tap(duel, RIGHT_ARM).at(-1)).toEqual({ kind: 'end', result: 'won' });
+    duel.tapSlot(3);
+    expect(tap(duel, RESTING).at(-1)).toEqual({ kind: 'end', result: 'won' });
   });
 
   it('is lost when a blow takes the last HP', () => {
@@ -984,38 +861,35 @@ describe('the end of a round', () => {
   });
 
   it('is fled', () => {
-    const duel = duelWith();
-    expect(duel.flee()).toEqual([{ kind: 'end', result: 'fled' }]);
+    expect(duelWith().flee()).toEqual([{ kind: 'end', result: 'fled' }]);
   });
 });
 
 describe('what the view asks', () => {
   it('says how each slot looks', () => {
     const duel = duelWith();
-    expect(duel.slotView('left-leg')).toEqual({ ready: true, committed: false, taps: 0, cooldown: 0 });
-    duel.tapSlot('left-leg');
-    expect(duel.slotView('left-leg')).toMatchObject({ ready: false, committed: true });
-    tap(duel, 0);
-    expect(duel.slotView('left-leg')).toMatchObject({ ready: false, committed: false, cooldown: 1 });
+    expect(duel.slotView(2)).toEqual({ ready: true, committed: false, taps: 0, cost: 1, short: false });
+    duel.tapSlot(2);
+    expect(duel.slotView(2)).toMatchObject({ ready: false, committed: true });
   });
 
   it('counts the taps left on a technique with several', () => {
     const duel = duelWith();
-    duel.tapSlot('right-leg');
-    expect(duel.slotView('right-leg').taps).toBe(3);
+    duel.tapSlot(3);
+    expect(duel.slotView(3).taps).toBe(3);
     tap(duel, 0);
-    expect(duel.slotView('right-leg').taps).toBe(2);
+    expect(duel.slotView(3).taps).toBe(2);
   });
 
   it('says what the button is doing', () => {
     const duel = duelWith({ loadout: [CHARGE, SHIELD] });
     expect(duel.buttonMode).toBe('idle');
-    duel.tapSlot('left-arm');
+    duel.tapSlot(1);
     expect(duel.buttonMode).toBe('technique');
     duel.pressButton(0);
     expect(duel.buttonMode).toBe('guard');
     duel.releaseButton(0);
-    duel.tapSlot('right-arm');
+    duel.tapSlot(0);
     duel.pressButton(0);
     expect(duel.buttonMode).toBe('charge');
   });

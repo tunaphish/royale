@@ -1,41 +1,36 @@
 import { makeAutoObservable } from 'mobx';
-import type { LimbId } from '../../model/battle/types';
 import type { ButtonMode, SlotView } from '../../model/battle/duel';
 import type { MatchPhase } from '../../model/battle/match';
-import type { AnnounceKind, BadgeView, HitMarker, LimbLook, PrepareView } from '../../model/battle/view';
+import type { AnnounceKind, HitMarker, PrepareView, RingLook } from '../../model/battle/view';
 import type { RingHit } from './Ring';
 
 export type { ButtonMode, SlotView } from '../../model/battle/duel';
 export type { AnnounceKind, HitMarker, PrepareView } from '../../model/battle/view';
 
-/** A quadrant of the player's loadout, as its slot shows it: its active (if any) and its passives' icons. */
+/** A slot of the player's loadout, as the controls show it: its active, if any. */
 export interface LoadoutSlot {
-  limb: LimbId;
+  slot: number;
   name: string | null;
-  passives: { name: string; icon: string }[];
+}
+
+/** The ATB bar, as the action button's background shows it. */
+export interface AtbView {
+  /** Bars in it, rounded (below 0 while overspent). */
+  value: number;
+  bars: number;
+  locked: boolean;
 }
 
 export type BattleResult = 'won' | 'lost' | 'fled' | null;
 
-/** An enemy technique as the view shows it, beside its limb on the ring. */
-export interface EnemyTechniqueView {
-  name: string;
-  limb: LimbId;
-  icon: string;
-  online: boolean;
-  /** Stacks it has built (momentum), shown on its badge; 0 shows none. */
-  stacks: number;
-  /** Where it sits, as fractions of the stage. */
-  x: number;
-  y: number;
-}
-
 const STEPS = 60;
 const step = (fraction: number): number => Math.round(Math.min(1, Math.max(0, fraction)) * STEPS) / STEPS;
+/** ATB shown to a fiftieth of a bar: smooth to the eye, few re-renders. */
+const stepAtb = (value: number): number => Math.round(value * 50) / 50;
 
-const emptySlot = (): SlotView => ({ ready: false, committed: false, taps: 0, cooldown: 0 });
+const emptySlot = (): SlotView => ({ ready: false, committed: false, taps: 0, cost: 0, short: false });
 
-const sameSlot = (a: SlotView, b: SlotView): boolean => a.ready === b.ready && a.committed === b.committed && a.taps === b.taps && a.cooldown === b.cooldown;
+const sameSlot = (a: SlotView, b: SlotView): boolean => a.ready === b.ready && a.committed === b.committed && a.taps === b.taps && a.cost === b.cost && a.short === b.short;
 
 /**
  * The battle's state, and only state: the scene writes it every frame from
@@ -45,7 +40,7 @@ const sameSlot = (a: SlotView, b: SlotView): boolean => a.ready === b.ready && a
  *
  * What React shows is observable, rounded so it re-renders only on change.
  * What only the stage draws each frame (the indicator, the hits on the ring,
- * the guard, the limbs' look) is plain, read in the stage's update.
+ * the guard, the ring's look) is plain, read in the stage's update.
  *
  * One exception to "state only": `hurtCount` and `healCount` count moments,
  * so the HP bar can replay its shake or glow by keying on them (React has no
@@ -69,21 +64,20 @@ export class BattleStore {
   rounds = 1;
   /** What the preparation shows, while preparing. */
   prepare: PrepareView | null = null;
-  /** Preparing: the quadrant whose picker is open over the stage (actives and its passives), if any. */
-  picking: LimbId | null = null;
+  /** Preparing: the slot whose picker is open over the stage, if any. */
+  picking: number | null = null;
   /** Preparing: the enemy technique opened from its badge (an index into `prepare.enemy`), if any. */
   inspecting: number | null = null;
-  /** Preparing: where each of the enemy's techniques (`prepare.enemy`, in order) sits beside the ring, as fractions of the stage. */
-  prepareBadges: { x: number; y: number }[] = [];
   button: ButtonMode = 'idle';
   /** How far a charge has built, 0 to 1. */
   charge = 0;
-  /** The player's quadrants, in quadrant order (the keys 1–4); set each round. */
+  /** The ATB bar. */
+  atb: AtbView = { value: 0, bars: 3, locked: false };
+  /** The player's slots, in order (the keys 1–4); set each round. */
   loadout: LoadoutSlot[] = [];
-  /** The technique slots, by limb. */
-  slots: Partial<Record<LimbId, SlotView>> = {};
-  enemyTechniques: EnemyTechniqueView[] = [];
-  /** The enemy's attack being announced at the top of the stage until its hits appear, or its stance (rest, rush) while it's up. */
+  /** The technique slots, by slot. */
+  slots: Partial<Record<number, SlotView>> = {};
+  /** The enemy's attack being announced at the top of the stage until its hits appear, or its stance (or rest) while it's up. */
   enemyAction: string | null = null;
   enemyActionKind: AnnounceKind = 'attack';
   /** How the enemy's attack announcements look (`EnemyDef.announceStyle`); set once a fight. */
@@ -112,8 +106,8 @@ export class BattleStore {
   guarding = false;
   /** How far a charge has built, unrounded, or null when not charging. */
   charging: number | null = null;
-  /** How the enemy's limbs look: crit bands, wards, armor, a stance. */
-  look: LimbLook | null = null;
+  /** How the ring looks: the enemy's open zones, armor, thorns, a stance. */
+  look: RingLook | null = null;
 
   constructor() {
     makeAutoObservable(this, { indicator: false, ringHits: false, guarding: false, charging: false, look: false });
@@ -150,21 +144,16 @@ export class BattleStore {
     this.rounds = rounds;
   }
 
-  /** Opens the picker on a quadrant (closing what's open), or closes it. */
-  setPicking(limb: LimbId | null): void {
-    this.picking = limb;
-    if (limb) this.inspecting = null;
+  /** Opens the picker on a slot (closing what's open), or closes it. */
+  setPicking(picking: number | null): void {
+    this.picking = picking;
+    if (picking !== null) this.inspecting = null;
   }
 
   /** Opens an enemy technique from its badge (closing the picker), or closes it. */
   setInspecting(index: number | null): void {
     this.inspecting = index;
     if (index !== null) this.picking = null;
-  }
-
-  setPrepareBadges(places: { x: number; y: number }[]): void {
-    const same = places.length === this.prepareBadges.length && places.every((p, i) => p.x === this.prepareBadges[i].x && p.y === this.prepareBadges[i].y);
-    if (!same) this.prepareBadges = places;
   }
 
   setPrepare(prepare: PrepareView | null): void {
@@ -180,39 +169,25 @@ export class BattleStore {
     this.charge = step(charge);
   }
 
-  /** Sets a slot, rounded; only when something shown changed. */
-  setSlot(key: LimbId, view: SlotView): void {
-    const rounded: SlotView = { ...view, cooldown: step(view.cooldown) };
-    const current = this.slots[key];
-    if (current && sameSlot(current, rounded)) return;
-    this.slots[key] = rounded;
+  /** The ATB bar, rounded; only when something shown changed. */
+  setAtb(value: number, bars: number, locked: boolean): void {
+    const rounded = stepAtb(value);
+    if (this.atb.value !== rounded || this.atb.bars !== bars || this.atb.locked !== locked) this.atb = { value: rounded, bars, locked };
   }
 
-  slot(key: LimbId): SlotView {
+  /** Sets a slot; only when something shown changed. */
+  setSlot(key: number, view: SlotView): void {
+    const current = this.slots[key];
+    if (current && sameSlot(current, view)) return;
+    this.slots[key] = { ...view };
+  }
+
+  slot(key: number): SlotView {
     return this.slots[key] ?? emptySlot();
   }
 
   setLoadout(loadout: LoadoutSlot[]): void {
     this.loadout = loadout;
-  }
-
-  /** The loadout's quadrant on a limb, if any. */
-  quadrant(limb: LimbId): LoadoutSlot | undefined {
-    return this.loadout.find((slot) => slot.limb === limb);
-  }
-
-  setEnemyTechniques(views: EnemyTechniqueView[]): void {
-    this.enemyTechniques = views;
-  }
-
-  /** Updates whether one enemy technique is online, its stacks, and where its icon sits; only what changed. */
-  setEnemyTechnique(i: number, next: BadgeView): void {
-    const view = this.enemyTechniques[i];
-    if (!view) return;
-    if (view.online !== next.online) view.online = next.online;
-    if (view.stacks !== next.stacks) view.stacks = next.stacks;
-    if (view.x !== next.x) view.x = next.x;
-    if (view.y !== next.y) view.y = next.y;
   }
 
   /** The announcement at the top, and how much of it has typed out; only what changed. */
@@ -233,7 +208,7 @@ export class BattleStore {
   }
 
   /** What the stage draws each frame. */
-  setRing(indicator: number, hits: readonly RingHit[], guarding: boolean, charging: number | null, look: LimbLook): void {
+  setRing(indicator: number, hits: readonly RingHit[], guarding: boolean, charging: number | null, look: RingLook): void {
     this.indicator = indicator;
     this.ringHits = hits;
     this.guarding = guarding;
@@ -262,7 +237,7 @@ export class BattleStore {
     this.button = 'idle';
     this.charge = 0;
     this.slots = {};
-    this.enemyTechniques = [];
+    this.atb = { value: 0, bars: this.atb.bars, locked: false };
     this.enemyAction = null;
     this.announceRevealed = 0;
     this.markers = [];
@@ -270,7 +245,7 @@ export class BattleStore {
     this.ringHits = [];
     this.guarding = false;
     this.charging = null;
-    // wards, armor and thorns are picked each round: none show until the next starts
+    // zones, armor and thorns are the round's: none show until the next starts
     this.look = null;
   }
 
@@ -283,12 +258,11 @@ export class BattleStore {
     this.prepare = null;
     this.picking = null;
     this.inspecting = null;
-    this.prepareBadges = [];
     this.button = 'idle';
     this.charge = 0;
+    this.atb = { value: 0, bars: 3, locked: false };
     this.slots = {};
     this.loadout = [];
-    this.enemyTechniques = [];
     this.enemyAction = null;
     this.enemyActionKind = 'attack';
     this.announceStyle = 'plain';

@@ -2,13 +2,13 @@ import { ANNOUNCE_MS } from '../../data/battle';
 import { BIG_HIT } from '../../data/battleLook';
 import type { Duel } from './duel';
 import type { Match } from './match';
-import { critArc, type Arc } from './ring';
-import { LIMB_ORDER, type LimbId } from './types';
+import type { Arc, Zone } from './ring';
+import { SLOT_COUNT } from './types';
 
 /**
  * How the duel looks, worked out from it: where things sit beside the ring,
- * which announcement shows and how much of it has typed out, how the limbs
- * look. Pure, so it's tested on its own; the scene copies it into the store
+ * which announcement shows and how much of it has typed out, the enemy's
+ * open zones and what lies on the ring. Pure, so it's tested on its own; the scene copies it into the store
  * each frame (`BattleView` and `BattleStage` read it there).
  *
  * Phones stutter on garbage, so `BattleViewModel.update` allocates nothing on
@@ -18,10 +18,6 @@ import { LIMB_ORDER, type LimbId } from './types';
 
 /** Where a hit's countdown box sits from the ring, in stage pixels: inside it. */
 export const MARKER_BEYOND = -38;
-/** Where an enemy technique's badge sits from the ring, beside its limb: just outside. */
-export const BADGE_BEYOND = 34;
-/** How much further out each further badge on the same limb sits, in stage pixels. */
-export const BADGE_STEP = 26;
 /** The share of an announcement's time its name types out in, at most: long names type faster. */
 export const ANNOUNCE_TYPING_SHARE = 0.6;
 
@@ -46,23 +42,6 @@ export const ringPlace = (angle: number, beyond: number, width: number, height: 
   return { x: (ring.x + Math.cos(a) * r) / width, y: (ring.y + Math.sin(a) * r) / height };
 };
 
-/**
- * Where enemy techniques' badges sit, beside their limbs on a stage of
- * `width` × `height` pixels, as fractions of it: several on one limb line up
- * outward from the ring, in the order given. Used in a round and while preparing.
- */
-export const badgePlaces = (
-  limbs: readonly LimbId[],
-  angles: Record<LimbId, { angle: number }>,
-  width: number,
-  height: number,
-): { x: number; y: number }[] =>
-  limbs.map((limb, i) => {
-    const nth = limbs.slice(0, i).filter((other) => other === limb).length;
-    const at = ringPlace(angles[limb].angle, BADGE_BEYOND + nth * BADGE_STEP, width, height);
-    return { x: round(at.x), y: round(at.y) };
-  });
-
 /** A countdown box beside one incoming hit on the ring. */
 export interface HitMarker {
   id: number;
@@ -77,21 +56,22 @@ export interface HitMarker {
   landsAt: number;
 }
 
-/** How the limbs look now: each one's crit band, whether it's warded or armored, and whether a stance is up. */
-export interface LimbLook {
-  crit: Record<LimbId, Arc>;
-  warded: Record<LimbId, boolean>;
-  armored: Record<LimbId, boolean>;
-  stance: boolean;
-  /** Where online thorns are on the ring. */
+/** What's on the ring besides the hits: the enemy's open zones, armor's bands, thorns, and whether a stance is up. */
+export interface RingLook {
+  /** The enemy's open hit zones, with their crit bands. */
+  zones: readonly Zone[];
+  /** Where armor lies on the ring. */
+  armor: Arc[];
+  /** Where thorns lie on the ring. */
   thorns: Arc[];
+  stance: boolean;
   /** Goes up whenever any of the above changes, so the ring redraws only then. */
   version: number;
 }
 
 /**
  * What's announced at the top of the stage: an attack (a draw's stays up
- * while it's hidden), or a stance, rest or rush (shown while it lasts).
+ * while it's hidden), or a stance or rest (shown while it lasts).
  */
 export type AnnounceKind = 'attack' | 'stance';
 
@@ -102,24 +82,10 @@ export interface Announcement {
   revealed: number;
 }
 
-/** An enemy technique's badge: whether it's online, its stacks (momentum), and where it sits (fractions of the stage). */
-export interface BadgeView {
-  online: boolean;
-  stacks: number;
-  x: number;
-  y: number;
-}
-
-const byLimb = <T>(value: (limb: LimbId) => T): Record<LimbId, T> =>
-  Object.fromEntries(LIMB_ORDER.map((limb) => [limb, value(limb)])) as Record<LimbId, T>;
-
-/** Three decimals is finer than a pixel and keeps React from re-rendering on float noise. */
-const round = (n: number): number => Math.round(n * 1000) / 1000;
-
 /**
  * The announcement at the top: the attack announced, else a technique under
- * way (a stance, a rest: its module's `shown`), else a hidden draw, else one
- * shown between its attacks (a rush), none once the round is over; its name typing out on the battle clock at `letterMs` a letter, or
+ * way (a stance, a rest: its module's `shown`), else a hidden draw, none
+ * once the round is over; its name typing out on the battle clock at `letterMs` a letter, or
  * faster, so it's out within `ANNOUNCE_TYPING_SHARE` of its time.
  */
 export function announcementOf(duel: Duel, letterMs: number, into: Announcement): Announcement {
@@ -138,7 +104,7 @@ export function announcementOf(duel: Duel, letterMs: number, into: Announcement)
   // a technique under way (a stance, a rest): shown for as long as it lasts
   for (let i = 0; i < loadout.length && !into.name; i++) {
     const shown = enemy.shown(i);
-    if (!shown || shown.between) continue;
+    if (!shown) continue;
     into.name = loadout[i].name;
     into.kind = 'stance';
     at = shown.at;
@@ -148,14 +114,6 @@ export function announcementOf(duel: Duel, letterMs: number, into: Announcement)
   if (drawn) {
     into.name = drawn.name;
     at = drawn.shownAt - ms;
-  }
-  // one shown only between its attacks (a rush), for as long as it lasts
-  for (let i = 0; i < loadout.length && !into.name; i++) {
-    const shown = enemy.shown(i);
-    if (!shown) continue;
-    into.name = loadout[i].name;
-    into.kind = 'stance';
-    at = shown.at;
   }
   if (!into.name) return into;
   const perLetter = Math.min(letterMs, (ms * ANNOUNCE_TYPING_SHARE) / into.name.length);
@@ -176,12 +134,8 @@ export const showing = (hit: { answered: boolean; landed: boolean; revealAt: num
  * counts down to (or the stage's size) change.
  */
 export class BattleViewModel {
-  readonly look: LimbLook;
-  /** The online thorns, as bits by technique, as the look last gathered them. */
-  private thornsOnline = 0;
+  readonly look: RingLook;
   readonly announcement: Announcement = { name: null, kind: 'attack', revealed: 0 };
-  /** One per enemy technique this round, in its order. */
-  readonly badges: BadgeView[];
   markers: HitMarker[] = [];
 
   private size = { width: 0, height: 0 };
@@ -193,17 +147,10 @@ export class BattleViewModel {
     /** How long a letter of an announcement takes, at most (the story's typing speed). */
     private readonly letterMs: number,
   ) {
-    const { limbs } = duel;
-    this.look = {
-      // crit bands never change within a round: worked out once
-      crit: byLimb((limb) => critArc(limbs[limb])),
-      warded: byLimb(() => false),
-      armored: byLimb(() => false),
-      stance: false,
-      thorns: [],
-      version: 0,
-    };
-    this.badges = duel.enemy.loadout.map(() => ({ online: false, stacks: 0, x: 0, y: 0 }));
+    const { enemy } = duel;
+    // armor's bands and thorns are placed when the round starts, and stay put
+    const arcsOf = (kind: 'armor' | 'thorns') => enemy.techniques.flatMap((state, i) => (enemy.loadout[i].effect.kind === kind ? state.arcs : []));
+    this.look = { zones: enemy.zones, armor: arcsOf('armor'), thorns: arcsOf('thorns'), stance: false, version: 0 };
     this.updateLook();
   }
 
@@ -216,7 +163,6 @@ export class BattleViewModel {
     }
     this.updateLook();
     announcementOf(this.duel, this.letterMs, this.announcement);
-    this.updateBadges(resized);
     // what sits beside the ring needs the stage's size: none before its first layout
     if (width && height && (resized || this.hitsChanged())) this.markers = this.buildMarkers();
   }
@@ -224,43 +170,16 @@ export class BattleViewModel {
   private updateLook(): void {
     const { duel, look } = this;
     let changed = false;
-    for (const limb of LIMB_ORDER) {
-      const warded = duel.isWarded(limb);
-      const armored = duel.enemy.armor(limb) > 0;
-      if (look.warded[limb] !== warded || look.armored[limb] !== armored) changed = true;
-      look.warded[limb] = warded;
-      look.armored[limb] = armored;
+    // the zones are fixed for the round; they clear when it's over
+    const zones = duel.result ? [] : duel.enemy.zones;
+    if (look.zones !== zones && !(zones.length === 0 && look.zones.length === 0)) {
+      look.zones = zones;
+      changed = true;
     }
     const stance = duel.enemy.stanceUp !== null;
     if (look.stance !== stance) changed = true;
     look.stance = stance;
-    // which techniques with arcs on the ring (thorns) are online, as bits: their arcs are gathered again only when that changes
-    const { enemy } = duel;
-    let thorns = 0;
-    enemy.techniques.forEach((state, i) => {
-      if (state.arcs.length > 0 && state.online) thorns |= 1 << i;
-    });
-    if (thorns !== this.thornsOnline) {
-      this.thornsOnline = thorns;
-      look.thorns = enemy.techniques.flatMap((state, i) => (thorns & (1 << i) ? state.arcs : []));
-      changed = true;
-    }
     if (changed) look.version += 1;
-  }
-
-  private updateBadges(resized: boolean): void {
-    const { loadout } = this.duel.enemy;
-    const { width, height } = this.size;
-    const places = resized && width && height ? badgePlaces(loadout.map((def) => def.limb), this.duel.rules.limbs, width, height) : null;
-    loadout.forEach((_def, i) => {
-      const badge = this.badges[i];
-      badge.online = this.duel.enemy.techniques[i].online;
-      badge.stacks = this.duel.enemy.stacks(i);
-      if (places) {
-        badge.x = places[i].x;
-        badge.y = places[i].y;
-      }
-    });
   }
 
   /** Whether the hits still coming differ from the countdowns shown. */
@@ -288,7 +207,7 @@ export class BattleViewModel {
   }
 }
 
-/** An active as the preparation lists it: every one the player owns, to field. */
+/** An active as the preparation lists it: every one the player owns, and the basics, to field. */
 export interface PrepareChoice {
   id: string;
   name: string;
@@ -296,9 +215,11 @@ export interface PrepareChoice {
   description: string;
   /** Mana to field it. */
   cost: number;
-  /** The quadrant it's on, by name, if it's in the loadout. */
-  on: string | null;
-  /** Can't be picked now: the mana doesn't cover it on the picked quadrant. */
+  /** ATB its first use takes, in bars. */
+  atb: number;
+  /** The slot it's in (1 to `SLOT_COUNT`), if it's in the loadout. */
+  slot: number | null;
+  /** Can't be picked now: the mana doesn't cover it in the picked slot. */
   disabled: boolean;
 }
 
@@ -309,36 +230,24 @@ export interface PreparePassive {
   icon: string;
   description: string;
   cost: number;
-  /** The quadrant it sits on, by name. */
-  limb: string;
-  /** The quadrant it sits on. */
-  quadrant: LimbId;
   /** In the loadout. */
   on: boolean;
   /** Can't be put on now: the mana doesn't cover it. */
   disabled: boolean;
 }
 
-/** An enemy technique as the preparation lists it, in its own tab. */
+/** An enemy technique as the preparation lists it: the enemy's techniques show only while preparing. */
 export interface PrepareEnemyTechnique {
   name: string;
   icon: string;
   description: string;
-  /** Its limb, by name. */
-  limb: string;
-  /** Its limb. */
-  limbId: LimbId;
 }
 
-/** A quadrant as the preparation shows it: what's on it, and whether the next pick goes there. */
-export interface PrepareQuadrant {
-  limb: LimbId;
-  /** What's on it, by name: its active, else its basic. */
-  name: string;
-  /** Only its basic is on it. */
-  basic: boolean;
-  /** The icons of the passives on it. */
-  passives: string[];
+/** A slot as the preparation shows it: what's in it, and whether the next pick goes there. */
+export interface PrepareSlot {
+  slot: number;
+  /** What's in it, by name; null if it's empty. */
+  name: string | null;
   placing: boolean;
 }
 
@@ -356,49 +265,49 @@ export interface PrepareView {
   opening: boolean;
   /** The player's mana. */
   mana: PrepareMana;
-  /** The enemy's techniques (it fields them all): what each does, and the limb it's on. */
+  /** The enemy's techniques (it fields them all): what each does. */
   enemy: PrepareEnemyTechnique[];
-  /** The quadrants, in quadrant order. */
-  quadrants: PrepareQuadrant[];
-  /** The quadrant the next pick goes on, by name. */
-  placing: string;
-  /** Every active the player owns, to put on the picked quadrant. */
+  /** The slots, in order. */
+  slots: PrepareSlot[];
+  /** The slot the next pick goes in, counted from 1. */
+  placing: number;
+  /** Every active the player owns, then the basics, to put in the picked slot. */
   choices: PrepareChoice[];
   /** Every passive the player owns, on or off. */
   passives: PreparePassive[];
+  /** The icons of the passives on. */
+  passivesOn: string[];
   canStart: boolean;
 }
 
 /** The preparation as it looks, worked out from the match. */
 export function prepareViewOf(match: Match): PrepareView {
   const { content } = match;
-  const limbName = (limb: LimbId | undefined): string | null => (limb ? content.limbs[limb].name : null);
   const choice = (id: string): PrepareChoice => {
-    const def = content.techniques[id];
-    return { id, name: def.name, description: def.description, cost: def.cost, on: limbName(match.limbOf(id)), disabled: !match.canPlace(id) };
+    const def = match.technique(id)!;
+    const slot = match.slotOf(id);
+    return { id, name: def.name, description: def.description, cost: def.cost, atb: def.atb, slot: slot === undefined ? null : slot + 1, disabled: !match.canPlace(id) };
   };
   const passive = (id: string): PreparePassive => {
     const def = content.passives[id];
-    return { id, name: def.name, icon: def.icon, description: def.description, cost: def.cost, limb: content.limbs[def.limb].name, quadrant: def.limb, on: match.hasPassive(id), disabled: !match.canPickPassive(id) };
+    return { id, name: def.name, icon: def.icon, description: def.description, cost: def.cost, on: match.hasPassive(id), disabled: !match.canPickPassive(id) };
   };
   const enemy = match.enemyLoadout.map((id) => {
     const def = content.enemyTechniques[id];
-    return { name: def.name, icon: def.icon, description: def.description, limb: content.limbs[def.limb].name, limbId: def.limb };
+    return { name: def.name, icon: def.icon, description: def.description };
   });
   return {
     opening: match.opening,
     mana: { mana: match.mana, cost: match.cost, left: match.left },
     enemy,
-    quadrants: LIMB_ORDER.map((limb) => ({
-      limb,
-      name: match.techniqueOn(limb).name,
-      basic: match.activeOn(limb) === undefined,
-      passives: match.passivesOn(limb).map((id) => content.passives[id].icon),
-      placing: match.placing === limb,
-    })),
-    placing: content.limbs[match.placing].name,
-    choices: Object.keys(content.techniques).map(choice),
+    slots: Array.from({ length: SLOT_COUNT }, (_, slot) => {
+      const id = match.activeIn(slot);
+      return { slot, name: id ? match.technique(id)!.name : null, placing: match.placing === slot };
+    }),
+    placing: match.placing + 1,
+    choices: [...Object.keys(content.techniques), ...Object.keys(content.basics)].map(choice),
     passives: Object.keys(content.passives).map(passive),
+    passivesOn: match.loadout.passives.map((id) => content.passives[id].icon),
     canStart: match.canStart,
   };
 }

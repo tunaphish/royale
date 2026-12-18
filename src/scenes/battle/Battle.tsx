@@ -14,8 +14,8 @@ import { narrowContent, narrowEnemy } from '../../model/battle/narrow';
 import { DRESSED_ROUND_STORY, ENEMIES } from '../../data/enemies';
 import type { Duel, DuelEvent } from '../../model/battle/duel';
 import { Match } from '../../model/battle/match';
-import { LIMB_ORDER, type EnemyDef, type LimbId } from '../../model/battle/types';
-import { BattleViewModel, badgePlaces, prepareViewOf, type PrepareView } from '../../model/battle/view';
+import type { EnemyDef } from '../../model/battle/types';
+import { BattleViewModel, prepareViewOf } from '../../model/battle/view';
 import { LETTER_MS, placeLook } from '../story/StoryPlayer';
 import { characterName } from '../../data/characters';
 import { BattleStore } from './battleStore';
@@ -44,7 +44,7 @@ export type BattleData = {
   dressAs?: string;
   /** The player's HP going in; full if left out. */
   hp?: number | string;
-  /** In the first round: `you`, the player ambushed them (their actives start cooling, the player's start ready); `them`, they attack from the first moment. */
+  /** In the first round: `you`, the player ambushed them (the player's ATB starts full); `them`, they attack from the first moment. */
   ambush?: 'you' | 'them';
   /** Shows a Flee button. */
   fleeable?: boolean | string;
@@ -79,8 +79,8 @@ const hitStopFor = (event: DuelEvent): number => {
       return event.blocked ? HIT_STOP_MS.blocked : HIT_STOP_MS.hurt;
     case 'stagger':
       return HIT_STOP_MS.stagger;
-    case 'caught':
-      return HIT_STOP_MS.caught;
+    case 'overspent':
+      return HIT_STOP_MS.overspent;
     default:
       return 0;
   }
@@ -125,8 +125,6 @@ export class Battle extends Phaser.Scene {
   private frameWall = 0;
   /** `performance.now()` a hit-stop ends at: until then the battle holds still. */
   private hitStopUntil = 0;
-  /** What the preparing badges were last placed for (`placePrepareBadges`). */
-  private badgesPlacedFor: { prepare: PrepareView | null; width: number; height: number } = { prepare: null, width: 0, height: 0 };
   /** Counts fights, to remount the view on each (see `create`). */
   private fight = 0;
   private setup: BattleData = {};
@@ -201,22 +199,21 @@ export class Battle extends Phaser.Scene {
     // hit-stop: everything holds for a beat when a blow lands
     if (duel && !duel.result && this.frameWall >= this.hitStopUntil) this.handle(duel.tick(delta));
     this.sync();
-    this.placePrepareBadges();
     this.battleStage.update();
   }
 
   // ---- preparing, from the view
 
-  /** Opens the picker over the stage on a quadrant (its actives and passives); tapping the open one closes it. */
-  openPicker(limb: LimbId): void {
+  /** Opens the picker over the stage on a slot; tapping the open one closes it. */
+  openPicker(picking: number): void {
     if (this.store.menu) return;
     this.sound.play('choice-select');
-    if (this.store.picking === limb) {
+    if (this.store.picking === picking) {
       this.store.setPicking(null);
       return;
     }
-    this.match.select(limb);
-    this.store.setPicking(limb);
+    this.match.select(picking);
+    this.store.setPicking(picking);
     this.syncPrepare();
   }
 
@@ -226,26 +223,18 @@ export class Battle extends Phaser.Scene {
     this.store.setInspecting(null);
   }
 
-  /** Opens an enemy technique from its badge beside the ring, while preparing; tapping the open one closes it. */
+  /** Opens an enemy technique from its badge, while preparing; tapping the open one closes it. */
   inspectEnemy(index: number): void {
     if (this.store.menu) return;
     this.sound.play('choice-select');
     this.store.setInspecting(this.store.inspecting === index ? null : index);
   }
 
-  /** Picks an active for the quadrant whose picker is open: on, moved, swapped or off. The picker closes. */
+  /** Picks an active for the slot whose picker is open: in, moved, swapped or out. The picker closes. */
   choose(id: string): void {
     this.sound.play('choice-select');
     this.match.choose(id);
     this.store.setPicking(null);
-    this.syncLoadout();
-    this.syncPrepare();
-  }
-
-  /** Puts a passive on, or takes it off. */
-  choosePassive(id: string): void {
-    this.sound.play('choice-select');
-    this.match.choosePassive(id);
     this.syncLoadout();
     this.syncPrepare();
   }
@@ -261,9 +250,6 @@ export class Battle extends Phaser.Scene {
     this.duel = duel;
     this.view = new BattleViewModel(duel, LETTER_MS);
     this.hitStopUntil = 0;
-    this.store.setEnemyTechniques(
-      duel.enemy.loadout.map((def) => ({ name: def.name, icon: def.icon, limb: def.limb, online: true, stacks: 0, x: 0, y: 0 })),
-    );
     this.store.setPrepare(null);
     this.battleStage.roundStarts();
     this.syncLoadout();
@@ -282,8 +268,8 @@ export class Battle extends Phaser.Scene {
   }
 
   /** A technique slot was tapped: it goes on the button, or comes off it. */
-  tapSlot(limb: LimbId): void {
-    if (this.duel) this.handle(this.duel.tapSlot(limb));
+  tapSlot(slot: number): void {
+    if (this.duel) this.handle(this.duel.tapSlot(slot));
   }
 
   /** Runs from the fight, if this one allows it. */
@@ -357,8 +343,7 @@ export class Battle extends Phaser.Scene {
     let ended = false;
     for (const event of events) {
       hitStop = Math.max(hitStop, hitStopFor(event));
-      if (event.kind === 'hurt' && event.damage > 0) this.store.hurt();
-      if (event.kind === 'clash' && event.spill > 0) this.store.hurt();
+      if ((event.kind === 'hurt' && event.damage > 0) || (event.kind === 'clash' && event.spill > 0)) this.store.hurt();
       if (event.kind === 'end') ended = true;
     }
     if (hitStop > 0) this.hitStopUntil = Math.max(this.hitStopUntil, performance.now() + hitStop);
@@ -409,19 +394,10 @@ export class Battle extends Phaser.Scene {
     void this.player.play(RESULT_STORY, { knot: result, them: this.enemy.character });
   }
 
-  /** The player's quadrants, as the slots show them: the active and the passives on each. */
+  /** The player's slots, as the controls show them. */
   private syncLoadout(): void {
     const { match } = this;
-    const { passives } = match.content;
-    this.store.setLoadout(
-      LIMB_ORDER.map((limb) => {
-        return {
-          limb,
-          name: match.techniqueOn(limb).name,
-          passives: match.passivesOn(limb).map((id) => ({ name: passives[id].name, icon: passives[id].icon })),
-        };
-      }),
-    );
+    this.store.setLoadout(match.loadout.actives.map((id, slot) => ({ slot, name: id ? match.technique(id)!.name : null })));
   }
 
   private syncPrepare(): void {
@@ -429,17 +405,6 @@ export class Battle extends Phaser.Scene {
     store.setPhase(match.phase, match.round, match.enemy.rounds);
     store.setHealth(match.health, match.content.player.health);
     store.setPrepare(match.phase === 'prepare' && !store.interlude ? prepareViewOf(match) : null);
-  }
-
-  /** While preparing: where the enemy's techniques sit beside the ring. They need the stage's size, so they're placed once it's laid out, and again when it or the preparation changes. */
-  private placePrepareBadges(): void {
-    const { prepare } = this.store;
-    const { width, viewHeight } = this.stage;
-    if (!prepare || !width || !viewHeight) return;
-    const placed = this.badgesPlacedFor;
-    if (placed.prepare === prepare && placed.width === width && placed.height === viewHeight) return;
-    this.badgesPlacedFor = { prepare, width, height: viewHeight };
-    this.store.setPrepareBadges(badgePlaces(prepare.enemy.map((t) => t.limbId), this.match.content.limbs, width, viewHeight));
   }
 
   /** Copies the round's state, and how it looks (`BattleViewModel`), to the store, for `BattleView` and `BattleStage` to read. */
@@ -454,11 +419,11 @@ export class Battle extends Phaser.Scene {
     store.setHealth(duel.health, player.health);
     store.setEnemy(this.enemy.name, duel.enemy.health);
     store.setButton(duel.buttonMode, duel.charge ?? 0);
-    for (const technique of duel.loadout) store.setSlot(technique.limb, duel.slotView(technique.limb));
+    for (const technique of duel.loadout) store.setSlot(technique.slot, duel.slotView(technique.slot));
+    store.setAtb(duel.atb.value, duel.atb.bars, duel.atb.locked);
     const { name, kind, revealed } = view.announcement;
     store.setAnnouncement(name, kind, revealed);
     store.setRing(duel.indicator, duel.hits, duel.guarding, duel.charge, view.look);
-    for (let i = 0; i < view.badges.length; i++) store.setEnemyTechnique(i, view.badges[i]);
     store.setMarkers(view.markers);
   }
 }

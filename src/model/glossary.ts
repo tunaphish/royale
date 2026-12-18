@@ -18,7 +18,7 @@ export type GlossaryEntry = {
 
 export type GlossarySection = { title: string; entries: GlossaryEntry[] };
 
-/** "cooldownMs" → "cooldown", "breakDamage" → "break damage". */
+/** "windupMs" → "windup", "critWidth" → "crit width". */
 export const labelOf = (key: string): string =>
   key
     .replace(/Ms$/, '')

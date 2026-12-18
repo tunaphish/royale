@@ -7,10 +7,9 @@ import story from '../story/story.module.css';
 import styles from './battle.module.css';
 import { StageView, StoryBox } from '../story/StoryViews';
 import type { Battle } from './Battle';
-import { LIMB_ORDER } from '../../model/battle/types';
+import { SLOT_COUNT } from '../../model/battle/types';
 import { Choice, ChoiceList } from '../ui/Choices';
-import type { EnemyTechniqueView, HitMarker, PrepareView } from './battleStore';
-import type { LimbId } from '../../model/battle/types';
+import type { HitMarker, PrepareView } from './battleStore';
 import { SettingsTab } from '../ui/GameMenu';
 import { Hud } from '../ui/Hud';
 import { ATTACK_COLOR, HEAVY_ATTACK_COLOR } from '../../data/battleLook';
@@ -24,12 +23,13 @@ const cssColor = (color: number): string => `#${color.toString(16).padStart(6, '
  *
  * - **Top of the stage:** the enemy's name and health (`BattleStage`), its attack announced under them.
  * - **The stage:** the enemy and the ring, up the whole fight: moving in a
- *   round, still while preparing, with its techniques beside its limbs
- *   (tap one while preparing to read it). Hits' countdowns sit inside the ring.
- * - **Bottom:** the player's hands: the four quadrants around the one button,
- *   in the corners of the ring's limbs, the same while preparing (tap a
- *   quadrant to pick for it; the button is Fight) and fighting; the mana while
- *   preparing; the run's HUD under them.
+ *   round (its open zones on it), still while preparing, with the enemy's
+ *   techniques in a row under its name (tap one to read it), only while
+ *   preparing. Hits' countdowns sit inside the ring.
+ * - **Bottom:** the player's hands: four slots in two rows of two over one plain,
+ *   wide button whose background is the ATB bar
+ *   it; the same while preparing (tap a slot to pick for it; the button is
+ *   Fight) and fighting; the mana while preparing; the run's HUD under them.
  * - **The message box** only for words: the enemy's talk between rounds, the
  *   fight's end, and the menu. It sits over the controls, which dim under it.
  *
@@ -67,12 +67,12 @@ export const BattleView = observer(({ battle }: { battle: Battle }): React.JSX.E
 });
 
 /**
- * What's drawn over the stage: the enemy's techniques beside its limbs, its
- * attack, the hits' countdowns, flee; while preparing, the picker or an enemy
- * technique popped up over it. (Popups of damage are drawn in Phaser, by `BattleStage`.)
+ * What's drawn over the stage: the enemy's attack, the hits' countdowns,
+ * flee; while preparing, the enemy's techniques in a row, and the picker or
+ * an enemy technique popped up over it. (Popups of damage are drawn in Phaser, by `BattleStage`.)
  */
 const StageOverlay = observer(({ battle }: { battle: Battle }): React.JSX.Element => {
-  const { enemyAction, enemyActionKind, announceStyle, announceRevealed, markers, enemyTechniques, prepare, prepareBadges, picking, inspecting, phase, menu } = battle.store;
+  const { enemyAction, enemyActionKind, announceStyle, announceRevealed, markers, prepare, picking, inspecting, phase, menu } = battle.store;
   const announceClass =
     enemyActionKind === 'stance' ? styles.announceStance
     : announceStyle === 'ink' ? styles.announceInk
@@ -80,9 +80,6 @@ const StageOverlay = observer(({ battle }: { battle: Battle }): React.JSX.Elemen
   const popup = prepare && !menu && (picking !== null || inspecting !== null);
   return (
     <>
-      {enemyTechniques.map((technique, i) => (
-        <EnemyTechniqueBadge key={i} technique={technique} />
-      ))}
       <div className={styles.announce}>
         {/* slams in, then fades away once the hits are on the ring */}
         <AnimatePresence>
@@ -106,18 +103,21 @@ const StageOverlay = observer(({ battle }: { battle: Battle }): React.JSX.Elemen
       ))}
       {/* a tap anywhere else on the stage closes what's popped up */}
       {popup && <div className={styles.popupScrim} onClick={() => battle.closePopup()} />}
-      {prepare && !menu && prepare.enemy.map((technique, i) => prepareBadges[i] && (
-        <button
-          key={technique.name}
-          className={`${styles.badge} ${styles.badgeTap} ${inspecting === i ? styles.badgeOpen : ''}`}
-          style={{ left: `${prepareBadges[i].x * 100}%`, top: `${prepareBadges[i].y * 100}%` }}
-          onClick={() => battle.inspectEnemy(i)}
-          aria-label={technique.name}
-        >
-          {technique.icon}
-        </button>
-      ))}
-      {prepare && !menu && picking && <Picker battle={battle} prepare={prepare} limb={picking} />}
+      {prepare && !menu && (
+        <div className={styles.badgeRow}>
+          {prepare.enemy.map((technique, i) => (
+            <button
+              key={technique.name}
+              className={`${styles.badge} ${styles.badgeTap} ${inspecting === i ? styles.badgeOpen : ''}`}
+              onClick={() => battle.inspectEnemy(i)}
+              aria-label={technique.name}
+            >
+              {technique.icon}
+            </button>
+          ))}
+        </div>
+      )}
+      {prepare && !menu && typeof picking === 'number' && <Picker battle={battle} prepare={prepare} slot={picking} />}
       {prepare && !menu && inspecting !== null && prepare.enemy[inspecting] && <EnemyCard prepare={prepare} index={inspecting} onClose={() => battle.closePopup()} />}
       {battle.fleeable && (phase === 'round' || (prepare && !menu)) && (
         <button className={styles.flee} onClick={() => battle.flee()}>
@@ -125,21 +125,6 @@ const StageOverlay = observer(({ battle }: { battle: Battle }): React.JSX.Elemen
         </button>
       )}
     </>
-  );
-});
-
-/**
- * An enemy technique beside its limb, as its icon, while it's online (until
- * its limb breaks): no fill or cooldown shown.
- */
-const EnemyTechniqueBadge = observer(({ technique }: { technique: EnemyTechniqueView }): React.JSX.Element | null => {
-  const { name, icon, online, stacks, x, y } = technique;
-  if (!online) return null;
-  return (
-    <div className={styles.badge} style={{ left: `${x * 100}%`, top: `${y * 100}%` }} title={name} aria-label={name}>
-      {icon}
-      {stacks > 0 && <span className={styles.badgeStacks}>{stacks}</span>}
-    </div>
   );
 });
 
@@ -191,39 +176,33 @@ const BattleMenu = observer(({ battle }: { battle: Battle }) => (
 ));
 
 /**
- * The player's hands, the same while preparing and fighting: the four
- * quadrants in the corners of the ring's limbs (arms on top, legs below)
- * around the one button. Preparing, the mana is above them, a quadrant opens
- * its picker and the button is Fight; in a round, a quadrant puts its active
- * on the button. Between rounds and after the fight they're shown, dimmed.
+ * The player's hands, the same while preparing and fighting: four slots in
+ * two rows of two, over the one button. Preparing, the mana is above them, a
+ * slot opens its picker, and the button is Fight; in a round, a slot puts its
+ * active on the button, and the button held with nothing on it blocks. Between rounds and after the fight they're shown, dimmed.
  */
 const Controls = observer(({ battle }: { battle: Battle }): React.JSX.Element => {
   const { prepare, phase, menu } = battle.store;
   const preparing = prepare !== null && !menu;
   const fighting = phase === 'round';
-  const [leftArm, rightArm, leftLeg, rightLeg] = LIMB_ORDER;
-  const quadrant = (limb: LimbId, area: string) => (
-    <div className={styles.quadrantCell} style={{ gridArea: area }}>
-      {preparing ? <PrepareQuadrant battle={battle} prepare={prepare} limb={limb} />
-        : fighting ? <SlotButton battle={battle} limb={limb} />
-        : <IdleQuadrant battle={battle} limb={limb} />}
-    </div>
-  );
   return (
     <>
       {preparing ? <ManaLine prepare={prepare} /> : <div className={styles.manaSpace} />}
-      <div className={styles.dial}>
-        {quadrant(leftArm, 'la')}
-        {quadrant(rightArm, 'ra')}
-        {quadrant(leftLeg, 'll')}
-        {quadrant(rightLeg, 'rl')}
-        <div className={styles.buttonCell}>
-          {preparing ? (
-            <button className={styles.fight} onClick={() => battle.startRound()} disabled={!prepare.canStart}>
-              {BATTLE_TEXT.prepare.fight}
-            </button>
-          ) : fighting ? <ActionButton battle={battle} /> : <div className={`${styles.activate} ${styles['mode-idle']}`} />}
-        </div>
+      <div className={styles.slots}>
+        {Array.from({ length: SLOT_COUNT }, (_, slot) => (
+          <div key={slot} className={styles.slotCell}>
+            {preparing ? <PrepareSlot battle={battle} prepare={prepare} slot={slot} />
+              : fighting ? <SlotButton battle={battle} slot={slot} />
+              : <IdleSlot battle={battle} slot={slot} />}
+          </div>
+        ))}
+      </div>
+      <div className={styles.buttonRow}>
+        {preparing ? (
+          <button className={styles.fight} onClick={() => battle.startRound()} disabled={!prepare.canStart}>
+            {BATTLE_TEXT.prepare.fight}
+          </button>
+        ) : fighting ? <ActionButton battle={battle} /> : <div className={`${styles.activate} ${styles['mode-idle']}`} />}
       </div>
     </>
   );
@@ -245,46 +224,37 @@ const ManaLine = ({ prepare }: { prepare: PrepareView }): React.JSX.Element => {
   );
 };
 
-/** A quadrant while preparing: what's on it (an active filled, a basic plain) and its passives; tap to open its picker (gold while open). */
-const PrepareQuadrant = observer(({ battle, prepare, limb }: { battle: Battle; prepare: PrepareView; limb: LimbId }): React.JSX.Element | null => {
-  const quadrant = prepare.quadrants.find((q) => q.limb === limb);
-  if (!quadrant) return null;
-  const open = battle.store.picking === limb;
+/** A slot while preparing: what's in it; tap to open its picker (gold while open). */
+const PrepareSlot = observer(({ battle, prepare, slot }: { battle: Battle; prepare: PrepareView; slot: number }): React.JSX.Element => {
+  const { name } = prepare.slots[slot];
+  const open = battle.store.picking === slot;
   return (
-    <button
-      className={`${styles.slot} ${quadrant.basic ? styles.slotBasic : styles.slotFull} ${open ? styles.slotCommitted : ''}`}
-      onClick={() => battle.openPicker(limb)}
-    >
-      {!quadrant.basic && <span className={styles.slotFill} />}
-      <span className={styles.slotName}>{quadrant.name}</span>
-      {quadrant.passives.length > 0 && <span className={styles.slotPassives}>{quadrant.passives.join('')}</span>}
+    <button className={`${styles.slot} ${name ? styles.slotFull : styles.slotBasic} ${open ? styles.slotCommitted : ''}`} onClick={() => battle.openPicker(slot)}>
+      {name && <span className={styles.slotFill} />}
+      <span className={styles.slotName}>{name ?? BATTLE_TEXT.prepare.empty}</span>
     </button>
   );
 });
 
-/** A quadrant between rounds or after the fight: its loadout, not tappable. */
-const IdleQuadrant = observer(({ battle, limb }: { battle: Battle; limb: LimbId }): React.JSX.Element => {
-  const quadrant = battle.store.quadrant(limb);
+/** A slot between rounds or after the fight: its loadout, not tappable. */
+const IdleSlot = observer(({ battle, slot }: { battle: Battle; slot: number }): React.JSX.Element => {
+  const name = battle.store.loadout[slot]?.name;
   return (
-    <div className={`${styles.slot} ${quadrant?.name ? styles.slotFull : ''}`}>
-      {quadrant?.name && <span className={styles.slotFill} />}
-      <span className={styles.slotName}>{quadrant?.name}</span>
-      {quadrant && quadrant.passives.length > 0 && <span className={styles.slotPassives}>{quadrant.passives.map((p) => p.icon).join('')}</span>}
+    <div className={`${styles.slot} ${name ? styles.slotFull : ''}`}>
+      {name && <span className={styles.slotFill} />}
+      <span className={styles.slotName}>{name}</span>
     </div>
   );
 });
 
 /**
- * The picker, popped up over the stage from a quadrant: every active the
- * player owns, each with its cost and what it does (on this quadrant
- * highlighted, on another named), then the passives that sit on this
- * quadrant. Picking an active puts it here (or takes it off, back to the
- * basic) and closes it; passives toggle and leave it open.
+ * The picker, popped up over the stage from a slot: every active the player
+ * owns, then the basics, each with its mana and ATB costs and what it does
+ * (in this slot highlighted, in another numbered). Picking one puts it here
+ * (or takes it out) and closes it.
  */
-const Picker = observer(({ battle, prepare, limb }: { battle: Battle; prepare: PrepareView; limb: LimbId }): React.JSX.Element => {
+const Picker = observer(({ battle, prepare, slot }: { battle: Battle; prepare: PrepareView; slot: number }): React.JSX.Element => {
   const T = BATTLE_TEXT.prepare;
-  const here = prepare.quadrants.find((q) => q.limb === limb)?.name;
-  const passives = prepare.passives.filter((passive) => passive.quadrant === limb);
   return (
     <div className={styles.popup}>
       <div className={styles.popupHead}>
@@ -295,41 +265,22 @@ const Picker = observer(({ battle, prepare, limb }: { battle: Battle; prepare: P
         {prepare.choices.map((choice) => (
           <Choice
             key={choice.id}
-            highlight={choice.name === here}
+            highlight={choice.slot === slot + 1}
             disabled={choice.disabled}
             onPick={() => battle.choose(choice.id)}
-            note={choice.on && choice.name !== here ? T.limb(choice.on) : undefined}
-            aside={T.cost(choice.cost)}
+            note={choice.slot !== null && choice.slot !== slot + 1 ? `(${choice.slot})` : undefined}
+            aside={T.cost(choice.cost, choice.atb)}
           >
             {choice.name}
             <span className={styles.description}>{choice.description}</span>
           </Choice>
         ))}
       </ChoiceList>
-      {passives.length > 0 && (
-        <>
-          <p className={styles.popupLine}>{T.passives}</p>
-          <ChoiceList>
-            {passives.map((passive) => (
-              <Choice
-                key={passive.id}
-                highlight={passive.on}
-                disabled={passive.disabled}
-                onPick={() => battle.choosePassive(passive.id)}
-                aside={T.cost(passive.cost)}
-              >
-                {passive.icon} {passive.name}
-                <span className={styles.description}>{passive.description}</span>
-              </Choice>
-            ))}
-          </ChoiceList>
-        </>
-      )}
     </div>
   );
 });
 
-/** An enemy technique, popped up over the stage from its badge: its limb and what it does. */
+/** An enemy technique, popped up over the stage from its badge: what it does. */
 const EnemyCard = ({ prepare, index, onClose }: { prepare: PrepareView; index: number; onClose: () => void }): React.JSX.Element => {
   const T = BATTLE_TEXT.prepare;
   const technique = prepare.enemy[index];
@@ -340,7 +291,7 @@ const EnemyCard = ({ prepare, index, onClose }: { prepare: PrepareView; index: n
         <button className={styles.popupClose} onClick={onClose}>{T.close}</button>
       </div>
       <p className={styles.popupLine}>
-        <span className={styles.enemyName}>{technique.icon} {technique.name}</span> <span className={styles.enemyLimb}>{T.limb(technique.limb)}</span>
+        <span className={styles.enemyName}>{technique.icon} {technique.name}</span>
         <span className={styles.description}>{technique.description}</span>
       </p>
     </div>
@@ -348,16 +299,14 @@ const EnemyCard = ({ prepare, index, onClose }: { prepare: PrepareView; index: n
 };
 
 /**
- * A quadrant's slot in a round: its active's name and its passives' icons.
- * Lit and glowing while the active is ready: tap it to put it on the action
- * button (tap again to take it off). Cooling down, it's dark, the cooldown
- * draining from the top.
+ * A slot in a round: its active's name and its ATB cost. Lit while it can go
+ * on the button: tap it to put it there (tap again to take it off). Its cost
+ * shows red while the bar doesn't cover it: using it then would lock you out.
  */
-const SlotButton = observer((props: { battle: Battle; limb: LimbId }): React.JSX.Element => {
-  const { battle, limb } = props;
-  const quadrant = battle.store.quadrant(limb);
-  const slot = battle.store.slot(limb);
-  const name = quadrant?.name ?? null;
+const SlotButton = observer((props: { battle: Battle; slot: number }): React.JSX.Element => {
+  const { battle, slot: index } = props;
+  const name = battle.store.loadout[index]?.name ?? null;
+  const slot = battle.store.slot(index);
   const classes = [
     styles.slot,
     name ? styles.slotFull : '',
@@ -366,34 +315,24 @@ const SlotButton = observer((props: { battle: Battle; limb: LimbId }): React.JSX
   ].join(' ');
 
   return (
-    <button
-      className={classes}
-      onPointerDown={() => battle.tapSlot(limb)}
-      onContextMenu={(e) => e.preventDefault()}
-      disabled={!name}
-    >
+    <button className={classes} onPointerDown={() => battle.tapSlot(index)} onContextMenu={(e) => e.preventDefault()} disabled={!name}>
       {name && <span className={styles.slotFill} />}
-      {slot.cooldown > 0 && <span className={styles.slotCooldown} style={{ transform: `scaleY(${slot.cooldown})` }} />}
       <span className={styles.slotName}>{name}</span>
       {/* free taps left on it, while it's committed */}
       {slot.taps > 0 && <span className={styles.slotTaps}>{BATTLE_TEXT.hud.taps(slot.taps)}</span>}
-      {quadrant && quadrant.passives.length > 0 && (
-        <span className={styles.slotPassives}>
-          {quadrant.passives.map((passive) => (
-            <span key={passive.name} title={passive.name} aria-label={passive.name}>{passive.icon}</span>
-          ))}
-        </span>
-      )}
+      {name && <span className={`${styles.slotCost} ${slot.short ? styles.slotShort : ''}`}>{BATTLE_TEXT.hud.atb(slot.cost)}</span>}
     </button>
   );
 });
 
 /**
- * The one action button, with no text. Its border says what it does: dim
- * with nothing on it, gold with a technique on it, blue guarding.
+ * The one action button: plain and wide, its background the ATB bar, a
+ * segment a bar, filling as it refills (red while overspent and locked out).
+ * Its border says what it does: dim with nothing on it (held, it blocks),
+ * gold with a technique on it, blue guarding or blocking.
  */
 const ActionButton = observer(({ battle }: { battle: Battle }): React.JSX.Element => {
-  const { button } = battle.store;
+  const { button, atb } = battle.store;
 
   const onPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
     // keep getting this pointer's events even if the thumb slides off, so a guard always ends
@@ -408,9 +347,27 @@ const ActionButton = observer(({ battle }: { battle: Battle }): React.JSX.Elemen
       onPointerUp={(e) => battle.releaseButton(e.timeStamp)}
       onPointerCancel={(e) => battle.releaseButton(e.timeStamp)}
       onContextMenu={(e) => e.preventDefault()}
-    />
+    >
+      <AtbBar value={atb.value} bars={atb.bars} locked={atb.locked} />
+      {atb.locked && <span className={styles.lockedText}>{BATTLE_TEXT.hud.locked}</span>}
+    </button>
   );
 });
+
+/** The ATB bar, as the button's background: a segment a bar; overspent, red filling back up to empty. */
+const AtbBar = ({ value, bars, locked }: { value: number; bars: number; locked: boolean }): React.JSX.Element => (
+  <span className={styles.atb} aria-hidden>
+    {Array.from({ length: bars }, (_, i) => {
+      // locked: the first segment shows how far below empty it is, draining as it refills
+      const fill = locked ? (i === 0 ? Math.min(1, -value) : 0) : Math.min(1, Math.max(0, value - i));
+      return (
+        <span key={i} className={styles.atbSegment}>
+          <span className={`${styles.atbFill} ${locked ? styles.atbLocked : fill >= 1 ? styles.atbFull : ''}`} style={{ transform: `scaleX(${fill})` }} />
+        </span>
+      );
+    })}
+  </span>
+);
 
 /** Once the fight's end is told: the way on. */
 const ResultView = observer(({ battle }: { battle: Battle }): React.JSX.Element => (
@@ -428,13 +385,13 @@ const ResultView = observer(({ battle }: { battle: Battle }): React.JSX.Element 
   </div>
 ));
 
-/** Desktop testing: space is the action button, 1–4 the technique slots in quadrant order (arms, then legs). */
+/** Desktop testing: space is the action button, 1–4 the technique slots, in order. */
 const useKeyboard = (battle: Battle): void => {
   React.useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.repeat) return;
-      const limb = LIMB_ORDER[Number(e.key) - 1];
-      if (limb) battle.tapSlot(limb);
+      const slot = Number(e.key) - 1;
+      if (Number.isInteger(slot) && slot >= 0 && slot < SLOT_COUNT) battle.tapSlot(slot);
       if (e.code === 'Space') {
         e.preventDefault();
         battle.pressButton(e.timeStamp);

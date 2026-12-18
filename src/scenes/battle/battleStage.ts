@@ -2,7 +2,6 @@ import * as Phaser from 'phaser';
 import type { FxSystem, SceneLight } from '../../fx/FxSystem';
 import { DEPTH } from '../../fx/types';
 import type { Stage } from '../../stage/Stage';
-import { LIMBS } from '../../data/battle';
 import {
   CAST_JUICE,
   DEFEND_JUICE,
@@ -20,7 +19,6 @@ import {
 } from '../../data/battleLook';
 import { BATTLE_TEXT } from '../../data/battleText';
 import type { DuelEvent, IncomingHit } from '../../model/battle/duel';
-import { BADGE_BEYOND } from '../../model/battle/view';
 import type { Arc } from '../../model/battle/ring';
 import type { EnemyDef, EnemyTechniqueDef } from '../../model/battle/types';
 import { resolveVoice, Voicebox } from '../story/Voicebox';
@@ -180,7 +178,7 @@ export class BattleStage {
    * The enemy shows the technique it picked between rounds (`REVEAL`): its
    * name types out at the top in its voice, then it strikes its pose (its own
    * art, so not when it's dressed as someone else) with the pick's sound and a
-   * burst on the limb, and goes back to its plain art. Resolves once it has.
+   * burst at the ring's top, and goes back to its plain art. Resolves once it has.
    */
   async reveal(technique: EnemyTechniqueDef): Promise<void> {
     const { name } = technique;
@@ -192,7 +190,7 @@ export class BattleStage {
     this.scene.sound.play(SOUNDS.enemyPick);
     const pose = this.dressedAs ? undefined : this.enemy.pose;
     if (pose) this.stage.setStill(pose, POSE_FADE_MS);
-    this.juice(CAST_JUICE, this.ring.placeAt(LIMBS[technique.limb].angle, 0));
+    this.juice(CAST_JUICE, this.ring.placeAt(0, 0));
     await this.wait(REVEAL.poseMs);
     this.store.setAnnouncement(null, 'attack', 0);
     if (pose) {
@@ -231,11 +229,6 @@ export class BattleStage {
         this.popup(event.crit ? BATTLE_TEXT.popup.crit(damage) : damage, big ? 'crit' : 'hit', this.ring.placeAt(event.arc.angle, -POPUP_INSET));
         return;
       }
-      case 'warded':
-        this.ring.flash(event.arc.angle, event.arc.width, FLASH.guard, clock);
-        this.scene.sound.play(SOUNDS.warded);
-        this.popup(BATTLE_TEXT.popup.warded, 'block', this.ring.placeAt(event.arc.angle, -POPUP_INSET));
-        return;
       case 'parried':
         this.ring.flash(event.arc.angle, event.arc.width, FLASH.guard, clock);
         this.scene.sound.play(SOUNDS.parried);
@@ -247,20 +240,12 @@ export class BattleStage {
       case 'stance-end':
         if (!event.broken) return;
         this.scene.sound.play(SOUNDS.enemyBroken);
-        this.popup(BATTLE_TEXT.popup.broken([event.name]), 'broken');
-        return;
-      case 'caught':
-        this.ring.flash(event.arc.angle, event.arc.width, FLASH.guard, clock);
-        this.scene.sound.play(SOUNDS.caught);
-        this.popup(BATTLE_TEXT.popup.caught, 'block', this.ring.placeAt(event.arc.angle, -POPUP_INSET));
+        this.popup(BATTLE_TEXT.popup.broken(event.name), 'broken');
         return;
       case 'stagger':
         this.juice(STAGGER_JUICE, this.ring.placeAt(event.hit.angle, 0));
         this.shakeFor(STAGGER_JUICE);
         this.popup(BATTLE_TEXT.popup.stagger, 'broken');
-        return;
-      case 'rush':
-        this.scene.sound.play(SOUNDS.rush);
         return;
       case 'rest':
         this.scene.sound.play(SOUNDS.rest);
@@ -303,11 +288,8 @@ export class BattleStage {
         return;
       }
       case 'hurt':
-        // guarded, it took the guard's share (none for a shield)
+        // guarded, it took the guard's share (none for a block)
         this.takeHit(event.hit, event.blocked, event.blocked ? BATTLE_TEXT.popup.blocked(event.damage) : BATTLE_TEXT.popup.hurt(event.damage));
-        return;
-      case 'empty':
-        this.scene.sound.play(SOUNDS.empty);
         return;
       case 'guard-end':
         this.scene.sound.play(SOUNDS.uncommit);
@@ -328,9 +310,12 @@ export class BattleStage {
         this.scene.sound.play(SOUNDS.thorns);
         this.popup(BATTLE_TEXT.popup.thorns, 'hurt');
         return;
-      case 'enemy-broken':
-        this.scene.sound.play(SOUNDS.enemyBroken);
-        this.popup(BATTLE_TEXT.popup.broken(event.names), 'broken', this.ring.placeAt(LIMBS[event.limb].angle, BADGE_BEYOND));
+      case 'overspent':
+        this.scene.sound.play(SOUNDS.overspent);
+        this.popup(BATTLE_TEXT.popup.overspent, 'hurt');
+        return;
+      case 'locked':
+        this.scene.sound.play(SOUNDS.overspent);
         return;
       case 'commit':
         this.scene.sound.play(SOUNDS.commit);

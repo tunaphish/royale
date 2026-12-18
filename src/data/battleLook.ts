@@ -41,29 +41,25 @@ export const DEFEND_JUICE: Record<'clash' | 'parry' | 'evade' | 'sweep', Juice> 
   sweep: { fx: 'parry-clash', sound: 'bomb', shakePx: 12, shakeMs: 350 },
 };
 
-/** The enemy picking a technique between rounds: an FX on its limb. */
+/** The enemy picking a technique between rounds: an FX at the ring's top. */
 export const CAST_JUICE: Juice = { fx: 'rank-up' };
 
 /** One-off sounds, by what plays them. */
 export const SOUNDS = {
   /** A blow that found nothing. */
   miss: 'menu-exit',
-  /** The button pressed with nothing on it. */
-  empty: 'stamina-depleted',
-  /** Raising a guard (a block, a shield), and starting a charge. */
+  /** Raising a guard (a block, a riposte), and starting a charge. */
   guard: 'block',
   charge: 'scan',
-  /** A sprint starting, and running its gauge dry. */
+  /** A sprint starting, and cut short by being locked out. */
   sprint: 'window-advance',
   sprintEnd: 'stamina-depleted',
-  /** A blow on a warded limb. */
-  warded: 'block',
   /** A technique taking over the action button, and being unselected. */
   commit: 'action-ready',
   uncommit: 'menu-exit',
   /** The enemy picking a technique between rounds. */
   enemyPick: 'magic',
-  /** An enemy technique broken. */
+  /** The enemy's stance broken, or its rest interrupted. */
   enemyBroken: 'vow-stopped',
   /** Holding the button into thorns. */
   thorns: 'slime-noise',
@@ -72,10 +68,8 @@ export const SOUNDS = {
   parried: 'block',
   /** A draw announced: the sheathe before it (placeholder: no sheathe sound yet). */
   sheathe: 'window-advance',
-  /** A blow read and caught. */
-  caught: 'block',
-  /** A rush starting. */
-  rush: 'battle-start',
+  /** The ATB bar overspent: locked out; and the button pressed while locked. */
+  overspent: 'stamina-depleted',
   /** The enemy sitting down to rest, and getting up. */
   rest: 'hangout',
   /** A turning cut jumping round the ring. */

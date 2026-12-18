@@ -1,10 +1,9 @@
 import * as battle from '../../data/battle';
 import * as enemies from '../../data/enemies';
 import * as look from '../../data/battleLook';
-import type { ActionDef, EnemyAttackDef, EnemyDef, EnemyTechniqueDef, LimbDef, LimbId, Loadout, PassiveDef, PlayerTuning, TechniqueDef } from '../../model/battle/types';
-import { ACTIVE_EFFECTS, effectModule, isActiveEffect, type Checks } from '../../model/battle/effects';
-import { LIMB_ORDER } from '../../model/battle/types';
-import { angleBetween } from '../../model/battle/ring';
+import type { ActionDef, EnemyAttackDef, EnemyDef, EnemyTechniqueDef, Loadout, PassiveDef, PlayerTuning, TechniqueDef, ZoneDef } from '../../model/battle/types';
+import { ACTIVE_EFFECTS, effectModule, type Checks } from '../../model/battle/effects';
+import { SLOT_COUNT } from '../../model/battle/types';
 
 /** What battle data can point at, by key. */
 export interface BattleAssets {
@@ -22,18 +21,15 @@ type Juice = look.Juice;
 /** Everything in `data/battle.ts` that can be wrong in ways TypeScript doesn't catch. */
 export interface BattleContent {
   player: PlayerTuning;
-  limbs: Record<LimbId, LimbDef>;
+  /** The enemy's hit zones. */
+  zones: ZoneDef[];
   /** Every player active, by ID. */
   techniques: Record<string, TechniqueDef>;
-  /** Each quadrant's basic action. */
-  basics: Record<LimbId, TechniqueDef>;
-  /** Out of the game, kept to bring back. */
-  stored: Record<string, TechniqueDef>;
+  /** The basics, by ID. */
+  basics: Record<string, TechniqueDef>;
   passives: Record<string, PassiveDef>;
   opening: Loadout;
   enemyTechniques: Record<string, EnemyTechniqueDef>;
-  /** Enemy techniques out of the game, kept to bring back: checked, never picked. */
-  storedEnemyTechniques: Record<string, EnemyTechniqueDef>;
   enemies: Record<string, EnemyDef>;
   /** What an enemy dressed as someone else says between rounds. */
   dressedStory: string;
@@ -47,14 +43,12 @@ export interface BattleContent {
 /** The battle data as it is. */
 export const BATTLE_CONTENT: BattleContent = {
   player: battle.PLAYER,
-  limbs: battle.LIMBS,
+  zones: battle.ZONES,
   techniques: battle.TECHNIQUES,
   basics: battle.BASICS,
-  stored: battle.STORED_TECHNIQUES,
   passives: battle.PASSIVES,
   opening: battle.OPENING_LOADOUT,
   enemyTechniques: enemies.ENEMY_TECHNIQUES,
-  storedEnemyTechniques: enemies.STORED_ENEMY_TECHNIQUES,
   enemies: enemies.ENEMIES,
   dressedStory: enemies.DRESSED_ROUND_STORY,
   juice: {
@@ -70,8 +64,8 @@ export const BATTLE_CONTENT: BattleContent = {
 
 /**
  * Checks what TypeScript can't in `data/battle.ts`: FX, sounds, music and art
- * exist, numbers (the player's costs and income too) are in range, limbs don't overlap, loadouts name real
- * techniques (one active a limb), enemy techniques name real limbs. Boot calls it, so bad battle data
+ * exist, numbers (the player's costs, ATB and income too) are in range, zones fit the ring, loadouts name
+ * real techniques, rotations name real actives. Boot calls it, so bad battle data
  * fails at startup instead of halfway through a fight. Returns the problems, one line each.
  */
 export function checkBattleData(content: BattleContent, assets: BattleAssets): string[] {
@@ -81,7 +75,6 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
   const sounds = new Set(assets.sounds);
   const music = new Set(assets.music);
   const images = new Set(assets.images);
-  const limbs = new Set<string>(LIMB_ORDER);
 
   const positive = (where: string, value: number) => {
     if (!(value > 0)) fail(where, `must be > 0 (is ${value})`);
@@ -96,8 +89,13 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
     notNegative(where, min);
     if (min > max) fail(where, `min ${min} is more than max ${max}`);
   };
-  const limb = (where: string, id: string) => {
-    if (!limbs.has(id)) fail(where, `no limb "${id}" (limbs: ${LIMB_ORDER.join(', ')})`);
+  /** Hit zones: each over 0 and under 360 wide, its crit band 0 to its width. */
+  const zones = (where: string, list: readonly ZoneDef[]) => {
+    list.forEach((zone, i) => {
+      const z = `${where}[${i}]`;
+      if (!(zone.width > 0 && zone.width < 360)) fail(`${z}.width`, `must be over 0 and under 360 (is ${zone.width})`);
+      if (!(zone.critWidth >= 0 && zone.critWidth <= zone.width)) fail(`${z}.critWidth`, `must be 0 to its width ${zone.width} (is ${zone.critWidth})`);
+    });
   };
   /** An action's tap and hold: in range, and at least one of them. */
   const action = (where: string, def: ActionDef) => {
@@ -108,11 +106,10 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
       notNegative(`${where}.tap.blow.damage`, blow.damage);
       notNegative(`${where}.tap.blow.critDamage`, blow.critDamage);
       notNegative(`${where}.tap.blow.clashFactor`, blow.clashFactor);
-      if (blow.breakMultiplier !== undefined && !(blow.breakMultiplier >= 1)) fail(`${where}.tap.blow.breakMultiplier`, `must be at least 1 (is ${blow.breakMultiplier})`);
     }
     if (def.hold?.kind === 'guard') {
       if (!(def.hold.takes >= 0 && def.hold.takes <= 1)) fail(`${where}.hold.takes`, `must be 0 to 1 (is ${def.hold.takes})`);
-      positive(`${where}.hold.maxMs`, def.hold.maxMs);
+      if (def.hold.maxMs !== undefined) positive(`${where}.hold.maxMs`, def.hold.maxMs);
     }
     if (def.hold?.kind === 'charge') {
       const charge = def.hold;
@@ -143,25 +140,22 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
     if (!(Number.isInteger(n) && n >= 0)) fail(where, `must be a whole number, at least 0 (is ${n})`);
   };
   income('PLAYER.income', player.income);
+  if (!(Number.isInteger(player.atb.bars) && player.atb.bars >= 1)) fail('PLAYER.atb.bars', `must be a whole number, at least 1 (is ${player.atb.bars})`);
+  positive('PLAYER.atb.refillMs', player.atb.refillMs);
+  notNegative('PLAYER.blockAtbPerDamage', player.blockAtbPerDamage);
+  zones('ZONES', content.zones);
+  if (content.zones.length === 0) fail('ZONES', 'needs at least one: there would be nothing to hit');
 
-  // limbs
-  const limbEntries = Object.entries(content.limbs);
-  limbEntries.forEach(([id, zone], i) => {
-    const where = `LIMBS.${id}`;
-    if (!(zone.angle >= 0 && zone.angle < 360)) fail(`${where}.angle`, `must be 0 to under 360 (is ${zone.angle})`);
-    positive(`${where}.width`, zone.width);
-    positive(`${where}.critWidth`, zone.critWidth);
-    if (zone.critWidth > zone.width) fail(`${where}.critWidth`, `${zone.critWidth} is wider than its width ${zone.width}`);
-    for (const [otherId, other] of limbEntries.slice(i + 1)) {
-      if (angleBetween(zone.angle, other.angle) < (zone.width + other.width) / 2) fail(where, `overlaps "${otherId}"`);
-    }
-  });
-
-  // the player's techniques: every active (and the stored ones, checked just the same), every passive
+  // the player's techniques: every active and basic, every passive
   const technique = (where: string, def: TechniqueDef) => {
     if (!def.description.trim()) fail(`${where}.description`, 'needs a description: the pick shows it');
     cost(`${where}.cost`, def.cost);
-    notNegative(`${where}.cooldownMs`, def.cooldownMs);
+    notNegative(`${where}.atb`, def.atb);
+    if (def.atb > player.atb.bars) fail(`${where}.atb`, `${def.atb} is more than the whole bar (${player.atb.bars})`);
+    if (def.atbPerSecond !== undefined) {
+      positive(`${where}.atbPerSecond`, def.atbPerSecond);
+      if (!def.hold) fail(`${where}.atbPerSecond`, 'drains while held, but it has no hold');
+    }
     action(where, def);
     const { uses } = def;
     if (uses.kind === 'taps' && !(Number.isInteger(uses.count) && uses.count >= 1)) fail(`${where}.uses.count`, `must be a whole number, at least 1 (is ${uses.count})`);
@@ -169,47 +163,38 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
       positive(`${where}.uses.indicatorSpeed`, uses.indicatorSpeed);
       if (def.tap?.kind !== 'blow') fail(`${where}.uses`, 'a zone needs a blow to tap');
     }
-    if (uses.kind === 'gauge') {
-      positive(`${where}.uses.ms`, uses.ms);
-      positive(`${where}.uses.refillMs`, uses.refillMs);
-      if (uses.startMs !== undefined && !(uses.startMs >= 0 && uses.startMs <= uses.ms)) fail(`${where}.uses.startMs`, `must be from 0 to ms (${uses.ms}) (is ${uses.startMs})`);
-      if (def.hold?.kind !== 'sprint') fail(`${where}.uses`, 'a gauge is drained by a sprint: it needs a sprint to hold');
-    } else if (uses.kind !== 'once' && !def.tap) fail(`${where}.uses`, `"${uses.kind}" counts taps, but it has no tap`);
+    if (uses.kind !== 'once' && !def.tap) fail(`${where}.uses`, `"${uses.kind}" counts taps, but it has no tap`);
     if (def.hold?.kind === 'sprint') {
       positive(`${where}.hold.indicatorSpeed`, def.hold.indicatorSpeed);
-      if (uses.kind !== 'gauge') fail(`${where}.hold`, 'a sprint needs a gauge to drain (uses "gauge"), or it runs forever');
+      if (!(def.atbPerSecond! > 0)) fail(`${where}.atbPerSecond`, 'a sprint needs a drain, or it runs forever');
     }
   };
-  for (const quadrant of LIMB_ORDER) {
-    technique(`BASICS.${quadrant}`, content.basics[quadrant]);
-    if (content.basics[quadrant].cost !== 0) fail(`BASICS.${quadrant}.cost`, `basics are free (is ${content.basics[quadrant].cost})`);
+  for (const [id, def] of Object.entries(content.basics)) {
+    technique(`BASICS.${id}`, def);
+    if (def.cost !== 0) fail(`BASICS.${id}.cost`, `basics are free (is ${def.cost})`);
+    if (id in content.techniques) fail(`BASICS.${id}`, 'is in TECHNIQUES too');
   }
   for (const [id, def] of Object.entries(content.techniques)) technique(`TECHNIQUES.${id}`, def);
-  for (const [id, def] of Object.entries(content.stored)) {
-    technique(`STORED_TECHNIQUES.${id}`, def);
-    if (id in content.techniques) fail(`STORED_TECHNIQUES.${id}`, 'is in TECHNIQUES too');
-  }
   for (const [id, def] of Object.entries(content.passives)) {
     const where = `PASSIVES.${id}`;
-    limb(`${where}.limb`, def.limb);
     if (!def.icon) fail(`${where}.icon`, 'needs an icon');
     if (!def.description.trim()) fail(`${where}.description`, 'needs a description: the pick shows it');
     cost(`${where}.cost`, def.cost);
     const { effect } = def;
     if (effect.kind === 'armor') positive(`${where}.reduction`, effect.reduction);
-    if (effect.kind === 'cooldown' || effect.kind === 'focus') positive(`${where}.multiplier`, effect.multiplier);
+    if (effect.kind === 'refill' || effect.kind === 'focus') positive(`${where}.multiplier`, effect.multiplier);
     if (effect.kind === 'second-wind') positive(`${where}.heal`, effect.heal);
   }
-  // the opening: real actives, none twice; real passives
+  // the opening: a slot each, real actives or basics, none twice; real passives
   const { opening } = content;
+  if (opening.actives.length !== SLOT_COUNT) fail('OPENING_LOADOUT.actives', `needs ${SLOT_COUNT} slots, null for an empty one (has ${opening.actives.length})`);
   const openingIds = new Set<string>();
-  for (const quadrant of LIMB_ORDER) {
-    const id = opening.actives[quadrant];
-    if (id === undefined) continue;
-    if (!content.techniques[id]) fail(`OPENING_LOADOUT.actives.${quadrant}`, `no active "${id}" in TECHNIQUES`);
-    if (openingIds.has(id)) fail(`OPENING_LOADOUT.actives.${quadrant}`, `"${id}" is on two quadrants`);
+  opening.actives.forEach((id, slot) => {
+    if (id === null) return;
+    if (!content.techniques[id] && !content.basics[id]) fail(`OPENING_LOADOUT.actives[${slot}]`, `no active "${id}" in TECHNIQUES or BASICS`);
+    if (openingIds.has(id)) fail(`OPENING_LOADOUT.actives[${slot}]`, `"${id}" is in two slots`);
     openingIds.add(id);
-  }
+  });
   for (const id of opening.passives) if (!content.passives[id]) fail('OPENING_LOADOUT.passives', `no passive "${id}" in PASSIVES`);
 
   // juice
@@ -223,6 +208,7 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
   for (const [name, ms] of Object.entries(content.hitStop)) notNegative(`HIT_STOP_MS.${name}`, ms);
 
   // enemies
+  /** An attack: its hits, and what they do. */
   const attack = (where: string, def: EnemyAttackDef) => {
     if (def.hits.length === 0) fail(where, 'needs at least one hit');
     def.hits.forEach((hit, i) => {
@@ -285,16 +271,21 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
     positive(`${where}.health`, enemy.health);
     const { behavior } = enemy;
     range(`${where}.behavior.openingMs`, behavior.openingMs);
-    range(`${where}.behavior.pacing.gapMs`, behavior.pacing.gapMs);
-    range(`${where}.behavior.pacing.restMs`, behavior.pacing.restMs);
-    const [fewest, most] = behavior.pacing.actions;
-    if (!(Number.isInteger(fewest) && Number.isInteger(most) && fewest >= 1 && fewest <= most)) {
-      fail(`${where}.behavior.pacing.actions`, `must be whole numbers, at least 1, min no more than max (is [${fewest}, ${most}])`);
-    }
-    // its moves: real techniques or active kinds, weights over 0, shares 0 to 1
-    behavior.moves.forEach((rule, i) => {
-      const m = `${where}.behavior.moves[${i}]`;
-      if (!content.enemyTechniques[rule.use] && !(ACTIVE_EFFECTS as readonly string[]).includes(rule.use)) fail(`${m}.use`, `"${rule.use}" is neither a technique in ENEMY_TECHNIQUES nor an active kind (${ACTIVE_EFFECTS.join(', ')})`);
+    // its cadence: bursts of whole numbers of actions, gaps and rests
+    const { pacing } = behavior;
+    const [fewest, most] = pacing.actions;
+    if (!(Number.isInteger(fewest) && Number.isInteger(most) && fewest >= 1 && fewest <= most)) fail(`${where}.behavior.pacing.actions`, `must be whole numbers, at least 1, the first at most the second (is ${fewest}–${most})`);
+    range(`${where}.behavior.pacing.gapMs`, pacing.gapMs);
+    range(`${where}.behavior.pacing.restMs`, pacing.restMs);
+    // its rotation: plain attacks, real actives or active kinds, weights over 0, shares 0 to 1
+    if (!behavior.rotation.some((entry) => 'attack' in entry)) fail(`${where}.behavior.rotation`, 'needs at least one plain attack');
+    behavior.rotation.forEach((rule, i) => {
+      const m = `${where}.behavior.rotation[${i}]`;
+      if ('attack' in rule) {
+        attack(`${m} "${rule.attack.name}"`, rule.attack);
+      } else if (!content.enemyTechniques[rule.use] && !(ACTIVE_EFFECTS as readonly string[]).includes(rule.use)) {
+        fail(`${m}.use`, `"${rule.use}" is neither a technique in ENEMY_TECHNIQUES nor an active kind (${ACTIVE_EFFECTS.join(', ')})`);
+      }
       if (rule.weight !== undefined) positive(`${m}.weight`, rule.weight);
       for (const key of ['hpBelow', 'hpAbove', 'playerHpBelow'] as const) {
         const share = rule.when?.[key];
@@ -308,46 +299,28 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
       if (!content.enemyTechniques[id]) fail(`${where}.behavior.picks.weights`, `no technique "${id}" in ENEMY_TECHNIQUES`);
       positive(`${where}.behavior.picks.weights.${id}`, weight);
     }
-    for (const [round, id] of Object.entries(picks.rounds ?? {})) {
+    for (const [round, set] of Object.entries(picks.rounds ?? {})) {
       const n = Number(round);
-      if (!(Number.isInteger(n) && n >= 2 && n <= enemy.rounds)) fail(`${where}.behavior.picks.rounds`, `round ${round}: picks come before rounds 2 to ${enemy.rounds}`);
-      if (!content.enemyTechniques[id]) fail(`${where}.behavior.picks.rounds`, `no technique "${id}" in ENEMY_TECHNIQUES`);
+      const r = `${where}.behavior.picks.rounds.${round}`;
+      if (!(Number.isInteger(n) && n >= 2 && n <= enemy.rounds)) fail(r, `picks come before rounds 2 to ${enemy.rounds}`);
+      if (!set.add && !set.drop) fail(r, 'adds nothing and drops nothing');
+      for (const id of [set.add, set.drop]) if (id && !content.enemyTechniques[id]) fail(r, `no technique "${id}" in ENEMY_TECHNIQUES`);
     }
     if (!(Number.isInteger(enemy.rounds) && enemy.rounds >= 1)) fail(`${where}.rounds`, `must be a whole number, at least 1 (is ${enemy.rounds})`);
-    if (behavior.rotation.length === 0) fail(`${where}.behavior.rotation`, 'needs at least one attack');
-    for (const def of behavior.rotation) attack(`${where} "${def.name}"`, def);
     roundStory(`${where}.story`, enemy.story, enemy.rounds);
     if (enemy.pose !== undefined && !images.has(`stills/${enemy.pose}`)) fail(`${where}.pose`, `no still "stills/${enemy.pose}" in src/assets/images`);
 
-    // its opening: at least one technique, at most one active per limb
+    // its opening: at least one technique, every one real
     if (enemy.techniques.length === 0) fail(`${where}.techniques`, 'needs at least one technique');
-    const activeLimbs = new Set<string>();
-    for (const id of enemy.techniques) {
-      const technique = content.enemyTechniques[id];
-      if (!technique) {
-        fail(`${where}.techniques`, `no technique "${id}" in ENEMY_TECHNIQUES`);
-        continue;
-      }
-      if (!isActiveEffect(technique.effect)) continue;
-      if (activeLimbs.has(technique.limb)) fail(`${where}.techniques`, `two actives on "${technique.limb}"; one per limb`);
-      activeLimbs.add(technique.limb);
-    }
+    for (const id of enemy.techniques) if (!content.enemyTechniques[id]) fail(`${where}.techniques`, `no technique "${id}" in ENEMY_TECHNIQUES`);
   }
 
-  // every enemy technique, stored ones too
-  const enemyTechniques = [
-    ...Object.entries(content.enemyTechniques).map(([id, technique]) => [`ENEMY_TECHNIQUES.${id}`, technique] as const),
-    ...Object.entries(content.storedEnemyTechniques).map(([id, technique]) => [`STORED_ENEMY_TECHNIQUES.${id}`, technique] as const),
-  ];
-  for (const id of Object.keys(content.storedEnemyTechniques)) {
-    if (id in content.enemyTechniques) fail(`STORED_ENEMY_TECHNIQUES.${id}`, 'is in ENEMY_TECHNIQUES too');
-  }
-  for (const [t, technique] of enemyTechniques) {
-    limb(`${t}.limb`, technique.limb);
+  // every enemy technique
+  for (const [id, technique] of Object.entries(content.enemyTechniques)) {
+    const t = `ENEMY_TECHNIQUES.${id}`;
     if (!technique.icon) fail(`${t}.icon`, 'needs an icon');
-    if (!technique.description.trim()) fail(`${t}.description`, "needs a description: the enemy's tab shows it");
-    positive(`${t}.breakDamage`, technique.breakDamage);
-    for (const id of technique.counters ?? []) if (!content.techniques[id] && !content.stored[id] && !content.passives[id]) fail(`${t}.counters`, `no technique or passive "${id}" of the player's`);
+    if (!technique.description.trim()) fail(`${t}.description`, "needs a description: the enemy's list shows it");
+    for (const id of technique.counters ?? []) if (!content.techniques[id] && !content.basics[id] && !content.passives[id]) fail(`${t}.counters`, `no technique or passive "${id}" of the player's`);
     effectModule(technique.effect).check(technique.effect, t, checks);
   }
 

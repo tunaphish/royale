@@ -27,14 +27,12 @@ export const MENU_TEXT = {
     sections: {
       enemies: 'Enemies',
       actives: 'Player actives',
-      basics: 'Basics (free, one a quadrant)',
+      basics: 'Basics (free, always offered)',
       passives: 'Player passives',
       enemyTechniques: 'Enemy techniques',
-      stored: 'Stored (never offered)',
     },
     /** Every enemy's: the same for all. */
     announce: 'announce (every enemy)',
-    quadrant: 'quadrant',
     back: 'Main menu',
   },
   stories: {

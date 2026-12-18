@@ -81,10 +81,9 @@
   100% { background: transparent; transform: scale(1); }
 }
 
-/* an enemy technique beside its limb on the ring, as its icon, while it's online */
+/* an enemy technique, as its icon, in a row under its name while preparing */
 .badge {
-  position: absolute;
-  transform: translate(-50%, -50%);
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -112,22 +111,6 @@
   box-shadow: 0 0 12px rgba(143, 184, 222, 0.8);
 }
 
-/* stacks a technique has built (momentum), at the badge's corner */
-.badgeStacks {
-  position: absolute;
-  right: -6px;
-  bottom: -6px;
-  min-width: 16px;
-  height: 16px;
-  border-radius: 8px;
-  background: #e8505b;
-  color: #fff;
-  font-size: 11px;
-  font-weight: bold;
-  line-height: 16px;
-  text-align: center;
-}
-
 .slot {
   position: relative;
   flex: 1;
@@ -149,7 +132,7 @@
   -webkit-user-select: none;
 }
 
-.slot > span:not(.slotName):not(.slotTaps):not(.slotPassives) {
+.slot > span:not(.slotName):not(.slotTaps):not(.slotCost) {
   position: absolute;
   inset: 0;
   transform-origin: left;
@@ -159,20 +142,16 @@
 /* an active on it: lit purple */
 .slotFill { background: #6f5ce0; }
 
-/* cooling down: dark over the fill, draining from the top */
-.slotCooldown {
-  background: rgba(20, 20, 20, 0.8);
-  transform-origin: bottom !important;
-}
-
-/* the quadrant's passives, as icons in the corner */
-.slotPassives {
+/* its ATB cost, in the corner: red while the bar doesn't cover it */
+.slotCost {
   position: absolute;
   right: 4px;
-  bottom: 2px;
-  font-size: 14px;
+  bottom: 1px;
+  font-size: 12px;
   pointer-events: none;
 }
+
+.slotShort { color: #ff6b6b; }
 
 .slot:disabled { cursor: default; }
 .slotFull { color: var(--paper-offwhite); border-color: #8f7bff; }
@@ -190,7 +169,7 @@
 
 .slotCommitted .slotFill { background: #ffd25e; }
 
-/* preparing: a quadrant on its basic, plain (gold when it's the one picked) */
+/* preparing: an empty slot, plain (gold when it's the one picked) */
 .slotBasic { color: var(--paper-offwhite); }
 .slotBasic.slotCommitted { background: #ffd25e; color: var(--ink-black); }
 
@@ -206,6 +185,8 @@
 
 /* nothing on the button: dim */
 .mode-idle { border-color: #555; }
+/* overspent: locked out, red */
+.mode-locked { border-color: #e8505b; box-shadow: 0 0 10px rgba(232, 80, 91, 0.7); }
 /* guarding: blue */
 .mode-guard { border-color: #4ea8de; box-shadow: 0 0 10px rgba(78, 168, 222, 0.8); }
 .mode-charge { border-color: #ffd25e; }
@@ -223,11 +204,6 @@
 
 .enemyName {
   color: var(--paper-offwhite);
-}
-
-.enemyLimb {
-  color: var(--dust-gray);
-  font-size: 14px;
 }
 
 /* the mana line, when the loadout costs more than there is */
@@ -306,35 +282,44 @@
   padding: 0 10px 10px;
 }
 
-/* the quadrants in the corners of the ring's limbs, the button between them */
-.dial {
+/* the four slots, two rows of two */
+.slots {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 104px minmax(0, 1fr);
-  grid-template-rows: 56px 56px;
-  grid-template-areas: "la btn ra" "ll btn rl";
-  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, 48px);
+  gap: 6px;
   flex-shrink: 0;
 }
 
-.quadrantCell {
+.slotCell {
   display: flex;
   min-width: 0;
 }
 
-.quadrantCell > * {
+.slotCell > * {
   flex: 1;
   min-width: 0;
 }
 
-.buttonCell {
-  grid-area: btn;
-  display: flex;
+.slotCell .slot {
+  min-height: 0;
+  font-size: 15px;
 }
 
-/* the action button: its border says what it does */
+/* under the slots: the one button */
+.buttonRow {
+  display: flex;
+  gap: 6px;
+  height: 52px;
+  flex-shrink: 0;
+}
+
+/* the action button: plain and wide, the ATB bar its background; its border says what it does */
 .activate {
+  position: relative;
   flex: 1;
-  border-radius: 50%;
+  overflow: hidden;
+  padding: 0;
   font-family: inherit;
   background: #1c1c1c;
   border: 3px solid var(--paper-offwhite);
@@ -342,10 +327,47 @@
   touch-action: none;
 }
 
+/* the ATB bar: a segment a bar */
+.atb {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  pointer-events: none;
+}
+
+.atbSegment {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+  background: #262626;
+}
+
+.atbFill {
+  position: absolute;
+  inset: 0;
+  transform-origin: left;
+  background: #3f6f99;
+}
+
+/* a whole bar, ready to spend */
+.atbFull { background: #4ea8de; }
+
+/* overspent: red, draining back to empty */
+.atbLocked { background: #e8505b; }
+
+.lockedText {
+  position: relative;
+  font-size: 16px;
+  color: var(--paper-offwhite);
+  letter-spacing: 2px;
+  pointer-events: none;
+}
+
 /* preparing: the button is Fight */
 .fight {
   flex: 1;
-  border-radius: 50%;
   font-family: inherit;
   font-size: 22px;
   color: var(--paper-offwhite);
@@ -455,9 +477,20 @@
   color: var(--dust-gray);
 }
 
-/* preparing: an enemy technique's badge, tappable (over the scrim, so another can be opened straight away) */
-.badgeTap {
+/* preparing: the enemy's techniques, in a row under its name (over the scrim, so another can be opened straight away) */
+.badgeRow {
+  position: absolute;
+  top: 84px;
+  left: 0;
+  right: 0;
   z-index: 4;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.badgeTap {
   padding: 0;
   font-family: inherit;
   color: inherit;

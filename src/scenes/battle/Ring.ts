@@ -1,9 +1,8 @@
 import * as Phaser from 'phaser';
 import { DEPTH } from '../../fx/types';
-import { LIMBS } from '../../data/battle';
 import { ATTACK_COLOR, BIG_HIT, HEAVY_ATTACK_COLOR } from '../../data/battleLook';
-import { ringGeometry, ringPlace, ringRadians as toRadians, type LimbLook } from '../../model/battle/view';
-import { LIMB_ORDER } from '../../model/battle/types';
+import { critArc } from '../../model/battle/ring';
+import { ringGeometry, ringPlace, ringRadians as toRadians, type RingLook } from '../../model/battle/view';
 
 /** An incoming hit as the ring draws it. */
 export interface RingHit {
@@ -22,9 +21,7 @@ const ZONE_COLOR = 0xfdfcfa;
 const CRIT_COLOR = 0xf2b134;
 /** An enemy hit's crit zone: a pale gold band down the middle of its arc. */
 const ATTACK_CRIT_COLOR = 0xffe9a8;
-/** A warded limb: dimmed, with a blue band over it. */
-const WARD_COLOR = 0x4ea8de;
-/** An armored limb: a steel band just inside it. */
+/** Armor: a steel band just inside the ring. */
 const ARMOR_COLOR = 0x9aa6b2;
 /** Thorns: a green band over the ring with spikes outward. */
 const THORN_COLOR = 0x6fbf5a;
@@ -56,8 +53,9 @@ interface Flash {
 
 /**
  * The ring around the enemy, drawn in stage coordinates on top of the stage:
- * the body zones (redrawn only when the stage changes size), and the incoming
- * hits and the indicator (redrawn every frame).
+ * the enemy's open zones, armor and thorns (redrawn only when they change or
+ * the stage changes size), and the incoming hits and the indicator (redrawn
+ * every frame).
  */
 export class Ring {
   /** Centre and radius, in stage pixels. */
@@ -68,9 +66,9 @@ export class Ring {
   private zones: Phaser.GameObjects.Graphics;
   private live: Phaser.GameObjects.Graphics;
   private laidOutFor = { width: 0, height: 0 };
-  /** The version of the limbs' look the zones were last drawn with, to redraw only when it changes. */
+  /** The version of the ring's look the zones were last drawn with, to redraw only when it changes. */
   private lookVersion = -1;
-  private look: LimbLook | null = null;
+  private look: RingLook | null = null;
   private flashes: Flash[] = Array.from({ length: FLASH_SLOTS }, () => ({ angle: 0, width: 0, color: 0, at: -Infinity }));
   private nextFlash = 0;
 
@@ -81,7 +79,7 @@ export class Ring {
 
   /**
    * Shows or hides the ring. `live` is what moves (the indicator, the hits):
-   * while preparing the ring is up but still, its limbs without it.
+   * while preparing the ring is up but still, bare.
    */
   setVisible(visible: boolean, live = visible): void {
     if (this.zones.visible !== visible) this.zones.setVisible(visible);
@@ -96,8 +94,8 @@ export class Ring {
     this.drawZones();
   }
 
-  /** Redraws the limbs if their look changed (a ward or armor came up or went down, a stance); null between rounds, plain limbs. */
-  setLook(look: LimbLook | null): void {
+  /** Redraws the zones if the look changed (new zones opened, a stance); null between rounds, a bare ring. */
+  setLook(look: RingLook | null): void {
     if (look === this.look && (look === null || look.version === this.lookVersion)) return;
     this.lookVersion = look?.version ?? -1;
     this.look = look;
@@ -220,30 +218,21 @@ export class Ring {
       }
     }
 
-    for (const id of LIMB_ORDER) {
-      const zone = LIMBS[id];
-      const warded = this.look?.warded[id] ?? false;
-      g.lineStyle(8, ZONE_COLOR, warded ? 0.25 : 0.7);
+    for (const arc of this.look?.armor ?? []) {
+      g.lineStyle(6, ARMOR_COLOR, 0.8);
+      g.beginPath();
+      g.arc(this.x, this.y, this.radius - 9, toRadians(arc.angle - arc.width / 2), toRadians(arc.angle + arc.width / 2));
+      g.strokePath();
+    }
+
+    // the enemy's open zones, each with its crit band at its centre
+    for (const zone of this.look?.zones ?? []) {
+      g.lineStyle(8, ZONE_COLOR, 0.7);
       g.beginPath();
       g.arc(this.x, this.y, this.radius, toRadians(zone.angle - zone.width / 2), toRadians(zone.angle + zone.width / 2));
       g.strokePath();
-      if (this.look?.armored[id]) {
-        g.lineStyle(6, ARMOR_COLOR, 0.95);
-        g.beginPath();
-        g.arc(this.x, this.y, this.radius - 9, toRadians(zone.angle - zone.width / 2), toRadians(zone.angle + zone.width / 2));
-        g.strokePath();
-      }
-      if (warded) {
-        // a ward: a blue band just outside the limb, and no crit band
-        g.lineStyle(6, WARD_COLOR, 0.9);
-        g.beginPath();
-        g.arc(this.x, this.y, this.radius + 9, toRadians(zone.angle - zone.width / 2 - 3), toRadians(zone.angle + zone.width / 2 + 3));
-        g.strokePath();
-        continue;
-      }
-      // the crit band, at the zone's centre
-      const crit = this.look?.crit[id];
-      if (!crit) continue;
+      if (zone.critWidth <= 0) continue;
+      const crit = critArc(zone);
       g.lineStyle(8, CRIT_COLOR, 1);
       g.beginPath();
       g.arc(this.x, this.y, this.radius, toRadians(crit.angle - crit.width / 2), toRadians(crit.angle + crit.width / 2));

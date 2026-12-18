@@ -1,6 +1,6 @@
 import type { EnemyEffectModule } from './types';
 
-/** Wind-ups and rests take this many times as long (under 1 is faster). */
+/** Wind-ups, gaps and rests take this many times as long (under 1 is faster). */
 export interface HasteEffect {
   kind: 'haste';
   multiplier: number;

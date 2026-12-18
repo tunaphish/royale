@@ -65,7 +65,7 @@ export const WEEK_CONTENT: Omit<WeekData, 'tuning'> = {
     sparring: ['knight', 'rena'],
   },
   events: ['week-event-crossroads', 'week-event-letter', 'week-event-cellar', 'week-event-wager'],
-  start: { hp: PLAYER.health, gold: 99, techniques: ['charge', 'parry', 'iron-skin'] },
+  start: { hp: PLAYER.health, gold: 99, techniques: ['iron-skin'] },
 };
 
 /** Where each part of the week plays: a place in `data/places.ts`, as `#place` takes it. */

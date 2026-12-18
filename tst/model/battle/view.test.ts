@@ -3,16 +3,16 @@ import { describe, expect, it, vi } from 'vitest';
 // these tests are timed against a half-second announcement, whatever the game's is
 vi.mock('../../../src/data/battle', async (importOriginal) => ({ ...(await importOriginal<object>()), ANNOUNCE_MS: 500 }));
 import { Duel } from '../../../src/model/battle/duel';
-import { LIMBS, PLAYER } from '../../../src/data/battle';
+import { PLAYER, ZONES } from '../../../src/data/battle';
 import type { DuelRules, EnemyDef, EnemyTechniqueDef } from '../../../src/model/battle/types';
-import { BADGE_BEYOND, BADGE_STEP, BattleViewModel, MARKER_BEYOND, announcementOf, badgePlaces, ringPlace, type Announcement } from '../../../src/model/battle/view';
+import { BattleViewModel, MARKER_BEYOND, announcementOf, ringPlace, type Announcement } from '../../../src/model/battle/view';
 
 const LETTER_MS = 30;
 
 /**
  * A small enemy: with `random` at 0 its first attack (Poke) is announced at
- * 1s, on the ring at 1.5s and lands at 2.5s. It has a ward (on the left arm,
- * covering the right arm) and thorns on the same limb, online from the start.
+ * 1s, on the ring at 1.5s and lands at 2.5s, opening a zone at 90°. It has
+ * armor and thorns, placed when the round starts.
  */
 const enemy = (): EnemyDef => ({
   name: 'Dummy',
@@ -24,20 +24,19 @@ const enemy = (): EnemyDef => ({
   music: 'knight',
   techniques: [],
   behavior: {
-    pacing: { actions: [1, 1], gapMs: [1000, 1000], restMs: [5000, 5000] },
     openingMs: [1000, 1000],
-    rotation: [{ name: 'Poke', hits: [{ offset: 0, width: 30, windupMs: 1000, damage: 10 }] }],
-    moves: [],
+    pacing: { actions: [1, 1], gapMs: [2000, 2000], restMs: [5000, 5000] },
+    rotation: [{ attack: { name: 'Poke', hits: [{ offset: 0, width: 30, windupMs: 1000, damage: 10 }] } }],
     picks: {},
   },
 });
 
 const TECHNIQUES: EnemyTechniqueDef[] = [
-  { name: 'Ward', description: '', icon: '🛡️', limb: 'left-arm', breakDamage: 10, effect: { kind: 'ward', limbs: 3 } },
-  { name: 'Thorns', description: '', icon: '🌿', limb: 'left-arm', breakDamage: 10, effect: { kind: 'thorns', damagePerSecond: 1, limbs: 2, spread: [5, 5] } },
+  { name: 'Armor', description: '', icon: '🛡️', effect: { kind: 'armor', reduction: 3, bands: 2, width: [40, 40] } },
+  { name: 'Thorns', description: '', icon: '🌿', effect: { kind: 'thorns', damagePerSecond: 1, bands: 1, width: [30, 30] } },
 ];
 
-const rules = (): DuelRules => ({ player: PLAYER, limbs: LIMBS, techniques: [], passives: [], enemy: enemy(), enemyTechniques: TECHNIQUES });
+const rules = (): DuelRules => ({ player: PLAYER, zones: ZONES, techniques: [], passives: [], enemy: enemy(), enemyTechniques: TECHNIQUES });
 const duel = (): Duel => new Duel(rules(), {}, () => 0);
 
 /** Runs the duel `ms` forward, a frame at a time. */
@@ -81,11 +80,11 @@ describe('announcementOf', () => {
 
   it('shows an attack over a stance', () => {
     const counter = { name: 'Riposte', hits: [{ offset: 0, width: 28, windupMs: 900, damage: 12 }] };
-    const vigil: EnemyTechniqueDef = { name: 'Vigil', description: '', icon: '👁️', limb: 'right-leg', breakDamage: 10, effect: { kind: 'stance', durationMs: 99999, cooldownMs: 99999, breakCharge: 1, counter } };
+    const vigil: EnemyTechniqueDef = { name: 'Vigil', description: '', icon: '👁️', effect: { kind: 'stance', durationMs: 99999, breakCharge: 1, counter } };
     const d = new Duel({ ...rules(), enemyTechniques: [vigil] }, {}, () => 0);
     run(d, 1000);
     expect(announcementOf(d, LETTER_MS, fresh())).toMatchObject({ name: 'Vigil', kind: 'stance' });
-    d.enemy.announced = { attack: counter, at: d.clock, hitsAt: d.clock + 500 };
+    d.enemy.announced = { attack: counter, at: d.clock, hitsAt: d.clock + 500, aim: 0 };
     expect(announcementOf(d, LETTER_MS, fresh())).toMatchObject({ name: 'Riposte', kind: 'attack' });
   });
 
@@ -104,7 +103,6 @@ describe('BattleViewModel', () => {
     run(d, 1600);
     view.update(0, 0);
     expect(view.markers).toEqual([]);
-    expect(view.badges[0]).toMatchObject({ x: 0, y: 0 });
   });
 
   it('counts down to each hit on the ring, and keeps the same countdowns while they hold', () => {
@@ -135,44 +133,32 @@ describe('BattleViewModel', () => {
     expect(view.markers).not.toBe(markers);
   });
 
-  it("puts each enemy technique's badge beside its limb, further out for each on the same limb, online until it breaks", () => {
-    const d = duel();
-    const view = new BattleViewModel(d, LETTER_MS);
-    view.update(400, 400);
-    const round = (n: number) => Math.round(n * 1000) / 1000;
-    const first = ringPlace(LIMBS['left-arm'].angle, BADGE_BEYOND, 400, 400);
-    const second = ringPlace(LIMBS['left-arm'].angle, BADGE_BEYOND + BADGE_STEP, 400, 400);
-    expect(view.badges[0]).toEqual({ online: true, stacks: 0, x: round(first.x), y: round(first.y) });
-    expect(view.badges[1]).toMatchObject({ x: round(second.x), y: round(second.y) });
-    d.enemy.damageLimb('left-arm', 10);
-    view.update(400, 400);
-    expect(view.badges.map((b) => b.online)).toEqual([false, false]);
-  });
-
-  it('places badges while preparing as in a round: beside each limb, further out for each after the first on it', () => {
-    const round = (n: number) => Math.round(n * 1000) / 1000;
-    const at = (limb: keyof typeof LIMBS, beyond: number) => {
-      const p = ringPlace(LIMBS[limb].angle, beyond, 400, 600);
-      return { x: round(p.x), y: round(p.y) };
-    };
-    expect(badgePlaces(['left-leg', 'right-arm', 'left-leg'], LIMBS, 400, 600)).toEqual([
-      at('left-leg', BADGE_BEYOND), at('right-arm', BADGE_BEYOND), at('left-leg', BADGE_BEYOND + BADGE_STEP),
-    ]);
-  });
-
-  it("changes the limbs' look in place, and its version only when it changes", () => {
+  it("shows the enemy's four zones, armor and thorns, its version going up only when they change", () => {
     const d = duel();
     const view = new BattleViewModel(d, LETTER_MS);
     const { look } = view;
+    expect(look.zones.map((zone) => zone.angle)).toEqual([45, 135, 225, 315]);
+    expect(look.armor).toHaveLength(2);
+    expect(look.thorns).toHaveLength(1);
     const version = look.version;
     view.update(400, 400);
     expect(look.version).toBe(version);
-    expect(look.warded['right-arm']).toBe(true);
-    d.enemy.damageLimb('left-arm', 10);
+    // the enemy acting doesn't move them
+    run(d, 1100);
     view.update(400, 400);
     expect(view.look).toBe(look);
-    expect(look.warded['right-arm']).toBe(false);
+    expect(look.version).toBe(version);
+    d.flee();
+    view.update(400, 400);
     expect(look.version).toBe(version + 1);
+  });
+
+  it('clears the zones once the fight is over', () => {
+    const d = duel();
+    const view = new BattleViewModel(d, LETTER_MS);
+    d.flee();
+    view.update(400, 400);
+    expect(view.look.zones).toEqual([]);
   });
 });
 
@@ -180,7 +166,7 @@ describe('a draw', () => {
   /** The small enemy with its Poke a draw: on the ring at 1.5s, hidden until 1.9s, landing at 2.5s. */
   const drawn = (): Duel => {
     const def = enemy();
-    def.behavior.rotation[0].hiddenMs = 600;
+    (def.behavior.rotation[0] as { attack: { hiddenMs?: number } }).attack.hiddenMs = 600;
     return new Duel({ ...rules(), enemy: def }, {}, () => 0);
   };
 
@@ -201,7 +187,7 @@ describe('a draw', () => {
 describe('a turning cut', () => {
   it('moves its countdown when it turns', () => {
     const def = enemy();
-    def.behavior.rotation[0].turn = { afterMs: 500, by: 180 };
+    (def.behavior.rotation[0] as { attack: { turn?: { afterMs: number; by: number } } }).attack.turn = { afterMs: 500, by: 180 };
     const d = new Duel({ ...rules(), enemy: def }, {}, () => 0);
     const view = new BattleViewModel(d, LETTER_MS);
     run(d, 1600);

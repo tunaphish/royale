@@ -2,6 +2,72 @@
 
 Patch notes for the battle (`docs/living/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.11.0 (2026-12-18)
+
+Back from Open Guard's zones and whittling, keeping its ATB: four fixed zones, clashes that spill, Block on the button, four slots.
+
+**Added**
+- **Block is the action button with nothing on it,** held: every blow blocked whole, each costing its damage × 0.05 in bars (`PLAYER.blockAtbPerDamage`); a block that overspends drops, locking the player out. No cost to start, no drain.
+- **Four fixed hit zones** at the ring's diagonals (`ZONES`: 45°, 135°, 225°, 315°, 22° wide, 3° crit), the same for every enemy, all fight. No limbs, nothing breaks.
+- **Evade, Charge and Parry are basics:** free to field, always offered. The default four slots are Attack, Evade, Charge, Parry.
+
+**Removed**
+- Dynamic hit zones: what each action `opens`, and the enemy's `restingZones`.
+- Whittling: clashes cancel and spill again.
+- The enemy's hidden bar and spending styles (`spending`), and its techniques' `atb`.
+- **Block** as a technique (it's the empty button), and **Kick**.
+- The Passives button: passives are off for now (their data and rules stay).
+- Two slots: six → four, in two rows of two. Keys 1–4.
+
+**Changed**
+- **Clashes** cancel the attack; its damage less the blow's × clash factor, less armor, spills onto the player; nothing in its crit zone (0.9.1's rule).
+- **Enemies act in bursts and rests** again (`pacing`, 0.9.1's numbers), with no cooldowns: thief 1–2 actions 1.2–1.6s apart, rests 6.5–8s; knight 2–3, 0.5–0.8s, 6.5–8s; Rena 1–2, 0.9–1.4s, 5.5–7s; beast 2–4, 0.5–1.2s, 3.5–6s.
+- **Punch** is renamed **Attack**.
+- **Evade, Charge, Parry:** 2, 3, 3 mana → free.
+- **Riposte** strikes back at the nearest of the four zones.
+- **Momentum and haste** quicken rests, in place of the bar's refill. **Ambush (`them`):** the enemy acts at once.
+- The duel week's starting techniques: Charge, Parry, Iron Skin → Iron Skin (Charge and Parry are basics).
+
+## 0.10.1 (2026-12-17)
+
+**Removed**
+- **Shield:** it did what Block does. Enemy techniques that countered it counter Block.
+
+**Changed**
+- **Block** costs nothing to start and drains 1 bar a second while held, with no time limit but the bar (0.5 to start, up for 0.6s).
+- **The six slots** are three rows of two (two rows of three).
+
+**Nerf**
+- **Thief** slower: her bar refills a bar every 4s → 5.5s, gaps between actions 1.2–1.6s → 2–2.6s (about 14 → 12 actions a minute).
+
+## 0.10.0 (2026-12-17)
+
+Open Guard (`docs/features/006-open-guard.md`): no limbs, dynamic hit zones, one ATB bar, clashes that whittle, enemies that spend.
+
+**Added**
+- **Hit zones:** the enemy is open only where it acts. Every attack, stance and rest opens zones (`opens`) as it's announced, replacing the last; before acting it has its resting zones (`restingZones`). Each zone has a crit band sized by what opened it.
+- **ATB:** one bar for the player (3 bars, one every 2.5s), behind the action button. Every technique costs ATB on its first use, holds drain while held; overspending locks the button and doubles damage taken until the bar refills to empty. Clean answers give their cost back.
+- **Enemy spending:** a hidden bar per enemy and a style: the thief steady, Rena stocking up, the knight saving 3 bars for Oathblade, the beast steady.
+- **Six slots,** the basics in four by default, replaceable. Passives on their own button beside the action button. Keys 1–6.
+- **Enemies drop techniques** between rounds, unsaid (`picks.rounds`: `add`, `drop`).
+
+**Removed**
+- Limbs, and breaking them (`breakDamage`, `breakMultiplier`).
+- Cooldowns, Sprint's gauge, the enemy's `pacing` (bursts and rests) and `moves`.
+- Spill: clashes whittle instead.
+- Sunder, Iron Ward, Mind's Eye, Frenzy and the stored technique lists.
+- The enemy's technique badges on the ring during a round (they show only while preparing).
+- The action button's circle.
+
+**Changed**
+- **Clashes whittle:** a blow takes its damage × clash factor (double in the crit zone) off an attack and narrows its arc by the same share; covering the rest cancels it.
+- **Plate Armor** covers stretches of the ring (2, 40–70°), not limbs. Thorns are placed stretches too (Bramble Skin 30–60°, Bristle 40–80°).
+- **Quick Hands:** cooldowns 20% shorter → ATB refills 20% faster.
+- **Thousand Cuts** is added before the thief's round 3 and Hundred Cuts dropped, in place of replacing it on a limb. Enemy picks add; nothing replaces.
+- **Rena** opens with Swallow Return and Tea Time (Mind's Eye and Iron Ward are gone).
+- **Riposte** strikes back at the nearest open zone.
+- **Ambush:** the player's ATB starts full (`you`), or the enemy's bar does (`them`).
+
 ## 0.9.1 (2026-12-17)
 
 Back to cooldowns: 0.8.0 and 0.9.0 are undone, to see whether cooldowns alone can work.

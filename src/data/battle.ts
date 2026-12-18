@@ -5,20 +5,20 @@
  * ring; speeds are degrees per second; times are ms.
  */
 import { ENEMY_TECHNIQUES } from './enemies/techniques';
-import type { LimbDef, LimbId, Loadout, PassiveDef, PlayerTuning, TechniqueDef } from '../model/battle/types';
+import type { Loadout, PassiveDef, PlayerTuning, TechniqueDef, ZoneDef } from '../model/battle/types';
 
 /**
  * The battle's version. Bump the patch number with every change to the battle
  * (the minor for a restructuring) and add its notes to `docs/living/battle-changelog.md`.
  */
-export const BATTLE_VERSION = '0.9.1';
+export const BATTLE_VERSION = '0.11.0';
 
 /** The patch notes, rendered on GitHub; the main menu links to them. */
 export const PATCH_NOTES_URL = 'https://github.com/tunaphish/royale/blob/main/docs/living/battle-changelog.md';
 
 /**
- * The player's side: the button does what the active on it does, and every
- * active has a cooldown. HP carries across every round, and nothing heals
+ * The player's side: the button does what the active on it does (with
+ * nothing on it, held, it blocks), and every active is paid for from one ATB bar. HP carries across every round, and nothing heals
  * between rounds (a duel week's HP is the run's). Mana fields techniques: each
  * round's income is added, the loadout's cost is spent when the round starts,
  * and the rest carries over.
@@ -27,13 +27,25 @@ export const PLAYER: PlayerTuning = {
   health: 60,
   indicatorSpeed: 120,
   holdMs: 150,
-  // the crit zone at the centre of every enemy hit, 3° like a limb's crit band: a clash there spills nothing
+  // the crit zone at the centre of every enemy hit: a clash there spills nothing
   attackCritWidth: 3,
   income: [6, 7, 8],
+  // 3 bars, one every 2.5s: a full bar in 7.5s
+  atb: { bars: 3, refillMs: 2500 },
+  // blocking a blow costs its damage / 20 in bars: a 10 jab half a bar, a 30 cleave a bar and a half
+  blockAtbPerDamage: 0.05,
 };
 
+/** The enemy's four hit zones, at the ring's diagonals, each with a small crit band at its centre. */
+export const ZONES: ZoneDef[] = [
+  { offset: 45, width: 22, critWidth: 3 },
+  { offset: 135, width: 22, critWidth: 3 },
+  { offset: 225, width: 22, critWidth: 3 },
+  { offset: 315, width: 22, critWidth: 3 },
+];
+
 /**
- * How long every enemy action (an attack, a stance, a rest, a rush) is
+ * How long every enemy action (an attack, a stance, a rest) is
  * announced at the top of the stage before it starts: the same for every
  * enemy, so the player always has the same time to react.
  */
@@ -42,153 +54,89 @@ export const ANNOUNCE_MS = 1000;
 /** The player's HP: a duel week's run starts with it. */
 export const PLAYER_HEALTH = PLAYER.health;
 
-/** The enemy's limbs on the ring, one at each diagonal, each with a small crit band at its centre. */
-export const LIMBS: Record<LimbId, LimbDef> = {
-  'right-arm': { name: 'right arm', angle: 45, width: 22, critWidth: 3 },
-  'right-leg': { name: 'right leg', angle: 135, width: 22, critWidth: 3 },
-  'left-leg': { name: 'left leg', angle: 225, width: 22, critWidth: 3 },
-  'left-arm': { name: 'left arm', angle: 315, width: 22, critWidth: 3 },
-};
-
 /**
  * Every player active, by ID: what the player fields from before each round
- * (every one in a test fight, what they own in a duel week). They have no
- * limb: the player puts each on a quadrant. Tapping one's slot puts it on the
- * button for its uses; then it cools down. Two prices: `cost`, mana to field it
- * for a round, and its cooldown in the round. The stronger, the more of both.
+ * (every one in a test fight, what they own in a duel week). The player puts
+ * each in a slot. Tapping one's slot puts it on the button for its uses. Two
+ * prices: `cost`, mana to field it for a round, and `atb`, bars of the ATB
+ * bar its first use takes in the round (a hold drains `atbPerSecond` more
+ * while it's held). The stronger, the more of both.
  */
 export const TECHNIQUES: Record<string, TechniqueDef> = {
-  charge: {
-    // offence: a big blow (and so a big clash), building exponentially over 2s (weak let go early, steep
-    // at the end), the indicator speeding up the same way, so a big one is hard to aim
-    name: 'Charge',
-    description: 'Hold to charge, let go to strike: the longer the hold, the harder the blow. The ring speeds up as it builds.',
-    cost: 3,
-    cooldownMs: 6000,
-    uses: { kind: 'once' },
-    hold: { kind: 'charge', chargeMs: 2000, damage: 8, maxDamage: 40, critBonus: 10, clashFactor: 1, maxIndicatorSpeed: 360 },
-  },
-  shield: {
-    // defence: up the moment the button goes down, every blow blocked whole, for up to 2s
-    name: 'Shield',
-    description: 'Hold to block every blow, whole, for up to 2 seconds.',
-    cost: 2,
-    cooldownMs: 7000,
-    uses: { kind: 'once' },
-    hold: { kind: 'guard', takes: 0, maxMs: 2000, counter: false },
-  },
-  evade: {
-    // defence: the indicator spins faster; one blow cancelled, however hard it hits.
-    // A crit skips the cooldown
-    name: 'Evade',
-    description: 'Tap inside an attack to dodge it, however hard it hits. Ready again at once on a crit.',
-    cost: 2,
-    cooldownMs: 3500,
-    uses: { kind: 'once' },
-    indicatorSpeed: 200,
-    tap: { kind: 'answer', all: false, refund: 'crit', look: 'evade' },
-  },
   'triple-strike': {
-    // three taps, anywhere: each a light blow on a limb, or a clash at three times its damage
+    // three taps, paid for on the first: each a light blow on a zone, or a clash at three times its damage
     name: 'Triple Strike',
-    description: 'Three taps, each a light blow on a limb, or a clash at triple strength inside an attack.',
+    description: 'Three taps, each a light blow, or a clash at triple strength inside an attack.',
     cost: 2,
-    cooldownMs: 4500,
+    atb: 1.5,
     uses: { kind: 'taps', count: 3 },
     tap: { kind: 'blow', blow: { damage: 4, critDamage: 8, clashFactor: 3 } },
   },
-  sunder: {
-    // the technique breaker: a light blow that counts triple toward breaking the limb
-    name: 'Sunder',
-    description: 'A light blow that counts triple toward breaking a limb.',
-    cost: 2,
-    cooldownMs: 4000,
-    uses: { kind: 'once' },
-    tap: { kind: 'blow', blow: { damage: 6, critDamage: 12, clashFactor: 0, breakMultiplier: 3 } },
-  },
-  parry: {
-    // defence: the indicator spins faster; cancels any attack, and a parry that lands is ready again at once.
-    // A miss is a long wait
-    name: 'Parry',
-    description: 'Tap inside an attack to cancel it. Ready again at once if it lands; a miss is a long wait.',
-    cost: 3,
-    cooldownMs: 6000,
-    uses: { kind: 'once' },
-    indicatorSpeed: 280,
-    tap: { kind: 'answer', all: false, refund: 'always', look: 'parry' },
-  },
   flurry: {
-    // land it on a limb and the indicator slows; every tap until it leaves the zone hits again
+    // land it on an open zone and the indicator slows; every tap until it leaves the zone hits again
     name: 'Flurry',
-    description: "Tap a limb and the ring slows: every tap while it's over that limb hits again.",
+    description: "Hit an opening and the ring slows: every tap while it's over that opening hits again.",
     cost: 3,
-    cooldownMs: 8000,
+    atb: 2,
     uses: { kind: 'zone', indicatorSpeed: 30 },
     tap: { kind: 'blow', blow: { damage: 3, critDamage: 6, clashFactor: 0 } },
   },
   deathblow: {
-    // crits only, hard; the indicator slows down to give the crit band a chance
+    // crits only, hard; the indicator slows down to give a crit band a chance
     name: 'Deathblow',
     description: 'Hits only on a crit band, but hard. The ring slows to help.',
     cost: 2,
-    cooldownMs: 5000,
+    atb: 1.5,
     uses: { kind: 'once' },
     indicatorSpeed: 80,
     tap: { kind: 'blow', blow: { damage: 0, critDamage: 28, clashFactor: 0, critOnly: true } },
   },
   sweep: {
-    // clears every attack on the ring: the strongest answer, the longest wait
+    // clears every attack on the ring: the strongest answer, a whole bar
     name: 'Sweep',
     description: 'Tap to clear every attack on the ring.',
     cost: 4,
-    cooldownMs: 12000,
+    atb: 3,
     uses: { kind: 'once' },
     tap: { kind: 'answer', all: true, refund: 'never', look: 'sweep' },
   },
   riposte: {
-    // a guard that takes half, and strikes back at the limb nearest each blow blocked, for its damage
+    // a guard that takes half, and strikes back at the opening nearest each blow blocked, for its damage
     name: 'Riposte',
     description: 'Hold to guard for up to 2 seconds: blows take half, and each strikes back.',
     cost: 3,
-    cooldownMs: 8000,
+    atb: 1.5,
+    atbPerSecond: 0.5,
     uses: { kind: 'once' },
     hold: { kind: 'guard', takes: 0.5, maxMs: 2000, counter: true },
   },
 };
 
 /**
- * Actives out of the game, kept to bring back: they still work, Boot still
- * checks them, and the tests still cover them, but they're never offered.
- * Move one into `TECHNIQUES` to bring it back.
- */
-export const STORED_TECHNIQUES: Record<string, TechniqueDef> = {};
-
-/**
- * Every player passive, by ID: always on while it's in the loadout. Each sits
- * on its own quadrant (several can share one). Fielded like actives, for
- * their `cost`, before each round.
+ * Every player passive, by ID: always on while it's in the loadout, shown
+ * beside the action button. Fielded like actives, for their `cost`, before each round.
  */
 export const PASSIVES: Record<string, PassiveDef> = {
   'iron-skin': {
-    name: 'Iron Skin', limb: 'left-arm', icon: '🪨',
+    name: 'Iron Skin', icon: '🪨',
     description: 'Blows that hurt you do 2 less.',
     cost: 2,
     effect: { kind: 'armor', reduction: 2 },
   },
   'quick-hands': {
-    name: 'Quick Hands', limb: 'right-arm', icon: '⚡',
-    description: 'Every cooldown is 20% shorter.',
+    name: 'Quick Hands', icon: '⚡',
+    description: 'Your ATB refills 20% faster.',
     cost: 3,
-    effect: { kind: 'cooldown', multiplier: 0.8 },
+    effect: { kind: 'refill', multiplier: 1.2 },
   },
   focus: {
-    name: 'Focus', limb: 'right-leg', icon: '🎯',
-    description: 'Crit bands are twice as wide, on limbs and attacks.',
+    name: 'Focus', icon: '🎯',
+    description: 'Crit bands are twice as wide, on openings and attacks.',
     cost: 2,
     effect: { kind: 'focus', multiplier: 2 },
   },
   'second-wind': {
-    name: 'Second Wind', limb: 'left-leg', icon: '🌬️',
+    name: 'Second Wind', icon: '🌬️',
     description: '8 HP back at the start of every round after the first.',
     cost: 2,
     effect: { kind: 'second-wind', heal: 8 },
@@ -196,57 +144,75 @@ export const PASSIVES: Record<string, PassiveDef> = {
 };
 
 /**
- * Each quadrant's basic action: what it does with no active on it. An active
- * put on a quadrant replaces its basic; taking it off brings the basic back,
- * so the player always has something to do. Free, never picked.
+ * The basics, by ID: free (no mana), always on offer whatever the player
+ * owns. Attack, Evade, Charge and Parry fill the four slots to start;
+ * anything can replace them.
+ * Kept apart from `TECHNIQUES` so a duel week never offers them as finds.
  */
-export const BASICS: Record<LimbId, TechniqueDef> = {
-  'left-arm': {
-    // a timed block: up the moment the button goes down, everything blocked, but only for a moment
-    name: 'Block',
-    description: 'Hold to block every blow, whole, for a moment. Deals no damage.',
-    cost: 0,
-    cooldownMs: 1500,
-    uses: { kind: 'once' },
-    hold: { kind: 'guard', takes: 0, maxMs: 600, counter: false },
-  },
-  'right-arm': {
-    name: 'Punch',
+export const BASICS: Record<string, TechniqueDef> = {
+  attack: {
+    name: 'Attack',
     description: 'A light blow, or a clash inside an attack.',
     cost: 0,
-    cooldownMs: 2500,
+    atb: 0.5,
     uses: { kind: 'once' },
     tap: { kind: 'blow', blow: { damage: 5, critDamage: 10, clashFactor: 1 } },
   },
-  'left-leg': {
-    // a gauge, not a cooldown: 2s of sprinting, empty at the start of a round, refilling empty to full in 8s
-    name: 'Sprint',
-    description: 'Hold to spin the ring much faster, for as long as its gauge lasts. It refills slowly.',
+  evade: {
+    // defence: the indicator spins faster; one blow cancelled, however hard it hits.
+    // A crit gives its ATB back
+    name: 'Evade',
+    description: 'Tap inside an attack to dodge it, however hard it hits. Free on a crit.',
     cost: 0,
-    cooldownMs: 0,
-    uses: { kind: 'gauge', ms: 2000, refillMs: 8000, startMs: 0 },
-    hold: { kind: 'sprint', indicatorSpeed: 300 },
-  },
-  'right-leg': {
-    name: 'Kick',
-    description: 'A medium blow, or a clash inside an attack.',
-    cost: 0,
-    cooldownMs: 6000,
+    atb: 1,
     uses: { kind: 'once' },
-    tap: { kind: 'blow', blow: { damage: 10, critDamage: 20, clashFactor: 1 } },
+    indicatorSpeed: 200,
+    tap: { kind: 'answer', all: false, refund: 'crit', look: 'evade' },
+  },
+  charge: {
+    // offence: a big blow (and so a big clash), building exponentially over 2s (weak let go early, steep
+    // at the end), the indicator speeding up the same way, so a big one is hard to aim
+    name: 'Charge',
+    description: 'Hold to charge, let go to strike: the longer the hold, the harder the blow. The ring speeds up as it builds.',
+    cost: 0,
+    atb: 1,
+    atbPerSecond: 1,
+    uses: { kind: 'once' },
+    hold: { kind: 'charge', chargeMs: 2000, damage: 8, maxDamage: 40, critBonus: 10, clashFactor: 1, maxIndicatorSpeed: 360 },
+  },
+  parry: {
+    // defence: the indicator spins faster; cancels any attack, and a parry that lands gives its ATB back.
+    // A miss is dear
+    name: 'Parry',
+    description: 'Tap inside an attack to cancel it. Free if it lands; a miss is dear.',
+    cost: 0,
+    atb: 2,
+    uses: { kind: 'once' },
+    indicatorSpeed: 280,
+    tap: { kind: 'answer', all: false, refund: 'always', look: 'parry' },
+  },
+  sprint: {
+    // nothing to start, then a bar a second while it's held
+    name: 'Sprint',
+    description: 'Hold to spin the ring much faster. It drains your ATB while held.',
+    cost: 0,
+    atb: 0,
+    atbPerSecond: 1,
+    uses: { kind: 'once' },
+    hold: { kind: 'sprint', indicatorSpeed: 300 },
   },
 };
 
-/** What the first round's preparing starts on: the basics alone. Each round after starts on the last one's loadout. */
+/** What the first round's preparing starts on: four basics. Each round after starts on the last one's loadout. */
 export const OPENING_LOADOUT: Loadout = {
-  actives: {},
+  actives: ['attack', 'evade', 'charge', 'parry'],
   passives: [],
 };
 
 /** Everything a fight (`Match`) reads: the data above. */
 export const MATCH_CONTENT = {
   player: PLAYER,
-  limbs: LIMBS,
+  zones: ZONES,
   techniques: TECHNIQUES,
   basics: BASICS,
   passives: PASSIVES,
@@ -265,7 +231,7 @@ export const HIT_STOP_MS = {
   crit: 120,
   charged: 160,
   clash: 70,
-  /** A clash that spills nothing (a crit, or a big enough blow), and a parry. */
+  /** A clash that cancels the attack, and a parry. */
   cleanClash: 110,
   evade: 30,
   sweep: 140,
@@ -273,6 +239,6 @@ export const HIT_STOP_MS = {
   blocked: 40,
   /** A crit on a draw: the enemy staggered. */
   stagger: 160,
-  /** A blow read and caught. */
-  caught: 90,
+  /** Overspent: locked out. */
+  overspent: 120,
 };

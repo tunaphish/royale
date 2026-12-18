@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { incomeFor, Match, type MatchContent } from '../../../src/model/battle/match';
 import { prepareViewOf } from '../../../src/model/battle/view';
-import { MATCH_CONTENT, PLAYER } from '../../../src/data/battle';
+import { BASICS, MATCH_CONTENT, PLAYER } from '../../../src/data/battle';
 import { ENEMIES } from '../../../src/data/enemies';
 import type { EnemyDef } from '../../../src/model/battle/types';
 
 /** A test enemy on the thief's base: three rounds of 10 HP, two actives and two passives, picking from every technique. */
 const thief = (change: (def: EnemyDef) => void = () => {}): EnemyDef => {
-  const def: EnemyDef = { ...ENEMIES.thief, health: 10, rounds: 3, techniques: ['hundred-cuts', 'crescent-cleave', 'iron-ward', 'bramble-skin'], behavior: { ...ENEMIES.thief.behavior, picks: {} } };
+  const def: EnemyDef = { ...ENEMIES.thief, health: 10, rounds: 3, techniques: ['hundred-cuts', 'crescent-cleave', 'plate-armor', 'bramble-skin'], behavior: { ...ENEMIES.thief.behavior, picks: {} } };
   change(def);
   return def;
 };
@@ -15,10 +15,10 @@ const thief = (change: (def: EnemyDef) => void = () => {}): EnemyDef => {
 /** Mana for anything: for tests that aren't about mana. */
 const RICH: MatchContent = { ...MATCH_CONTENT, player: { ...PLAYER, income: [99] } };
 
-/** An active on every quadrant from the start (the game opens on the basics), with mana for anything. */
+/** Basics and an active from the start (the game opens on the basics alone), with mana for anything. */
 const FULL: MatchContent = {
   ...RICH,
-  opening: { actives: { 'left-arm': 'shield', 'right-arm': 'charge', 'left-leg': 'evade', 'right-leg': 'triple-strike' }, passives: [] },
+  opening: { actives: ['attack', 'charge', 'evade', 'triple-strike'], passives: [] },
 };
 
 /** The game's own mana, from the basics: the player's income as it is. */
@@ -38,11 +38,11 @@ const winRound = (match: Match): void => {
 const costOf = (...ids: string[]): number => ids.reduce((sum, id) => sum + (MATCH_CONTENT.techniques[id] ?? MATCH_CONTENT.passives[id]).cost, 0);
 
 describe('a match', () => {
-  it('opens preparing the first round, with the opening loadout, full HP and the first round\'s income', () => {
+  it("opens preparing the first round, on the basics in four slots, full HP and the first round's income", () => {
     const match = matchWith(thief(), PLAIN);
     expect(match.phase).toBe('prepare');
     expect(match.opening).toBe(true);
-    expect(match.loadout).toEqual(PLAIN.opening);
+    expect(match.loadout).toEqual({ actives: ['attack', 'evade', 'charge', 'parry'], passives: [] });
     expect(match.health).toBe(PLAYER.health);
     expect(match.mana).toBe(PLAYER.income[0]);
     expect(match.cost).toBe(0);
@@ -59,54 +59,54 @@ describe('a match', () => {
     expect(incomeFor([], 1)).toBe(0);
   });
 
-  it('places actives over the basics: onto the picked quadrant, swapping, then on to the next empty one', () => {
+  it('places actives in slots: into the picked slot, swapping, then on to the next empty one', () => {
     const match = matchWith(thief(), RICH);
-    expect(match.loadout.actives).toEqual({});
-    expect(match.techniqueOn('left-arm').name).toBe('Block');
-    expect(match.placing).toBe('left-arm');
-    // Sweep over the left arm's Block, then the next pick goes on the right arm
+    expect(match.placing).toBe(0);
+    // Sweep over Attack; with no slot empty, the next pick goes in the same one
     match.choose('sweep');
-    expect(match.activeOn('left-arm')).toBe('sweep');
-    expect(match.placing).toBe('right-arm');
+    expect(match.activeIn(0)).toBe('sweep');
+    expect(match.placing).toBe(0);
+    // placing one where it is takes it out, leaving the slot empty
+    match.select(3);
     match.choose('parry');
-    match.choose('evade');
-    match.choose('charge');
-    // no limit but the mana: all four on
-    expect(match.loadout.actives).toEqual({ 'left-arm': 'sweep', 'right-arm': 'parry', 'left-leg': 'evade', 'right-leg': 'charge' });
-    // one already on swaps with what's on the picked quadrant
-    match.select('left-arm');
-    match.choose('parry');
-    expect(match.loadout.actives).toMatchObject({ 'left-arm': 'parry', 'right-arm': 'sweep' });
-    // placing it where it is takes it off, back to the basic
-    match.choose('parry');
-    expect(match.activeOn('left-arm')).toBeUndefined();
-    expect(match.techniqueOn('left-arm').name).toBe('Block');
+    expect(match.activeIn(3)).toBeNull();
+    // then the next pick goes in the first empty one
+    match.select(0);
+    match.choose('riposte');
+    expect(match.placing).toBe(3);
+    match.choose('flurry');
+    expect(match.loadout.actives).toEqual(['riposte', 'evade', 'charge', 'flurry']);
+    // one already in swaps with what's in the picked slot
+    match.select(1);
+    match.choose('flurry');
+    expect(match.loadout.actives).toEqual(['riposte', 'flurry', 'charge', 'evade']);
   });
 
-  it('plays a quadrant with no active on it as its basic', () => {
-    const match = matchWith(thief(), RICH);
-    match.select('right-leg');
-    match.choose('deathblow');
-    const duel = match.startRound()!;
-    expect(duel.loadout.map((t) => t.name)).toEqual(['Block', 'Punch', 'Sprint', 'Deathblow']);
+  it('can move the basics between slots, free', () => {
+    const match = matchWith(thief(), PLAIN);
+    match.select(3);
+    match.choose('attack');
+    expect(match.loadout.actives).toEqual(['parry', 'evade', 'charge', 'attack']);
+    expect(match.cost).toBe(0);
   });
 
-  it('plays each active on the quadrant it was put on', () => {
+  it('plays each active in the slot it was put in; empty slots are empty', () => {
     const match = matchWith();
-    match.select('right-leg');
-    match.choose('deathblow');
+    match.select(2);
+    match.choose('evade');
     const duel = match.startRound()!;
-    expect(duel.technique('right-leg')!.name).toBe('Deathblow');
-    expect(duel.technique('left-arm')!.name).toBe('Shield');
+    expect(duel.loadout.map((t) => [t.slot, t.name])).toEqual([[0, 'Attack'], [1, 'Charge'], [3, 'Triple Strike']]);
+    expect(duel.technique(2)).toBeUndefined();
+    const bare = matchWith(thief(), PLAIN).startRound()!;
+    expect(bare.loadout.map((t) => t.name)).toEqual(['Attack', 'Evade', 'Charge', 'Parry']);
   });
 
   it("plays each round as a duel from what's fielded, the enemy at full HP, the player's HP carried", () => {
     const match = matchWith();
     const duel = match.startRound()!;
     expect(match.phase).toBe('round');
-    expect(duel.loadout.map((t) => t.name)).toEqual(['Shield', 'Charge', 'Evade', 'Triple Strike']);
     expect(duel.rules.passives).toEqual([]);
-    expect(duel.enemy.loadout.map((t) => t.name)).toEqual(['Hundred Cuts', 'Crescent Cleave', 'Iron Ward', 'Bramble Skin']);
+    expect(duel.enemy.loadout.map((t) => t.name)).toEqual(['Hundred Cuts', 'Crescent Cleave', 'Plate Armor', 'Bramble Skin']);
     expect(duel.enemy.health).toBe(10);
     duel.health = 31;
     duel.enemy.health = 0;
@@ -116,7 +116,7 @@ describe('a match', () => {
     expect(match.startRound()!.health).toBe(31);
   });
 
-  it('prepares between rounds on the last round\'s loadout, the enemy having picked a technique', () => {
+  it("prepares between rounds on the last round's loadout, the enemy having picked a technique", () => {
     const match = matchWith();
     winRound(match);
     expect(match.phase).toBe('prepare');
@@ -127,38 +127,50 @@ describe('a match', () => {
     expect(match.enemyLoadout).toContain(match.enemyPick!.id);
   });
 
+  it('prepares the next round on the first empty slot', () => {
+    const match = matchWith();
+    match.select(1);
+    match.choose('charge');
+    match.select(3);
+    winRound(match);
+    expect(match.placing).toBe(1);
+  });
+
   describe('mana', () => {
     it('fields only what it covers: a new active or passive that costs more than is left is refused', () => {
-      // 6 mana: Charge (3) and Parry (3) fit; Evade (2) doesn't, nor Iron Skin (2)
+      // 6 mana: Sweep (4) fits; then Flurry (3) doesn't, nor Quick Hands (3)
       const match = matchWith(thief(), PLAIN);
-      match.choose('charge');
-      match.choose('parry');
-      expect(match.cost).toBe(costOf('charge', 'parry'));
-      expect(match.left).toBe(0);
-      expect(match.canPlace('evade')).toBe(false);
-      match.choose('evade');
-      expect(match.has('evade')).toBe(false);
-      expect(match.canPickPassive('iron-skin')).toBe(false);
-      match.choosePassive('iron-skin');
-      expect(match.hasPassive('iron-skin')).toBe(false);
+      match.choose('sweep');
+      expect(match.cost).toBe(costOf('sweep'));
+      expect(match.left).toBe(2);
+      match.select(1);
+      expect(match.canPlace('flurry')).toBe(false);
+      match.choose('flurry');
+      expect(match.has('flurry')).toBe(false);
+      expect(match.canPlace('deathblow')).toBe(true);
+      expect(match.canPickPassive('quick-hands')).toBe(false);
+      match.choosePassive('quick-hands');
+      expect(match.hasPassive('quick-hands')).toBe(false);
     });
 
-    it('replaces what is on the picked quadrant counting what it frees, and moves what is on for nothing', () => {
+    it('replaces what is in the picked slot counting what it frees, and moves what is in for nothing', () => {
       const match = matchWith(thief(), PLAIN);
-      match.choose('charge');
-      match.choose('parry');
-      // Sweep (4) over Charge (3) needs 1 more, and nothing's left
-      match.select('left-arm');
-      expect(match.canPlace('sweep')).toBe(false);
-      // Evade (2) over Charge (3) frees 1
-      match.choose('evade');
-      expect(match.activeOn('left-arm')).toBe('evade');
+      match.choose('sweep');
+      match.select(1);
+      match.choose('deathblow');
+      expect(match.left).toBe(0);
+      // Flurry (3) over Deathblow (2) needs 1 more, and nothing's left
+      expect(match.canPlace('flurry')).toBe(false);
+      // Riposte (3) over Sweep (4) frees 1
+      match.select(0);
+      match.choose('riposte');
+      expect(match.activeIn(0)).toBe('riposte');
       expect(match.left).toBe(1);
-      // moving one already on costs nothing
-      match.select('right-leg');
-      expect(match.canPlace('parry')).toBe(true);
-      match.choose('parry');
-      expect(match.activeOn('right-leg')).toBe('parry');
+      // moving one already in costs nothing
+      match.select(2);
+      expect(match.canPlace('deathblow')).toBe(true);
+      match.choose('deathblow');
+      expect(match.activeIn(2)).toBe('deathblow');
       expect(match.left).toBe(1);
     });
 
@@ -175,34 +187,26 @@ describe('a match', () => {
 
     it('pays for the loadout when the round starts, and carries the rest over with the next income', () => {
       const match = matchWith(thief(), PLAIN);
-      match.choose('evade');
+      match.select(3);
+      match.choose('deathblow');
       winRound(match);
-      expect(match.mana).toBe(PLAYER.income[0] - costOf('evade') + PLAYER.income[1]);
-    });
-
-    it('banks: a light round now fields more later', () => {
-      // round 1 on Evade alone (2 of 6): 4 carried, 7 more, so 11 for round 2
-      const light = matchWith(thief(), PLAIN);
-      light.choose('evade');
-      winRound(light);
-      expect(light.mana).toBe(11);
-      // a full round 1 (6 of 6): 7 for round 2
-      const full = matchWith(thief(), PLAIN);
-      full.choose('charge');
-      full.choose('parry');
-      winRound(full);
-      expect(full.mana).toBe(7);
+      expect(match.mana).toBe(PLAYER.income[0] - costOf('deathblow') + PLAYER.income[1]);
     });
 
     it("can't start while the loadout costs more than the mana (a loadout carried from a richer round)", () => {
       const match = matchWith(thief(), PLAIN);
-      match.choose('evade');
+      match.select(3);
+      match.choose('deathblow');
       winRound(match);
-      // 11: Sweep, Charge, Parry (10) and Evade still on (2) is 12
-      match.select('left-arm');
-      match.choose('sweep');
-      match.choose('charge');
+      // 11: Parry back over Deathblow, and Sweep, Riposte and Flurry over the rest: 10
+      match.select(3);
       match.choose('parry');
+      match.select(0);
+      match.choose('sweep');
+      match.select(1);
+      match.choose('riposte');
+      match.select(2);
+      match.choose('flurry');
       expect(match.cost).toBe(10);
       winRound(match);
       // round 3: 1 left and 8 more is 9, against a 10 loadout
@@ -210,8 +214,7 @@ describe('a match', () => {
       expect(match.left).toBe(-1);
       expect(match.canStart).toBe(false);
       expect(match.startRound()).toBeNull();
-      // taking one off lets it start
-      match.select('left-arm');
+      match.select(0);
       match.choose('sweep');
       expect(match.canStart).toBe(true);
     });
@@ -220,19 +223,36 @@ describe('a match', () => {
   describe('the enemy', () => {
     it('has no mana: it fields everything it owns, every round, its pick too', () => {
       const match = matchWith(thief((def) => (def.behavior.picks = { pool: ['quickstep'] })));
-      expect(match.rules().enemyTechniqueIds).toEqual(['hundred-cuts', 'crescent-cleave', 'iron-ward', 'bramble-skin']);
+      expect(match.rules().enemyTechniqueIds).toEqual(['hundred-cuts', 'crescent-cleave', 'plate-armor', 'bramble-skin']);
       winRound(match);
-      expect(match.rules().enemyTechniqueIds).toEqual(['hundred-cuts', 'crescent-cleave', 'iron-ward', 'bramble-skin', 'quickstep']);
+      expect(match.rules().enemyTechniqueIds).toEqual(['hundred-cuts', 'crescent-cleave', 'plate-armor', 'bramble-skin', 'quickstep']);
     });
 
-    it("the thief's set progression: Razor Edge before round 2, then Thousand Cuts in Hundred Cuts' place", () => {
+    it("the thief's set progression: Razor Edge before round 2, then Thousand Cuts, Hundred Cuts dropped unsaid", () => {
       const match = matchWith(ENEMIES.thief);
       expect(match.enemyLoadout).toEqual(['hundred-cuts', 'momentum']);
       winRound(match);
-      expect(match.enemyPick).toEqual({ id: 'razor-edge', replaced: null });
+      expect(match.enemyPick).toEqual({ id: 'razor-edge' });
       winRound(match);
-      expect(match.enemyPick).toEqual({ id: 'thousand-cuts', replaced: 'hundred-cuts' });
+      expect(match.enemyPick).toEqual({ id: 'thousand-cuts' });
       expect(match.enemyLoadout).toEqual(['momentum', 'razor-edge', 'thousand-cuts']);
+    });
+
+    it('adds what it picks, replacing nothing', () => {
+      const match = matchWith(thief((def) => (def.behavior.picks = { pool: ['oathblade'] })));
+      winRound(match);
+      expect(match.enemyPick).toEqual({ id: 'oathblade' });
+      expect(match.enemyLoadout).toHaveLength(5);
+    });
+
+    it('can drop a technique without adding one: nothing is told', () => {
+      const match = matchWith(thief((def) => (def.behavior.picks = { pool: ['quickstep'], rounds: { 2: { drop: 'crescent-cleave' } } })));
+      winRound(match);
+      expect(match.enemyPick).toBeNull();
+      expect(match.enemyLoadout).toEqual(['hundred-cuts', 'plate-armor', 'bramble-skin']);
+      // the round after has no set pick: one from its pool
+      winRound(match);
+      expect(match.enemyPick).toEqual({ id: 'quickstep' });
     });
   });
 
@@ -249,45 +269,21 @@ describe('a match', () => {
     });
 
     it('favours techniques by weight', () => {
-      // a roll of 0.5: Swallow Return and Quickstep even, Quickstep; weighed 3 to 1, Swallow Return
       expect(pickWith({ pool: ['swallow-return', 'quickstep'] }, 0.5)).toBe('quickstep');
       expect(pickWith({ pool: ['swallow-return', 'quickstep'], weights: { 'swallow-return': 3 } }, 0.5)).toBe('swallow-return');
     });
 
     it('picking by counter, favours what answers the player: three times for each', () => {
-      // the player has a charge and a shield: Bristle answers both (9 to 1), Quickstep neither.
-      // A roll of 0.2 lands on Quickstep at even odds, on Bristle at 9 to 1
-      expect(pickWith({ pool: ['quickstep', 'bristle'] }, 0.2)).toBe('quickstep');
-      expect(pickWith({ pool: ['quickstep', 'bristle'], style: 'counter' }, 0.2)).toBe('bristle');
+      // the player has a charge: Bristle answers it (3 to 1), Quickstep nothing
+      expect(pickWith({ pool: ['quickstep', 'bristle'] }, 0.3)).toBe('quickstep');
+      expect(pickWith({ pool: ['quickstep', 'bristle'], style: 'counter' }, 0.3)).toBe('bristle');
     });
 
     it('takes a set pick for its round, unless it has it', () => {
-      expect(pickWith({ pool: ['swallow-return'], rounds: { 2: 'iai' } })).toBe('iai');
-      expect(pickWith({ pool: ['swallow-return'], rounds: { 3: 'iai' } })).toBe('swallow-return');
-      expect(pickWith({ pool: ['swallow-return'], rounds: { 2: 'crescent-cleave' } })).toBe('swallow-return');
+      expect(pickWith({ pool: ['swallow-return'], rounds: { 2: { add: 'iai' } } })).toBe('iai');
+      expect(pickWith({ pool: ['swallow-return'], rounds: { 3: { add: 'iai' } } })).toBe('swallow-return');
+      expect(pickWith({ pool: ['swallow-return'], rounds: { 2: { add: 'crescent-cleave' } } })).toBeUndefined();
     });
-  });
-
-  it("the enemy's active replaces the one on its limb; a passive is added", () => {
-    // Oathblade is on the right arm, the cleave's; Quickstep is a passive
-    const active = matchWith(thief((def) => (def.behavior.picks = { pool: ['oathblade'] })));
-    winRound(active);
-    expect(active.enemyPick).toEqual({ id: 'oathblade', replaced: 'crescent-cleave' });
-    expect(active.enemyLoadout).not.toContain('crescent-cleave');
-    expect(active.enemyLoadout).toHaveLength(4);
-    const passive = matchWith(thief((def) => (def.behavior.picks = { pool: ['quickstep'] })));
-    winRound(passive);
-    expect(passive.enemyPick).toEqual({ id: 'quickstep', replaced: null });
-    expect(passive.enemyLoadout).toHaveLength(5);
-  });
-
-  it('prepares the next round on the first empty quadrant', () => {
-    const match = matchWith();
-    match.select('left-leg');
-    match.choose('evade');
-    match.select('left-arm');
-    winRound(match);
-    expect(match.placing).toBe('left-leg');
   });
 
   it('heals a second wind at the start of every round after the first', () => {
@@ -329,64 +325,56 @@ describe('a match', () => {
 
   it('passes an ambush to the first round only', () => {
     const match = matchWith(thief(), FULL, { ambush: 'you' });
-    expect(match.startRound()!.enemy.techniques[0].readyAt).toBeGreaterThan(0);
+    expect(match.startRound()!.atb.value).toBe(PLAYER.atb.bars);
     match.duel!.result = 'won';
     match.endRound();
-    expect(match.startRound()!.enemy.techniques[0].readyAt).toBe(0);
+    expect(match.startRound()!.atb.value).toBe(0);
   });
 });
 
 describe('prepareViewOf', () => {
-  it('shows the basics on quadrants with no active, the mana, and what the mana no longer covers', () => {
+  it('shows the slots, the mana, and what the mana no longer covers', () => {
     const match = matchWith(thief(), PLAIN);
     let view = prepareViewOf(match);
     expect(view.mana).toEqual({ mana: 6, cost: 0, left: 6 });
-    expect(view.quadrants.map((q) => [q.name, q.basic])).toEqual([['Block', true], ['Punch', true], ['Sprint', true], ['Kick', true]]);
+    expect(view.slots.map((s) => s.name)).toEqual(['Attack', 'Evade', 'Charge', 'Parry']);
     match.choose('sweep');
+    match.select(1);
     view = prepareViewOf(match);
     expect(view.mana).toEqual({ mana: 6, cost: 4, left: 2 });
-    expect(view.choices.find((c) => c.id === 'charge')!.disabled).toBe(true);
-    expect(view.choices.find((c) => c.id === 'evade')!.disabled).toBe(false);
+    expect(view.choices.find((c) => c.id === 'flurry')!.disabled).toBe(true);
+    expect(view.choices.find((c) => c.id === 'deathblow')!.disabled).toBe(false);
     expect(view.choices.find((c) => c.id === 'sweep')!.disabled).toBe(false);
     expect(view.passives.find((p) => p.id === 'quick-hands')!.disabled).toBe(true);
     expect(view.passives.find((p) => p.id === 'focus')!.disabled).toBe(false);
   });
 
-  it('lists every active and passive the player owns, with costs, the quadrants and where the next goes', () => {
+  it('lists every active the player owns, then the basics, with both costs, the slot each is in and where the next goes', () => {
     const view = prepareViewOf(matchWith());
     expect(view.opening).toBe(true);
-    expect(view.choices).toHaveLength(Object.keys(MATCH_CONTENT.techniques).length);
-    expect(view.choices.find((c) => c.id === 'evade')).toEqual({
-      id: 'evade', name: 'Evade', description: MATCH_CONTENT.techniques.evade.description, cost: costOf('evade'), on: 'left leg', disabled: false,
+    expect(view.choices.map((c) => c.id)).toEqual([...Object.keys(MATCH_CONTENT.techniques), ...Object.keys(BASICS)]);
+    expect(view.choices.find((c) => c.id === 'triple-strike')).toEqual({
+      id: 'triple-strike', name: 'Triple Strike', description: MATCH_CONTENT.techniques['triple-strike'].description, cost: costOf('triple-strike'), atb: MATCH_CONTENT.techniques['triple-strike'].atb, slot: 4, disabled: false,
     });
-    expect(view.choices.find((c) => c.id === 'sweep')!.on).toBeNull();
+    expect(view.choices.find((c) => c.id === 'sweep')!.slot).toBeNull();
+    expect(view.choices.find((c) => c.id === 'evade')).toMatchObject({ cost: 0, slot: 3 });
     expect(view.passives.map((p) => p.cost)).toEqual(Object.values(MATCH_CONTENT.passives).map((p) => p.cost));
-    // each on its own quadrant, where the picker shows it
-    expect(view.passives.map((p) => p.quadrant)).toEqual(Object.values(MATCH_CONTENT.passives).map((p) => p.limb));
-    expect(view.quadrants).toEqual([
-      { limb: 'left-arm', name: 'Shield', basic: false, passives: [], placing: true },
-      { limb: 'right-arm', name: 'Charge', basic: false, passives: [], placing: false },
-      { limb: 'left-leg', name: 'Evade', basic: false, passives: [], placing: false },
-      { limb: 'right-leg', name: 'Triple Strike', basic: false, passives: [], placing: false },
-    ]);
-    expect(view.placing).toBe('left arm');
+    expect(view.slots[0]).toEqual({ slot: 0, name: 'Attack', placing: true });
+    expect(view.placing).toBe(1);
   });
 
-  it("shows the enemy's techniques, in the order it owns them", () => {
+  it('shows the passives on, as icons', () => {
+    const match = matchWith();
+    match.choosePassive('focus');
+    expect(prepareViewOf(match).passivesOn).toEqual([MATCH_CONTENT.passives.focus.icon]);
+  });
+
+  it("shows the enemy's techniques, in the order it owns them, and not what it dropped", () => {
     const view = prepareViewOf(matchWith());
-    expect(view.enemy.map((t) => t.name)).toEqual(['Hundred Cuts', 'Crescent Cleave', 'Iron Ward', 'Bramble Skin']);
-    expect(view.enemy[0]).toEqual({
-      name: 'Hundred Cuts', icon: '🗡️', description: MATCH_CONTENT.enemyTechniques['hundred-cuts'].description, limb: 'left leg', limbId: 'left-leg',
-    });
-  });
-
-  it('between rounds: what the enemy took up, and every technique to field', () => {
-    const match = matchWith(thief((def) => (def.behavior.picks = { pool: ['oathblade'] })));
-    winRound(match);
-    const view = prepareViewOf(match);
-    expect(view).toMatchObject({ opening: false, canStart: true });
-    expect(view.enemy.map((t) => t.name)).toContain('Oathblade');
-    expect(view.enemy.map((t) => t.name)).not.toContain('Crescent Cleave');
-    expect(view.choices).toHaveLength(Object.keys(MATCH_CONTENT.techniques).length);
+    expect(view.enemy.map((t) => t.name)).toEqual(['Hundred Cuts', 'Crescent Cleave', 'Plate Armor', 'Bramble Skin']);
+    expect(view.enemy[0]).toEqual({ name: 'Hundred Cuts', icon: '🗡️', description: MATCH_CONTENT.enemyTechniques['hundred-cuts'].description });
+    const dropped = matchWith(thief((def) => (def.behavior.picks = { rounds: { 2: { drop: 'crescent-cleave' } } })));
+    winRound(dropped);
+    expect(prepareViewOf(dropped).enemy.map((t) => t.name)).not.toContain('Crescent Cleave');
   });
 });

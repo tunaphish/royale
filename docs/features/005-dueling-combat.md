@@ -96,6 +96,7 @@ Earlier findings from play, before `/feature-5-playtest`, are under Decisions.
 - **2026-12-15 (0.6.0):** mana replaces taking one technique a round: each side gets an income before every round and fields what it can afford, carrying the rest over. Shattering a limb to heal is gone; Second Wind is the only heal between rounds.
 - **2026-12-16:** this doc started mid-feature, from the brain dump below; the built part is recorded above, not re-specced.
 - **2026-12-17 (0.7.0):** enemies have no mana: they field everything they own and add one technique between rounds; how they choose is for the enemy progression and AI design. The thief's progression is scripted (Momentum, then Razor Edge, then Thousand Cuts). Frenzy is out (stored).
+- **2026-12-17 (0.10.0):** Limbs, breaking and cooldowns are replaced by [006 Open Guard](006-open-guard.md): dynamic hit zones, one ATB bar, whittling clashes, enemies that spend.
 
 ## Brain dump
 

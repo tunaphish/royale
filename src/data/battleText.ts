@@ -14,24 +14,30 @@ export const BATTLE_TEXT = {
     bigHit: (name: string) => `${name} ◆`,
     /** Free taps left on a committed technique. */
     taps: (taps: number) => `(${taps})`,
+    /** A technique's ATB cost, on its slot. */
+    atb: (atb: number) => `${atb}`,
+    /** The action button while locked out. */
+    locked: 'LOCKED',
   },
 
   flee: { label: 'Flee', note: '(costs gold, HP and ELO)' },
 
-  /** Preparing before a round: the controls, the picker over the stage, the enemy's techniques by the ring. */
+  /** Preparing before a round: the controls, the picker over the stage, the enemy's techniques. */
   prepare: {
     /** Above an enemy technique, popped up from its badge. */
     enemyTab: 'Their technique',
-    /** A technique's cost, on the right of its line. */
-    cost: (cost: number) => `${cost} mana`,
+    /** A technique's costs, on the right of its line: mana to field it, ATB to use it. */
+    cost: (cost: number, atb: number) => `${cost} mana / ${atb} ATB`,
+    /** A passive's cost. */
+    passiveCost: (cost: number) => `${cost} mana`,
     /** Closes the picker or an enemy technique. */
     close: 'Close',
-    /** An enemy technique's limb, beside its name. */
-    limb: (limb: string) => `(${limb})`,
-    /** Above the passives on the picked quadrant. Each sits on its own quadrant. */
-    passives: 'Passives here:',
+    /** The passives' button, and above their picker (passives are off for now: neither is shown). */
+    passives: 'Passives',
     /** Where the next pick goes. */
-    placing: (quadrant: string) => `On your ${quadrant}:`,
+    placing: (slot: number) => `Slot ${slot}:`,
+    /** An empty slot. */
+    empty: '-',
     fight: 'Fight',
   },
 
@@ -43,12 +49,13 @@ export const BATTLE_TEXT = {
     /** A blow's damage; `halved` by super armor, `armored`: what armor took off. */
     damage: (damage: number, halved: boolean, armored: number) => `${damage}${halved ? ' ½' : ''}${armored > 0 ? ` (-${armored})` : ''}`,
     crit: (damage: string) => `CRIT ${damage}!`,
-    warded: 'warded',
     parried: 'parried!',
-    /** A limb broken: every technique on it. */
-    broken: (names: string[]) => `${names.join(' & ')} broken!`,
+    /** A stance broken by a full charge. */
+    broken: (name: string) => `${name} broken!`,
     miss: 'miss',
     clash: 'CLASH',
+    /** Overspent the ATB bar: locked out. */
+    overspent: 'LOCKED OUT',
     critClash: 'CRIT CLASH!',
     sweep: 'SWEEP',
     parry: (crit: boolean) => `${crit ? 'CRIT ' : ''}PARRY`,
@@ -58,8 +65,6 @@ export const BATTLE_TEXT = {
     /** A blow that hurt. */
     hurt: (damage: number) => `-${Math.round(damage)}`,
     thorns: 'thorns!',
-    /** A blow on the same limb, read and caught. */
-    caught: 'caught!',
     /** A crit on a draw. */
     stagger: 'STAGGER!',
     /** A rest cut short by a blow. */

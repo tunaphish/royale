@@ -180,7 +180,7 @@ export const weekView = (run: WeekRun, data: WeekData, { picked, cards = [], ico
         }),
       }
       : null,
-    techniques: run.techniques.map((id) => ({
+    techniques: run.techniques.filter((id) => data.techniques[id]).map((id) => ({
       name: data.techniques[id]?.name ?? id,
       description: data.techniques[id]?.description ?? '',
       kind: data.techniques[id]?.passive ? T.reward.passive : T.reward.active,

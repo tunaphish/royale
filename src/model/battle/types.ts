@@ -4,22 +4,8 @@
  */
 import type { ActiveKind, EnemyEffect } from './effects';
 
-/** The four limbs, on the enemy's ring and as the player's technique quadrants. */
-export type LimbId = 'left-arm' | 'right-arm' | 'left-leg' | 'right-leg';
-
-/** The quadrants in reading order: top left, top right, bottom left, bottom right. */
-export const LIMB_ORDER: readonly LimbId[] = ['left-arm', 'right-arm', 'left-leg', 'right-leg'];
-
-/**
- * A limb's zone on the ring: hit anywhere in `width`, centered on `angle`;
- * crit in the `critWidth` degrees at its centre.
- */
-export interface LimbDef {
-  name: string;
-  angle: number;
-  width: number;
-  critWidth: number;
-}
+/** How many slots the player's loadout has: the basics fill them by default. */
+export const SLOT_COUNT = 4;
 
 /** Everything about the player's side that isn't a technique. */
 export interface PlayerTuning {
@@ -38,23 +24,32 @@ export interface PlayerTuning {
    * starts, and what isn't spent carries over.
    */
   income: number[];
+  /**
+   * The ATB bar every technique is paid from in a round: `bars` of it, each
+   * refilling in `refillMs`. Empty at a round's start (full in an ambush).
+   */
+  atb: { bars: number; refillMs: number };
+  /**
+   * Block: the button held with nothing on it. Every blow is blocked whole,
+   * each costing its damage × `blockAtbPerDamage` in bars, which can lock the
+   * player out (and then the block drops).
+   */
+  blockAtbPerDamage: number;
 }
 
 /**
- * A blow: on a limb, it deals damage (and counts toward breaking the limb's
- * technique); into an attack's arc, it clashes.
+ * A blow: on a hit zone, it deals damage; into an attack's arc, it clashes,
+ * cancelling the attack: what the blow didn't cover spills over onto the player.
  */
 export interface BlowDef {
   damage: number;
   critDamage: number;
   /**
    * Into an attack's arc, a clash: the attack is cancelled, and its damage
-   * less `clashFactor` × the blow's spills over onto the player's HP (none in the
-   * attack's crit zone). 0: the blow passes through arcs, to the limbs.
+   * less `clashFactor` × the blow's spills over onto the player (nothing in
+   * its crit zone). 0: the blow passes through arcs, to the zones under them.
    */
   clashFactor: number;
-  /** Counts this many times its damage toward breaking a limb's technique (1 if left out). */
-  breakMultiplier?: number;
   /** Lands only on a crit band; anywhere else it misses. */
   critOnly?: boolean;
 }
@@ -65,8 +60,8 @@ export type TapDef =
   /**
    * An answer: tapped inside an attack's arc, it cancels that attack (`all`:
    * every attack on the ring), however hard it hits, dealing nothing. Its
-   * cooldown is skipped (it's ready again at once) `always` when it lands, on
-   * a `crit` (in the attack's crit zone), or `never`. `look` is only how it's shown.
+   * ATB comes back `always` when it lands, on a `crit` (in the attack's crit
+   * zone), or `never`. `look` is only how it's shown.
    */
   | { kind: 'answer'; all: boolean; refund: 'always' | 'crit' | 'never'; look: 'parry' | 'evade' | 'sweep' };
 
@@ -74,17 +69,18 @@ export type TapDef =
 export type HoldDef =
   /**
    * A guard: blows that land do `takes` of their damage (0: none, 0.5: half).
-   * It's up for at most `maxMs`, then it drops as if let go. `counter`: every
-   * blow blocked strikes back at the limb nearest it, for its damage.
+   * It's up for at most `maxMs` (without it, for as long as it's held and the
+   * bar pays for it), then it drops as if let go. `counter`: every blow
+   * blocked strikes back at the open zone nearest it, for its damage.
    */
-  | { kind: 'guard'; takes: number; maxMs: number; counter: boolean }
+  | { kind: 'guard'; takes: number; maxMs?: number; counter: boolean }
   /**
    * A charge: let go, a blow where the indicator is, from `damage` to
    * `maxDamage`, building exponentially over `chargeMs`; the indicator speeds
    * up the same way, to `maxIndicatorSpeed`.
    */
   | { kind: 'charge'; chargeMs: number; damage: number; maxDamage: number; critBonus: number; clashFactor: number; maxIndicatorSpeed: number }
-  /** A sprint: the indicator goes at `indicatorSpeed` while it's held, for as long as its gauge lasts (`uses` `gauge`). */
+  /** A sprint: the indicator goes at `indicatorSpeed` while it's held. */
   | { kind: 'sprint'; indicatorSpeed: number };
 
 /**
@@ -107,56 +103,51 @@ export type UsesDef =
   /** This many taps. */
   | { kind: 'taps'; count: number }
   /**
-   * Its first blow must land on a limb; then every tap while the indicator is
-   * still in that limb's zone is the same blow again, free, at `indicatorSpeed`.
-   * It ends when the indicator leaves.
+   * Its first blow must land on an open zone; then every tap while the
+   * indicator is still in that zone is the same blow again, at
+   * `indicatorSpeed`. It ends when the indicator leaves (or the zone closes).
    */
-  | { kind: 'zone'; indicatorSpeed: number }
-  /**
-   * A gauge in place of a cooldown: it stays on the button until it's taken
-   * off. Its hold drains the gauge (`ms` of it, `startMs` at the start of a
-   * round, full if left out), and the gauge refills when it isn't held, empty
-   * to full in `refillMs`. Ready while there's any left.
-   */
-  | { kind: 'gauge'; ms: number; refillMs: number; startMs?: number };
+  | { kind: 'zone'; indicatorSpeed: number };
 
 /**
- * A player active. It has no limb of its own: the player puts it on a
- * quadrant, one per quadrant. Tapping its slot puts it on the button (its tap
- * and hold are what the button does) for its `uses`; once they're used, it
- * cools down for `cooldownMs`.
+ * A player active. Tapping its slot puts it on the button (its tap and hold
+ * are what the button does) for its `uses`. It's paid for from the ATB bar
+ * when it's first used: `atb` bars, and a hold `atbPerSecond` more while it's held.
  */
 export interface TechniqueDef extends ActionDef {
   /** What it does, for the player picking it: a line, in plain words. */
   description: string;
   /** Mana to field it for a round (0 for the basics). */
   cost: number;
-  cooldownMs: number;
+  /** Bars of ATB its first use takes (its first tap, or the start of its hold). */
+  atb: number;
+  /** A hold's drain: bars of ATB a second while it's held. */
+  atbPerSecond?: number;
   uses: UsesDef;
 }
 
-/** An active on the quadrant the player put it on, as a round plays it. */
+/** An active in the slot the player put it in, as a round plays it. */
 export interface PlacedTechnique extends TechniqueDef {
-  limb: LimbId;
+  /** Its slot: 0 to `SLOT_COUNT` - 1. */
+  slot: number;
 }
 
 /** What a player passive does, for as long as it's in the loadout. */
 export type PassiveEffect =
-  /** Enemy blows that hurt (a guard's share, a clash's spill too) do `reduction` less, never below 0. */
+  /** Enemy blows that hurt (a guard's share too) do `reduction` less, never below 0. */
   | { kind: 'armor'; reduction: number }
-  /** Actives' cooldowns take this many times as long (under 1 is quicker). */
-  | { kind: 'cooldown'; multiplier: number }
-  /** Crit bands (the enemy's limbs' and its hits' crit zones) are this many times as wide, at most their arc. */
+  /** The ATB bar refills this many times as fast. */
+  | { kind: 'refill'; multiplier: number }
+  /** Crit bands (the enemy's zones' and its hits' crit zones) are this many times as wide, at most their arc. */
   | { kind: 'focus'; multiplier: number }
   /** Heals `heal` HP at the start of every round after the first. */
   | { kind: 'second-wind'; heal: number };
 
-/** A player passive, on a limb's quadrant: several can share one. */
+/** A player passive: always on while it's in the loadout, shown as its icon beside the action button. */
 export interface PassiveDef {
   name: string;
   /** What it does, for the player picking it: a line, in plain words. */
   description: string;
-  limb: LimbId;
   icon: string;
   /** Mana to field it for a round. */
   cost: number;
@@ -164,19 +155,30 @@ export interface PassiveDef {
 }
 
 /**
- * The player's techniques, by ID: the active the player put on each quadrant
- * (one at most), and any number of passives (none are picked for now).
+ * The player's techniques, by ID: the active in each slot (`SLOT_COUNT` of
+ * them, null for an empty one), and any number of passives.
  */
 export interface Loadout {
-  actives: Partial<Record<LimbId, string>>;
+  actives: (string | null)[];
   passives: string[];
+}
+
+/**
+ * A hit zone on the enemy: where the player's blows land, `offset` degrees
+ * from the top of the ring (the four at the diagonals, `ZONES`); a blow in
+ * its middle `critWidth` degrees is a crit.
+ */
+export interface ZoneDef {
+  offset: number;
+  width: number;
+  critWidth: number;
 }
 
 /** One blow of an enemy attack: an arc on the ring, with a countdown, landing `windupMs` after it appears. */
 export interface HitDef {
   /** Shown in its countdown box; the attack's name if left out. */
   name?: string;
-  /** Degrees from where the attack is aimed (a random limb). */
+  /** Degrees from where the attack is aimed. */
   offset: number;
   width: number;
   windupMs: number;
@@ -191,7 +193,7 @@ export interface EnemyAttackDef {
   hits: HitDef[];
   /**
    * Super armor: its hits can't be clashed. A blow into one of its arcs goes
-   * through to the limb under it at this share of its damage (0.5: half), and
+   * through to the zone under it at this share of its damage (0.5: half), and
    * the hit still comes. Answers (Evade, Parry, Sweep) and guards work as usual.
    */
   superArmor?: number;
@@ -204,12 +206,12 @@ export interface EnemyAttackDef {
   heal?: number;
   /** A draw: its hits stay hidden until this long before they land (no arc, no countdown). */
   hiddenMs?: number;
-  /** A crit clash or a crit answer on it staggers the enemy: its next attack comes this much later. */
+  /** A crit clash or a crit answer on it staggers the enemy: its next action comes this much later. */
   staggerMs?: number;
   /**
    * A turning cut: `afterMs` after its hits are on the ring they jump `by`
    * degrees round it. Until then they can't be clashed or answered (blows
-   * pass through to the limbs); after, as usual.
+   * pass through to the zones); after, as usual.
    */
   turn?: { afterMs: number; by: number };
 }
@@ -218,61 +220,60 @@ export interface EnemyAttackDef {
 export type { ActiveKind, EnemyEffect };
 
 /**
- * An enemy technique, on a limb: an active (its effect acts: a signature
- * attack, a stance, a rest, a rush; one per limb) or a passive (always on).
- * Every technique on a limb breaks together once the limb has taken
- * `breakDamage` (the most of theirs) in a round: offline until the round ends.
+ * An enemy technique: an active (its effect acts when the enemy takes it
+ * in its rotation: a signature attack, a stance, a rest) or a passive (always on).
  */
 export interface EnemyTechniqueDef {
   name: string;
   /** What it does, for the player reading the enemy's techniques while preparing: a line, in plain words. */
   description: string;
-  limb: LimbId;
-  /** Shown beside its limb on the ring while it's online, in place of its name. */
+  /** Shown while preparing, with its name. */
   icon: string;
-  breakDamage: number;
   effect: EnemyEffect;
   /** The player's techniques and passives it answers (IDs): an enemy picking by `counter` favours it against them. */
   counters?: string[];
 }
 
+/** When an enemy may take an entry of its rotation, and how much it favours it. */
+export interface MoveRule {
+  /** Allowed only while this holds; always if left out. */
+  when?: MoveCondition;
+  /** How much it favours it: 1 if left out. */
+  weight?: number;
+}
+
 /**
- * How an enemy fights, never shown to the player: when it acts, what it
- * falls back on, and which of its ready actives it takes first.
+ * One entry of an enemy's rotation: a plain attack, or a rule for one of its
+ * actives (by technique ID, or an active kind for every one of it). Actives
+ * it owns that no entry names are in its rotation at weight 1.
+ */
+export type RotationEntry = MoveRule & ({ attack: EnemyAttackDef } | { use: string });
+
+/** An enemy's cadence: bursts of `actions` actions, `gapMs` apart, and a rest of `restMs` after each burst. */
+export interface PacingDef {
+  actions: [number, number];
+  gapMs: [number, number];
+  restMs: [number, number];
+}
+
+/**
+ * How an enemy fights, never shown to the player: its cadence, its
+ * rotation, where it aims, and what it picks between rounds.
  */
 export interface EnemyBehavior {
   /** How long into a round before its first action. */
   openingMs: [number, number];
+  /** Its bursts and rests. Haste shortens them. */
+  pacing: PacingDef;
   /**
-   * Its actions come in bursts of `actions` (one at a time, `gapMs` apart),
-   * then it rests for `restMs`. Each range is picked from at random.
+   * What it does: when it's due to act, it takes one of the entries whose
+   * `when` holds, at random by weight. No cooldowns.
    */
-  pacing: { actions: [number, number]; gapMs: [number, number]; restMs: [number, number] };
-  /** Its plain attacks, no cooldowns: used in turn whenever none of its actives is ready (or allowed). */
-  rotation: EnemyAttackDef[];
-  /**
-   * When it may take each of its actives, and how much it favours it. When
-   * an action is due it takes one of its actives that are off cooldown and
-   * allowed now, picked at random by weight; else the next of its rotation.
-   * An active's rules are those naming it by technique ID (else by its
-   * effect's kind): the first whose `when` holds gives its weight, and if
-   * none holds it isn't taken now. One no rule names is always allowed, at weight 1.
-   */
-  moves: MoveRule[];
+  rotation: RotationEntry[];
   /** Where its attacks aim, unless an attack says otherwise: `random` if left out. */
   aim?: Aim;
   /** How it picks a technique between rounds. */
   picks: PickRule;
-}
-
-/** A rule for some of an enemy's actives: when it may take them, and how much it favours them. */
-export interface MoveRule {
-  /** A technique ID (`ENEMY_TECHNIQUES`), or an active kind (`stance`, `rest`…) for every technique of it. */
-  use: string;
-  /** Allowed only while this holds; always if left out. */
-  when?: MoveCondition;
-  /** How much it favours them among its ready actives: 1 if left out. */
-  weight?: number;
 }
 
 /** What must hold for a move: every part given. HP shares are 0 to 1. */
@@ -288,9 +289,10 @@ export interface MoveCondition {
 }
 
 /**
- * Where an attack aims (its hits' offsets are from there): a `random` limb,
- * the `indicator` where it is, `away` from it (the far side of the ring), or
- * the limb the player `last` struck (random until they have).
+ * Where an attack aims (its hits' offsets are from there): a
+ * `random` angle, the `indicator` where it is when the attack's announced,
+ * `away` from it (the far side of the ring), or the zone the player `last`
+ * struck (random until they have).
  */
 export type Aim = 'random' | 'indicator' | 'away' | 'last';
 
@@ -302,8 +304,12 @@ export interface PickRule {
   weights?: Record<string, number>;
   /** `counter`: it favours techniques that answer the player's loadout (`EnemyTechniqueDef.counters`), three times as much for each. `random` if left out. */
   style?: 'random' | 'counter';
-  /** Set picks for some rounds, by the round they're for (`2`: before round 2), in place of the rest: for story fights. */
-  rounds?: Record<number, string>;
+  /**
+   * Set picks for some rounds, by the round they're for (`2`: before round
+   * 2), in place of a random one: what it adds (shown), and what it drops
+   * (not shown: it just stops using it). Either or both.
+   */
+  rounds?: Record<number, { add?: string; drop?: string }>;
 }
 
 /** An enemy: one file each in `data/enemies/`, its techniques referenced from `ENEMY_TECHNIQUES`. */
@@ -317,7 +323,7 @@ export interface EnemyDef {
   health: number;
   /** Rounds to beat it in: the fight is won when the last is. */
   rounds: number;
-  /** What it opens the fight with: IDs in `ENEMY_TECHNIQUES`, at most one active per limb. It fields everything it owns, every round: enemies have no mana. */
+  /** What it opens the fight with: IDs in `ENEMY_TECHNIQUES`. It fields everything it owns, every round: enemies have no mana. */
   techniques: string[];
   /**
    * What it says between rounds: a story (`battle-<enemy>.ink`) with a knot
@@ -338,14 +344,15 @@ export interface EnemyDef {
 /** Everything one round's duel reads. */
 export interface DuelRules {
   player: PlayerTuning;
-  limbs: Record<LimbId, LimbDef>;
-  /** The player's actives this round, each on its quadrant (one at most); quadrants without one are empty. */
+  /** The enemy's hit zones (`ZONES`). */
+  zones: ZoneDef[];
+  /** The player's actives this round, each in its slot; slots without one are empty. */
   techniques: PlacedTechnique[];
   /** The player's passives this round. */
   passives: PassiveDef[];
   enemy: EnemyDef;
   /** The enemy's techniques this round. */
   enemyTechniques: EnemyTechniqueDef[];
-  /** Their IDs, in order, for the enemy's move rules (which match by kind alone without them). */
+  /** Their IDs, in order, for the enemy's rotation rules (which match by kind alone without them). */
   enemyTechniqueIds?: string[];
 }

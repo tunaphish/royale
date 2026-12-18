@@ -2,14 +2,13 @@ import { ANNOUNCE_MS } from '../../../data/battle';
 import type { EffectContext, EnemyEffectModule } from './types';
 
 /**
- * A rest, taken in place of an attack whenever it's off its cooldown:
- * announced, then for `durationMs` the enemy doesn't attack and heals
- * `healPerSecond`, up to `maxHeal` a rest. A blow that lands ends it: the
- * enemy is flustered, its next attack `flusterMs` later.
+ * A rest, taken in its rotation in place of an attack: announced, then for
+ * `durationMs` the enemy doesn't attack and heals `healPerSecond`, up to
+ * `maxHeal` a rest. A blow that lands ends it: the enemy is flustered, its
+ * next action `flusterMs` later.
  */
 export interface RestEffect {
   kind: 'rest';
-  cooldownMs: number;
   durationMs: number;
   healPerSecond: number;
   maxHeal: number;
@@ -52,16 +51,11 @@ export const rest: EnemyEffectModule<RestEffect> = {
     ctx.enemy.attackOver(clock);
     return [{ kind: 'rest-end', name: ctx.def.name, interrupted: true, healed: taken.healed }];
   },
-  // broken: the rest is over, and the round goes on as usual
-  offline: (_effect, ctx) => {
-    if (mine(ctx)) ctx.enemy.rest = null;
-  },
   shown: (_effect, ctx) => {
     const taken = mine(ctx);
-    return taken ? { at: taken.at, between: false } : null;
+    return taken ? { at: taken.at } : null;
   },
   check: (effect, where, c) => {
-    c.notNegative(`${where}.cooldownMs`, effect.cooldownMs);
     c.positive(`${where}.durationMs`, effect.durationMs);
     c.notNegative(`${where}.healPerSecond`, effect.healPerSecond);
     c.notNegative(`${where}.maxHeal`, effect.maxHeal);
