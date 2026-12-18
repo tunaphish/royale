@@ -29,13 +29,14 @@ The duel week calls it through `BattleData`.
 **One action button** sits at the bottom of the screen, a plain wide button under the four slots, with the **ATB bar as its background**. **With nothing on it, it's Jab and Block** (`PLAYER.jab`, `PLAYER.block`):
 
 - **Tapped, it jabs:** free, but only while an enemy hit's arc is on the ring. On a zone, a light blow (2, 4 on a crit) that builds a quarter of a bar; off one, a miss that costs a bar (and can overspend). With no arc on the ring, a tap does nothing. Jab is the weave: free damage during the enemy's bursts, while the indicator is needed for its attacks.
-- **Held, it blocks:** the last line of defence. Every blow that lands meanwhile is blocked whole (no damage), but raising it costs a bar and it drains 2 bars a second while held: a full bar lasts about a second and a half. A block the bar runs out on drops, and the player is locked out.
+- **Held, it blocks:** the last line of defence. Raising it is free, but it drains 2 bars a second while held, and every blow that lands meanwhile is blocked whole (no damage) for a bar each. A block the bar runs out on (its drain, or a blow's bar) drops, and the player is locked out.
 - A press is a tap until it's held 150ms (`holdMs`), so a block starts 150ms after the press.
 
 **Enemy attacks:** an announced action whose hits appear on the ring as arcs. **Every action is announced for the same time, whoever the enemy** (`ANNOUNCE_MS` in `data/battle.ts`, 1s): announcing is how the player gets time to react, so it isn't part of an enemy's behaviour.
 
-- **One hit:** its arc appears with a countdown box of its own, and the announcement goes.
-- **Several hits are a pattern:** the announcement stays up and is the countdown, draining from the announcement to the first hit landing. The arcs appear one by one, in the rhythm they'll land in: each appears as long before it lands as the first does (its `windupMs` less the first's, after the first), with no countdowns of their own. A hit can't be answered or jabbed against before it appears. Patterns are spaced evenly in the data, so each attack keeps the same beat every time.
+- **Every arc counts down on itself:** a solid fill over the arc shrinks to its centre until the hit lands. There are no countdown boxes.
+- **One hit:** its arc appears and starts counting down at once, and the announcement goes.
+- **Several hits are a pattern:** the announcement stays up until they're all done. After it the arcs come out quickly, in the order they'll land: one every `ARC_APPEAR_MS` (0.12s), each **growing out from its centre** over `ARC_GROW_MS` (0.25s, both in `data/battle.ts`), so the next starts before the last is whole. That's for feel, not balance: the player sees the whole attack at once, then gets ready. Once the last is out, every arc starts counting down (the first hit's countdown is its `windupMs`); the hits land on their beats (each hit's `windupMs` less the first's), so later arcs drain more slowly. A hit can't be answered or jabbed against before it appears, nor outside as much of its arc as has grown. Patterns are spaced evenly in the data, so each attack keeps the same beat every time.
 
 **Blows pass through attacks:** a blow lands on the zone under the indicator, or misses, whether or not it's inside an incoming attack's arc; the attack still comes. Only answers (Evade, Parry, Sweep) and blocks deal with attacks.
 
@@ -49,7 +50,7 @@ The duel week calls it through `BattleData`.
 - **It refills only while nothing is on the button:** a technique on it, used or not, pauses the bar (a lockout still refills, so it always ends). Going back to Jab and Block is how the bar comes back.
 
 - **A technique pays on its first use:** its tap, its first of several taps, the start of its hold, and again on the first use after each time it's used up. Holds also **drain while held** (`atbPerSecond`). Taking a technique off the button, or switching, costs nothing.
-- **A block pays to raise and drains while held;** a jab pays only when it misses, and one that lands builds a quarter of a bar (see **The ring**).
+- **A block drains while held, and pays a bar for each blow it blocks;** a jab pays only when it misses, and one that lands builds a quarter of a bar (see **The ring**).
 - **Overspending** (paying more than is in the bar) takes it below empty: **the player is locked out** (the button red, LOCKED) until it refills to empty, and **takes double damage** meanwhile. A hold that drains it below empty stops.
 - **Clean answers give ATB back:** a Parry that lands, all it cost; an Evade that lands, half of it.
 - **Costs are whole bars, drawn as bars like the button's segments** (1, 2 or 3; a hold's drain isn't shown), on each slot and in the picker, red while the bar is short of it. Boot fails on a cost that isn't a whole number.
@@ -66,7 +67,7 @@ Above the action button are the **four slots**, two rows of two. **Attack and Ev
 | Basic | ATB | Indicator | What it does |
 | --- | --- | --- | --- |
 | **Jab** (empty button, tap) | 0; a miss 1 | normal | While an enemy hit is on the ring: a blow on a zone, 2 (4 on a crit), building a quarter of a bar. |
-| **Block** (empty button, hold) | 1, 2 a second | normal | Every blow blocked whole, while the bar lasts. |
+| **Block** (empty button, hold) | 2 a second, 1 a blow | normal | Free to raise. Every blow blocked whole, while the bar lasts. |
 | **Attack** | 1 | normal | A blow, 5 (10 on a crit). |
 | **Evade** | 1 | 240°/s | Tap inside an attack's arc and that blow misses, however hard it hits. Half its bar back if it lands. Outside any arc it's a miss. |
 
@@ -97,7 +98,7 @@ Above the action button are the **four slots**, two rows of two. **Attack and Ev
 The stage and the text are the world; the battle's UI is laid over it, in the same places the whole fight (`design.md`, "Presentation"):
 
 - **Top of the stage:** the enemy's name and health (`BattleStage`), its attack announced under them. Flee (if the fight allows it) at the top left.
-- **The stage:** the enemy and the ring with its four zones, armor and thorns, up the whole fight but while the enemy talks. The hits' countdowns sit inside the ring. **No technique badges during a round.**
+- **The stage:** the enemy and the ring with its four zones, armor and thorns, up the whole fight but while the enemy talks. The ring sits a little below the middle (`ringGeometry`), clear of the title and the announcement. The hits' countdowns are on their arcs. **No technique badges during a round.**
 - **The controls** along the bottom, the same while preparing and fighting: the four slots and the action button (Fight while preparing) under them, the mana above them while preparing, the run's HUD under them.
 - **The message box** only for words: the enemy's talk between rounds, the fight's end and the way on, the menu. It sits over the controls, which dim under it.
 - **Pop-ups** while preparing (a slot's picker, an enemy technique) go over the lower stage, above the controls, with the stage still there behind them.
@@ -152,7 +153,7 @@ What the effects do:
 
 | Technique | Kind | Does |
 | --- | --- | --- |
-| **Dual Strike** | active | A pattern: two 8-damage cuts 120° apart, 0.6s apart, the first 2.6s after it's on the ring. |
+| **Dual Strike** | active | A pattern: two 8-damage cuts 60° apart on a 0.6s beat, a 2s countdown once both are out. |
 | **Triple Strike** | active | Dual Strike grown: three 8-damage cuts 120° apart, on the same beat. |
 | **Hundred Cuts** | active | Three quick 7-damage cuts in a run along the ring (0°, 30°, 60° from where it aims). |
 | **Thousand Cuts** | active | Hundred Cuts grown: five 7-damage cuts in a run (25° apart, 0.4s apart). |
@@ -214,7 +215,7 @@ The main menu's **Battle** lists every enemy in `ENEMIES`, with its rounds and H
   - `duel`: one round, the player's side (`Duel`). It takes input and time and returns `DuelEvent`s, and says how the screen looks (`slotView`, `buttonMode`, `loadout`).
   - `enemy`: the enemy's side of a round (`Enemy`): its zones, its pacing and rotation (when it acts and on what), and its techniques' state, running their effects' hooks.
   - `effects/`: one module per enemy effect (`stance`, `thorns`…): its shape, its hooks (a round starting, a blow meeting it, a hit landing, being countered, haste, thorns, armor, what shows), and its Boot check. `index.ts` lists them, with `BLOW_ORDER`, the order the defences meet a blow. `bands.ts` places armor's and thorns' stretches. A new effect is a module, a line there, and its techniques' data.
-  - `view`: how the duel looks (`BattleViewModel`: the ring's geometry, countdowns, the announcement, the ring's look (zones, armor, thorns); it changes its objects in place, so a frame where nothing changed allocates nothing), and how the preparation looks (`prepareViewOf`).
+  - `view`: how the duel looks (`BattleViewModel`: the ring's geometry, the announcement, the ring's look (zones, armor, thorns); it changes its objects in place, so a frame where nothing changed allocates nothing), and how the preparation looks (`prepareViewOf`).
 - **`scenes/battle/`**, one job each:
   - **`Battle`** (the scene) orchestrates: it moves the match between preparing and rounds (playing the enemy's talk and `BattleStage.reveal` between them), judges where the indicator was at each pointer event, feeds the duel input and time (holding still through hit-stops), hands the duel's events to the stage, and copies state to the store.
   - **`battleStore`** holds state only.
@@ -241,8 +242,9 @@ Battle → moments (events) → BattleStage
 - **No clashes, for now** (0.12.0): blows pass through attacks, and only answers and blocks deal with them. Clashes that cancelled and spilled (0.11.0) and that whittled (0.10.x) were tried and taken out.
 - **The basics are the core skills** (0.13.0): Attack lands hits, Evade reads and positions (its fast indicator is the player's control over where it is), Jab weaves offence into the enemy's bursts, Block is the punishing last line. Charge and Parry are techniques: tuning, not the core. Evade's hold-to-sprint (0.13.0) was replaced by the fast indicator while it's on (0.14.0).
 - **The bar refills only with nothing on the button** (0.14.0): a technique on it has a price beyond its cost, and Jab (which builds a little) and Block are where the bar comes back.
-- **Enemy attacks with several hits are patterns** (0.14.0): one countdown (the announcement) and a rhythm to read, rather than a countdown per arc.
-- **Block is the button with nothing on it, held** (0.11.0), and punishing (0.13.0): a bar to raise and a fast drain. Paying by what it blocked (0.11.0) made it cheaper than evading small blows.
+- **Countdowns are on the arcs** (0.14.2): boxes beside the arcs (and the announcement's fill, 0.14.0–0.14.1) took the eye off the ring.
+- **Enemy attacks with several hits are patterns** (0.14.0): a rhythm to read, the arcs out first and then counting down together. The arcs grow out in turn and the countdown waits for the last (0.14.1): appearing and counting down at once (0.14.0) was awkward to read. They come out quickly on a fixed cadence, apart from the beat they land on (0.14.2): how fast they appear is presentation, not balance.
+- **Block is the button with nothing on it, held** (0.11.0), and punishing (0.13.0): a fast drain and a bar a blow, free to raise (0.14.1; a bar to raise in 0.13.0). Paying by the damage it blocked (0.11.0) made it cheaper than evading small blows.
 - **Jab is free, and a miss costs** (0.13.0): mashing is allowed but needs precision. Limiting jabs to one per enemy hit was considered and passed over.
 - **Enemies come in bursts and rests, with no cooldowns** (0.11.0): their hidden bar and spending styles (0.10.x) were taken out.
 - **Mana is rent, and it carries over:** the player's power ebbs and flows by when they spend, not by healing. Banking costs HP, which a duel week prices.
@@ -252,7 +254,7 @@ Battle → moments (events) → BattleStage
 ### Details settled while building
 
 - Taking a technique off the button, or switching, uses nothing and costs nothing. Neither while a hold or a zone is under way.
-- A guard held as long as it can be (its `maxMs`, or until the bar runs out) drops while still held; so does a block the bar runs out on.
+- A guard held as long as it can be (its `maxMs`, or until the bar runs out) drops while still held; so does a block the bar runs out on. A blow that overspends a block is still blocked whole; then it drops.
 - A pending tap goes off as a tap when an attack is about to land, so with nothing on the button a press made just before a blow jabs rather than blocks.
 - A tap still waiting to be told from a hold goes off as a tap the moment an attack is about to land.
 - Thorns hurt while the button is held as a hold with the indicator over them (not during the short wait before a hold is recognised).

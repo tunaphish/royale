@@ -16,17 +16,17 @@ import type { EnemyTechniqueDef } from '../../model/battle/types';
 export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
   // ---- signature attacks: in the rotation, with the enemy's plain attacks
   'dual-strike': {
-    // the knight's, testing Evade: two average cuts a third of the ring apart, in a steady rhythm (0.6s apart)
+    // the knight's, testing Evade: two average cuts close together (60° apart), in a steady rhythm (0.6s apart)
     name: 'Dual Strike', icon: '🤺',
-    description: 'Two cuts a third of the ring apart, one beat after the other.',
+    description: 'Two cuts close together, one beat after the other.',
     counters: ['evade'],
     effect: {
       kind: 'attack',
       attack: {
         name: 'Dual Strike',
         hits: [
-          { offset: 0, width: 28, windupMs: 2600, damage: 8 },
-          { offset: 120, width: 28, windupMs: 3200, damage: 8 },
+          { offset: 0, width: 28, windupMs: 2000, damage: 8 },
+          { offset: 60, width: 28, windupMs: 2600, damage: 8 },
         ],
       },
     },
@@ -41,9 +41,9 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
       attack: {
         name: 'Triple Strike',
         hits: [
-          { offset: 0, width: 28, windupMs: 2600, damage: 8 },
-          { offset: 120, width: 28, windupMs: 3200, damage: 8 },
-          { offset: 240, width: 28, windupMs: 3800, damage: 8 },
+          { offset: 0, width: 28, windupMs: 2000, damage: 8 },
+          { offset: 120, width: 28, windupMs: 2600, damage: 8 },
+          { offset: 240, width: 28, windupMs: 3200, damage: 8 },
         ],
       },
     },

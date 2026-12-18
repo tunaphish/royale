@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { angleBetween, angleFrom, critArc, exponential, inArc, strikeAt, wrapAngle } from '../../../src/model/battle/ring';
+import { angleBetween, angleFrom, countdownLeft, critArc, exponential, grownWidth, inArc, strikeAt, wrapAngle } from '../../../src/model/battle/ring';
 
 const zones = [
   { name: 'head', angle: 0, width: 10, critWidth: 2 },
@@ -52,5 +52,23 @@ describe('exponential', () => {
     expect(exponential(1)).toBeCloseTo(1);
     expect(exponential(0.5)).toBeLessThan(0.25);
     expect(exponential(0.9) - exponential(0.8)).toBeGreaterThan(exponential(0.2) - exponential(0.1));
+  });
+});
+
+describe('grownWidth', () => {
+  it('grows an arc out from nothing to whole over its time, easing out', () => {
+    expect(grownWidth(30, 1000, 250, 1000)).toBe(0);
+    expect(grownWidth(30, 1000, 250, 1125)).toBeGreaterThan(15);
+    expect(grownWidth(30, 1000, 250, 1300)).toBe(30);
+    // no growing: whole at once
+    expect(grownWidth(30, 1000, 0, 900)).toBe(30);
+  });
+});
+
+describe('countdownLeft', () => {
+  it('is full until its start, then drains to empty when it ends', () => {
+    expect(countdownLeft(1000, 2000, 500)).toBe(1);
+    expect(countdownLeft(1000, 2000, 1500)).toBe(0.5);
+    expect(countdownLeft(1000, 2000, 2500)).toBe(0);
   });
 });

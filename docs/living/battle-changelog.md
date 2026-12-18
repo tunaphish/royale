@@ -2,6 +2,23 @@
 
 Patch notes for the battle (`docs/living/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.14.2 (2026-12-18)
+
+**Changed**
+- **Patterns:** the arcs come out quickly, one every 0.12s in the order they'll land, each growing over 0.25s (they came out on the landing beat, growing over 0.8s). How fast they appear is for feel; the hits still land on their beats.
+- **Dual Strike:** its two cuts 60° apart (120°).
+- **Countdowns are on the arcs:** every attack's arc counts down on itself, a solid fill shrinking to its centre until it lands (a pattern's once its last arc is out). The countdown boxes beside the arcs and the announcement's fill are gone.
+
+## 0.14.1 (2026-12-18)
+
+**Buff**
+- **Block** is free to raise (a bar), and pays a bar for each blow it blocks instead. It still drains 2 bars a second while held.
+
+**Changed**
+- **Patterns:** the arcs grow out from their centres in turn (0.8s each, a beat apart, so they overlap), and the announcement's countdown starts only once the last is out (it ran from the announcement). A growing arc can only be answered where it's grown.
+- **Dual Strike, Triple Strike:** a 2s countdown once the arcs are out (2.6s from the first appearing).
+- **The ring** sits lower and a little smaller, clear of the announcement (it covered the top of the ring).
+
 ## 0.14.0 (2026-12-18)
 
 The knight's pace picked up, every action of hers a test of one skill, and enemy attacks with several hits played as rhythms.

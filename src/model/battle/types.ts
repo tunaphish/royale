@@ -39,10 +39,11 @@ export interface PlayerTuning {
   jab: BlowDef & { missAtb: number; atbGain: number };
   /**
    * Block: the button held with nothing on it. Every blow that lands is
-   * blocked whole (no damage); raising it costs `atb` bars, and it drains
-   * `atbPerSecond` while it's held. Overspent, it drops and the player is locked out.
+   * blocked whole (no damage), for `atbPerBlow` bars each; raising it is
+   * free, and it drains `atbPerSecond` while it's held. Overspent, it drops
+   * and the player is locked out.
    */
-  block: { atb: number; atbPerSecond: number };
+  block: { atbPerBlow: number; atbPerSecond: number };
 }
 
 /** A blow: on a hit zone, it deals damage. It passes through attacks' arcs, to the zones under them. */

@@ -11,7 +11,7 @@ import type { Loadout, PassiveDef, PlayerTuning, TechniqueDef, ZoneDef } from '.
  * The battle's version. Bump the patch number with every change to the battle
  * (the minor for a restructuring) and add its notes to `docs/living/battle-changelog.md`.
  */
-export const BATTLE_VERSION = '0.14.0';
+export const BATTLE_VERSION = '0.14.2';
 
 /** The patch notes, rendered on GitHub; the main menu links to them. */
 export const PATCH_NOTES_URL = 'https://github.com/tunaphish/royale/blob/main/docs/living/battle-changelog.md';
@@ -34,8 +34,8 @@ export const PLAYER: PlayerTuning = {
   atb: { bars: 3, refillMs: 3500 },
   // the empty button's tap: free while an enemy hit's arc is on the ring; a miss costs a bar, one that lands builds a quarter
   jab: { damage: 2, critDamage: 4, missAtb: 1, atbGain: 0.25 },
-  // the empty button held: no damage, but a bar to raise and two a second held: a full bar lasts about a second
-  block: { atb: 1, atbPerSecond: 2 },
+  // the empty button held: free to raise, two bars a second held, and a bar for every blow it blocks (no damage)
+  block: { atbPerBlow: 1, atbPerSecond: 2 },
 };
 
 /** The enemy's four hit zones, at the ring's diagonals, each with a small crit band at its centre. */
@@ -52,6 +52,14 @@ export const ZONES: ZoneDef[] = [
  * enemy, so the player always has the same time to react.
  */
 export const ANNOUNCE_MS = 1000;
+
+/**
+ * How a pattern's arcs come out on the ring, for feel, not balance: one
+ * every `ARC_APPEAR_MS`, in the order they'll land, each growing out over
+ * `ARC_GROW_MS` (so they overlap). Its countdown starts once the last is out.
+ */
+export const ARC_APPEAR_MS = 120;
+export const ARC_GROW_MS = 250;
 
 /** The player's HP: a duel week's run starts with it. */
 export const PLAYER_HEALTH = PLAYER.health;

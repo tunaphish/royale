@@ -1,11 +1,11 @@
 import { makeAutoObservable } from 'mobx';
 import type { ButtonMode, SlotView } from '../../model/battle/duel';
 import type { MatchPhase } from '../../model/battle/match';
-import type { AnnounceKind, HitMarker, PrepareView, RingLook } from '../../model/battle/view';
+import type { AnnounceKind, PrepareView, RingLook } from '../../model/battle/view';
 import type { RingHit } from './Ring';
 
 export type { ButtonMode, SlotView } from '../../model/battle/duel';
-export type { AnnounceKind, HitMarker, PrepareView } from '../../model/battle/view';
+export type { AnnounceKind, PrepareView } from '../../model/battle/view';
 
 /** A slot of the player's loadout, as the controls show it: its active, if any. */
 export interface LoadoutSlot {
@@ -84,11 +84,6 @@ export class BattleStore {
   announceStyle: 'plain' | 'ink' = 'plain';
   /** How many letters of `enemyAction` have typed out. */
   announceRevealed = 0;
-  /** A pattern's countdown in the announcement, in battle time: from when it was announced to its first hit landing (both 0: none). */
-  announceFrom = 0;
-  announceTo = 0;
-  /** A countdown for each hit on the ring that's still coming. */
-  markers: HitMarker[] = [];
   result: BattleResult = null;
   /** The menu (settings, the way out) is open in the box, from the HUD's button. */
   menu = false;
@@ -198,18 +193,10 @@ export class BattleStore {
     this.announceStyle = style;
   }
 
-  setAnnouncement(name: string | null, kind: AnnounceKind, revealed: number, countdownFrom = 0, countdownTo = 0): void {
+  setAnnouncement(name: string | null, kind: AnnounceKind, revealed: number): void {
     if (this.enemyAction !== name) this.enemyAction = name;
     if (this.enemyActionKind !== kind) this.enemyActionKind = kind;
     if (this.announceRevealed !== revealed) this.announceRevealed = revealed;
-    if (this.announceFrom !== countdownFrom) this.announceFrom = countdownFrom;
-    if (this.announceTo !== countdownTo) this.announceTo = countdownTo;
-  }
-
-  /** The countdowns, replaced only when the hits they count down to (or where they sit) change. */
-  setMarkers(markers: HitMarker[]): void {
-    const same = markers.length === this.markers.length && markers.every((m, i) => m.id === this.markers[i].id && m.x === this.markers[i].x && m.y === this.markers[i].y);
-    if (!same) this.markers = markers;
   }
 
   /** What the stage draws each frame. */
@@ -245,9 +232,6 @@ export class BattleStore {
     this.atb = { value: 0, bars: this.atb.bars, locked: false };
     this.enemyAction = null;
     this.announceRevealed = 0;
-    this.announceFrom = 0;
-    this.announceTo = 0;
-    this.markers = [];
     this.enemyHealth = this.enemyMaxHealth;
     this.ringHits = [];
     this.guarding = false;
@@ -274,9 +258,6 @@ export class BattleStore {
     this.enemyActionKind = 'attack';
     this.announceStyle = 'plain';
     this.announceRevealed = 0;
-    this.announceFrom = 0;
-    this.announceTo = 0;
-    this.markers = [];
     this.result = null;
     this.interlude = false;
     this.hurtCount = 0;

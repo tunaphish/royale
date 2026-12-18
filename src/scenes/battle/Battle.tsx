@@ -411,17 +411,15 @@ export class Battle extends Phaser.Scene {
     store.setPhase(this.match.phase, this.match.round, this.match.enemy.rounds);
     if (!duel || !view) return;
     const { player } = duel.rules;
-    // the HUD is drawn over the part of the stage in view, above the message box
-    view.update(this.stage.width, this.stage.viewHeight);
+    view.update();
     store.setClock(duel.clock);
     store.setHealth(duel.health, player.health);
     store.setEnemy(this.enemy.name, duel.enemy.health);
     store.setButton(duel.buttonMode, duel.charge ?? 0);
     for (const technique of duel.loadout) store.setSlot(technique.slot, duel.slotView(technique.slot));
     store.setAtb(duel.atb.value, duel.atb.bars, duel.atb.locked);
-    const { name, kind, revealed, countdownFrom, countdownTo } = view.announcement;
-    store.setAnnouncement(name, kind, revealed, countdownFrom, countdownTo);
+    const { name, kind, revealed } = view.announcement;
+    store.setAnnouncement(name, kind, revealed);
     store.setRing(duel.indicator, duel.hits, duel.guarding, duel.charge, view.look);
-    store.setMarkers(view.markers);
   }
 }

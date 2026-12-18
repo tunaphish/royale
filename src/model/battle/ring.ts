@@ -44,3 +44,17 @@ export const critArc = (zone: Zone): Arc => ({ angle: wrapAngle(zone.angle), wid
 /** An exponential ease from 0 to 1: slow at first, then steep (a charge building). */
 export const exponential = (t: number, steepness = 3): number =>
   (Math.exp(steepness * Math.min(1, Math.max(0, t))) - 1) / (Math.exp(steepness) - 1);
+
+/**
+ * How wide an arc that grows out from its centre is `clock` into growing:
+ * from nothing at `from` to `width` over `growMs`, easing out (0: always whole).
+ */
+export const grownWidth = (width: number, from: number, growMs: number, clock: number): number => {
+  if (growMs <= 0) return width;
+  const t = Math.min(1, Math.max(0, (clock - from) / growMs));
+  return width * (1 - (1 - t) ** 3);
+};
+
+/** How much of a countdown is left at `clock`, 1 (full, until `from`) to 0 (at `to`). */
+export const countdownLeft = (from: number, to: number, clock: number): number =>
+  to <= from ? 0 : Math.min(1, Math.max(0, (to - clock) / (to - from)));

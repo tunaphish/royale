@@ -9,13 +9,10 @@ import { StageView, StoryBox } from '../story/StoryViews';
 import type { Battle } from './Battle';
 import { SLOT_COUNT } from '../../model/battle/types';
 import { Choice, ChoiceList } from '../ui/Choices';
-import type { HitMarker, PrepareView } from './battleStore';
+import type { PrepareView } from './battleStore';
 import { SettingsTab } from '../ui/GameMenu';
 import { Hud } from '../ui/Hud';
-import { ATTACK_COLOR, HEAVY_ATTACK_COLOR } from '../../data/battleLook';
 import { BATTLE_TEXT } from '../../data/battleText';
-
-const cssColor = (color: number): string => `#${color.toString(16).padStart(6, '0')}`;
 
 /**
  * The battle screen. The stage and the text are the world; the rest is laid
@@ -67,12 +64,12 @@ export const BattleView = observer(({ battle }: { battle: Battle }): React.JSX.E
 });
 
 /**
- * What's drawn over the stage: the enemy's attack, the hits' countdowns,
- * flee; while preparing, the enemy's techniques in a row, and the picker or
+ * What's drawn over the stage: the enemy's attack, flee (the hits'
+ * countdowns are on their arcs, drawn by the ring); while preparing, the enemy's techniques in a row, and the picker or
  * an enemy technique popped up over it. (Popups of damage are drawn in Phaser, by `BattleStage`.)
  */
 const StageOverlay = observer(({ battle }: { battle: Battle }): React.JSX.Element => {
-  const { enemyAction, enemyActionKind, announceStyle, announceRevealed, markers, prepare, picking, inspecting, phase, menu } = battle.store;
+  const { enemyAction, enemyActionKind, announceStyle, announceRevealed, prepare, picking, inspecting, phase, menu } = battle.store;
   const announceClass =
     enemyActionKind === 'stance' ? styles.announceStance
     : announceStyle === 'ink' ? styles.announceInk
@@ -91,18 +88,13 @@ const StageOverlay = observer(({ battle }: { battle: Battle }): React.JSX.Elemen
               animate={{ opacity: 1, scale: 1, transition: { duration: 0.25, ease: 'easeOut' } }}
               exit={{ opacity: 0, scale: 0.92, y: -6, transition: { duration: 0.35, ease: 'easeIn' } }}
             >
-              {/* a pattern's countdown to its first hit, draining behind the name */}
-              <AnnounceCountdown battle={battle} />
               {/* typed out in the enemy's voice; the rest is there unseen so the box doesn't grow */}
-              <span className={styles.markerName}>{enemyAction.slice(0, announceRevealed)}</span>
+              {enemyAction.slice(0, announceRevealed)}
               <span className={styles.unrevealed}>{enemyAction.slice(announceRevealed)}</span>
             </motion.div>
           )}
         </AnimatePresence>
       </div>
-      {markers.map((marker) => (
-        <MarkerView key={marker.id} marker={marker} battle={battle} />
-      ))}
       {/* a tap anywhere else on the stage closes what's popped up */}
       {popup && <div className={styles.popupScrim} onClick={() => battle.closePopup()} />}
       {prepare && !menu && (
@@ -127,38 +119,6 @@ const StageOverlay = observer(({ battle }: { battle: Battle }): React.JSX.Elemen
         </button>
       )}
     </>
-  );
-});
-
-/**
- * A pattern's countdown, behind the announcement: it drains on the battle
- * clock from the attack's announcement to its first hit landing, then stays empty
- * while the rest come. Nothing for an attack that isn't a pattern.
- */
-const AnnounceCountdown = observer(({ battle }: { battle: Battle }): React.JSX.Element | null => {
-  const { clock, announceFrom, announceTo } = battle.store;
-  if (announceTo <= announceFrom) return null;
-  const left = Math.min(1, Math.max(0, (announceTo - clock) / (announceTo - announceFrom)));
-  return <div className={styles.announceFill} style={{ transform: `scaleX(${left})` }} />;
-});
-
-/**
- * A hit's countdown box, centred inside its arc. It drains with the battle
- * clock, so it holds through hit-stops and pauses and empties as the hit lands.
- */
-const MarkerView = observer(({ marker, battle }: { marker: HitMarker; battle: Battle }): React.JSX.Element => {
-  const { clock } = battle.store;
-  const left = Math.min(1, Math.max(0, (marker.landsAt - clock) / (marker.landsAt - marker.shownAt)));
-  // matching its arc on the ring: big ones darker
-  const color = cssColor(marker.big ? HEAVY_ATTACK_COLOR : ATTACK_COLOR);
-  return (
-    <div
-      className={`${styles.marker} ${marker.big ? styles.markerHeavy : ''}`}
-      style={{ left: `${marker.x * 100}%`, top: `${marker.y * 100}%`, borderColor: color }}
-    >
-      <div className={styles.markerFill} style={{ backgroundColor: color, transform: `scaleX(${left})` }} />
-      <span className={styles.markerName}>{marker.big ? BATTLE_TEXT.hud.bigHit(marker.name) : marker.name}</span>
-    </div>
   );
 });
 

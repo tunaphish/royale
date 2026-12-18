@@ -1,7 +1,7 @@
 import * as Phaser from 'phaser';
 import { DEPTH } from '../../fx/types';
 import { ATTACK_COLOR, BIG_HIT, HEAVY_ATTACK_COLOR } from '../../data/battleLook';
-import { critArc } from '../../model/battle/ring';
+import { countdownLeft, critArc, grownWidth } from '../../model/battle/ring';
 import { ringGeometry, ringPlace, ringRadians as toRadians, type RingLook } from '../../model/battle/view';
 
 /** An incoming hit as the ring draws it. */
@@ -13,11 +13,18 @@ export interface RingHit {
   critWidth: number;
   answered: boolean;
   landed: boolean;
-  /** Hidden until then (a draw), in battle time. */
+  /** Hidden until then (a draw, a pattern's later hits), in battle time. */
   revealAt: number;
+  /** Grows out from its centre over this long once it shows (a pattern's), 0 if it shows whole. */
+  growMs: number;
+  landsAt: number;
+  /** One of a pattern's hits: its countdown starts once the pattern's last arc is out (a hit on its own counts down from when it shows). */
+  pattern: { countsFrom: number } | null;
 }
 
 const ZONE_COLOR = 0xfdfcfa;
+/** A hit's countdown: a fill over its arc, this solid. */
+const COUNTDOWN_ALPHA = 0.85;
 const CRIT_COLOR = 0xf2b134;
 /** An enemy hit's crit zone: a pale gold band down the middle of its arc. */
 const ATTACK_CRIT_COLOR = 0xffe9a8;
@@ -159,20 +166,33 @@ export class Ring {
 
     for (const hit of hits) {
       if (hit.answered || hit.landed || now < hit.revealAt) continue;
-      const start = toRadians(hit.angle - hit.width / 2);
-      const end = toRadians(hit.angle + hit.width / 2);
-      // on the ring itself, see-through so the zones under it still show; its box (or its pattern's announcement) tells when it lands.
+      // a pattern's arc grows out from its centre
+      const width = grownWidth(hit.width, hit.revealAt, hit.growMs, now);
+      const start = toRadians(hit.angle - width / 2);
+      const end = toRadians(hit.angle + width / 2);
+      // on the ring itself, see-through so the zones under it still show; its fill tells when it lands.
       // big ones are thicker and darker: they cost more to block
       const heavy = hit.damage >= BIG_HIT;
-      g.lineStyle(heavy ? 26 : 16, heavy ? HEAVY_ATTACK_COLOR : ATTACK_COLOR, heavy ? 0.6 : 0.4);
+      const color = heavy ? HEAVY_ATTACK_COLOR : ATTACK_COLOR;
+      const thickness = heavy ? 26 : 16;
+      g.lineStyle(thickness, color, heavy ? 0.6 : 0.4);
       g.beginPath();
       g.arc(this.x, this.y, this.radius, start, end);
       g.strokePath();
+      // its countdown, on its arc: a solid fill shrinking to its centre until it lands (a pattern's from when its last arc is out)
+      const left = width * countdownLeft(hit.pattern?.countsFrom ?? hit.revealAt, hit.landsAt, now);
+      if (left > 0) {
+        g.lineStyle(thickness, color, COUNTDOWN_ALPHA);
+        g.beginPath();
+        g.arc(this.x, this.y, this.radius, toRadians(hit.angle - left / 2), toRadians(hit.angle + left / 2));
+        g.strokePath();
+      }
       // its crit zone, at the centre: a defensive tap there is a crit
-      if (hit.critWidth > 0) {
+      const crit = Math.min(hit.critWidth, width);
+      if (crit > 0) {
         g.lineStyle(heavy ? 10 : 6, ATTACK_CRIT_COLOR, 0.9);
         g.beginPath();
-        g.arc(this.x, this.y, this.radius, toRadians(hit.angle - hit.critWidth / 2), toRadians(hit.angle + hit.critWidth / 2));
+        g.arc(this.x, this.y, this.radius, toRadians(hit.angle - crit / 2), toRadians(hit.angle + crit / 2));
         g.strokePath();
       }
     }

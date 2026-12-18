@@ -12,7 +12,7 @@
  */
 import { Atb } from './atb';
 import { Enemy, type EnemyEvent, type EnemySees, type IncomingHit } from './enemy';
-import { critArc, exponential, inArc, strikeAt, wrapAngle, type Arc, type Zone } from './ring';
+import { critArc, exponential, grownWidth, inArc, strikeAt, wrapAngle, type Arc, type Zone } from './ring';
 import { nearestZone } from './zones';
 import type { ActionDef, BlowDef, DuelRules, HoldDef, PassiveEffect, PlacedTechnique, TapDef } from './types';
 
@@ -435,11 +435,12 @@ export class Duel {
 
   /**
    * The committed technique's first use: its cost, once. With nothing on the
-   * button, raising a block. Returns whether that locked the player out.
+   * button, nothing (a block pays as it's held, and for each blow it blocks).
+   * Returns whether that locked the player out.
    */
   private payFirstUse(events: DuelEvent[]): boolean {
     const committed = this.committed;
-    if (!committed) return this.press?.mode === 'hold' ? this.pay(this.rules.player.block.atb, events) : false;
+    if (!committed) return false;
     if (committed.paid) return false;
     committed.paid = true;
     committed.spent += committed.def.atb;
@@ -626,7 +627,9 @@ export class Duel {
   private hitAt(angle: number, superArmored = false): IncomingHit | null {
     let target: IncomingHit | null = null;
     for (const hit of this.hits) {
-      if (hit.answered || hit.landed || this.clock < hit.revealAt || !inArc(angle, hit)) continue;
+      if (hit.answered || hit.landed || this.clock < hit.revealAt) continue;
+      // a pattern's arc is only as wide as it has grown
+      if (!inArc(angle, { angle: hit.angle, width: grownWidth(hit.width, hit.revealAt, hit.growMs, this.clock) })) continue;
       // a turning cut can't be touched until it has turned
       if (!hit.turned && hit.turnAt !== Infinity) continue;
       if (superArmored && hit.superArmor <= 0) continue;
@@ -668,7 +671,8 @@ export class Duel {
   /**
    * A blow lands: its damage, less armor; guarded, only the guard's share of
    * it (a countering guard strikes back at the nearest zone). Blocked (the
-   * button held with nothing on it), none of it: the block pays as it's held.
+   * button held with nothing on it), none of it: the block pays a share of
+   * the bar for it (and drains as it's held).
    */
   private takeHit(hit: IncomingHit, events: DuelEvent[]): void {
     // a heal: the enemy gets it back, whatever the player's guard
@@ -683,6 +687,8 @@ export class Duel {
     if (damage > 0) this.lastBlow = damage;
     this.enemy.hitLanded();
     events.push({ kind: 'hurt', hit, damage, blocked: !!guard });
+    // a block pays for every blow it stops: overspent, it drops
+    if (this.blocking && this.pay(this.rules.player.block.atbPerBlow, events)) events.push(...this.endHold());
     const zone = guard?.counter ? nearestZone(hit.angle, this.enemy.zones) : null;
     if (zone) this.strikeZone(zone, zone.angle, hit.damage, false, false, events);
   }

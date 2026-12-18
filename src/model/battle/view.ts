@@ -1,34 +1,35 @@
 import { ANNOUNCE_MS } from '../../data/battle';
-import { BIG_HIT } from '../../data/battleLook';
 import type { Duel } from './duel';
 import type { Match } from './match';
 import type { Arc, Zone } from './ring';
 import { SLOT_COUNT } from './types';
 
 /**
- * How the duel looks, worked out from it: where things sit beside the ring,
- * which announcement shows and how much of it has typed out, the enemy's
+ * How the duel looks, worked out from it: where the ring sits, which
+ * announcement shows and how much of it has typed out, the enemy's
  * open zones and what lies on the ring. Pure, so it's tested on its own; the scene copies it into the store
  * each frame (`BattleView` and `BattleStage` read it there).
  *
  * Phones stutter on garbage, so `BattleViewModel.update` allocates nothing on
  * a frame where nothing changed: it keeps its objects and changes their
- * fields, and rebuilds the countdowns only when the hits on the ring change.
+ * fields. (Hits' countdowns are drawn on their arcs by the ring.)
  */
 
-/** Where a hit's countdown box sits from the ring, in stage pixels: inside it. */
-export const MARKER_BEYOND = -38;
 /** The share of an announcement's time its name types out in, at most: long names type faster. */
 export const ANNOUNCE_TYPING_SHARE = 0.6;
 
 /** Ring angles (degrees, clockwise from the top) to screen radians (clockwise from the right). */
 export const ringRadians = (angle: number): number => ((angle - 90) * Math.PI) / 180;
 
-/** Where the ring sits on a stage of `width` × `height` pixels (the part in view, above the message box): centred on the upper middle, where the enemy's body is. */
+/**
+ * Where the ring sits on a stage of `width` × `height` pixels (the part in
+ * view, above the message box): a little below the middle, on the enemy's
+ * body, clear of the title and the announcement under it.
+ */
 export const ringGeometry = (width: number, height: number): { x: number; y: number; radius: number } => ({
   x: width / 2,
-  y: height * 0.48,
-  radius: Math.min(width, height) * 0.36,
+  y: height * 0.53,
+  radius: Math.min(width, height) * 0.34,
 });
 
 /**
@@ -41,20 +42,6 @@ export const ringPlace = (angle: number, beyond: number, width: number, height: 
   const r = ring.radius + beyond;
   return { x: (ring.x + Math.cos(a) * r) / width, y: (ring.y + Math.sin(a) * r) / height };
 };
-
-/** A countdown box beside one incoming hit on the ring. */
-export interface HitMarker {
-  id: number;
-  name: string;
-  /** Big enough to be drawn big (`BIG_HIT`). */
-  big: boolean;
-  /** Where it sits, as fractions of the stage. */
-  x: number;
-  y: number;
-  /** When it appeared and when its hit lands, in battle time. */
-  shownAt: number;
-  landsAt: number;
-}
 
 /** What's on the ring besides the hits: the enemy's open zones, armor's bands, thorns, and whether a stance is up. */
 export interface RingLook {
@@ -80,19 +67,12 @@ export interface Announcement {
   kind: AnnounceKind;
   /** How many letters of `name` have typed out. */
   revealed: number;
-  /**
-   * A pattern's countdown, in battle time: it drains from `countdownFrom`
-   * (announced) to `countdownTo` (its first hit lands). Both 0: none.
-   */
-  countdownFrom: number;
-  countdownTo: number;
 }
 
 /**
  * The announcement at the top: the attack announced, else a technique under
  * way (a stance, a rest: its module's `shown`), else a pattern whose hits are
- * still coming (counting down to its first landing, from when it was
- * announced), else a hidden draw, none once the round is over; its name typing out on the battle clock at `letterMs` a letter, or
+ * still coming, else a hidden draw, none once the round is over; its name typing out on the battle clock at `letterMs` a letter, or
  * faster, so it's out within `ANNOUNCE_TYPING_SHARE` of its time.
  */
 export function announcementOf(duel: Duel, letterMs: number, into: Announcement): Announcement {
@@ -100,21 +80,13 @@ export function announcementOf(duel: Duel, letterMs: number, into: Announcement)
   into.name = null;
   into.kind = 'attack';
   into.revealed = 0;
-  into.countdownFrom = 0;
-  into.countdownTo = 0;
   if (duel.result) return into;
   const { loadout } = enemy;
   let at = 0;
   const ms = ANNOUNCE_MS;
   if (enemy.announced) {
-    const { attack } = enemy.announced;
-    into.name = attack.name;
+    into.name = enemy.announced.attack.name;
     at = enemy.announced.at;
-    // a pattern counts down from its announcement (its hits made as in `Enemy.hitsOf`)
-    if (attack.hits.length > 1) {
-      into.countdownFrom = at;
-      into.countdownTo = enemy.announced.hitsAt + Math.min(...attack.hits.map((hit) => hit.windupMs)) * enemy.haste;
-    }
   }
   // a technique under way (a stance, a rest): shown for as long as it lasts
   for (let i = 0; i < loadout.length && !into.name; i++) {
@@ -124,13 +96,11 @@ export function announcementOf(duel: Duel, letterMs: number, into: Announcement)
     into.kind = 'stance';
     at = shown.at;
   }
-  // a pattern: its name stays up while its hits are coming, the countdown on to its first landing
+  // a pattern: its name stays up while its hits are coming
   const pattern = into.name ? null : patternHit(duel);
   if (pattern) {
     into.name = pattern.name;
     at = pattern.announcedAt;
-    into.countdownFrom = pattern.announcedAt;
-    into.countdownTo = pattern.startsAt;
   }
   // a draw: its name stays up, typed out, while its hit is hidden
   const drawn = into.name ? null : hiddenHit(duel);
@@ -150,27 +120,10 @@ const patternHit = (duel: Duel) => duel.hits.find((hit) => hit.pattern && !hit.a
 /** A hit still coming that's hidden (a draw before its last moments), if any. */
 const hiddenHit = (duel: Duel) => duel.hits.find((hit) => !hit.pattern && !hit.answered && !hit.landed && duel.clock < hit.revealAt) ?? null;
 
-/** Whether a hit is drawn: still coming, and showing. */
-export const showing = (hit: { answered: boolean; landed: boolean; revealAt: number }, clock: number): boolean =>
-  !hit.answered && !hit.landed && clock >= hit.revealAt;
-
-/** Whether a hit has a countdown of its own: showing, and not one of a pattern's (the announcement counts those down). */
-const counted = (hit: { answered: boolean; landed: boolean; revealAt: number; pattern: unknown }, clock: number): boolean =>
-  !hit.pattern && showing(hit, clock);
-
-/**
- * The duel as it looks, kept up to date by `update`. Its objects are made
- * once and changed in place; `markers` is replaced only when the hits it
- * counts down to (or the stage's size) change.
- */
+/** The duel as it looks, kept up to date by `update`. Its objects are made once and changed in place. */
 export class BattleViewModel {
   readonly look: RingLook;
-  readonly announcement: Announcement = { name: null, kind: 'attack', revealed: 0, countdownFrom: 0, countdownTo: 0 };
-  markers: HitMarker[] = [];
-
-  private size = { width: 0, height: 0 };
-  /** Where each countdown's hit was when it was built: a turning cut moves, and its countdown with it. */
-  private markerAngles: number[] = [];
+  readonly announcement: Announcement = { name: null, kind: 'attack', revealed: 0 };
 
   constructor(
     private readonly duel: Duel,
@@ -184,17 +137,10 @@ export class BattleViewModel {
     this.updateLook();
   }
 
-  /** Brings everything up to date with the duel, on a stage `width` × `height` pixels (0 before it's laid out). */
-  update(width: number, height: number): void {
-    const resized = width !== this.size.width || height !== this.size.height;
-    if (resized) {
-      this.size.width = width;
-      this.size.height = height;
-    }
+  /** Brings everything up to date with the duel. */
+  update(): void {
     this.updateLook();
     announcementOf(this.duel, this.letterMs, this.announcement);
-    // what sits beside the ring needs the stage's size: none before its first layout
-    if (width && height && (resized || this.hitsChanged())) this.markers = this.buildMarkers();
   }
 
   private updateLook(): void {
@@ -210,30 +156,6 @@ export class BattleViewModel {
     if (look.stance !== stance) changed = true;
     look.stance = stance;
     if (changed) look.version += 1;
-  }
-
-  /** Whether the hits still coming differ from the countdowns shown. */
-  private hitsChanged(): boolean {
-    let shown = 0;
-    for (const hit of this.duel.hits) {
-      if (!counted(hit, this.duel.clock)) continue;
-      if (this.markers[shown]?.id !== hit.id || this.markerAngles[shown] !== hit.angle) return true;
-      shown += 1;
-    }
-    return shown !== this.markers.length;
-  }
-
-  private buildMarkers(): HitMarker[] {
-    const { width, height } = this.size;
-    const markers: HitMarker[] = [];
-    this.markerAngles = [];
-    for (const hit of this.duel.hits) {
-      if (!counted(hit, this.duel.clock)) continue;
-      this.markerAngles.push(hit.angle);
-      const at = ringPlace(hit.angle, MARKER_BEYOND, width, height);
-      markers.push({ id: hit.id, name: hit.name, big: hit.damage >= BIG_HIT, x: at.x, y: at.y, shownAt: hit.shownAt, landsAt: hit.landsAt });
-    }
-    return markers;
   }
 }
 

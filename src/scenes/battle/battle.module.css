@@ -12,22 +12,11 @@
 }
 
 .announceBox {
-  position: relative;
-  overflow: hidden;
   padding: 4px 16px;
   border: 2px solid #e8505b;
   background: rgba(28, 28, 28, 0.8);
   font-size: 20px;
   white-space: nowrap;
-}
-
-/* a pattern's countdown behind the announcement: drains as its first hit nears (scale set from the battle clock) */
-.announceFill {
-  position: absolute;
-  inset: 0;
-  background: #e8505b;
-  opacity: 0.45;
-  transform-origin: left;
 }
 
 /* an ink-wash enemy's attacks (Rena): white paper, black brush text, a red seal at the left */
@@ -39,33 +28,8 @@
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
 }
 
-/* a hit's countdown box, centred just inside its arc on the ring */
-.marker {
-  position: absolute;
-  transform: translate(-50%, -50%);
-  padding: 2px 8px;
-  border: 2px solid;
-  background: rgba(28, 28, 28, 0.75);
-  font-size: 14px;
-  white-space: nowrap;
-  overflow: hidden;
-  pointer-events: none;
-}
-
-/* drains from full to empty as the hit winds up (its scale is set from the battle clock) */
-.markerFill {
-  position: absolute;
-  inset: 0;
-  opacity: 0.5;
-  transform-origin: left;
-}
-
 .unrevealed {
   visibility: hidden;
-}
-
-.markerName {
-  position: relative;
 }
 
 /* the HP bar when a blow hurts: a shake and a red flash */
@@ -107,11 +71,6 @@
   font-size: 16px;
   line-height: 1;
   pointer-events: none;
-}
-
-.markerHeavy {
-  border-width: 3px;
-  font-weight: bold;
 }
 
 /* the enemy's stance, up: steel blue, steady, shown for as long as it holds */

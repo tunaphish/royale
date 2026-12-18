@@ -5,7 +5,7 @@ vi.mock('../../../src/data/battle', async (importOriginal) => ({ ...(await impor
 import { Duel } from '../../../src/model/battle/duel';
 import { PLAYER, ZONES } from '../../../src/data/battle';
 import type { DuelRules, EnemyDef, EnemyTechniqueDef } from '../../../src/model/battle/types';
-import { BattleViewModel, MARKER_BEYOND, announcementOf, ringPlace, type Announcement } from '../../../src/model/battle/view';
+import { BattleViewModel, announcementOf, ringPlace, type Announcement } from '../../../src/model/battle/view';
 
 const LETTER_MS = 30;
 
@@ -44,15 +44,14 @@ const run = (d: Duel, ms: number): void => {
   for (let t = 0; t < ms; t += 10) d.tick(10);
 };
 
-const fresh = (): Announcement => ({ name: null, kind: 'attack', revealed: 0, countdownFrom: 0, countdownTo: 0 });
-/** An announcement with no countdown. */
-const said = (name: string | null, revealed: number): Announcement => ({ name, kind: 'attack', revealed, countdownFrom: 0, countdownTo: 0 });
+const fresh = (): Announcement => ({ name: null, kind: 'attack', revealed: 0 });
+const said = (name: string | null, revealed: number): Announcement => ({ name, kind: 'attack', revealed });
 
 describe('ringPlace', () => {
   it('puts the top of the ring above its centre, as fractions of the stage', () => {
-    // ring centred at (50, 48), radius 36 on a 100 × 100 stage
-    expect(ringPlace(0, 0, 100, 100)).toEqual({ x: 0.5, y: expect.closeTo(0.12, 6) });
-    expect(ringPlace(90, 10, 100, 100)).toEqual({ x: expect.closeTo(0.96, 6), y: expect.closeTo(0.48, 6) });
+    // ring centred at (50, 53), radius 34 on a 100 × 100 stage
+    expect(ringPlace(0, 0, 100, 100)).toEqual({ x: 0.5, y: expect.closeTo(0.19, 6) });
+    expect(ringPlace(90, 10, 100, 100)).toEqual({ x: expect.closeTo(0.94, 6), y: expect.closeTo(0.53, 6) });
   });
 });
 
@@ -99,42 +98,6 @@ describe('announcementOf', () => {
 });
 
 describe('BattleViewModel', () => {
-  it('places nothing beside the ring before the stage has a size', () => {
-    const d = duel();
-    const view = new BattleViewModel(d, LETTER_MS);
-    run(d, 1600);
-    view.update(0, 0);
-    expect(view.markers).toEqual([]);
-  });
-
-  it('counts down to each hit on the ring, and keeps the same countdowns while they hold', () => {
-    const d = duel();
-    const view = new BattleViewModel(d, LETTER_MS);
-    run(d, 1600);
-    view.update(400, 400);
-    const [hit] = d.hits;
-    const at = ringPlace(hit.angle, MARKER_BEYOND, 400, 400);
-    expect(view.markers).toEqual([{ id: hit.id, name: 'Poke', big: false, x: at.x, y: at.y, shownAt: hit.shownAt, landsAt: hit.landsAt }]);
-    const markers = view.markers;
-    run(d, 100);
-    view.update(400, 400);
-    expect(view.markers).toBe(markers);
-    // it lands: gone
-    run(d, 1000);
-    view.update(400, 400);
-    expect(view.markers).toEqual([]);
-  });
-
-  it('moves the countdowns when the stage changes size', () => {
-    const d = duel();
-    const view = new BattleViewModel(d, LETTER_MS);
-    run(d, 1600);
-    view.update(400, 400);
-    const markers = view.markers;
-    view.update(400, 800);
-    expect(view.markers).not.toBe(markers);
-  });
-
   it("shows the enemy's four zones, armor and thorns, its version going up only when they change", () => {
     const d = duel();
     const view = new BattleViewModel(d, LETTER_MS);
@@ -143,15 +106,15 @@ describe('BattleViewModel', () => {
     expect(look.armor).toHaveLength(2);
     expect(look.thorns).toHaveLength(1);
     const version = look.version;
-    view.update(400, 400);
+    view.update();
     expect(look.version).toBe(version);
     // the enemy acting doesn't move them
     run(d, 1100);
-    view.update(400, 400);
+    view.update();
     expect(view.look).toBe(look);
     expect(look.version).toBe(version);
     d.flee();
-    view.update(400, 400);
+    view.update();
     expect(look.version).toBe(version + 1);
   });
 
@@ -159,7 +122,7 @@ describe('BattleViewModel', () => {
     const d = duel();
     const view = new BattleViewModel(d, LETTER_MS);
     d.flee();
-    view.update(400, 400);
+    view.update();
     expect(view.look.zones).toEqual([]);
   });
 });
@@ -172,67 +135,37 @@ describe('a draw', () => {
     return new Duel({ ...rules(), enemy: def }, {}, () => 0);
   };
 
-  it('keeps its name up, typed out, and shows no countdown while it is hidden', () => {
+  it('keeps its name up, typed out, while it is hidden', () => {
     const d = drawn();
     const view = new BattleViewModel(d, LETTER_MS);
     run(d, 1600);
-    view.update(400, 400);
-    expect(view.markers).toEqual([]);
+    view.update();
     expect(view.announcement).toEqual(said('Poke', 4));
     run(d, 400);
-    view.update(400, 400);
-    expect(view.markers).toHaveLength(1);
+    view.update();
     expect(view.announcement.name).toBeNull();
   });
 });
 
 describe('a pattern', () => {
-  /** The small enemy with Poke as two hits a beat apart: announced at 1s, on the ring at 1.5s and 2s, landing at 2.5s and 3s. */
+  /** The small enemy with Poke as two hits a beat apart: announced at 1s, on the ring at 1.5s and 1.62s, the last out at 1.87s, landing at 2.87s and 3.37s. */
   const patterned = (): Duel => {
     const def = enemy();
     (def.behavior.rotation[0] as { attack: { hits: { offset: number; width: number; windupMs: number; damage: number }[] } }).attack.hits.push({ offset: 90, width: 30, windupMs: 1500, damage: 10 });
     return new Duel({ ...rules(), enemy: def }, {}, () => 0);
   };
 
-  it('keeps its name up, counting down from its announcement to its first hit, until its hits are done', () => {
+  it('keeps its name up until its hits are done', () => {
     const d = patterned();
     const view = new BattleViewModel(d, LETTER_MS);
     run(d, 1100);
-    view.update(400, 400);
-    expect(view.announcement).toMatchObject({ name: 'Poke', countdownFrom: 1000, countdownTo: 2500 });
-    run(d, 1500);
-    view.update(400, 400);
-    expect(view.announcement).toMatchObject({ name: 'Poke', revealed: 4, countdownFrom: 1000, countdownTo: 2500 });
-    run(d, 500);
-    view.update(400, 400);
+    view.update();
+    expect(view.announcement).toMatchObject({ name: 'Poke' });
+    run(d, 2000);
+    view.update();
+    expect(view.announcement).toMatchObject({ name: 'Poke', revealed: 4 });
+    run(d, 300);
+    view.update();
     expect(view.announcement.name).toBeNull();
   });
-
-  it('gives its hits no countdowns of their own', () => {
-    const d = patterned();
-    const view = new BattleViewModel(d, LETTER_MS);
-    run(d, 2100);
-    view.update(400, 400);
-    expect(d.hits).toHaveLength(2);
-    expect(view.markers).toEqual([]);
-  });
 });
-
-describe('a turning cut', () => {
-  it('moves its countdown when it turns', () => {
-    const def = enemy();
-    (def.behavior.rotation[0] as { attack: { turn?: { afterMs: number; by: number } } }).attack.turn = { afterMs: 500, by: 180 };
-    const d = new Duel({ ...rules(), enemy: def }, {}, () => 0);
-    const view = new BattleViewModel(d, LETTER_MS);
-    run(d, 1600);
-    view.update(400, 400);
-    const before = view.markers[0];
-    run(d, 500);
-    view.update(400, 400);
-    const at = ringPlace(d.hits[0].angle, MARKER_BEYOND, 400, 400);
-    expect(view.markers[0]).not.toBe(before);
-    expect(view.markers[0]).toMatchObject({ x: at.x, y: at.y });
-  });
-});
-
-

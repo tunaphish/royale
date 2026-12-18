@@ -10,8 +10,6 @@ export const BATTLE_TEXT = {
   menu: { open: 'Open the menu', close: 'Close the menu', quit: 'Quit to the main menu' },
   hud: {
     hp: 'HP',
-    /** A big hit's countdown: its name and a mark. */
-    bigHit: (name: string) => `${name} ◆`,
     /** Free taps left on a committed technique. */
     taps: (taps: number) => `(${taps})`,
     /** The action button while locked out. */

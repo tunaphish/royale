@@ -144,7 +144,7 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
   notNegative('PLAYER.jab.critDamage', player.jab.critDamage);
   notNegative('PLAYER.jab.missAtb', player.jab.missAtb);
   notNegative('PLAYER.jab.atbGain', player.jab.atbGain);
-  notNegative('PLAYER.block.atb', player.block.atb);
+  notNegative('PLAYER.block.atbPerBlow', player.block.atbPerBlow);
   positive('PLAYER.block.atbPerSecond', player.block.atbPerSecond);
   zones('ZONES', content.zones);
   if (content.zones.length === 0) fail('ZONES', 'needs at least one: there would be nothing to hit');

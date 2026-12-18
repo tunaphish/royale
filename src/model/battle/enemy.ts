@@ -8,7 +8,7 @@
  * what happened.
  */
 import { BLOW_ORDER, effectModule, isActiveEffect, type Blow, type EffectContext, type EnemyEffect, type EnemyEffectModule } from './effects';
-import { ANNOUNCE_MS } from '../../data/battle';
+import { ANNOUNCE_MS, ARC_APPEAR_MS, ARC_GROW_MS } from '../../data/battle';
 import { wrapAngle, type Arc, type Zone } from './ring';
 import { randomBetween, randomCount } from './random';
 import { placeZones } from './zones';
@@ -21,9 +21,28 @@ import type { Aim, EnemyAttackDef, EnemyDef, EnemyTechniqueDef, MoveCondition, M
 export interface Pattern {
   /** The attack's name, kept up at the top of the stage while its hits are coming. */
   name: string;
-  /** When it was announced, and when its first hit lands: the announcement's countdown. */
   announcedAt: number;
+  /** When its last arc is out, and when its first hit lands: the announcement's countdown. */
+  countsFrom: number;
   startsAt: number;
+}
+
+/**
+ * A pattern's timing, its hits going on the ring at `at`. Its arcs come out
+ * quickly, for feel: one every `ARC_APPEAR_MS` in the order they land, each
+ * growing out over `ARC_GROW_MS`. Once the last is out, the countdown (the
+ * first hit's `windupMs`) runs; then they land on their beats (each hit's
+ * `windupMs` less the first's). Wind-ups and beats are sped up by `haste`.
+ */
+export function patternTimes(attack: EnemyAttackDef, at: number, haste: number): { appears: number[]; beats: number[]; countsFrom: number; startsAt: number } {
+  const first = Math.min(...attack.hits.map((hit) => hit.windupMs));
+  const beats = attack.hits.map((hit) => (hit.windupMs - first) * haste);
+  // the order they land in (ties keep their order in the data)
+  const order = beats.map((_, i) => i).sort((a, b) => beats[a] - beats[b] || a - b);
+  const appears: number[] = [];
+  order.forEach((hit, place) => (appears[hit] = at + place * ARC_APPEAR_MS));
+  const countsFrom = at + (beats.length - 1) * ARC_APPEAR_MS + ARC_GROW_MS;
+  return { appears, beats, countsFrom, startsAt: countsFrom + first * haste };
 }
 
 /** An enemy blow on the ring. */
@@ -58,6 +77,8 @@ export interface IncomingHit {
   turned: boolean;
   /** One of a pattern's hits (no countdown of its own), or null for a hit on its own. */
   pattern: Pattern | null;
+  /** How long its arc takes to grow out from its centre once it shows (a pattern's), 0 if it shows whole. */
+  growMs: number;
 }
 
 export interface EnemyTechniqueState {
@@ -371,19 +392,18 @@ export class Enemy {
 
   /**
    * For effects: an attack's hits on the ring, aimed at `aim`, sped up by
-   * haste and narrowed (`counter`: a stance's). Several make a pattern: each
-   * appears as long before it lands as the first does (`announcedAt`: when
-   * the attack was announced, for the pattern's countdown).
+   * haste and narrowed (`counter`: a stance's). Several make a pattern
+   * (`patternTimes`; `announcedAt`: when the attack was announced).
    */
   hitsOf(attack: EnemyAttackDef, aim: number, counter: boolean, announcedAt = this.clock): IncomingHit[] {
     const haste = this.haste;
     const narrow = this.narrow;
-    const lead = Math.min(...attack.hits.map((hit) => hit.windupMs)) * haste;
-    const pattern: Pattern | null = attack.hits.length > 1 ? { name: attack.name, announcedAt, startsAt: this.clock + lead } : null;
-    return attack.hits.map((hit) => {
-      const landsAt = this.clock + hit.windupMs * haste;
+    const times = attack.hits.length > 1 ? patternTimes(attack, this.clock, haste) : null;
+    const pattern: Pattern | null = times ? { name: attack.name, announcedAt, countsFrom: times.countsFrom, startsAt: times.startsAt } : null;
+    return attack.hits.map((hit, i) => {
+      const landsAt = times ? times.startsAt + times.beats[i] : this.clock + hit.windupMs * haste;
       const width = hit.width * narrow;
-      const appearsAt = pattern ? landsAt - lead : this.clock;
+      const appearsAt = times ? times.appears[i] : this.clock;
       return {
         id: this.nextHitId++,
         name: hit.name ?? attack.name,
@@ -404,6 +424,7 @@ export class Enemy {
         turnBy: attack.turn?.by ?? 0,
         turned: false,
         pattern,
+        growMs: pattern ? ARC_GROW_MS : 0,
       };
     });
   }

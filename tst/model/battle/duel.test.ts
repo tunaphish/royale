@@ -129,20 +129,23 @@ const POKE_EDGE = 10;
 const POKE_CRIT = 0;
 
 describe('the action button', () => {
-  it('blocks with nothing on it, held: every blow whole, a bar to raise it', () => {
+  it('blocks with nothing on it, held: free to raise, every blow whole, a bar for each', () => {
     const duel = duelWith();
     expect(duel.buttonMode).toBe('idle');
     run(duel, 2200);
-    // a press is a tap until it's held 150ms; then the block is up, for a bar
+    // a press is a tap until it's held 150ms; then the block is up, for nothing (but its drain)
     expect(duel.pressButton(RESTING)).toEqual([]);
     expect(kinds(run(duel, 150))).toContain('guard');
     expect(duel.buttonMode).toBe('guard');
     expect(duel.blocking).toBe(true);
-    expect(duel.atb.value).toBeLessThan(2);
-    // Poke lands at 2.5s: blocked whole
+    // only its drain so far (a frame of it), no cost to raise
+    expect(duel.atb.value).toBeGreaterThan(2.8);
+    // Poke lands at 2.5s: blocked whole, for a bar
+    const before = duel.atb.value;
     const events = run(duel, 300);
     expect(events.find((e) => e.kind === 'hurt')).toMatchObject({ damage: 0, blocked: true });
     expect(duel.health).toBe(PLAYER.health);
+    expect(duel.atb.value).toBeLessThan(before - PLAYER.block.atbPerBlow);
     expect(duel.releaseButton(RESTING)).toEqual([]);
     expect(duel.buttonMode).toBe('idle');
     expect(duel.enemy.health).toBe(100);
@@ -151,14 +154,27 @@ describe('the action button', () => {
   it('drains the bar fast while blocking, and drops the block when it runs out, locking the player out', () => {
     const duel = duelWith();
     duel.pressButton(0);
-    // a bar to raise it, then 2 a second (less the refilling): a full bar lasts about a second and a half
+    // 2 a second (less the refilling): a full bar lasts about two seconds
     run(duel, 1000);
     expect(duel.blocking).toBe(true);
-    expect(duel.atb.value).toBeLessThan(1);
-    const events = run(duel, 1000);
+    expect(duel.atb.value).toBeLessThan(2);
+    const events = run(duel, 1500);
     // overspent by a sliver: locked out until the bar refills that sliver
     expect(kinds(events)).toEqual(expect.arrayContaining(['overspent', 'guard-end']));
     expect(duel.blocking).toBe(false);
+  });
+
+  it('drops a block that a blow overspends', () => {
+    const duel = duelWith({ empty: true });
+    duel.atb.value = 0.8;
+    run(duel, 2200);
+    duel.pressButton(RESTING);
+    // Poke lands at 2.5s: blocked whole, but its bar overspends
+    const events = run(duel, 400);
+    expect(events.find((e) => e.kind === 'hurt')).toMatchObject({ damage: 0, blocked: true });
+    expect(kinds(events)).toEqual(expect.arrayContaining(['overspent', 'guard-end']));
+    expect(duel.blocking).toBe(false);
+    expect(duel.atb.locked).toBe(true);
   });
 
   it('jabs with nothing on it, tapped: nothing while no enemy hit is on the ring', () => {
@@ -373,33 +389,40 @@ describe('enemy attacks', () => {
   });
 
   describe('with several hits: a pattern', () => {
-    /** Poke as two hits, a beat (0.5s) apart: on the ring at 1.5s and 2s, landing at 2.5s and 3s. */
+    /**
+     * Poke as two hits on a 0.5s beat: on the ring at 1.5s and 1.62s
+     * (`ARC_APPEAR_MS` apart), each growing out over `ARC_GROW_MS` (0.25s),
+     * the last out at 1.87s; a second's countdown, then they land at 2.87s and 3.37s.
+     */
     const twoBeat = () => enemy((def) => {
       def.behavior.rotation = [{ attack: attack('Poke', 10, (a) => a.hits.push({ offset: 90, width: 30, windupMs: 1500, damage: 10 })) }];
     });
 
-    it('shows its hits one by one, each as long before it lands as the first', () => {
+    it('shows its hits quickly one after another, and counts down once the last is out', () => {
       const duel = duelWith({ foe: twoBeat() });
       run(duel, 1600);
-      expect(duel.hits.map((hit) => [hit.revealAt, hit.landsAt])).toEqual([[1500, 2500], [2000, 3000]]);
-      expect(duel.hits[0].pattern).toEqual({ name: 'Poke', announcedAt: 1000, startsAt: 2500 });
+      expect(duel.hits.map((hit) => [hit.revealAt, hit.landsAt])).toEqual([[1500, 2870], [1620, 3370]]);
+      expect(duel.hits[0].pattern).toEqual({ name: 'Poke', announcedAt: 1000, countsFrom: 1870, startsAt: 2870 });
       expect(duel.hits[1].pattern).toBe(duel.hits[0].pattern);
     });
 
-    it("can't answer a hit before it shows", () => {
+    it("can't answer a hit before it shows, nor past how far its arc has grown", () => {
       const duel = duelWith({ foe: twoBeat() });
       run(duel, 1600);
       duel.tapSlot(2);
-      expect(kinds(tap(duel, 95))).toEqual(['miss']);
-      run(duel, 500);
-      expect(tap(duel, 95)[0]).toMatchObject({ kind: 'answer' });
+      expect(kinds(tap(duel, 90))).toEqual(['miss']);
+      run(duel, 50);
+      // 30ms into growing: under a third of its 30°
+      expect(kinds(tap(duel, 102))).toEqual(['miss']);
+      expect(tap(duel, 90)[0]).toMatchObject({ kind: 'answer' });
     });
 
-    it('lands its hits in the rhythm they showed in', () => {
+    it('lands its hits on their beat, whatever how quickly they showed', () => {
       const duel = duelWith({ foe: twoBeat() });
       const hurts: number[] = [];
-      for (let t = 0; t < 3200; t += 50) for (const e of duel.tick(50)) if (e.kind === 'hurt') hurts.push(duel.clock);
-      expect(hurts).toEqual([2500, 3000]);
+      for (let t = 0; t < 3500; t += 50) for (const e of duel.tick(50)) if (e.kind === 'hurt') hurts.push(duel.clock);
+      // on the first 50ms frames at or past 2.87s and 3.37s: still the 0.5s beat
+      expect(hurts).toEqual([2900, 3400]);
     });
   });
 });
