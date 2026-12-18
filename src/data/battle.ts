@@ -11,7 +11,7 @@ import type { Loadout, PassiveDef, PlayerTuning, TechniqueDef, ZoneDef } from '.
  * The battle's version. Bump the patch number with every change to the battle
  * (the minor for a restructuring) and add its notes to `docs/living/battle-changelog.md`.
  */
-export const BATTLE_VERSION = '0.13.0';
+export const BATTLE_VERSION = '0.14.0';
 
 /** The patch notes, rendered on GitHub; the main menu links to them. */
 export const PATCH_NOTES_URL = 'https://github.com/tunaphish/royale/blob/main/docs/living/battle-changelog.md';
@@ -30,10 +30,10 @@ export const PLAYER: PlayerTuning = {
   // the crit zone at the centre of every enemy hit: an answer there is a crit
   attackCritWidth: 3,
   income: [6, 7, 8],
-  // 3 bars, one every 2.5s: a full bar in 7.5s
-  atb: { bars: 3, refillMs: 2500 },
-  // the empty button's tap: free while an enemy hit's arc is on the ring; a miss costs a bar
-  jab: { damage: 2, critDamage: 4, missAtb: 1 },
+  // 3 bars, one every 3.5s: a full bar in 10.5s, refilling only with nothing on the button
+  atb: { bars: 3, refillMs: 3500 },
+  // the empty button's tap: free while an enemy hit's arc is on the ring; a miss costs a bar, one that lands builds a quarter
+  jab: { damage: 2, critDamage: 4, missAtb: 1, atbGain: 0.25 },
   // the empty button held: no damage, but a bar to raise and two a second held: a full bar lasts about a second
   block: { atb: 1, atbPerSecond: 2 },
 };
@@ -193,16 +193,14 @@ export const BASICS: Record<string, TechniqueDef> = {
     tap: { kind: 'blow', blow: { damage: 5, critDamage: 10 } },
   },
   evade: {
-    // hold to sprint (the indicator fast, a bar a second), let go to evade the attack it's let go in;
-    // a bar on release (a tap evades where it is), half of everything spent back when it lands
+    // on the button, the indicator runs fast (240°/s, 120 normally); a tap in an attack dodges it, half its bar back
     name: 'Evade',
-    description: 'Hold to sprint round the ring, let go inside an attack to dodge it. Half your ATB back if it lands.',
+    description: 'The ring runs fast while it\'s on. Tap inside an attack to dodge it, half your ATB back.',
     cost: 0,
     atb: 1,
-    atbPerSecond: 1,
     uses: { kind: 'once' },
+    indicatorSpeed: 240,
     tap: { kind: 'answer', all: false, refund: 'half', look: 'evade' },
-    hold: { kind: 'sprint', indicatorSpeed: 300, tapOnRelease: true },
   },
 };
 

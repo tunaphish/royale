@@ -80,12 +80,19 @@ export interface Announcement {
   kind: AnnounceKind;
   /** How many letters of `name` have typed out. */
   revealed: number;
+  /**
+   * A pattern's countdown, in battle time: it drains from `countdownFrom`
+   * (announced) to `countdownTo` (its first hit lands). Both 0: none.
+   */
+  countdownFrom: number;
+  countdownTo: number;
 }
 
 /**
  * The announcement at the top: the attack announced, else a technique under
- * way (a stance, a rest: its module's `shown`), else a hidden draw, none
- * once the round is over; its name typing out on the battle clock at `letterMs` a letter, or
+ * way (a stance, a rest: its module's `shown`), else a pattern whose hits are
+ * still coming (counting down to its first landing, from when it was
+ * announced), else a hidden draw, none once the round is over; its name typing out on the battle clock at `letterMs` a letter, or
  * faster, so it's out within `ANNOUNCE_TYPING_SHARE` of its time.
  */
 export function announcementOf(duel: Duel, letterMs: number, into: Announcement): Announcement {
@@ -93,13 +100,21 @@ export function announcementOf(duel: Duel, letterMs: number, into: Announcement)
   into.name = null;
   into.kind = 'attack';
   into.revealed = 0;
+  into.countdownFrom = 0;
+  into.countdownTo = 0;
   if (duel.result) return into;
   const { loadout } = enemy;
   let at = 0;
   const ms = ANNOUNCE_MS;
   if (enemy.announced) {
-    into.name = enemy.announced.attack.name;
+    const { attack } = enemy.announced;
+    into.name = attack.name;
     at = enemy.announced.at;
+    // a pattern counts down from its announcement (its hits made as in `Enemy.hitsOf`)
+    if (attack.hits.length > 1) {
+      into.countdownFrom = at;
+      into.countdownTo = enemy.announced.hitsAt + Math.min(...attack.hits.map((hit) => hit.windupMs)) * enemy.haste;
+    }
   }
   // a technique under way (a stance, a rest): shown for as long as it lasts
   for (let i = 0; i < loadout.length && !into.name; i++) {
@@ -108,6 +123,14 @@ export function announcementOf(duel: Duel, letterMs: number, into: Announcement)
     into.name = loadout[i].name;
     into.kind = 'stance';
     at = shown.at;
+  }
+  // a pattern: its name stays up while its hits are coming, the countdown on to its first landing
+  const pattern = into.name ? null : patternHit(duel);
+  if (pattern) {
+    into.name = pattern.name;
+    at = pattern.announcedAt;
+    into.countdownFrom = pattern.announcedAt;
+    into.countdownTo = pattern.startsAt;
   }
   // a draw: its name stays up, typed out, while its hit is hidden
   const drawn = into.name ? null : hiddenHit(duel);
@@ -121,12 +144,19 @@ export function announcementOf(duel: Duel, letterMs: number, into: Announcement)
   return into;
 }
 
-/** A hit still coming that's hidden (a draw before its last moments), if any. */
-const hiddenHit = (duel: Duel) => duel.hits.find((hit) => !hit.answered && !hit.landed && duel.clock < hit.revealAt) ?? null;
+/** The pattern whose hits are still coming, if any. */
+const patternHit = (duel: Duel) => duel.hits.find((hit) => hit.pattern && !hit.answered && !hit.landed)?.pattern ?? null;
 
-/** Whether a hit is drawn and counted down: still coming, and showing. */
+/** A hit still coming that's hidden (a draw before its last moments), if any. */
+const hiddenHit = (duel: Duel) => duel.hits.find((hit) => !hit.pattern && !hit.answered && !hit.landed && duel.clock < hit.revealAt) ?? null;
+
+/** Whether a hit is drawn: still coming, and showing. */
 export const showing = (hit: { answered: boolean; landed: boolean; revealAt: number }, clock: number): boolean =>
   !hit.answered && !hit.landed && clock >= hit.revealAt;
+
+/** Whether a hit has a countdown of its own: showing, and not one of a pattern's (the announcement counts those down). */
+const counted = (hit: { answered: boolean; landed: boolean; revealAt: number; pattern: unknown }, clock: number): boolean =>
+  !hit.pattern && showing(hit, clock);
 
 /**
  * The duel as it looks, kept up to date by `update`. Its objects are made
@@ -135,7 +165,7 @@ export const showing = (hit: { answered: boolean; landed: boolean; revealAt: num
  */
 export class BattleViewModel {
   readonly look: RingLook;
-  readonly announcement: Announcement = { name: null, kind: 'attack', revealed: 0 };
+  readonly announcement: Announcement = { name: null, kind: 'attack', revealed: 0, countdownFrom: 0, countdownTo: 0 };
   markers: HitMarker[] = [];
 
   private size = { width: 0, height: 0 };
@@ -186,7 +216,7 @@ export class BattleViewModel {
   private hitsChanged(): boolean {
     let shown = 0;
     for (const hit of this.duel.hits) {
-      if (!showing(hit, this.duel.clock)) continue;
+      if (!counted(hit, this.duel.clock)) continue;
       if (this.markers[shown]?.id !== hit.id || this.markerAngles[shown] !== hit.angle) return true;
       shown += 1;
     }
@@ -198,7 +228,7 @@ export class BattleViewModel {
     const markers: HitMarker[] = [];
     this.markerAngles = [];
     for (const hit of this.duel.hits) {
-      if (!showing(hit, this.duel.clock)) continue;
+      if (!counted(hit, this.duel.clock)) continue;
       this.markerAngles.push(hit.angle);
       const at = ringPlace(hit.angle, MARKER_BEYOND, width, height);
       markers.push({ id: hit.id, name: hit.name, big: hit.damage >= BIG_HIT, x: at.x, y: at.y, shownAt: hit.shownAt, landsAt: hit.landsAt });

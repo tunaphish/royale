@@ -2,10 +2,11 @@
  * One round's rules, without Phaser. The core: one button, which does what
  * the active on it does (its tap and hold: `model/battle/types.ts`); the
  * player's actives, one in each slot, tapped onto the button; one ATB bar
- * (`atb.ts`) that pays for them, which locks the player out when it's
- * overspent; and the passives, always on. With nothing on the button, a tap
- * jabs (free, while an enemy hit is on the ring) and a hold blocks (every
- * blow blocked whole, the bar draining fast). The enemy's side is `Enemy` (`enemy.ts`): blows land on its four
+ * (`atb.ts`) that pays for them, refilling only while nothing is on the
+ * button, which locks the player out when it's overspent; and the passives,
+ * always on. With nothing on the button, a tap jabs (free, while an enemy
+ * hit is on the ring; one that lands builds the bar a little) and a hold
+ * blocks (every blow blocked whole, the bar draining fast). The enemy's side is `Enemy` (`enemy.ts`): blows land on its four
  * zones. The fight around the rounds is `Match` (`match.ts`). The scene
  * feeds this input and time and plays the events it returns.
  */
@@ -284,8 +285,6 @@ export class Duel {
     const hold = this.hold;
     if (hold?.kind === 'charge') return this.releaseCharge(angle);
     this.press = null;
-    // a sprint that ends in its tap (Evade): the tap goes off where it's let go
-    if (hold?.kind === 'sprint' && hold.tapOnRelease) return this.tap(angle);
     // a guard or a sprint is used up when it's let go
     if (hold) this.useUp();
     return [];
@@ -325,7 +324,8 @@ export class Duel {
     this.clock += ms;
     this.indicator = wrapAngle(this.indicator + this.indicatorSpeed * seconds);
 
-    this.atb.refill(ms);
+    // the bar refills only while nothing is on the button (or it's overspent, so the lockout always ends)
+    if (!this.committed || this.atb.locked) this.atb.refill(ms);
     this.updateZone(events);
     this.updateTurns(events);
     this.updatePress(seconds, events);
@@ -524,7 +524,8 @@ export class Duel {
 
   /**
    * A jab: free, and only while an enemy hit's arc is on the ring; with none,
-   * nothing happens. On a zone, a blow; off one, a miss that costs bars.
+   * nothing happens. On a zone, a blow that builds the bar a little; off one,
+   * a miss that costs bars.
    */
   private jab(angle: number): DuelEvent[] {
     const { jab } = this.rules.player;
@@ -535,7 +536,7 @@ export class Duel {
       this.pay(jab.missAtb, events);
       return events;
     }
-    this.blow(angle, jab, false, events);
+    if (this.blow(angle, jab, false, events)) this.atb.refund(jab.atbGain);
     return events;
   }
 
@@ -618,13 +619,14 @@ export class Duel {
   }
 
   /**
-   * The soonest unanswered hit whose arc `angle` is in: of any kind, or only
+   * The soonest unanswered hit on the ring (not hidden: a draw's, a
+   * pattern's still to appear) whose arc `angle` is in: of any kind, or only
    * super-armored ones (`superArmored`).
    */
   private hitAt(angle: number, superArmored = false): IncomingHit | null {
     let target: IncomingHit | null = null;
     for (const hit of this.hits) {
-      if (hit.answered || hit.landed || !inArc(angle, hit)) continue;
+      if (hit.answered || hit.landed || this.clock < hit.revealAt || !inArc(angle, hit)) continue;
       // a turning cut can't be touched until it has turned
       if (!hit.turned && hit.turnAt !== Infinity) continue;
       if (superArmored && hit.superArmor <= 0) continue;

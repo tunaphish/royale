@@ -1,11 +1,10 @@
 import type { EnemyDef } from '../../model/battle/types';
 
 /**
- * The knight: the baseline, a jack of all trades. She tests the basics one
- * at a time, then together: Straight Cut (timing, at the indicator) and Lunge
- * (positioning, the far side) with long rests (Attack, budgeting) in round 1;
- * Twin Cut (budgeting, two cuts on one arc) from round 2; Crossing Strikes
- * (Block: two blows that land together on opposite sides) from round 3.
+ * The knight: the baseline, a jack of all trades. Every action tests one
+ * skill: Grip Jab (a weak, quick, narrow cut: Block) and Dual Strike (two
+ * cuts in a rhythm: Evade); before round 2 Triple Strike takes Dual Strike's
+ * place. She keeps up a quick pace, with short rests between bursts.
  */
 export const KNIGHT: EnemyDef = {
   name: 'Knight',
@@ -16,15 +15,15 @@ export const KNIGHT: EnemyDef = {
   rounds: 3,
   pose: 'knight-pose',
   music: 'knight',
-  techniques: ['lunge'],
+  techniques: ['dual-strike'],
   behavior: {
-    openingMs: [3000, 4000],
-    pacing: { actions: [1, 2], gapMs: [900, 1300], restMs: [6000, 7000] },
+    openingMs: [1500, 2500],
+    pacing: { actions: [2, 3], gapMs: [500, 800], restMs: [3000, 4000] },
     rotation: [
-      // where you are: a test of the release
-      { attack: { name: 'Straight Cut', aim: 'indicator', hits: [{ offset: 0, width: 28, windupMs: 2200, damage: 10 }] } },
+      // where you were when she announced it: quick and narrow, hard to dodge, a test of the block
+      { attack: { name: 'Grip Jab', aim: 'indicator', hits: [{ offset: 0, width: 14, windupMs: 1300, damage: 4 }] } },
     ],
-    // a set progression, a new test each round
-    picks: { rounds: { 2: { add: 'twin-cut' }, 3: { add: 'crossing-strikes' } } },
+    // a set progression: Triple Strike in Dual Strike's place for round 2; nothing to pick from after (an empty pool), so nothing new for round 3
+    picks: { pool: [], rounds: { 2: { add: 'triple-strike', drop: 'dual-strike' } } },
   },
 };

@@ -44,7 +44,9 @@ const run = (d: Duel, ms: number): void => {
   for (let t = 0; t < ms; t += 10) d.tick(10);
 };
 
-const fresh = (): Announcement => ({ name: null, kind: 'attack', revealed: 0 });
+const fresh = (): Announcement => ({ name: null, kind: 'attack', revealed: 0, countdownFrom: 0, countdownTo: 0 });
+/** An announcement with no countdown. */
+const said = (name: string | null, revealed: number): Announcement => ({ name, kind: 'attack', revealed, countdownFrom: 0, countdownTo: 0 });
 
 describe('ringPlace', () => {
   it('puts the top of the ring above its centre, as fractions of the stage', () => {
@@ -56,14 +58,14 @@ describe('ringPlace', () => {
 
 describe('announcementOf', () => {
   it('announces nothing before the enemy acts', () => {
-    expect(announcementOf(duel(), LETTER_MS, fresh())).toEqual({ name: null, kind: 'attack', revealed: 0 });
+    expect(announcementOf(duel(), LETTER_MS, fresh())).toEqual(said(null, 0));
   });
 
   it('types an attack out on the battle clock until its hits are on the ring', () => {
     const d = duel();
     run(d, 1100);
     // 100ms in, at 30ms a letter
-    expect(announcementOf(d, LETTER_MS, fresh())).toEqual({ name: 'Poke', kind: 'attack', revealed: 3 });
+    expect(announcementOf(d, LETTER_MS, fresh())).toEqual(said('Poke', 3));
     run(d, 500);
     expect(announcementOf(d, LETTER_MS, fresh()).name).toBeNull();
   });
@@ -176,11 +178,43 @@ describe('a draw', () => {
     run(d, 1600);
     view.update(400, 400);
     expect(view.markers).toEqual([]);
-    expect(view.announcement).toEqual({ name: 'Poke', kind: 'attack', revealed: 4 });
+    expect(view.announcement).toEqual(said('Poke', 4));
     run(d, 400);
     view.update(400, 400);
     expect(view.markers).toHaveLength(1);
     expect(view.announcement.name).toBeNull();
+  });
+});
+
+describe('a pattern', () => {
+  /** The small enemy with Poke as two hits a beat apart: announced at 1s, on the ring at 1.5s and 2s, landing at 2.5s and 3s. */
+  const patterned = (): Duel => {
+    const def = enemy();
+    (def.behavior.rotation[0] as { attack: { hits: { offset: number; width: number; windupMs: number; damage: number }[] } }).attack.hits.push({ offset: 90, width: 30, windupMs: 1500, damage: 10 });
+    return new Duel({ ...rules(), enemy: def }, {}, () => 0);
+  };
+
+  it('keeps its name up, counting down from its announcement to its first hit, until its hits are done', () => {
+    const d = patterned();
+    const view = new BattleViewModel(d, LETTER_MS);
+    run(d, 1100);
+    view.update(400, 400);
+    expect(view.announcement).toMatchObject({ name: 'Poke', countdownFrom: 1000, countdownTo: 2500 });
+    run(d, 1500);
+    view.update(400, 400);
+    expect(view.announcement).toMatchObject({ name: 'Poke', revealed: 4, countdownFrom: 1000, countdownTo: 2500 });
+    run(d, 500);
+    view.update(400, 400);
+    expect(view.announcement.name).toBeNull();
+  });
+
+  it('gives its hits no countdowns of their own', () => {
+    const d = patterned();
+    const view = new BattleViewModel(d, LETTER_MS);
+    run(d, 2100);
+    view.update(400, 400);
+    expect(d.hits).toHaveLength(2);
+    expect(view.markers).toEqual([]);
   });
 });
 

@@ -27,14 +27,16 @@ export interface PlayerTuning {
   /**
    * The ATB bar every technique is paid from in a round: `bars` of it, each
    * refilling in `refillMs`. Empty at a round's start (full in an ambush).
+   * It refills only while nothing is on the button.
    */
   atb: { bars: number; refillMs: number };
   /**
    * Jab: the button tapped with nothing on it. Free, and only while an enemy
    * hit's arc is on the ring: on a zone, a blow; off one, a miss that costs
-   * `missAtb` bars. With no arc on the ring, a tap does nothing.
+   * `missAtb` bars; one that lands builds `atbGain` bars. With no arc on the
+   * ring, a tap does nothing.
    */
-  jab: BlowDef & { missAtb: number };
+  jab: BlowDef & { missAtb: number; atbGain: number };
   /**
    * Block: the button held with nothing on it. Every blow that lands is
    * blocked whole (no damage); raising it costs `atb` bars, and it drains
@@ -78,11 +80,8 @@ export type HoldDef =
    * up the same way, to `maxIndicatorSpeed`.
    */
   | { kind: 'charge'; chargeMs: number; damage: number; maxDamage: number; critBonus: number; maxIndicatorSpeed: number }
-  /**
-   * A sprint: the indicator goes at `indicatorSpeed` while it's held.
-   * `tapOnRelease`: let go, the technique's tap goes off where the indicator is (Evade).
-   */
-  | { kind: 'sprint'; indicatorSpeed: number; tapOnRelease?: boolean };
+  /** A sprint: the indicator goes at `indicatorSpeed` while it's held. */
+  | { kind: 'sprint'; indicatorSpeed: number };
 
 /**
  * What the button does with a technique on it: a tap, a hold, or both. With
@@ -188,7 +187,13 @@ export interface HitDef {
   critWidth?: number;
 }
 
-/** A named enemy attack, announced at the top of the stage. Its hits can be on the ring at once. */
+/**
+ * A named enemy attack, announced at the top of the stage. One hit: its arc
+ * appears with its own countdown. Several: a pattern. The announcement stays
+ * up and counts down to the first hit landing, and the arcs appear one by one
+ * in the rhythm they'll land in (each `windupMs` after the first's appears as
+ * much later as it lands), with no countdowns of their own.
+ */
 export interface EnemyAttackDef {
   name: string;
   hits: HitDef[];

@@ -14,6 +14,18 @@ import { randomBetween, randomCount } from './random';
 import { placeZones } from './zones';
 import type { Aim, EnemyAttackDef, EnemyDef, EnemyTechniqueDef, MoveCondition, MoveRule, ZoneDef } from './types';
 
+/**
+ * A pattern: the hits of an attack with several, shown in the rhythm they
+ * land in, counted down together by the announcement (`EnemyAttackDef`).
+ */
+export interface Pattern {
+  /** The attack's name, kept up at the top of the stage while its hits are coming. */
+  name: string;
+  /** When it was announced, and when its first hit lands: the announcement's countdown. */
+  announcedAt: number;
+  startsAt: number;
+}
+
 /** An enemy blow on the ring. */
 export interface IncomingHit {
   id: number;
@@ -36,7 +48,7 @@ export interface IncomingHit {
   counter: boolean;
   /** A heal: landing unanswered, it heals the enemy this much instead of hurting (0: it hurts). */
   heal: number;
-  /** When it shows on the ring: `shownAt`, or later for a draw (hidden until the last `hiddenMs`). */
+  /** When it shows on the ring: `shownAt`, or later for a draw (hidden until the last `hiddenMs`) or a pattern's later hits. */
   revealAt: number;
   /** A crit answer on it staggers the enemy this long (0: it doesn't). */
   staggerMs: number;
@@ -44,6 +56,8 @@ export interface IncomingHit {
   turnAt: number;
   turnBy: number;
   turned: boolean;
+  /** One of a pattern's hits (no countdown of its own), or null for a hit on its own. */
+  pattern: Pattern | null;
 }
 
 export interface EnemyTechniqueState {
@@ -294,7 +308,7 @@ export class Enemy {
     }
     if (this.announced) {
       if (clock < this.announced.hitsAt) return [];
-      const hits = this.hitsOf(this.announced.attack, this.announced.aim, false);
+      const hits = this.hitsOf(this.announced.attack, this.announced.aim, false, this.announced.at);
       this.announced = null;
       return [{ kind: 'hits', hits }];
     }
@@ -355,13 +369,21 @@ export class Enemy {
     return this.random() * 360;
   }
 
-  /** For effects: an attack's hits on the ring, aimed at `aim`, sped up by haste and narrowed (`counter`: a stance's). */
-  hitsOf(attack: EnemyAttackDef, aim: number, counter: boolean): IncomingHit[] {
+  /**
+   * For effects: an attack's hits on the ring, aimed at `aim`, sped up by
+   * haste and narrowed (`counter`: a stance's). Several make a pattern: each
+   * appears as long before it lands as the first does (`announcedAt`: when
+   * the attack was announced, for the pattern's countdown).
+   */
+  hitsOf(attack: EnemyAttackDef, aim: number, counter: boolean, announcedAt = this.clock): IncomingHit[] {
     const haste = this.haste;
     const narrow = this.narrow;
+    const lead = Math.min(...attack.hits.map((hit) => hit.windupMs)) * haste;
+    const pattern: Pattern | null = attack.hits.length > 1 ? { name: attack.name, announcedAt, startsAt: this.clock + lead } : null;
     return attack.hits.map((hit) => {
       const landsAt = this.clock + hit.windupMs * haste;
       const width = hit.width * narrow;
+      const appearsAt = pattern ? landsAt - lead : this.clock;
       return {
         id: this.nextHitId++,
         name: hit.name ?? attack.name,
@@ -376,11 +398,12 @@ export class Enemy {
         superArmor: attack.superArmor ?? 0,
         counter,
         heal: attack.heal ?? 0,
-        revealAt: attack.hiddenMs ? Math.max(this.clock, landsAt - attack.hiddenMs) : this.clock,
+        revealAt: attack.hiddenMs ? Math.max(appearsAt, landsAt - attack.hiddenMs) : appearsAt,
         staggerMs: attack.staggerMs ?? 0,
         turnAt: attack.turn ? this.clock + attack.turn.afterMs * haste : Infinity,
         turnBy: attack.turn?.by ?? 0,
         turned: false,
+        pattern,
       };
     });
   }

@@ -81,7 +81,7 @@ const StageOverlay = observer(({ battle }: { battle: Battle }): React.JSX.Elemen
   return (
     <>
       <div className={styles.announce}>
-        {/* slams in, then fades away once the hits are on the ring */}
+        {/* slams in, then fades away once the hits are on the ring (a pattern's once its hits are all done) */}
         <AnimatePresence>
           {enemyAction && (
             <motion.div
@@ -91,8 +91,10 @@ const StageOverlay = observer(({ battle }: { battle: Battle }): React.JSX.Elemen
               animate={{ opacity: 1, scale: 1, transition: { duration: 0.25, ease: 'easeOut' } }}
               exit={{ opacity: 0, scale: 0.92, y: -6, transition: { duration: 0.35, ease: 'easeIn' } }}
             >
+              {/* a pattern's countdown to its first hit, draining behind the name */}
+              <AnnounceCountdown battle={battle} />
               {/* typed out in the enemy's voice; the rest is there unseen so the box doesn't grow */}
-              {enemyAction.slice(0, announceRevealed)}
+              <span className={styles.markerName}>{enemyAction.slice(0, announceRevealed)}</span>
               <span className={styles.unrevealed}>{enemyAction.slice(announceRevealed)}</span>
             </motion.div>
           )}
@@ -126,6 +128,18 @@ const StageOverlay = observer(({ battle }: { battle: Battle }): React.JSX.Elemen
       )}
     </>
   );
+});
+
+/**
+ * A pattern's countdown, behind the announcement: it drains on the battle
+ * clock from the attack's announcement to its first hit landing, then stays empty
+ * while the rest come. Nothing for an attack that isn't a pattern.
+ */
+const AnnounceCountdown = observer(({ battle }: { battle: Battle }): React.JSX.Element | null => {
+  const { clock, announceFrom, announceTo } = battle.store;
+  if (announceTo <= announceFrom) return null;
+  const left = Math.min(1, Math.max(0, (announceTo - clock) / (announceTo - announceFrom)));
+  return <div className={styles.announceFill} style={{ transform: `scaleX(${left})` }} />;
 });
 
 /**

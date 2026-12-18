@@ -12,11 +12,22 @@
 }
 
 .announceBox {
+  position: relative;
+  overflow: hidden;
   padding: 4px 16px;
   border: 2px solid #e8505b;
   background: rgba(28, 28, 28, 0.8);
   font-size: 20px;
   white-space: nowrap;
+}
+
+/* a pattern's countdown behind the announcement: drains as its first hit nears (scale set from the battle clock) */
+.announceFill {
+  position: absolute;
+  inset: 0;
+  background: #e8505b;
+  opacity: 0.45;
+  transform-origin: left;
 }
 
 /* an ink-wash enemy's attacks (Rena): white paper, black brush text, a red seal at the left */

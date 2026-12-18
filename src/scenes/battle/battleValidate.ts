@@ -143,6 +143,7 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
   notNegative('PLAYER.jab.damage', player.jab.damage);
   notNegative('PLAYER.jab.critDamage', player.jab.critDamage);
   notNegative('PLAYER.jab.missAtb', player.jab.missAtb);
+  notNegative('PLAYER.jab.atbGain', player.jab.atbGain);
   notNegative('PLAYER.block.atb', player.block.atb);
   positive('PLAYER.block.atbPerSecond', player.block.atbPerSecond);
   zones('ZONES', content.zones);
@@ -152,7 +153,7 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
   const technique = (where: string, def: TechniqueDef) => {
     if (!def.description.trim()) fail(`${where}.description`, 'needs a description: the pick shows it');
     cost(`${where}.cost`, def.cost);
-    if (!Number.isInteger(def.atb) || def.atb < 0) fail(`${where}.atb`, `must be a whole number of circles, 0 or more (is ${def.atb})`);
+    if (!Number.isInteger(def.atb) || def.atb < 0) fail(`${where}.atb`, `must be a whole number of bars, 0 or more (is ${def.atb})`);
     if (def.atb > player.atb.bars) fail(`${where}.atb`, `${def.atb} is more than the whole bar (${player.atb.bars})`);
     if (def.atbPerSecond !== undefined) {
       positive(`${where}.atbPerSecond`, def.atbPerSecond);
@@ -169,7 +170,6 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
     if (def.hold?.kind === 'sprint') {
       positive(`${where}.hold.indicatorSpeed`, def.hold.indicatorSpeed);
       if (!(def.atbPerSecond! > 0)) fail(`${where}.atbPerSecond`, 'a sprint needs a drain, or it runs forever');
-      if (def.hold.tapOnRelease && !def.tap) fail(`${where}.hold.tapOnRelease`, 'goes off as its tap when let go, but it has no tap');
     }
   };
   for (const [id, def] of Object.entries(content.basics)) {

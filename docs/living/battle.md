@@ -28,11 +28,14 @@ The duel week calls it through `BattleData`.
 
 **One action button** sits at the bottom of the screen, a plain wide button under the four slots, with the **ATB bar as its background**. **With nothing on it, it's Jab and Block** (`PLAYER.jab`, `PLAYER.block`):
 
-- **Tapped, it jabs:** free, but only while an enemy hit's arc is on the ring. On a zone, a light blow (2, 4 on a crit); off one, a miss that costs a bar (and can overspend). With no arc on the ring, a tap does nothing. Jab is the weave: free damage during the enemy's bursts, while the indicator is needed for its attacks.
+- **Tapped, it jabs:** free, but only while an enemy hit's arc is on the ring. On a zone, a light blow (2, 4 on a crit) that builds a quarter of a bar; off one, a miss that costs a bar (and can overspend). With no arc on the ring, a tap does nothing. Jab is the weave: free damage during the enemy's bursts, while the indicator is needed for its attacks.
 - **Held, it blocks:** the last line of defence. Every blow that lands meanwhile is blocked whole (no damage), but raising it costs a bar and it drains 2 bars a second while held: a full bar lasts about a second and a half. A block the bar runs out on drops, and the player is locked out.
 - A press is a tap until it's held 150ms (`holdMs`), so a block starts 150ms after the press.
 
-**Enemy attacks:** an announced action whose hits appear on the ring as arcs with a countdown. **Every action is announced for the same time, whoever the enemy** (`ANNOUNCE_MS` in `data/battle.ts`, 1s): announcing is how the player gets time to react, so it isn't part of an enemy's behaviour.
+**Enemy attacks:** an announced action whose hits appear on the ring as arcs. **Every action is announced for the same time, whoever the enemy** (`ANNOUNCE_MS` in `data/battle.ts`, 1s): announcing is how the player gets time to react, so it isn't part of an enemy's behaviour.
+
+- **One hit:** its arc appears with a countdown box of its own, and the announcement goes.
+- **Several hits are a pattern:** the announcement stays up and is the countdown, draining from the announcement to the first hit landing. The arcs appear one by one, in the rhythm they'll land in: each appears as long before it lands as the first does (its `windupMs` less the first's, after the first), with no countdowns of their own. A hit can't be answered or jabbed against before it appears. Patterns are spaced evenly in the data, so each attack keeps the same beat every time.
 
 **Blows pass through attacks:** a blow lands on the zone under the indicator, or misses, whether or not it's inside an incoming attack's arc; the attack still comes. Only answers (Evade, Parry, Sweep) and blocks deal with attacks.
 
@@ -41,12 +44,14 @@ The duel week calls it through `BattleData`.
 
 ## ATB
 
-**One bar pays for every technique** (`PLAYER.atb`: 3 bars, one every 2.5s; Quick Hands refills it faster). It starts every round empty (full when the player ambushed the enemy).
+**One bar pays for every technique** (`PLAYER.atb`: 3 bars, one every 3.5s; Quick Hands refills it faster). It starts every round empty (full when the player ambushed the enemy).
+
+- **It refills only while nothing is on the button:** a technique on it, used or not, pauses the bar (a lockout still refills, so it always ends). Going back to Jab and Block is how the bar comes back.
 
 - **A technique pays on its first use:** its tap, its first of several taps, the start of its hold, and again on the first use after each time it's used up. Holds also **drain while held** (`atbPerSecond`). Taking a technique off the button, or switching, costs nothing.
-- **A block pays to raise and drains while held;** a jab pays only when it misses (see **The ring**).
+- **A block pays to raise and drains while held;** a jab pays only when it misses, and one that lands builds a quarter of a bar (see **The ring**).
 - **Overspending** (paying more than is in the bar) takes it below empty: **the player is locked out** (the button red, LOCKED) until it refills to empty, and **takes double damage** meanwhile. A hold that drains it below empty stops.
-- **Clean answers give ATB back:** a Parry that lands, all it cost; an Evade that lands, half of everything it cost (its bar and its sprint).
+- **Clean answers give ATB back:** a Parry that lands, all it cost; an Evade that lands, half of it.
 - **Costs are whole bars, drawn as bars like the button's segments** (1, 2 or 3; a hold's drain isn't shown), on each slot and in the picker, red while the bar is short of it. Boot fails on a cost that isn't a whole number.
 
 ## Actives (the player)
@@ -60,10 +65,10 @@ Above the action button are the **four slots**, two rows of two. **Attack and Ev
 
 | Basic | ATB | Indicator | What it does |
 | --- | --- | --- | --- |
-| **Jab** (empty button, tap) | 0; a miss 1 | normal | While an enemy hit is on the ring: a blow on a zone, 2 (4 on a crit). |
+| **Jab** (empty button, tap) | 0; a miss 1 | normal | While an enemy hit is on the ring: a blow on a zone, 2 (4 on a crit), building a quarter of a bar. |
 | **Block** (empty button, hold) | 1, 2 a second | normal | Every blow blocked whole, while the bar lasts. |
 | **Attack** | 1 | normal | A blow, 5 (10 on a crit). |
-| **Evade** | 1, 1 a second held | 300°/s held | Hold to sprint, let go inside an attack's arc and that blow misses, however hard it hits; a tap evades where the indicator is. Half of everything it cost back if it lands. Outside any arc it's a miss. |
+| **Evade** | 1 | 240°/s | Tap inside an attack's arc and that blow misses, however hard it hits. Half its bar back if it lands. Outside any arc it's a miss. |
 
 | Active | Mana | ATB | Indicator | What it does |
 | --- | --- | --- | --- | --- |
@@ -147,9 +152,8 @@ What the effects do:
 
 | Technique | Kind | Does |
 | --- | --- | --- |
-| **Lunge** | active | A 12-damage thrust at the far side of the ring, 2.6s to land. |
-| **Twin Cut** | active | Two 8-damage cuts on the same arc, 0.5s apart. |
-| **Crossing Strikes** | active | Two 14-damage blows on opposite sides of the ring, landing together. |
+| **Dual Strike** | active | A pattern: two 8-damage cuts 120° apart, 0.6s apart, the first 2.6s after it's on the ring. |
+| **Triple Strike** | active | Dual Strike grown: three 8-damage cuts 120° apart, on the same beat. |
 | **Hundred Cuts** | active | Three quick 7-damage cuts in a run along the ring (0°, 30°, 60° from where it aims). |
 | **Thousand Cuts** | active | Hundred Cuts grown: five 7-damage cuts in a run (25° apart, 0.4s apart). |
 | **Crescent Cleave** | active | A 30-damage blow. |
@@ -171,11 +175,11 @@ What the effects do:
 | Enemy | HP | Pacing | Rotation | Opens with | Between rounds |
 | --- | --- | --- | --- | --- | --- |
 | **Thief** | 50 | 1–2 actions, 1.2–1.6s apart; rests 6.5–8s | Needle Jab (10) at the indicator | Hundred Cuts, Momentum | set: adds Razor Edge before round 2; adds Thousand Cuts and drops Hundred Cuts before round 3 |
-| **Knight** | 40 | 1–2 actions, 0.9–1.3s apart; rests 6–7s | Straight Cut (10) at the indicator | Lunge | set: adds Twin Cut before round 2, Crossing Strikes before round 3 |
+| **Knight** | 40 | 2–3 actions, 0.5–0.8s apart; rests 3–4s; first acts at 1.5–2.5s | Grip Jab (4, 14° wide, 1.3s) at the indicator | Dual Strike | set: Triple Strike in Dual Strike's place before round 2; nothing new before round 3 |
 | **Rena** | 20 | 1–2 actions, 0.9–1.4s apart; rests 5.5–7s | Draw Cut (8) at the indicator, Kesa Slash (7 + 7); Tea Time only once she's under 75% | Swallow Return, Tea Time | Iai always before round 3; else Quickstep, Vigil, Plate Armor, by counter |
 | **Beast** | 20 | 2–4 actions, 0.5–1.2s apart; rests 3.5–6s | Snap (7), Swipe (10); Maul favoured | Maul | Quickstep, Plate Armor, Bramble Skin |
 
-**The knight is the baseline:** a jack of all trades, there to test whether the basics are fun, one at a time and then together. Straight Cut tests the evade's timing (it lands where you are), Lunge positioning (the far side, with time to sprint there and jab on the way), her long rests Attack and budgeting; Twin Cut (round 2) budgeting and timing together; Crossing Strikes (round 3) Block, since only one of them can be evaded. Vigil is held in reserve, if her rests turn out to be free damage. The thief is a build check (many attacks), not a test of the basics.
+**The knight is the baseline:** a jack of all trades, there to test whether the basics are fun. **Every action of hers tests one skill:** Grip Jab, weak, quick and narrow, Block (it's hard to reach and harder to evade); Dual Strike, two cuts in a rhythm, Evade; Triple Strike (from round 2) the same rhythm, longer. She keeps up a quick pace, so her short rests are where Attack fits. The thief is a build check (many attacks), not a test of the basics.
 
 The main menu's **Battle** lists every enemy in `ENEMIES`, with its rounds and HP. `?scene=Battle&enemy=knight` (or `rena`, `beast`) in dev. In a duel week, the knight and Rena fight with their own.
 
@@ -192,7 +196,7 @@ The main menu's **Battle** lists every enemy in `ENEMIES`, with its rounds and H
 
 **One shape for every active.** Player actives are `TechniqueDef`s (`model/battle/types.ts`): an `ActionDef` plus a `cost` (mana), an `atb` (and `atbPerSecond` for holds) and `uses`.
 - **A tap:** a **blow** (`damage`, `critDamage`, `critOnly`; it passes through arcs) or an **answer** (cancel one attack or `all`; free `always`, on a `crit`, or `never`; `look` is only presentation).
-- **A hold:** a **guard** (`takes` a share of each blow, up for at most `maxMs` if it has one, `counter`), a **charge** or a **sprint**. Block is a guard too, built into the duel (`NEUTRAL` in `duel.ts`, with Jab), not a technique; a sprint with `tapOnRelease` goes off as its tap when let go (Evade). An answer gives back `always`, on a `crit`, `half`, or `never` of what that use cost (its bars and its drain).
+- **A hold:** a **guard** (`takes` a share of each blow, up for at most `maxMs` if it has one, `counter`), a **charge** or a **sprint**. Block is a guard too, built into the duel (`NEUTRAL` in `duel.ts`, with Jab), not a technique; an answer gives back `always`, on a `crit`, `half`, or `never` of what that use cost (its bars and its drain).
 - **An optional `indicatorSpeed`.**
 - **Uses:** `once` (one tap or hold), `taps` (a number of taps), `zone` (its first blow must land on a zone; then taps while the indicator stays in it).
 - **Rules for a press:** with only a hold, it starts the moment the button goes down; with a tap, a press held `holdMs` is the hold, or nothing if there's none.
@@ -235,7 +239,9 @@ Battle → moments (events) → BattleStage
 - **One resource in a round, ATB** (0.10.0): cooldowns (0.9.1), per-active gauges (0.8.0) and costs on a gauge with lockouts (0.9.0) were tried; a single shared ATB reads best.
 - **No limbs, four fixed zones** (0.11.0): breaking limbs is gone (0.10.0). Dynamic zones that moved with the enemy's actions were tried in 0.10.x and taken out; the four zones at the diagonals came back without limbs.
 - **No clashes, for now** (0.12.0): blows pass through attacks, and only answers and blocks deal with them. Clashes that cancelled and spilled (0.11.0) and that whittled (0.10.x) were tried and taken out.
-- **The basics are the core skills** (0.13.0): Attack lands hits, Evade reads and positions (its sprint is the player's control over the indicator), Jab weaves offence into the enemy's bursts, Block is the punishing last line. Charge and Parry are techniques: tuning, not the core.
+- **The basics are the core skills** (0.13.0): Attack lands hits, Evade reads and positions (its fast indicator is the player's control over where it is), Jab weaves offence into the enemy's bursts, Block is the punishing last line. Charge and Parry are techniques: tuning, not the core. Evade's hold-to-sprint (0.13.0) was replaced by the fast indicator while it's on (0.14.0).
+- **The bar refills only with nothing on the button** (0.14.0): a technique on it has a price beyond its cost, and Jab (which builds a little) and Block are where the bar comes back.
+- **Enemy attacks with several hits are patterns** (0.14.0): one countdown (the announcement) and a rhythm to read, rather than a countdown per arc.
 - **Block is the button with nothing on it, held** (0.11.0), and punishing (0.13.0): a bar to raise and a fast drain. Paying by what it blocked (0.11.0) made it cheaper than evading small blows.
 - **Jab is free, and a miss costs** (0.13.0): mashing is allowed but needs precision. Limiting jabs to one per enemy hit was considered and passed over.
 - **Enemies come in bursts and rests, with no cooldowns** (0.11.0): their hidden bar and spending styles (0.10.x) were taken out.

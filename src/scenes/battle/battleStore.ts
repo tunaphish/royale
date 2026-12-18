@@ -84,6 +84,9 @@ export class BattleStore {
   announceStyle: 'plain' | 'ink' = 'plain';
   /** How many letters of `enemyAction` have typed out. */
   announceRevealed = 0;
+  /** A pattern's countdown in the announcement, in battle time: from when it was announced to its first hit landing (both 0: none). */
+  announceFrom = 0;
+  announceTo = 0;
   /** A countdown for each hit on the ring that's still coming. */
   markers: HitMarker[] = [];
   result: BattleResult = null;
@@ -195,10 +198,12 @@ export class BattleStore {
     this.announceStyle = style;
   }
 
-  setAnnouncement(name: string | null, kind: AnnounceKind, revealed: number): void {
+  setAnnouncement(name: string | null, kind: AnnounceKind, revealed: number, countdownFrom = 0, countdownTo = 0): void {
     if (this.enemyAction !== name) this.enemyAction = name;
     if (this.enemyActionKind !== kind) this.enemyActionKind = kind;
     if (this.announceRevealed !== revealed) this.announceRevealed = revealed;
+    if (this.announceFrom !== countdownFrom) this.announceFrom = countdownFrom;
+    if (this.announceTo !== countdownTo) this.announceTo = countdownTo;
   }
 
   /** The countdowns, replaced only when the hits they count down to (or where they sit) change. */
@@ -240,6 +245,8 @@ export class BattleStore {
     this.atb = { value: 0, bars: this.atb.bars, locked: false };
     this.enemyAction = null;
     this.announceRevealed = 0;
+    this.announceFrom = 0;
+    this.announceTo = 0;
     this.markers = [];
     this.enemyHealth = this.enemyMaxHealth;
     this.ringHits = [];
@@ -267,6 +274,8 @@ export class BattleStore {
     this.enemyActionKind = 'attack';
     this.announceStyle = 'plain';
     this.announceRevealed = 0;
+    this.announceFrom = 0;
+    this.announceTo = 0;
     this.markers = [];
     this.result = null;
     this.interlude = false;

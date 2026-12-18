@@ -161,7 +161,7 @@ export class Ring {
       if (hit.answered || hit.landed || now < hit.revealAt) continue;
       const start = toRadians(hit.angle - hit.width / 2);
       const end = toRadians(hit.angle + hit.width / 2);
-      // on the ring itself, see-through so the zones under it still show; its box tells when it lands.
+      // on the ring itself, see-through so the zones under it still show; its box (or its pattern's announcement) tells when it lands.
       // big ones are thicker and darker: they cost more to block
       const heavy = hit.damage >= BIG_HIT;
       g.lineStyle(heavy ? 26 : 16, heavy ? HEAVY_ATTACK_COLOR : ATTACK_COLOR, heavy ? 0.6 : 0.4);

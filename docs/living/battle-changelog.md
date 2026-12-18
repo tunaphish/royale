@@ -2,6 +2,26 @@
 
 Patch notes for the battle (`docs/living/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.14.0 (2026-12-18)
+
+The knight's pace picked up, every action of hers a test of one skill, and enemy attacks with several hits played as rhythms.
+
+**Added**
+- **Patterns:** an enemy attack with several hits keeps its announcement up as the countdown to its first hit landing. Its arcs appear one by one in the rhythm they land in, with no countdowns of their own (each had its own box, and all appeared at once). A hit can't be answered before it appears (a draw's hidden hit could be).
+- **Jab** builds a quarter of a bar when it lands.
+- **Knight techniques:** Dual Strike (two 8-damage cuts 120° apart, a 0.6s beat) and Triple Strike (three, on the same beat).
+
+**Removed**
+- **Evade's sprint:** no hold; Evade on the button runs the indicator at 240°/s and a tap dodges.
+- **Lunge, Twin Cut, Crossing Strikes** and the knight's Straight Cut.
+
+**Nerf**
+- **ATB** refills a bar every 3.5s (2.5s), and only while nothing is on the button (a lockout still refills).
+
+**Changed**
+- **Evade:** a bar, half of it back when it lands (half of everything, its sprint too).
+- **Knight:** Grip Jab (4, 14° wide, 1.3s, at the indicator) as her plain attack, opening with Dual Strike; Triple Strike takes Dual Strike's place before round 2, and nothing new before round 3. Bursts of 2–3, 0.5–0.8s apart, rests 3–4s, first acting at 1.5–2.5s (1–2, 0.9–1.3s, 6–7s, 3–4s).
+
 ## 0.13.0 (2026-12-18)
 
 The basics rebuilt around the core skills (reading, positioning, weaving, budgeting), and the knight rebuilt as the baseline that tests them.

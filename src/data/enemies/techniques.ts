@@ -15,31 +15,37 @@ import type { EnemyTechniqueDef } from '../../model/battle/types';
  */
 export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
   // ---- signature attacks: in the rotation, with the enemy's plain attacks
-  lunge: {
-    // the knight's, testing positioning: the far side of the ring, with time to sprint there (and jab on the way)
-    name: 'Lunge', icon: '🏹',
-    description: 'A thrust at the far side of the ring, with time to get there.',
+  'dual-strike': {
+    // the knight's, testing Evade: two average cuts a third of the ring apart, in a steady rhythm (0.6s apart)
+    name: 'Dual Strike', icon: '🤺',
+    description: 'Two cuts a third of the ring apart, one beat after the other.',
     counters: ['evade'],
-    effect: { kind: 'attack', attack: { name: 'Lunge', aim: 'away', hits: [{ offset: 0, width: 28, windupMs: 2600, damage: 12 }] } },
-  },
-  'twin-cut': {
-    // the knight's, testing budgeting and timing: two cuts on one arc, half a second apart; two evades, or one and a hurt
-    name: 'Twin Cut', icon: '✂️',
-    description: 'Two cuts on the same arc, half a second apart.',
-    counters: ['evade', 'parry'],
     effect: {
       kind: 'attack',
-      attack: { name: 'Twin Cut', hits: [{ offset: 0, width: 28, windupMs: 2000, damage: 8 }, { offset: 0, width: 28, windupMs: 2500, damage: 8 }] },
+      attack: {
+        name: 'Dual Strike',
+        hits: [
+          { offset: 0, width: 28, windupMs: 2600, damage: 8 },
+          { offset: 120, width: 28, windupMs: 3200, damage: 8 },
+        ],
+      },
     },
   },
-  'crossing-strikes': {
-    // the knight's, testing Block: two blows on opposite sides, landing together. Only one can be evaded
-    name: 'Crossing Strikes', icon: '❌',
-    description: 'Two blows on opposite sides of the ring, landing together.',
-    counters: ['evade', 'parry'],
+  'triple-strike': {
+    // Dual Strike grown: three cuts round the ring, on the same beat. The knight adds it before round 2 and drops Dual Strike
+    name: 'Triple Strike', icon: '🔱',
+    description: 'Three cuts a third of the ring apart, one beat after the other.',
+    counters: ['evade'],
     effect: {
       kind: 'attack',
-      attack: { name: 'Crossing Strikes', hits: [{ offset: 0, width: 30, windupMs: 2600, damage: 14 }, { offset: 180, width: 30, windupMs: 2600, damage: 14 }] },
+      attack: {
+        name: 'Triple Strike',
+        hits: [
+          { offset: 0, width: 28, windupMs: 2600, damage: 8 },
+          { offset: 120, width: 28, windupMs: 3200, damage: 8 },
+          { offset: 240, width: 28, windupMs: 3800, damage: 8 },
+        ],
+      },
     },
   },
   'hundred-cuts': {
