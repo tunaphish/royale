@@ -13,12 +13,12 @@ const thief = (change: (def: EnemyDef) => void = () => {}): EnemyDef => {
 };
 
 /** Mana for anything, and four slots filled: for tests that aren't about mana. */
-const RICH: MatchContent = { ...MATCH_CONTENT, player: { ...PLAYER, income: [99] }, opening: { actives: ['attack', 'evade', 'charge', 'parry'], passives: [] } };
+const RICH: MatchContent = { ...MATCH_CONTENT, player: { ...PLAYER, income: [99] }, opening: { actives: ['attack', 'sprint', 'charge', 'parry'], passives: [] } };
 
 /** Basics and an active from the start (the game opens on the basics alone), with mana for anything. */
 const FULL: MatchContent = {
   ...RICH,
-  opening: { actives: ['attack', 'charge', 'evade', 'triple-strike'], passives: [] },
+  opening: { actives: ['attack', 'charge', 'sprint', 'triple-strike'], passives: [] },
 };
 
 /** The game's own mana, from the basics: the player's income as it is. */
@@ -38,11 +38,11 @@ const winRound = (match: Match): void => {
 const costOf = (...ids: string[]): number => ids.reduce((sum, id) => sum + (MATCH_CONTENT.techniques[id] ?? MATCH_CONTENT.passives[id]).cost, 0);
 
 describe('a match', () => {
-  it("opens preparing the first round, on Attack and Evade with two slots empty, full HP and the first round's income", () => {
+  it("opens preparing the first round, on Attack with three slots empty, full HP and the first round's income", () => {
     const match = matchWith(thief(), PLAIN);
     expect(match.phase).toBe('prepare');
     expect(match.opening).toBe(true);
-    expect(match.loadout).toEqual({ actives: ['attack', 'evade', null, null], passives: [] });
+    expect(match.loadout).toEqual({ actives: ['attack', null, null, null], passives: [] });
     expect(match.health).toBe(PLAYER.health);
     expect(match.mana).toBe(PLAYER.income[0]);
     expect(match.cost).toBe(0);
@@ -75,30 +75,30 @@ describe('a match', () => {
     match.choose('riposte');
     expect(match.placing).toBe(3);
     match.choose('flurry');
-    expect(match.loadout.actives).toEqual(['riposte', 'evade', 'charge', 'flurry']);
+    expect(match.loadout.actives).toEqual(['riposte', 'sprint', 'charge', 'flurry']);
     // one already in swaps with what's in the picked slot
     match.select(1);
     match.choose('flurry');
-    expect(match.loadout.actives).toEqual(['riposte', 'flurry', 'charge', 'evade']);
+    expect(match.loadout.actives).toEqual(['riposte', 'flurry', 'charge', 'sprint']);
   });
 
   it('can move the basics between slots, free', () => {
     const match = matchWith(thief(), PLAIN);
     match.select(3);
     match.choose('attack');
-    expect(match.loadout.actives).toEqual([null, 'evade', null, 'attack']);
+    expect(match.loadout.actives).toEqual([null, null, null, 'attack']);
     expect(match.cost).toBe(0);
   });
 
   it('plays each active in the slot it was put in; empty slots are empty', () => {
     const match = matchWith();
     match.select(2);
-    match.choose('evade');
+    match.choose('sprint');
     const duel = match.startRound()!;
     expect(duel.loadout.map((t) => [t.slot, t.name])).toEqual([[0, 'Attack'], [1, 'Charge'], [3, 'Triple Strike']]);
     expect(duel.technique(2)).toBeUndefined();
     const bare = matchWith(thief(), PLAIN).startRound()!;
-    expect(bare.loadout.map((t) => t.name)).toEqual(['Attack', 'Evade']);
+    expect(bare.loadout.map((t) => t.name)).toEqual(['Attack']);
   });
 
   it("plays each round as a duel from what's fielded, the enemy at full HP, the player's HP carried", () => {
@@ -337,7 +337,7 @@ describe('prepareViewOf', () => {
     const match = matchWith(thief(), PLAIN);
     let view = prepareViewOf(match);
     expect(view.mana).toEqual({ mana: 6, cost: 0, left: 6 });
-    expect(view.slots.map((s) => s.name)).toEqual(['Attack', 'Evade', null, null]);
+    expect(view.slots.map((s) => s.name)).toEqual(['Attack', null, null, null]);
     match.choose('sweep');
     match.select(1);
     view = prepareViewOf(match);
@@ -357,7 +357,8 @@ describe('prepareViewOf', () => {
       id: 'triple-strike', name: 'Triple Strike', description: MATCH_CONTENT.techniques['triple-strike'].description, cost: costOf('triple-strike'), atb: MATCH_CONTENT.techniques['triple-strike'].atb, slot: 4, disabled: false,
     });
     expect(view.choices.find((c) => c.id === 'sweep')!.slot).toBeNull();
-    expect(view.choices.find((c) => c.id === 'evade')).toMatchObject({ cost: 0, slot: 3 });
+    expect(view.choices.find((c) => c.id === 'sprint')).toMatchObject({ slot: 3 });
+    expect(view.choices.find((c) => c.id === 'attack')).toMatchObject({ cost: 0, slot: 1 });
     expect(view.passives.map((p) => p.cost)).toEqual(Object.values(MATCH_CONTENT.passives).map((p) => p.cost));
     expect(view.slots[0]).toEqual({ slot: 0, name: 'Attack', placing: true });
     expect(view.placing).toBe(1);

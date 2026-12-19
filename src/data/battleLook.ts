@@ -53,8 +53,8 @@ export const SOUNDS = {
   /** A sprint starting, and cut short by being locked out. */
   sprint: 'window-advance',
   sprintEnd: 'stamina-depleted',
-  /** A technique taking over the action button, and being unselected. */
-  commit: 'action-ready',
+  /** A technique taking over the action button (a sound that starts at once: `action-ready` lags), and being unselected. */
+  commit: 'choice-select',
   uncommit: 'menu-exit',
   /** The enemy picking a technique between rounds. */
   enemyPick: 'magic',
@@ -81,7 +81,7 @@ export const STAGGER_JUICE: Juice = { fx: 'petal-burst', sound: 'bomb', shakePx:
 /** Enemy hits' color, on the ring and their countdown boxes; big ones (`BIG_HIT` damage or more) are darker and thicker. */
 export const ATTACK_COLOR = 0xe8505b;
 /** A hit this hard or harder is drawn big: thicker, darker, its countdown marked. Only a look: what it costs is its damage. */
-export const BIG_HIT = 20;
+export const BIG_HIT = 30;
 export const HEAVY_ATTACK_COLOR = 0xa01830;
 
 /** Ring flash colors: a blow landing, a crit, a hurt, a guard, an evade, a parry. */
@@ -99,7 +99,7 @@ export const FLASH = {
  * drawn in Phaser. `motion`: `rise` floats up and fades; `slam` lands big and
  * tilted, then rises; `jolt` shakes in, then sinks; `dash` slides across.
  */
-export type PopupStyle = 'hit' | 'crit' | 'miss' | 'avoid' | 'parry' | 'hurt' | 'block' | 'technique' | 'broken' | 'heal';
+export type PopupStyle = 'hit' | 'crit' | 'miss' | 'avoid' | 'parry' | 'hurt' | 'block' | 'broken' | 'heal';
 export const POPUPS: Record<PopupStyle, { color: string; size: number; motion: 'rise' | 'slam' | 'jolt' | 'dash'; glow?: string }> = {
   hit: { color: '#fdfcfa', size: 28, motion: 'rise' },
   crit: { color: '#ffd25e', size: 36, motion: 'slam' },
@@ -108,7 +108,6 @@ export const POPUPS: Record<PopupStyle, { color: string; size: number; motion: '
   parry: { color: '#fdfcfa', size: 34, motion: 'slam', glow: '#4ea8de' },
   hurt: { color: '#ff4d5e', size: 32, motion: 'jolt' },
   block: { color: '#4ea8de', size: 24, motion: 'rise' },
-  technique: { color: '#c58cff', size: 26, motion: 'slam' },
   broken: { color: '#ffd25e', size: 28, motion: 'slam' },
   heal: { color: '#7fd38a', size: 30, motion: 'rise' },
 };

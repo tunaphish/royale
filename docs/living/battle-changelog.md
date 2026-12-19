@@ -2,6 +2,31 @@
 
 Patch notes for the battle (`docs/living/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.15.0 (2026-12-18)
+
+Every attack is answered by evading or blocking, both on the empty button, and enemy attacks are designed as one check or the other.
+
+**Added**
+- **Evade on the empty button:** a tap dodges the blow whose arc it's in, or misses outside one (with no arc on the ring too). Half a bar either way.
+
+**Removed**
+- **Jab.**
+- **Evade as a basic in a slot,** with its fast indicator (240°/s). The opening loadout is Attack, three slots empty.
+
+**Changed**
+- **The controls:** four square slots, two rows of two, on the left, each with the active's name and its bars under it; the action button on their right, as tall as they are (the slots over a wide button).
+- **Block** pays for each blow it blocks by its damage (a bar a blow): Grip Jab's, a quarter; each of Dual Strike's, half. Still free to raise; its drain halves, to a bar a second held.
+- **Techniques come off the button once used** (they stayed on).
+- **Charge** pays its bar when it's let go (when it started), and goes off even if that overspends. It builds slower and hits softer: 3.5s to full (2s), 5–30 damage (12–60 after the pace change), +8 on a crit, a steeper curve (barely anything for the first half), and half a bar a second held (1).
+- **Tapping a slot** no longer pops the technique's name over the ring: the slot pops instead, with a sound that starts at once (`choice-select`; `action-ready` lagged).
+- **Aim is worked out as the arcs appear** (when the attack was announced), so `indicator` is where the player is when they see it. The thief's Needle Jab, Rena's Draw Cut and Tea Time are offset 120° back, landing where they did.
+- **The pace, everywhere:**
+  - **The indicator** runs at 160°/s (120): a lap in 2.25s.
+  - **Enemy attacks land faster:** every wind-up, beat, hidden time and turn is three quarters of what it was (Grip Jab lands in under a second; Dual Strike's beat is 0.45s).
+  - **ATB** refills a bar every 2.8s (3.5s), and all the time: a technique on the button no longer pauses it.
+  - **Damage is half again, both ways:** every blow, charge, enemy hit and thorns (Attack 8, Grip Jab 6, Dual Strike's cuts 12). Block pays a 24th of a bar a point, so blocking the same blows costs the same; big hits are drawn from 30 damage (20).
+- **Knight:** Grip Jab 45° behind the indicator, a block check; Dual Strike (120° and 180° ahead) and Triple Strike (120°, 180°, 240°) aimed at the indicator, evade checks.
+
 ## 0.14.2 (2026-12-18)
 
 **Changed**

@@ -25,7 +25,6 @@ const DEATHBLOW: PlacedTechnique = { name: 'Deathblow', description: '', cost: 0
 const SHIELD: PlacedTechnique = { name: 'Shield', description: '', cost: 0, slot: 1, atb: 1, uses: { kind: 'once' }, hold: { kind: 'guard', takes: 0, maxMs: 2000, counter: false } };
 const RIPOSTE: PlacedTechnique = { name: 'Riposte', description: '', cost: 0, slot: 3, atb: 1, uses: { kind: 'once' }, hold: { kind: 'guard', takes: 0.5, maxMs: 2000, counter: true } };
 const SWEEP: PlacedTechnique = { name: 'Sweep', description: '', cost: 0, slot: 2, atb: 3, uses: { kind: 'once' }, tap: { kind: 'answer', all: true, refund: 'never', look: 'sweep' } };
-const DASH: PlacedTechnique = { name: 'Evade', description: '', cost: 0, slot: 2, atb: 1, uses: { kind: 'once' }, indicatorSpeed: 240, tap: { kind: 'answer', all: false, refund: 'half', look: 'evade' } };
 const SPRINT: PlacedTechnique = { name: 'Sprint', description: '', cost: 0, slot: 4, atb: 0, atbPerSecond: 1, uses: { kind: 'once' }, hold: { kind: 'sprint', indicatorSpeed: 300 } };
 
 /** The loadout most tests use: one of each, a slot each. */
@@ -129,7 +128,7 @@ const POKE_EDGE = 10;
 const POKE_CRIT = 0;
 
 describe('the action button', () => {
-  it('blocks with nothing on it, held: free to raise, every blow whole, a bar for each', () => {
+  it('blocks with nothing on it, held: free to raise, every blow whole, paying by its damage', () => {
     const duel = duelWith();
     expect(duel.buttonMode).toBe('idle');
     run(duel, 2200);
@@ -140,12 +139,13 @@ describe('the action button', () => {
     expect(duel.blocking).toBe(true);
     // only its drain so far (a frame of it), no cost to raise
     expect(duel.atb.value).toBeGreaterThan(2.8);
-    // Poke lands at 2.5s: blocked whole, for a bar
+    // Poke (10) lands at 2.5s: blocked whole, for 10/16 of a bar, and the drain meanwhile
     const before = duel.atb.value;
     const events = run(duel, 300);
     expect(events.find((e) => e.kind === 'hurt')).toMatchObject({ damage: 0, blocked: true });
     expect(duel.health).toBe(PLAYER.health);
-    expect(duel.atb.value).toBeLessThan(before - PLAYER.block.atbPerBlow);
+    // (the bar still refilling: nothing is on the button)
+    expect(duel.atb.value).toBeCloseTo(before - 10 * PLAYER.block.atbPerDamage - 0.3 * PLAYER.block.atbPerSecond + 300 / PLAYER.atb.refillMs, 1);
     expect(duel.releaseButton(RESTING)).toEqual([]);
     expect(duel.buttonMode).toBe('idle');
     expect(duel.enemy.health).toBe(100);
@@ -154,11 +154,11 @@ describe('the action button', () => {
   it('drains the bar fast while blocking, and drops the block when it runs out, locking the player out', () => {
     const duel = duelWith();
     duel.pressButton(0);
-    // 2 a second (less the refilling): a full bar lasts about two seconds
+    // 1 a second (less the refilling, and the blows it blocks): a full bar lasts a few seconds
     run(duel, 1000);
     expect(duel.blocking).toBe(true);
-    expect(duel.atb.value).toBeLessThan(2);
-    const events = run(duel, 1500);
+    expect(duel.atb.value).toBeLessThan(2.5);
+    const events = run(duel, 4000);
     // overspent by a sliver: locked out until the bar refills that sliver
     expect(kinds(events)).toEqual(expect.arrayContaining(['overspent', 'guard-end']));
     expect(duel.blocking).toBe(false);
@@ -166,8 +166,8 @@ describe('the action button', () => {
 
   it('drops a block that a blow overspends', () => {
     const duel = duelWith({ empty: true });
-    duel.atb.value = 0.8;
     run(duel, 2200);
+    duel.atb.value = 0.2;
     duel.pressButton(RESTING);
     // Poke lands at 2.5s: blocked whole, but its bar overspends
     const events = run(duel, 400);
@@ -177,35 +177,28 @@ describe('the action button', () => {
     expect(duel.atb.locked).toBe(true);
   });
 
-  it('jabs with nothing on it, tapped: nothing while no enemy hit is on the ring', () => {
+  it('evades with nothing on it, tapped: with no enemy hit on the ring, a miss, for half a bar', () => {
     const duel = duelWith();
-    expect(tap(duel, RESTING)).toEqual([]);
-    expect(duel.atb.value).toBe(3);
+    expect(kinds(tap(duel, RESTING))).toEqual(['miss']);
+    expect(duel.atb.value).toBe(3 - PLAYER.evade.atb);
   });
 
-  it('jabs for free on a zone while a hit is on the ring; a jab off a zone misses, for a bar', () => {
+  it('evades inside an arc for half a bar; outside one, it misses, for half a bar too', () => {
     const duel = duelWith();
     // Poke is on the ring from 1.5s
     run(duel, 1600);
-    expect(tap(duel, RESTING)[0]).toMatchObject({ kind: 'strike', damage: PLAYER.jab.damage });
-    expect(duel.atb.value).toBe(3);
-    expect(kinds(tap(duel, 0))).toEqual(['miss']);
-    expect(duel.atb.value).toBe(2);
-    expect(duel.enemy.health).toBe(100 - PLAYER.jab.damage);
+    expect(kinds(tap(duel, RESTING))).toEqual(['miss']);
+    expect(duel.atb.value).toBe(3 - PLAYER.evade.atb);
+    expect(tap(duel, POKE_EDGE)[0]).toMatchObject({ kind: 'answer', look: 'evade', refund: false });
+    expect(duel.atb.value).toBe(3 - 2 * PLAYER.evade.atb);
+    expect(kinds(run(duel, 1000))).not.toContain('hurt');
   });
 
-  it('a jab that lands builds the bar a little', () => {
+  it('an evade can overspend, locking the player out', () => {
     const duel = duelWith({ empty: true });
     run(duel, 1600);
-    const before = duel.atb.value;
-    tap(duel, RESTING);
-    expect(duel.atb.value).toBeCloseTo(before + PLAYER.jab.atbGain);
-  });
-
-  it('a jab miss can overspend, locking the player out', () => {
-    const duel = duelWith({ empty: true });
-    run(duel, 1600);
-    expect(kinds(tap(duel, 0))).toEqual(['miss', 'overspent']);
+    duel.atb.value = 0;
+    expect(kinds(tap(duel, POKE_EDGE))).toEqual(['overspent', 'answer']);
     expect(duel.atb.locked).toBe(true);
   });
 
@@ -264,20 +257,21 @@ describe('the ATB bar', () => {
     expect(duel.atb.value).toBe(1.5);
   });
 
-  it('drains while a hold is held, on top of its first cost', () => {
+  it('a charge drains while held, and pays its cost only when it goes off', () => {
     const duel = duelWith();
+    duel.atb.value = 1;
     duel.tapSlot(0);
     duel.pressButton(0);
     run(duel, 1000);
-    // 1 to start, half a bar a second, and no refilling while it's on the button
-    expect(duel.atb.value).toBeCloseTo(3 - 1 - 0.5);
+    // nothing to start: half a bar a second out, the refill coming back in
+    expect(duel.atb.value).toBeCloseTo(1 - 0.5 + 1000 / PLAYER.atb.refillMs, 1);
+    const before = duel.atb.value;
+    duel.releaseButton(0);
+    expect(duel.atb.value).toBeCloseTo(before - CHARGE.atb);
   });
 
-  it("doesn't refill while a technique is on the button, and does again once it's off", () => {
+  it('refills with a technique on the button, as with nothing on it', () => {
     const duel = duelWith({ empty: true });
-    duel.tapSlot(3);
-    run(duel, PLAYER.atb.refillMs);
-    expect(duel.atb.value).toBe(0);
     duel.tapSlot(3);
     run(duel, PLAYER.atb.refillMs);
     expect(duel.atb.value).toBeCloseTo(1);
@@ -455,19 +449,17 @@ describe('techniques', () => {
     expect(tap(duel, RESTING)[0]).toMatchObject({ kind: 'strike', damage: 4 });
     expect(kinds(tap(duel, 0))).toEqual(['miss']);
     expect(tap(duel, RESTING)[0]).toMatchObject({ kind: 'strike', damage: 4 });
-    // used up, it stays on the button, its three taps back, to be paid for again
-    expect(duel.committed).toMatchObject({ slot: 3, usesLeft: 3, paid: false });
-    tap(duel, RESTING);
-    expect(duel.atb.value).toBe(0);
+    // used up, it comes off the button, paid for once
+    expect(duel.committed).toBeNull();
+    expect(duel.atb.value).toBe(3 - TRIPLE.atb);
   });
 
-  it('a used technique comes off the button when the player is locked out', () => {
+  it('a technique comes off the button once used, back to evade and block', () => {
     const duel = duelWith();
     duel.tapSlot(1);
     tap(duel, 0);
-    tap(duel, 0);
-    expect(duel.atb.locked).toBe(true);
     expect(duel.committed).toBeNull();
+    expect(duel.buttonMode).toBe('idle');
   });
 
   it('a parry deals nothing; one that misses is paid for', () => {
@@ -477,16 +469,17 @@ describe('techniques', () => {
     expect(duel.atb.value).toBe(1);
   });
 
-  it('a parry on the button spins the indicator faster, used or not, until it comes off', () => {
+  it('a parry on the button spins the indicator faster until it comes off: taken off, or used', () => {
     const duel = duelWith();
     expect(duel.indicatorSpeed).toBe(PLAYER.indicatorSpeed);
     duel.tapSlot(1);
     expect(duel.indicatorSpeed).toBe(280);
     run(duel, 500);
     expect(duel.indicator).toBeCloseTo(140);
-    tap(duel, 0);
-    expect(duel.indicatorSpeed).toBe(280);
     duel.tapSlot(1);
+    expect(duel.indicatorSpeed).toBe(PLAYER.indicatorSpeed);
+    duel.tapSlot(1);
+    tap(duel, 0);
     expect(duel.indicatorSpeed).toBe(PLAYER.indicatorSpeed);
   });
 
@@ -498,7 +491,7 @@ describe('techniques', () => {
     expect(duel.charge).toBe(1);
     // Poke has opened its zone by now
     expect(duel.releaseButton(OPENING)[0]).toMatchObject({ kind: 'strike', charged: true, damage: 30 });
-    expect(duel.committed).toMatchObject({ slot: 0, paid: false });
+    expect(duel.committed).toBeNull();
   });
 
   it('a charge builds exponentially, and speeds the indicator up as it does', () => {
@@ -528,25 +521,6 @@ describe('techniques', () => {
     expect(edge.atb.value).toBe(2);
   });
 
-  it('an evade on the button runs the indicator fast; tapped inside an attack, it dodges it, for a bar, half of it back', () => {
-    const duel = duelWith({ loadout: [CHARGE, PARRY, DASH, TRIPLE] });
-    run(duel, 1600);
-    duel.tapSlot(2);
-    expect(duel.indicatorSpeed).toBe(240);
-    expect(tap(duel, POKE_EDGE)[0]).toMatchObject({ kind: 'answer', look: 'evade', refund: true });
-    expect(duel.atb.value).toBeCloseTo(2.5);
-    expect(kinds(run(duel, 1000))).not.toContain('hurt');
-    // it stays on the button, its next use paid for again
-    expect(duel.committed).toMatchObject({ slot: 2, paid: false, spent: 0 });
-  });
-
-  it('an evade tapped outside any attack misses, and gives nothing back', () => {
-    const duel = duelWith({ loadout: [CHARGE, PARRY, DASH, TRIPLE] });
-    duel.tapSlot(2);
-    expect(kinds(tap(duel, RESTING))).toEqual(['miss']);
-    expect(duel.atb.value).toBe(2);
-  });
-
   it('a flurry lands on a zone, slows the indicator, and hits again on every tap in it', () => {
     const duel = duelWith({ loadout: [FLURRY] });
     duel.tapSlot(3);
@@ -565,7 +539,7 @@ describe('techniques', () => {
     tap(left, 135);
     // 11° to the zone's edge at 30°/s
     expect(kinds(run(left, 500))).toContain('zone-end');
-    expect(left.committed).toMatchObject({ slot: 3, zone: null, paid: false });
+    expect(left.committed).toBeNull();
     expect(left.indicatorSpeed).toBe(PLAYER.indicatorSpeed);
   });
 
@@ -573,7 +547,7 @@ describe('techniques', () => {
     const duel = duelWith({ loadout: [FLURRY] });
     duel.tapSlot(3);
     expect(kinds(tap(duel, 0))).toEqual(['miss']);
-    expect(duel.committed).toMatchObject({ zone: null, paid: false });
+    expect(duel.committed).toBeNull();
   });
 
   it('a deathblow slows the indicator, lands big on a crit band, and misses anywhere else', () => {
@@ -592,12 +566,12 @@ describe('techniques', () => {
     duel.tapSlot(0);
     expect(kinds(duel.pressButton(0))).toEqual(['guard']);
     expect(duel.atb.value).toBe(3);
-    // 1 a second out, nothing back while it's on the button: still up after 2s
+    // 1 a second out, the refill coming back in: still up after 2s
     run(duel, 2000);
     expect(duel.guarding).toBe(true);
-    expect(duel.atb.value).toBeCloseTo(1, 1);
+    expect(duel.atb.value).toBeCloseTo(3 - 2 + 2000 / PLAYER.atb.refillMs, 1);
     // past empty: locked out, and it drops
-    expect(kinds(run(duel, 1500))).toEqual(expect.arrayContaining(['overspent', 'guard-end']));
+    expect(kinds(run(duel, 6000))).toEqual(expect.arrayContaining(['overspent', 'guard-end']));
     expect(duel.guarding).toBe(false);
   });
 
@@ -711,9 +685,9 @@ describe("the enemy's pacing", () => {
     };
 
     it('at the indicator, away from it, at random, or at the zone last struck', () => {
-      // announced at 1s: aimed where the indicator is then
+      // on the ring at 1.5s: aimed where the indicator is then
       const duel = duelWith();
-      run(duel, 1000);
+      run(duel, 1500);
       expect(aimed('indicator')).toBeCloseTo(duel.indicator, 5);
       expect(aimed('away')).toBeCloseTo((duel.indicator + 180) % 360, 5);
       expect(aimed('random')).toBe(0);

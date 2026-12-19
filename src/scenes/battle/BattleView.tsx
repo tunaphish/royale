@@ -23,7 +23,7 @@ import { BATTLE_TEXT } from '../../data/battleText';
  *   round (its open zones on it), still while preparing, with the enemy's
  *   techniques in a row under its name (tap one to read it), only while
  *   preparing. Hits' countdowns sit inside the ring.
- * - **Bottom:** the player's hands: four slots in two rows of two over one plain,
+ * - **Bottom:** the player's hands: four square slots on the left, one plain,
  *   wide button whose background is the ATB bar
  *   it; the same while preparing (tap a slot to pick for it; the button is
  *   Fight) and fighting; the mana while preparing; the run's HUD under them.
@@ -150,10 +150,12 @@ const BattleMenu = observer(({ battle }: { battle: Battle }) => (
 ));
 
 /**
- * The player's hands, the same while preparing and fighting: four slots in
- * two rows of two, over the one button. Preparing, the mana is above them, a
- * slot opens its picker, and the button is Fight; in a round, a slot puts its
- * active on the button, and the button held with nothing on it blocks. Between rounds and after the fight they're shown, dimmed.
+ * The player's hands, the same while preparing and fighting: four square
+ * slots, two rows of two, on the left (a name, its cost under it), and the
+ * one button on the right.
+ * Preparing, the mana is above them, a slot opens its picker, and the button
+ * is Fight; in a round, a slot puts its active on the button, and the button
+ * with nothing on it evades (tapped) or blocks (held). Between rounds and after the fight they're shown, dimmed.
  */
 const Controls = observer(({ battle }: { battle: Battle }): React.JSX.Element => {
   const { prepare, phase, menu } = battle.store;
@@ -162,21 +164,23 @@ const Controls = observer(({ battle }: { battle: Battle }): React.JSX.Element =>
   return (
     <>
       {preparing ? <ManaLine prepare={prepare} /> : <div className={styles.manaSpace} />}
-      <div className={styles.slots}>
-        {Array.from({ length: SLOT_COUNT }, (_, slot) => (
-          <div key={slot} className={styles.slotCell}>
-            {preparing ? <PrepareSlot battle={battle} prepare={prepare} slot={slot} />
-              : fighting ? <SlotButton battle={battle} slot={slot} />
-              : <IdleSlot battle={battle} slot={slot} />}
-          </div>
-        ))}
-      </div>
-      <div className={styles.buttonRow}>
-        {preparing ? (
-          <button className={styles.fight} onClick={() => battle.startRound()} disabled={!prepare.canStart}>
-            {BATTLE_TEXT.prepare.fight}
-          </button>
-        ) : fighting ? <ActionButton battle={battle} /> : <div className={`${styles.activate} ${styles['mode-idle']}`} />}
+      <div className={styles.handsRow}>
+        <div className={styles.slots}>
+          {Array.from({ length: SLOT_COUNT }, (_, slot) => (
+            <div key={slot} className={styles.slotCell}>
+              {preparing ? <PrepareSlot battle={battle} prepare={prepare} slot={slot} />
+                : fighting ? <SlotButton battle={battle} slot={slot} />
+                : <IdleSlot battle={battle} slot={slot} />}
+            </div>
+          ))}
+        </div>
+        <div className={styles.buttonRow}>
+          {preparing ? (
+            <button className={styles.fight} onClick={() => battle.startRound()} disabled={!prepare.canStart}>
+              {BATTLE_TEXT.prepare.fight}
+            </button>
+          ) : fighting ? <ActionButton battle={battle} /> : <div className={`${styles.activate} ${styles['mode-idle']}`} />}
+        </div>
       </div>
     </>
   );

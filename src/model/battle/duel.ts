@@ -2,11 +2,10 @@
  * One round's rules, without Phaser. The core: one button, which does what
  * the active on it does (its tap and hold: `model/battle/types.ts`); the
  * player's actives, one in each slot, tapped onto the button; one ATB bar
- * (`atb.ts`) that pays for them, refilling only while nothing is on the
- * button, which locks the player out when it's overspent; and the passives,
- * always on. With nothing on the button, a tap jabs (free, while an enemy
- * hit is on the ring; one that lands builds the bar a little) and a hold
- * blocks (every blow blocked whole, the bar draining fast). The enemy's side is `Enemy` (`enemy.ts`): blows land on its four
+ * (`atb.ts`) that pays for them, always refilling, which locks the player
+ * out when it's overspent; and the passives, always on. With nothing on the
+ * button, a tap evades (half a bar, dodging or missing) and a hold blocks (every blow blocked whole, the
+ * bar draining fast and paying by each blow's damage). The enemy's side is `Enemy` (`enemy.ts`): blows land on its four
  * zones. The fight around the rounds is `Match` (`match.ts`). The scene
  * feeds this input and time and plays the events it returns.
  */
@@ -40,7 +39,7 @@ export interface Committed {
   usesLeft: number;
   /** For `zone` uses: the zone its first blow landed on, once it has. */
   zone: Zone | null;
-  /** Its ATB is paid: on its first use, and again on the first after each time it's used up. */
+  /** Its ATB is paid: on its first use. Used up, it comes off the button. */
   paid: boolean;
   /** What this use has cost so far (its `atb` and a hold's drain): what a clean answer gives back a share of. */
   spent: number;
@@ -115,10 +114,10 @@ export interface DuelSetup {
 }
 
 /**
- * The button with nothing on it: a tap jabs (`PlayerTuning.jab`, played by
- * `jab`, not as a technique's tap) and a hold blocks: every blow blocked whole.
+ * The button with nothing on it: a tap evades (`PlayerTuning.evade`, played
+ * by `evade`, not as a technique's tap) and a hold blocks: every blow blocked whole.
  */
-const NEUTRAL: ActionDef = { name: 'Block', tap: { kind: 'blow', blow: { damage: 0, critDamage: 0 } }, hold: { kind: 'guard', takes: 0, counter: false } };
+const NEUTRAL: ActionDef = { name: 'Block', tap: { kind: 'answer', all: false, refund: 'never', look: 'evade' }, hold: { kind: 'guard', takes: 0, counter: false } };
 
 /** Every passive effect of a kind, in the loadout. */
 const effectsOf = <K extends PassiveEffect['kind']>(rules: DuelRules, kind: K): Extract<PassiveEffect, { kind: K }>[] =>
@@ -179,7 +178,7 @@ export class Duel {
     return this.rules.techniques.find((t) => t.slot === slot);
   }
 
-  /** What the button does now: the committed technique, or with nothing on it, jab and block. */
+  /** What the button does now: the committed technique, or with nothing on it, evade and block. */
   get action(): ActionDef {
     return this.committed?.def ?? NEUTRAL;
   }
@@ -324,8 +323,8 @@ export class Duel {
     this.clock += ms;
     this.indicator = wrapAngle(this.indicator + this.indicatorSpeed * seconds);
 
-    // the bar refills only while nothing is on the button (or it's overspent, so the lockout always ends)
-    if (!this.committed || this.atb.locked) this.atb.refill(ms);
+    // the bar refills all the time, a technique on the button or not
+    this.atb.refill(ms);
     this.updateZone(events);
     this.updateTurns(events);
     this.updatePress(seconds, events);
@@ -405,7 +404,7 @@ export class Duel {
     return [{ kind: hold.kind === 'guard' ? 'guard-end' : 'sprint-end' }];
   }
 
-  /** The action's hold begins: a guard, a charge or a sprint. Its first use pays for it. */
+  /** The action's hold begins: a guard, a charge or a sprint. Its first use pays for it, but a charge's (paid on release). */
   private startHold(): DuelEvent[] {
     const press = this.press;
     const hold = this.action.hold;
@@ -414,7 +413,7 @@ export class Duel {
     press.mode = 'hold';
     press.holdAt = this.clock;
     this.inThorns = false;
-    if (this.payFirstUse(events)) {
+    if (hold.kind !== 'charge' && this.payFirstUse(events)) {
       // overspent on the spot: locked out before the hold begins
       press.mode = 'held';
       this.useUp();
@@ -450,22 +449,14 @@ export class Duel {
   // ---- the player's taps and holds
 
   /**
-   * The committed technique is used up: `refund` (a share) of what this use
-   * cost given back, and it stays on the button, ready to be used (and paid
-   * for) again. Locked out, it comes off.
+   * The committed technique is used up: `refund` (a share) of what it cost
+   * given back, and it comes off the button, back to evade and block.
    */
   private useUp(refund = 0): void {
     const committed = this.committed;
     if (!committed) return;
     if (refund > 0) this.atb.refund(committed.spent * refund);
-    committed.spent = 0;
-    if (this.atb.locked) {
-      this.committed = null;
-      return;
-    }
-    committed.usesLeft = committed.def.uses.kind === 'taps' ? committed.def.uses.count : 1;
-    committed.zone = null;
-    committed.paid = false;
+    this.committed = null;
   }
 
   /** One use of the committed technique done; it's used up when it has none left (`refund`: a share of its cost back). */
@@ -476,11 +467,11 @@ export class Duel {
     if (committed.usesLeft <= 0) this.useUp(refund);
   }
 
-  /** A tap: the committed technique's tap at `angle` (its first use pays for it), or with nothing on the button, a jab. */
+  /** A tap: the committed technique's tap at `angle` (its first use pays for it), or with nothing on the button, an evade. */
   private tap(angle: number): DuelEvent[] {
     const events: DuelEvent[] = [];
     const committed = this.committed;
-    if (!committed) return this.jab(angle);
+    if (!committed) return this.evade(angle);
     const tap: TapDef | undefined = this.action.tap;
     if (!tap) return [];
     this.payFirstUse(events);
@@ -524,20 +515,15 @@ export class Duel {
   }
 
   /**
-   * A jab: free, and only while an enemy hit's arc is on the ring; with none,
-   * nothing happens. On a zone, a blow that builds the bar a little; off one,
-   * a miss that costs bars.
+   * An evade, on any tap: inside an enemy hit's arc it dodges that hit;
+   * outside one (or with none on the ring), a miss. Either way it costs half
+   * a bar (`PlayerTuning.evade`).
    */
-  private jab(angle: number): DuelEvent[] {
-    const { jab } = this.rules.player;
-    if (!this.hits.some((hit) => !hit.answered && !hit.landed && this.clock >= hit.revealAt)) return [];
+  private evade(angle: number): DuelEvent[] {
     const events: DuelEvent[] = [];
-    if (!strikeAt(angle, this.enemy.zones)) {
-      events.push({ kind: 'miss' });
-      this.pay(jab.missAtb, events);
-      return events;
-    }
-    if (this.blow(angle, jab, false, events)) this.atb.refund(jab.atbGain);
+    this.pay(this.rules.player.evade.atb, events);
+    const tap = NEUTRAL.tap;
+    if (tap?.kind === 'answer') this.answer(angle, tap, events);
     return events;
   }
 
@@ -568,12 +554,14 @@ export class Duel {
   private releaseCharge(angle: number): DuelEvent[] {
     const hold = this.hold;
     const built = this.charge ?? 1;
+    const events: DuelEvent[] = [];
+    // its cost is paid as it goes off (overspent, it still lands, then locks the player out)
+    this.payFirstUse(events);
     this.press = null;
     this.useUp();
-    if (hold?.kind !== 'charge') return [];
+    if (hold?.kind !== 'charge') return events;
     // exponential: weak if let go early, steep at the end
     const damage = Math.round(hold.damage + (hold.maxDamage - hold.damage) * exponential(built));
-    const events: DuelEvent[] = [];
     this.blow(angle, { damage, critDamage: damage + hold.critBonus }, true, events, built);
     return events;
   }
@@ -671,8 +659,8 @@ export class Duel {
   /**
    * A blow lands: its damage, less armor; guarded, only the guard's share of
    * it (a countering guard strikes back at the nearest zone). Blocked (the
-   * button held with nothing on it), none of it: the block pays a share of
-   * the bar for it (and drains as it's held).
+   * button held with nothing on it), none of it: the block pays bars by its
+   * damage (and drains as it's held).
    */
   private takeHit(hit: IncomingHit, events: DuelEvent[]): void {
     // a heal: the enemy gets it back, whatever the player's guard
@@ -687,8 +675,8 @@ export class Duel {
     if (damage > 0) this.lastBlow = damage;
     this.enemy.hitLanded();
     events.push({ kind: 'hurt', hit, damage, blocked: !!guard });
-    // a block pays for every blow it stops: overspent, it drops
-    if (this.blocking && this.pay(this.rules.player.block.atbPerBlow, events)) events.push(...this.endHold());
+    // a block pays for every blow it stops, by its damage: overspent, it drops
+    if (this.blocking && this.pay(hit.damage * this.rules.player.block.atbPerDamage, events)) events.push(...this.endHold());
     const zone = guard?.counter ? nearestZone(hit.angle, this.enemy.zones) : null;
     if (zone) this.strikeZone(zone, zone.angle, hit.damage, false, false, events);
   }

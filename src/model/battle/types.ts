@@ -27,23 +27,22 @@ export interface PlayerTuning {
   /**
    * The ATB bar every technique is paid from in a round: `bars` of it, each
    * refilling in `refillMs`. Empty at a round's start (full in an ambush).
-   * It refills only while nothing is on the button.
+   * It refills all the time.
    */
   atb: { bars: number; refillMs: number };
   /**
-   * Jab: the button tapped with nothing on it. Free, and only while an enemy
-   * hit's arc is on the ring: on a zone, a blow; off one, a miss that costs
-   * `missAtb` bars; one that lands builds `atbGain` bars. With no arc on the
-   * ring, a tap does nothing.
+   * Evade: the button tapped with nothing on it. Inside an enemy hit's arc it
+   * dodges that hit; outside one (or with none on the ring), it misses.
+   * Either way it costs `atb` bars.
    */
-  jab: BlowDef & { missAtb: number; atbGain: number };
+  evade: { atb: number };
   /**
    * Block: the button held with nothing on it. Every blow that lands is
-   * blocked whole (no damage), for `atbPerBlow` bars each; raising it is
-   * free, and it drains `atbPerSecond` while it's held. Overspent, it drops
-   * and the player is locked out.
+   * blocked whole (no damage), for `atbPerDamage` bars a point of its
+   * damage; raising it is free, and it drains `atbPerSecond` while it's
+   * held. Overspent, it drops and the player is locked out.
    */
-  block: { atbPerBlow: number; atbPerSecond: number };
+  block: { atbPerDamage: number; atbPerSecond: number };
 }
 
 /** A blow: on a hit zone, it deals damage. It passes through attacks' arcs, to the zones under them. */
@@ -295,10 +294,11 @@ export interface MoveCondition {
 }
 
 /**
- * Where an attack aims (its hits' offsets are from there): a
- * `random` angle, the `indicator` where it is when the attack's announced,
- * `away` from it (the far side of the ring), or the zone the player `last`
- * struck (random until they have).
+ * Where an attack aims (its hits' offsets are from there), worked out as its
+ * arcs appear (after the announcement): a `random` angle, the `indicator`
+ * where it is then, `away` from it (the far side of the ring), or the zone
+ * the player `last` struck (random until they have). Offsets are clockwise,
+ * the way the indicator runs: an arc at -60 is behind it, almost a lap away.
  */
 export type Aim = 'random' | 'indicator' | 'away' | 'last';
 

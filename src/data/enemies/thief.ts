@@ -19,8 +19,8 @@ export const THIEF: EnemyDef = {
     openingMs: [4000, 5000],
     pacing: { actions: [1, 2], gapMs: [1200, 1600], restMs: [6500, 8000] },
     rotation: [
-      // the jab goes where you are
-      { attack: { name: 'Needle Jab', aim: 'indicator', hits: [{ offset: 0, width: 26, windupMs: 2800, damage: 10 }] } },
+      // the jab goes where you were when it was announced (a third of a lap behind)
+      { attack: { name: 'Needle Jab', aim: 'indicator', hits: [{ offset: -120, width: 26, windupMs: 2100, damage: 15 }] } },
     ],
     // set picks; the pool is only a fallback
     picks: {

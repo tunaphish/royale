@@ -22,9 +22,9 @@ export const RENA: EnemyDef = {
     pacing: { actions: [1, 2], gapMs: [900, 1400], restMs: [5500, 7000] },
     rotation: [
       // the draw meets you where you are
-      { attack: { name: 'Draw Cut', aim: 'indicator', hits: [{ offset: 0, width: 26, windupMs: 1600, damage: 8 }] } },
+      { attack: { name: 'Draw Cut', aim: 'indicator', hits: [{ offset: -120, width: 26, windupMs: 1200, damage: 12 }] } },
       // two cuts on the same arc, half a second apart: answer twice
-      { attack: { name: 'Kesa Slash', hits: [{ offset: 0, width: 28, windupMs: 2000, damage: 7 }, { offset: 0, width: 28, windupMs: 2500, damage: 7 }] } },
+      { attack: { name: 'Kesa Slash', hits: [{ offset: 0, width: 28, windupMs: 1500, damage: 11 }, { offset: 0, width: 28, windupMs: 1875, damage: 11 }] } },
       // tea once she's been hurt
       { use: 'tea-time', when: { hpBelow: 0.75 } },
     ],

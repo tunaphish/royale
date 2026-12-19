@@ -42,7 +42,7 @@ export function strikeAt<Z extends Zone>(angle: number, zones: readonly Z[]): { 
 export const critArc = (zone: Zone): Arc => ({ angle: wrapAngle(zone.angle), width: Math.min(zone.width, zone.critWidth) });
 
 /** An exponential ease from 0 to 1: slow at first, then steep (a charge building). */
-export const exponential = (t: number, steepness = 3): number =>
+export const exponential = (t: number, steepness = 4): number =>
   (Math.exp(steepness * Math.min(1, Math.max(0, t))) - 1) / (Math.exp(steepness) - 1);
 
 /**

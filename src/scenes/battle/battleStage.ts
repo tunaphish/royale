@@ -313,8 +313,8 @@ export class BattleStage {
         this.scene.sound.play(SOUNDS.overspent);
         return;
       case 'commit':
+        // the slot shows it (it pops, gold); no popup over the ring
         this.scene.sound.play(SOUNDS.commit);
-        this.popup(event.name, 'technique');
         return;
       case 'uncommit':
       case 'zone-end':

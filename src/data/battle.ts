@@ -11,31 +11,32 @@ import type { Loadout, PassiveDef, PlayerTuning, TechniqueDef, ZoneDef } from '.
  * The battle's version. Bump the patch number with every change to the battle
  * (the minor for a restructuring) and add its notes to `docs/living/battle-changelog.md`.
  */
-export const BATTLE_VERSION = '0.14.2';
+export const BATTLE_VERSION = '0.15.0';
 
 /** The patch notes, rendered on GitHub; the main menu links to them. */
 export const PATCH_NOTES_URL = 'https://github.com/tunaphish/royale/blob/main/docs/living/battle-changelog.md';
 
 /**
  * The player's side: the button does what the active on it does (with
- * nothing on it, a tap jabs and a hold blocks), and every active is paid for from one ATB bar. HP carries across every round, and nothing heals
+ * nothing on it, a tap evades and a hold blocks), and every active is paid for from one ATB bar. HP carries across every round, and nothing heals
  * between rounds (a duel week's HP is the run's). Mana fields techniques: each
  * round's income is added, the loadout's cost is spent when the round starts,
  * and the rest carries over.
  */
 export const PLAYER: PlayerTuning = {
   health: 60,
-  indicatorSpeed: 120,
+  indicatorSpeed: 160,
   holdMs: 150,
   // the crit zone at the centre of every enemy hit: an answer there is a crit
   attackCritWidth: 3,
   income: [6, 7, 8],
-  // 3 bars, one every 3.5s: a full bar in 10.5s, refilling only with nothing on the button
-  atb: { bars: 3, refillMs: 3500 },
-  // the empty button's tap: free while an enemy hit's arc is on the ring; a miss costs a bar, one that lands builds a quarter
-  jab: { damage: 2, critDamage: 4, missAtb: 1, atbGain: 0.25 },
-  // the empty button held: free to raise, two bars a second held, and a bar for every blow it blocks (no damage)
-  block: { atbPerBlow: 1, atbPerSecond: 2 },
+  // 3 bars, one every 2.8s: a full bar in 8.4s, refilling all the time
+  atb: { bars: 3, refillMs: 2800 },
+  // the empty button's tap, while an enemy hit's arc is on the ring: half a bar, dodging or missing
+  evade: { atb: 0.5 },
+  // the empty button held: free to raise, a bar a second held, and a 24th of a bar for every point of a blow it blocks
+  // (Grip Jab's 6: a quarter; each of Dual Strike's 12: half)
+  block: { atbPerDamage: 1 / 24, atbPerSecond: 1 },
 };
 
 /** The enemy's four hit zones, at the ring's diagonals, each with a small crit band at its centre. */
@@ -80,7 +81,7 @@ export const TECHNIQUES: Record<string, TechniqueDef> = {
     cost: 2,
     atb: 2,
     uses: { kind: 'taps', count: 3 },
-    tap: { kind: 'blow', blow: { damage: 4, critDamage: 8 } },
+    tap: { kind: 'blow', blow: { damage: 6, critDamage: 12 } },
   },
   flurry: {
     // land it on an open zone and the indicator slows; every tap until it leaves the zone hits again
@@ -89,7 +90,7 @@ export const TECHNIQUES: Record<string, TechniqueDef> = {
     cost: 3,
     atb: 2,
     uses: { kind: 'zone', indicatorSpeed: 30 },
-    tap: { kind: 'blow', blow: { damage: 3, critDamage: 6 } },
+    tap: { kind: 'blow', blow: { damage: 5, critDamage: 9 } },
   },
   deathblow: {
     // crits only, hard; the indicator slows down to give a crit band a chance
@@ -99,7 +100,7 @@ export const TECHNIQUES: Record<string, TechniqueDef> = {
     atb: 2,
     uses: { kind: 'once' },
     indicatorSpeed: 80,
-    tap: { kind: 'blow', blow: { damage: 0, critDamage: 28, critOnly: true } },
+    tap: { kind: 'blow', blow: { damage: 0, critDamage: 42, critOnly: true } },
   },
   sweep: {
     // clears every attack on the ring: the strongest answer, a whole bar
@@ -121,15 +122,15 @@ export const TECHNIQUES: Record<string, TechniqueDef> = {
     hold: { kind: 'guard', takes: 0.5, maxMs: 2000, counter: true },
   },
   charge: {
-    // offence: a big blow, building exponentially over 2s (weak let go early, steep
+    // offence: a big blow, building exponentially over 3.5s (barely anything at first, steep
     // at the end), the indicator speeding up the same way, so a big one is hard to aim
     name: 'Charge',
     description: 'Hold to charge, let go to strike: the longer the hold, the harder the blow. The ring speeds up as it builds.',
     cost: 3,
     atb: 1,
-    atbPerSecond: 1,
+    atbPerSecond: 0.5,
     uses: { kind: 'once' },
-    hold: { kind: 'charge', chargeMs: 2000, damage: 8, maxDamage: 40, critBonus: 10, maxIndicatorSpeed: 360 },
+    hold: { kind: 'charge', chargeMs: 3500, damage: 5, maxDamage: 30, critBonus: 8, maxIndicatorSpeed: 360 },
   },
   parry: {
     // defence: the indicator spins faster; cancels any attack, and a parry that lands gives its ATB back.
@@ -187,8 +188,8 @@ export const PASSIVES: Record<string, PassiveDef> = {
 
 /**
  * The basics, by ID: free (no mana), always on offer whatever the player
- * owns. Attack and Evade fill two slots to start; anything can replace them.
- * Jab and Block are the empty button (`PLAYER.jab`, `PLAYER.block`).
+ * owns. Attack fills a slot to start; anything can replace it.
+ * Evade and Block are the empty button (`PLAYER.evade`, `PLAYER.block`).
  * Kept apart from `TECHNIQUES` so a duel week never offers them as finds.
  */
 export const BASICS: Record<string, TechniqueDef> = {
@@ -198,23 +199,13 @@ export const BASICS: Record<string, TechniqueDef> = {
     cost: 0,
     atb: 1,
     uses: { kind: 'once' },
-    tap: { kind: 'blow', blow: { damage: 5, critDamage: 10 } },
-  },
-  evade: {
-    // on the button, the indicator runs fast (240°/s, 120 normally); a tap in an attack dodges it, half its bar back
-    name: 'Evade',
-    description: 'The ring runs fast while it\'s on. Tap inside an attack to dodge it, half your ATB back.',
-    cost: 0,
-    atb: 1,
-    uses: { kind: 'once' },
-    indicatorSpeed: 240,
-    tap: { kind: 'answer', all: false, refund: 'half', look: 'evade' },
+    tap: { kind: 'blow', blow: { damage: 8, critDamage: 15 } },
   },
 };
 
-/** What the first round's preparing starts on: Attack and Evade, two slots empty. Each round after starts on the last one's loadout. */
+/** What the first round's preparing starts on: Attack, three slots empty. Each round after starts on the last one's loadout. */
 export const OPENING_LOADOUT: Loadout = {
-  actives: ['attack', 'evade', null, null],
+  actives: ['attack', null, null, null],
   passives: [],
 };
 

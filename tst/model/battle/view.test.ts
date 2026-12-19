@@ -85,7 +85,7 @@ describe('announcementOf', () => {
     const d = new Duel({ ...rules(), enemyTechniques: [vigil] }, {}, () => 0);
     run(d, 1000);
     expect(announcementOf(d, LETTER_MS, fresh())).toMatchObject({ name: 'Vigil', kind: 'stance' });
-    d.enemy.announced = { attack: counter, at: d.clock, hitsAt: d.clock + 500, aim: 0 };
+    d.enemy.announced = { attack: counter, at: d.clock, hitsAt: d.clock + 500 };
     expect(announcementOf(d, LETTER_MS, fresh())).toMatchObject({ name: 'Riposte', kind: 'attack' });
   });
 

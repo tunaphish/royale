@@ -140,11 +140,8 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
   income('PLAYER.income', player.income);
   if (!(Number.isInteger(player.atb.bars) && player.atb.bars >= 1)) fail('PLAYER.atb.bars', `must be a whole number, at least 1 (is ${player.atb.bars})`);
   positive('PLAYER.atb.refillMs', player.atb.refillMs);
-  notNegative('PLAYER.jab.damage', player.jab.damage);
-  notNegative('PLAYER.jab.critDamage', player.jab.critDamage);
-  notNegative('PLAYER.jab.missAtb', player.jab.missAtb);
-  notNegative('PLAYER.jab.atbGain', player.jab.atbGain);
-  notNegative('PLAYER.block.atbPerBlow', player.block.atbPerBlow);
+  notNegative('PLAYER.evade.atb', player.evade.atb);
+  notNegative('PLAYER.block.atbPerDamage', player.block.atbPerDamage);
   positive('PLAYER.block.atbPerSecond', player.block.atbPerSecond);
   zones('ZONES', content.zones);
   if (content.zones.length === 0) fail('ZONES', 'needs at least one: there would be nothing to hit');

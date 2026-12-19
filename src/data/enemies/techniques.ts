@@ -16,34 +16,35 @@ import type { EnemyTechniqueDef } from '../../model/battle/types';
 export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
   // ---- signature attacks: in the rotation, with the enemy's plain attacks
   'dual-strike': {
-    // the knight's, testing Evade: two average cuts close together (60° apart), in a steady rhythm (0.6s apart)
+    // the knight's, an evade check: two average cuts a third and a half of a lap ahead of the indicator, 0.45s apart.
+    // Time to reach them; miss one on the pass and it lands before the next, so it's a block, and a chunk of the bar
     name: 'Dual Strike', icon: '🤺',
-    description: 'Two cuts close together, one beat after the other.',
-    counters: ['evade'],
+    description: 'Two cuts ahead of you, one beat after the other.',
     effect: {
       kind: 'attack',
       attack: {
         name: 'Dual Strike',
+        aim: 'indicator',
         hits: [
-          { offset: 0, width: 28, windupMs: 2000, damage: 8 },
-          { offset: 60, width: 28, windupMs: 2600, damage: 8 },
+          { offset: 120, width: 28, windupMs: 1500, damage: 12 },
+          { offset: 180, width: 28, windupMs: 1950, damage: 12 },
         ],
       },
     },
   },
   'triple-strike': {
-    // Dual Strike grown: three cuts round the ring, on the same beat. The knight adds it before round 2 and drops Dual Strike
+    // Dual Strike grown, an evade check: three cuts ahead of the indicator, on the same beat. The knight adds it before round 2 and drops Dual Strike
     name: 'Triple Strike', icon: '🔱',
-    description: 'Three cuts a third of the ring apart, one beat after the other.',
-    counters: ['evade'],
+    description: 'Three cuts ahead of you, one beat after the other.',
     effect: {
       kind: 'attack',
       attack: {
         name: 'Triple Strike',
+        aim: 'indicator',
         hits: [
-          { offset: 0, width: 28, windupMs: 2000, damage: 8 },
-          { offset: 120, width: 28, windupMs: 2600, damage: 8 },
-          { offset: 240, width: 28, windupMs: 3200, damage: 8 },
+          { offset: 120, width: 28, windupMs: 1500, damage: 12 },
+          { offset: 180, width: 28, windupMs: 1950, damage: 12 },
+          { offset: 240, width: 28, windupMs: 2400, damage: 12 },
         ],
       },
     },
@@ -52,15 +53,15 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
     // the thief's: three quick cuts in a run along one stretch of the ring, each a little later
     name: 'Hundred Cuts', icon: '🗡️',
     description: 'Three quick cuts in a run along the ring.',
-    counters: ['parry', 'evade', 'deathblow'],
+    counters: ['parry', 'deathblow'],
     effect: {
       kind: 'attack',
       attack: {
         name: 'Hundred Cuts',
         hits: [
-          { offset: 0, width: 20, windupMs: 2600, damage: 7 },
-          { offset: 30, width: 20, windupMs: 3100, damage: 7 },
-          { offset: 60, width: 20, windupMs: 3600, damage: 7 },
+          { offset: 0, width: 20, windupMs: 1950, damage: 11 },
+          { offset: 30, width: 20, windupMs: 2325, damage: 11 },
+          { offset: 60, width: 20, windupMs: 2700, damage: 11 },
         ],
       },
     },
@@ -69,17 +70,17 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
     // Hundred Cuts grown: five cuts in a longer run. The thief adds it and drops Hundred Cuts
     name: 'Thousand Cuts', icon: '⚔️',
     description: 'Five quick cuts in a run along the ring.',
-    counters: ['parry', 'evade', 'deathblow'],
+    counters: ['parry', 'deathblow'],
     effect: {
       kind: 'attack',
       attack: {
         name: 'Thousand Cuts',
         hits: [
-          { offset: 0, width: 20, windupMs: 2600, damage: 7 },
-          { offset: 25, width: 20, windupMs: 3000, damage: 7 },
-          { offset: 50, width: 20, windupMs: 3400, damage: 7 },
-          { offset: 75, width: 20, windupMs: 3800, damage: 7 },
-          { offset: 100, width: 20, windupMs: 4200, damage: 7 },
+          { offset: 0, width: 20, windupMs: 1950, damage: 11 },
+          { offset: 25, width: 20, windupMs: 2250, damage: 11 },
+          { offset: 50, width: 20, windupMs: 2550, damage: 11 },
+          { offset: 75, width: 20, windupMs: 2850, damage: 11 },
+          { offset: 100, width: 20, windupMs: 3150, damage: 11 },
         ],
       },
     },
@@ -91,7 +92,7 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
     counters: ['flurry', 'triple-strike'],
     effect: {
       kind: 'attack',
-      attack: { name: 'Crescent Cleave', hits: [{ offset: 0, width: 40, windupMs: 3000, damage: 30 }] },
+      attack: { name: 'Crescent Cleave', hits: [{ offset: 0, width: 40, windupMs: 2250, damage: 45 }] },
     },
   },
   oathblade: {
@@ -102,7 +103,7 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
     counters: ['charge', 'triple-strike', 'flurry'],
     effect: {
       kind: 'attack',
-      attack: { name: 'Oathblade', superArmor: 0.5, hits: [{ offset: 0, width: 36, windupMs: 2800, damage: 24 }] },
+      attack: { name: 'Oathblade', superArmor: 0.5, hits: [{ offset: 0, width: 36, windupMs: 2100, damage: 36 }] },
     },
   },
   'swallow-return': {
@@ -113,7 +114,7 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
     counters: ['parry', 'sweep'],
     effect: {
       kind: 'attack',
-      attack: { name: 'Swallow Return', turn: { afterMs: 1600, by: 180 }, hits: [{ offset: 0, width: 28, windupMs: 2600, damage: 18 }] },
+      attack: { name: 'Swallow Return', turn: { afterMs: 1200, by: 180 }, hits: [{ offset: 0, width: 28, windupMs: 1950, damage: 27 }] },
     },
   },
   iai: {
@@ -121,10 +122,10 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
     // is three times as wide: a crit evade (or parry) cuts it off clean and staggers her 2.5s
     name: 'Iai: Severing Draw', icon: '🌸',
     description: 'A draw hidden until its last moments. Its crit zone is wide: a crit evade or parry cuts it off and staggers her.',
-    counters: ['evade', 'parry', 'sweep'],
+    counters: ['parry', 'sweep'],
     effect: {
       kind: 'attack',
-      attack: { name: 'Severing Draw', hiddenMs: 2300, staggerMs: 2500, hits: [{ offset: 0, width: 30, windupMs: 3000, damage: 28, critWidth: 9 }] },
+      attack: { name: 'Severing Draw', hiddenMs: 1725, staggerMs: 2500, hits: [{ offset: 0, width: 30, windupMs: 2250, damage: 42, critWidth: 9 }] },
     },
   },
   maul: {
@@ -134,7 +135,7 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
     counters: ['flurry', 'triple-strike'],
     effect: {
       kind: 'attack',
-      attack: { name: 'Maul', hits: [{ offset: 0, width: 44, windupMs: 3200, damage: 18 }] },
+      attack: { name: 'Maul', hits: [{ offset: 0, width: 44, windupMs: 2400, damage: 27 }] },
     },
   },
 
@@ -149,7 +150,7 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
       kind: 'stance',
       durationMs: 3000,
       breakCharge: 1,
-      counter: { name: 'Riposte', hits: [{ offset: 0, width: 28, windupMs: 900, damage: 12 }] },
+      counter: { name: 'Riposte', hits: [{ offset: 0, width: 28, windupMs: 675, damage: 18 }] },
      
     },
   },
@@ -159,7 +160,7 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
     name: 'Tea Time', icon: '🍵',
     description: "Pours a cup of tea: a slow mark on the ring. Evade or parry it, or she drinks it and heals. Guarding won't stop it.",
     counters: ['riposte', 'charge'],
-    effect: { kind: 'attack', attack: { name: 'Tea Time', heal: 14, aim: 'away', hits: [{ offset: 0, width: 30, windupMs: 3000, damage: 0 }] } },
+    effect: { kind: 'attack', attack: { name: 'Tea Time', heal: 14, aim: 'away', hits: [{ offset: -120, width: 30, windupMs: 2250, damage: 0 }] } },
   },
 
 
@@ -169,7 +170,7 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
     name: 'Bramble Skin', icon: '🌿',
     description: 'Thorns on two stretches of the ring: holding the button over them hurts a lot.',
     counters: ['charge', 'riposte'],
-    effect: { kind: 'thorns', damagePerSecond: 24, bands: 2, width: [30, 60] },
+    effect: { kind: 'thorns', damagePerSecond: 36, bands: 2, width: [30, 60] },
   },
   'plate-armor': {
     // two stretches of the ring, 40–70° each, placed anew each round: a blow that comes down there does 3 less
@@ -196,7 +197,7 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
     // the thief's: every hit of hers 40% narrower, so there's less room to answer it (guards don't care)
     name: 'Razor Edge', icon: '🔪',
     description: 'Her blows are much narrower on the ring: harder to evade or parry.',
-    counters: ['parry', 'evade', 'triple-strike'],
+    counters: ['parry', 'triple-strike'],
     effect: { kind: 'narrow', multiplier: 0.6 },
   },
   bristle: {
@@ -204,6 +205,6 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
     name: 'Bristle', icon: '🌵',
     description: 'Thorns on two wide stretches of the ring: holding the button over them hurts.',
     counters: ['charge', 'riposte'],
-    effect: { kind: 'thorns', damagePerSecond: 16, bands: 2, width: [40, 80] },
+    effect: { kind: 'thorns', damagePerSecond: 24, bands: 2, width: [40, 80] },
   },
 };

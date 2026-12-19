@@ -150,7 +150,7 @@ export class Enemy {
   /** Its hit zones: the four at the ring's diagonals. */
   readonly zones: Zone[];
   /** An announced attack whose hits aren't on the ring yet, and where it aims. */
-  announced: { attack: EnemyAttackDef; at: number; hitsAt: number; aim: number } | null = null;
+  announced: { attack: EnemyAttackDef; at: number; hitsAt: number } | null = null;
   /** A stance taken: announced, then up for a while (`effects/stance.ts`). */
   stance: Stance | null = null;
   /** A rest taken: announced, then resting (healing) from `from` until `until`; `healed` so far (`effects/rest.ts`). */
@@ -329,7 +329,9 @@ export class Enemy {
     }
     if (this.announced) {
       if (clock < this.announced.hitsAt) return [];
-      const hits = this.hitsOf(this.announced.attack, this.announced.aim, false, this.announced.at);
+      // aimed now, as its arcs appear: so `indicator` is where the player is when they see it
+      const { attack } = this.announced;
+      const hits = this.hitsOf(attack, this.aimAt(attack.aim ?? this.def.behavior.aim ?? 'random'), false, this.announced.at);
       this.announced = null;
       return [{ kind: 'hits', hits }];
     }
@@ -375,10 +377,9 @@ export class Enemy {
     return true;
   }
 
-  /** For effects: an attack is announced; its hits come `ANNOUNCE_MS` later, aimed where it aims now. */
+  /** For effects: an attack is announced; its hits come `ANNOUNCE_MS` later, aimed then. */
   announce(attack: EnemyAttackDef, clock: number): EnemyEvent[] {
-    const aim = this.aimAt(attack.aim ?? this.def.behavior.aim ?? 'random');
-    this.announced = { attack, at: clock, hitsAt: clock + ANNOUNCE_MS, aim };
+    this.announced = { attack, at: clock, hitsAt: clock + ANNOUNCE_MS };
     return [{ kind: 'announce', attack }];
   }
 

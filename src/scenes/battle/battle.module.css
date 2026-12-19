@@ -112,11 +112,9 @@
 /* an active on it: lit purple */
 .slotFill { background: #6f5ce0; }
 
-/* its ATB cost, in the corner: red while the bar doesn't cover it */
+/* its ATB cost, under its name: red while the bar doesn't cover it */
 .slotCost {
-  position: absolute;
-  right: 4px;
-  bottom: 4px;
+  position: relative;
   pointer-events: none;
 }
 
@@ -156,6 +154,14 @@
 .slotCommitted {
   border: 2px solid #ffd25e;
   color: var(--ink-black);
+  animation: slotPop 0.18s ease-out;
+}
+
+/* tapped onto the button: pressed in, then back with a flash of gold */
+@keyframes slotPop {
+  0% { transform: scale(0.86); box-shadow: 0 0 0 rgba(255, 210, 94, 0); }
+  60% { transform: scale(1.06); box-shadow: 0 0 16px rgba(255, 210, 94, 1); }
+  100% { transform: scale(1); box-shadow: 0 0 8px rgba(255, 210, 94, 0.6); }
 }
 
 .slotCommitted .slotFill { background: #ffd25e; }
@@ -273,11 +279,18 @@
   padding: 0 10px 10px;
 }
 
-/* the four slots, two rows of two */
+/* the player's hands: the slots on the left, the one button on the right */
+.handsRow {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+/* the four slots, two rows of two squares */
 .slots {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-rows: repeat(2, 48px);
+  grid-template-columns: repeat(2, 72px);
+  grid-template-rows: repeat(2, 72px);
   gap: 6px;
   flex-shrink: 0;
 }
@@ -292,17 +305,21 @@
   min-width: 0;
 }
 
+/* a square: its name, its cost under it */
 .slotCell .slot {
   min-height: 0;
-  font-size: 15px;
+  flex-direction: column;
+  gap: 6px;
+  padding: 4px;
+  font-size: 13px;
+  line-height: 1.1;
 }
 
-/* under the slots: the one button */
+/* beside the slots: the one button, as tall as they are */
 .buttonRow {
   display: flex;
-  gap: 6px;
-  height: 52px;
-  flex-shrink: 0;
+  flex: 1;
+  min-width: 0;
 }
 
 /* the action button: plain and wide, the ATB bar its background; its border says what it does */

@@ -1,8 +1,8 @@
 /**
  * The player's ATB bar: one resource every technique is paid from in a
- * round (`docs/living/battle.md`, "ATB"). It refills over time (the duel
- * refills it only while nothing is on the button); a technique
- * takes its cost when it's first used, and a hold drains it while it's held.
+ * round (`docs/living/battle.md`, "ATB"). It refills over time; a technique
+ * takes its cost when it's used (a charge, when it's let go), and a hold
+ * drains it while it's held.
  * Paying more than it holds takes it below empty: the player is locked out
  * (the button does nothing, and blows do double) until it refills back to empty.
  */
@@ -40,7 +40,7 @@ export class Atb {
     return !was && this.locked;
   }
 
-  /** Gives `cost` back (a clean answer, a jab that lands), up to full. */
+  /** Gives `cost` back (a clean answer), up to full. */
   refund(cost: number): void {
     this.value = Math.min(this.bars, this.value + cost);
   }

@@ -57,8 +57,8 @@ describe('checkBattleData', () => {
   });
 
   it("catches an opening with an active twice, one that isn't there, and the wrong number of slots", () => {
-    expect(problemsWith((c) => (c.opening.actives = ['evade', 'evade', 'nope', null]))).toEqual([
-      'OPENING_LOADOUT.actives[1]: "evade" is in two slots',
+    expect(problemsWith((c) => (c.opening.actives = ['attack', 'attack', 'nope', null]))).toEqual([
+      'OPENING_LOADOUT.actives[1]: "attack" is in two slots',
       'OPENING_LOADOUT.actives[2]: no active "nope" in TECHNIQUES or BASICS',
     ]);
     expect(problemsWith((c) => (c.opening.actives = ['attack']))).toEqual(['OPENING_LOADOUT.actives: needs 4 slots, null for an empty one (has 1)']);
@@ -105,13 +105,13 @@ describe('checkBattleData', () => {
     const problems = problemsWith((c) => {
       c.techniques.sweep.cost = -1;
       c.basics.attack.cost = 1;
-      c.player.jab.missAtb = -1;
+      c.player.evade.atb = -1;
       c.passives.focus.cost = 1.5;
       c.player.income = [];
     });
     expect(problems).toEqual([
       "PLAYER.income: needs at least one round's income",
-      "PLAYER.jab.missAtb: can't be negative (is -1)",
+      "PLAYER.evade.atb: can't be negative (is -1)",
       'BASICS.attack.cost: basics are free (is 1)',
       'TECHNIQUES.sweep.cost: must be a whole number, at least 0 (is -1)',
       'PASSIVES.focus.cost: must be a whole number, at least 0 (is 1.5)',
@@ -229,19 +229,19 @@ describe('checkBattleData', () => {
     const problems = problemsWith((c) => {
       const draw = byId(c, 'iai').effect;
       if (draw.kind === 'attack') {
-        draw.attack.hiddenMs = 3000;
+        draw.attack.hiddenMs = 2250;
         draw.attack.hits[0].critWidth = 40;
       }
       const swallow = byId(c, 'swallow-return').effect;
-      if (swallow.kind === 'attack') swallow.attack.turn = { afterMs: 2600, by: 360 };
+      if (swallow.kind === 'attack') swallow.attack.turn = { afterMs: 1950, by: 360 };
       const tea = byId(c, 'tea-time').effect;
       if (tea.kind === 'attack') tea.attack.heal = 0;
     });
     expect(problems).toEqual(expect.arrayContaining([
-      'ENEMY_TECHNIQUES.iai "Severing Draw".hiddenMs: 3000 hides hit 1 for its whole wind-up (3000); it would land unseen',
+      'ENEMY_TECHNIQUES.iai "Severing Draw".hiddenMs: 2250 hides hit 1 for its whole wind-up (2250); it would land unseen',
       'ENEMY_TECHNIQUES.iai "Severing Draw" hit 1.critWidth: must be 0 to its width 30 (is 40)',
       'ENEMY_TECHNIQUES.swallow-return "Swallow Return".turn.by: must be over 0 and under 360 (is 360)',
-      'ENEMY_TECHNIQUES.swallow-return "Swallow Return".turn.afterMs: 2600 turns hit 1 only once it has landed (2600)',
+      'ENEMY_TECHNIQUES.swallow-return "Swallow Return".turn.afterMs: 1950 turns hit 1 only once it has landed (1950)',
       'ENEMY_TECHNIQUES.tea-time "Tea Time".heal: must be > 0 (is 0)',
     ]));
   });
