@@ -73,6 +73,8 @@ export const SOUNDS = {
   rest: 'hangout',
   /** A turning cut jumping round the ring. */
   turn: 'window-advance',
+  /** A cast interrupted by a blow (placeholder: the stance-broken sound). */
+  interrupt: 'vow-stopped',
 };
 
 /** A crit on a draw: petals scatter where it was cut off, and the enemy reels. */
@@ -83,6 +85,8 @@ export const ATTACK_COLOR = 0xe8505b;
 /** A hit this hard or harder is drawn big: thicker, darker, its countdown marked. Only a look: what it costs is its damage. */
 export const BIG_HIT = 30;
 export const HEAVY_ATTACK_COLOR = 0xa01830;
+/** A cast's arc (magic: only a blow interrupts it), violet so it never reads as a cut to evade or block. */
+export const CAST_COLOR = 0x9b6bff;
 
 /** Ring flash colors: a blow landing, a crit, a hurt, a guard, an evade, a parry. */
 export const FLASH = {
@@ -92,6 +96,8 @@ export const FLASH = {
   guard: 0x4ea8de,
   evade: 0x7fd38a,
   parry: 0xf7f6f2,
+  /** A cast interrupted by a blow. */
+  interrupt: 0xc9a8ff,
 };
 
 /**

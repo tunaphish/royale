@@ -751,6 +751,72 @@ describe("the enemy's techniques", () => {
     expect(kinds(run(duel, 1000))).not.toContain('hurt');
   });
 
+  describe('a cast', () => {
+    const castDuel = (offset = 0, loadout = LOADOUT) =>
+      duelWith({
+        loadout,
+        techniques: [bigSwing((a) => {
+          a.cast = true;
+          a.hits[0].offset = offset;
+        })],
+      });
+
+    it("can't be evaded: the evade misses and it lands", () => {
+      const duel = castDuel();
+      run(duel, 1600);
+      expect(kinds(tap(duel, POKE_CRIT))).toEqual(['miss']);
+      expect(run(duel, 1000).find((e) => e.kind === 'hurt')).toMatchObject({ damage: 30 });
+    });
+
+    it("can't be parried or swept", () => {
+      const parried = castDuel();
+      run(parried, 1600);
+      parried.tapSlot(1);
+      expect(kinds(tap(parried, POKE_EDGE))).toEqual(['miss']);
+      expect(run(parried, 1000).find((e) => e.kind === 'hurt')).toMatchObject({ damage: 30 });
+
+      const swept = castDuel(0, [CHARGE, PARRY, SWEEP, TRIPLE]);
+      run(swept, 1600);
+      swept.tapSlot(2);
+      expect(kinds(tap(swept, 90))).toEqual(['miss']);
+      expect(run(swept, 1000).find((e) => e.kind === 'hurt')).toMatchObject({ damage: 30 });
+    });
+
+    it("goes through a block whole, and the block doesn't pay for it", () => {
+      const duel = castDuel();
+      run(duel, 1600);
+      duel.pressButton(90);
+      run(duel, 300);
+      expect(duel.guarding).toBe(true);
+      const before = duel.atb.value;
+      expect(run(duel, 800).find((e) => e.kind === 'hurt')).toMatchObject({ damage: 30, blocked: false });
+      // only the block's drain (less the refill) came off the bar, not the blow's cost
+      expect(before - duel.atb.value).toBeLessThan(1);
+    });
+
+    it('a blow inside its arc interrupts it and goes on to the zone under it', () => {
+      // over the zone at 45°
+      const duel = castDuel(45);
+      run(duel, 1600);
+      duel.tapSlot(3);
+      const events = tap(duel, 50);
+      expect(kinds(events)).toEqual(['interrupt', 'strike']);
+      expect(events[1]).toMatchObject({ damage: 4 });
+      expect(kinds(run(duel, 1000))).not.toContain('hurt');
+    });
+
+    it('a blow inside its arc off every zone interrupts it and still lands, plain, where it came down', () => {
+      const duel = castDuel();
+      run(duel, 1600);
+      duel.tapSlot(3);
+      const events = tap(duel, POKE_EDGE);
+      expect(kinds(events)).toEqual(['interrupt', 'strike']);
+      expect(events[1]).toMatchObject({ damage: 4, crit: false, arc: { angle: POKE_EDGE, width: 30 } });
+      expect(duel.enemy.health).toBe(96);
+      expect(kinds(run(duel, 1000))).not.toContain('hurt');
+    });
+  });
+
   const VIGIL: EnemyEffect = { kind: 'stance', durationMs: 3000, breakCharge: 1, counter: { name: 'Riposte', hits: [{ offset: 0, width: 28, windupMs: 900, damage: 12 }] } };
   const stanceDuel = () => duelWith({ techniques: [technique(VIGIL)] });
 

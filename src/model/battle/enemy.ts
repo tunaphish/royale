@@ -79,6 +79,8 @@ export interface IncomingHit {
   pattern: Pattern | null;
   /** How long its arc takes to grow out from its centre once it shows (a pattern's), 0 if it shows whole. */
   growMs: number;
+  /** A cast: answers and guards don't touch it; a blow inside its arc interrupts it. */
+  cast: boolean;
 }
 
 export interface EnemyTechniqueState {
@@ -426,6 +428,7 @@ export class Enemy {
         turned: false,
         pattern,
         growMs: pattern ? ARC_GROW_MS : 0,
+        cast: attack.cast ?? false,
       };
     });
   }

@@ -219,6 +219,12 @@ export interface EnemyAttackDef {
    * degrees round it. Until then they can't be answered; after, as usual.
    */
   turn?: { afterMs: number; by: number };
+  /**
+   * A cast (magic, channelled): it can't be evaded, parried, swept or
+   * blocked. A player's blow that comes down inside one of its arcs before it
+   * lands interrupts it (cancels that hit) and goes on to the zone under it.
+   */
+  cast?: boolean;
 }
 
 /** What an enemy technique does: one of the effect modules' shapes (`model/battle/effects/`). */

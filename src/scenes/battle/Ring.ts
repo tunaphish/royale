@@ -1,6 +1,6 @@
 import * as Phaser from 'phaser';
 import { DEPTH } from '../../fx/types';
-import { ATTACK_COLOR, BIG_HIT, HEAVY_ATTACK_COLOR } from '../../data/battleLook';
+import { ATTACK_COLOR, BIG_HIT, CAST_COLOR, HEAVY_ATTACK_COLOR } from '../../data/battleLook';
 import { countdownLeft, critArc, grownWidth } from '../../model/battle/ring';
 import { ringGeometry, ringPlace, ringRadians as toRadians, type RingLook } from '../../model/battle/view';
 
@@ -20,6 +20,8 @@ export interface RingHit {
   landsAt: number;
   /** One of a pattern's hits: its countdown starts once the pattern's last arc is out (a hit on its own counts down from when it shows). */
   pattern: { countsFrom: number } | null;
+  /** A cast: drawn in its own color, with no crit zone (it can't be answered). */
+  cast: boolean;
 }
 
 const ZONE_COLOR = 0xfdfcfa;
@@ -173,7 +175,7 @@ export class Ring {
       // on the ring itself, see-through so the zones under it still show; its fill tells when it lands.
       // big ones are thicker and darker: they cost more to block
       const heavy = hit.damage >= BIG_HIT;
-      const color = heavy ? HEAVY_ATTACK_COLOR : ATTACK_COLOR;
+      const color = hit.cast ? CAST_COLOR : heavy ? HEAVY_ATTACK_COLOR : ATTACK_COLOR;
       const thickness = heavy ? 26 : 16;
       g.lineStyle(thickness, color, heavy ? 0.6 : 0.4);
       g.beginPath();
@@ -188,7 +190,7 @@ export class Ring {
         g.strokePath();
       }
       // its crit zone, at the centre: a defensive tap there is a crit
-      const crit = Math.min(hit.critWidth, width);
+      const crit = hit.cast ? 0 : Math.min(hit.critWidth, width);
       if (crit > 0) {
         g.lineStyle(heavy ? 10 : 6, ATTACK_CRIT_COLOR, 0.9);
         g.beginPath();

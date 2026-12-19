@@ -2,6 +2,15 @@
 
 Patch notes for the battle (`docs/living/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.16.0 (2026-12-19)
+
+Casts, a third kind of check, and a baseline attack to measure the others by. A proof of concept on the knight.
+
+**Added**
+- **Casts** (`cast` on an attack): magic, drawn violet with no crit zone. They can't be evaded, parried, swept or blocked (a block takes the blow whole and doesn't pay for it). A blow that comes down inside a cast's arc before it lands interrupts it (`INTERRUPT`) and always deals its damage: on the zone under it as usual, or, off every zone, as a plain blow where it came down.
+- **Knight: Longsword Cut**, the baseline attack: one 12-damage cut, 28° wide, landing 1.5s after it shows, 230° ahead of the indicator. The indicator reaches it only in its last 0.15s: evade late or block early.
+- **Knight: Sigil Flare**, a cast the baseline's size, 150° ahead of the indicator: the indicator passes through it 0.85–1.0s in, the moment to strike it.
+
 ## 0.15.0 (2026-12-18)
 
 Every attack is answered by evading or blocking, both on the empty button, and enemy attacks are designed as one check or the other.

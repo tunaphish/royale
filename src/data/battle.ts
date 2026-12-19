@@ -11,7 +11,7 @@ import type { Loadout, PassiveDef, PlayerTuning, TechniqueDef, ZoneDef } from '.
  * The battle's version. Bump the patch number with every change to the battle
  * (the minor for a restructuring) and add its notes to `docs/living/battle-changelog.md`.
  */
-export const BATTLE_VERSION = '0.15.0';
+export const BATTLE_VERSION = '0.16.0';
 
 /** The patch notes, rendered on GitHub; the main menu links to them. */
 export const PATCH_NOTES_URL = 'https://github.com/tunaphish/royale/blob/main/docs/living/battle-changelog.md';
@@ -232,6 +232,8 @@ export const HIT_STOP_MS = {
   charged: 160,
   parry: 110,
   evade: 30,
+  /** A cast interrupted. */
+  interrupt: 110,
   sweep: 140,
   hurt: 80,
   blocked: 40,

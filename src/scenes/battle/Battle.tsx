@@ -77,6 +77,8 @@ const hitStopFor = (event: DuelEvent): number => {
       return event.blocked ? HIT_STOP_MS.blocked : HIT_STOP_MS.hurt;
     case 'stagger':
       return HIT_STOP_MS.stagger;
+    case 'interrupt':
+      return HIT_STOP_MS.interrupt;
     case 'overspent':
       return HIT_STOP_MS.overspent;
     default:

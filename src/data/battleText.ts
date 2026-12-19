@@ -61,6 +61,8 @@ export const BATTLE_TEXT = {
     thorns: 'thorns!',
     /** A crit on a draw. */
     stagger: 'STAGGER!',
+    /** A cast cut off by a blow inside its arc. */
+    interrupt: 'INTERRUPT',
     /** A rest cut short by a blow. */
     interrupted: (name: string) => `${name} interrupted!`,
     /** HP the enemy got back resting, shown when the rest is over. */

@@ -79,6 +79,8 @@ export type DuelEvent =
   | { kind: 'miss' }
   /** An answer: these attacks cancelled. `refund`: its ATB given back. `look` is how it's shown. */
   | { kind: 'answer'; hits: IncomingHit[]; crit: boolean; refund: boolean; look: 'parry' | 'evade' | 'sweep' }
+  /** A blow came down inside a cast's arc: the cast is interrupted (that hit won't land). */
+  | { kind: 'interrupt'; hit: IncomingHit }
   /** An enemy heal landed unanswered: it got `heal` HP back. */
   | { kind: 'enemy-heal'; hit: IncomingHit; heal: number }
   /** A blow landed on the player: `damage` taken, after a guard or a block (`blocked`), armor, and doubled while locked out. */
@@ -499,14 +501,31 @@ export class Duel {
   /**
    * A blow at `angle`: it passes through attacks' arcs (a super-armored
    * one's at the hit's share of its damage) and strikes the zone under it
-   * (a crit-only blow misses off a crit band). `built`:
-   * how far a charge built, 0 to 1. Returns the zone it landed on, if any.
+   * (a crit-only blow misses off a crit band). Inside a cast's arc it
+   * interrupts the cast and always lands: off every zone, as a plain blow
+   * there (the nearest zone's defences meet it). `built`: how far a charge
+   * built, 0 to 1. Returns the zone it landed on, if any (none for a blow
+   * that landed only by interrupting).
    */
   private blow(angle: number, blow: BlowDef, charged: boolean, events: DuelEvent[], built = 0): Zone | null {
-    const armored = this.hitAt(angle, true);
+    const cast = this.hitAt(angle, 'cast');
+    if (cast) {
+      cast.answered = true;
+      this.enemy.countered();
+      events.push({ kind: 'interrupt', hit: cast });
+    }
+    const armored = this.hitAt(angle, 'superArmored');
     const struck = strikeAt(angle, this.enemy.zones);
     if (!struck || (blow.critOnly && !struck.crit)) {
-      events.push({ kind: 'miss' });
+      if (!cast) {
+        events.push({ kind: 'miss' });
+        return null;
+      }
+      // interrupting, it lands anyway: shown where it came down, on the cast's arc
+      const damage = armored ? Math.round(blow.damage * armored.superArmor) : blow.damage;
+      const at = { angle, width: cast.width };
+      const nearest = nearestZone(angle, this.enemy.zones);
+      if (nearest) this.strikeZone(nearest, angle, damage, false, charged, events, { built, halved: !!armored, at });
       return null;
     }
     const full = struck.crit ? blow.critDamage : blow.damage;
@@ -527,10 +546,10 @@ export class Duel {
     return events;
   }
 
-  /** An answer: the attack at `angle` (or every attack) cancelled. Returns the share of its cost that comes back. */
+  /** An answer: the attack at `angle` (or every attack) cancelled; casts can't be. Returns the share of its cost that comes back. */
   private answer(angle: number, tap: Extract<TapDef, { kind: 'answer' }>, events: DuelEvent[]): number {
     const at = this.hitAt(angle);
-    const hits = tap.all ? this.hits.filter((hit) => !hit.answered && !hit.landed) : at ? [at] : [];
+    const hits = tap.all ? this.hits.filter((hit) => !hit.answered && !hit.landed && !hit.cast) : at ? [at] : [];
     if (hits.length === 0) {
       events.push({ kind: 'miss' });
       return 0;
@@ -580,9 +599,10 @@ export class Duel {
     crit: boolean,
     charged: boolean,
     events: DuelEvent[],
-    { built = 0, halved = false }: { built?: number; halved?: boolean } = {},
+    { built = 0, halved = false, at }: { built?: number; halved?: boolean; at?: Arc } = {},
   ): Zone | null {
-    const arc = crit ? critArc(zone) : zone;
+    // `at`: where it's shown, if not on the zone (an interrupting blow off every zone)
+    const arc = at ?? (crit ? critArc(zone) : zone);
     // the enemy's defences first: a stance, armor (`effects/`)
     const met = this.enemy.meetBlow({
       arc,
@@ -609,10 +629,10 @@ export class Duel {
 
   /**
    * The soonest unanswered hit on the ring (not hidden: a draw's, a
-   * pattern's still to appear) whose arc `angle` is in: of any kind, or only
-   * super-armored ones (`superArmored`).
+   * pattern's still to appear) whose arc `angle` is in: one an answer can
+   * cancel (any but a cast), only super-armored ones, or only casts.
    */
-  private hitAt(angle: number, superArmored = false): IncomingHit | null {
+  private hitAt(angle: number, only: 'answerable' | 'superArmored' | 'cast' = 'answerable'): IncomingHit | null {
     let target: IncomingHit | null = null;
     for (const hit of this.hits) {
       if (hit.answered || hit.landed || this.clock < hit.revealAt) continue;
@@ -620,7 +640,9 @@ export class Duel {
       if (!inArc(angle, { angle: hit.angle, width: grownWidth(hit.width, hit.revealAt, hit.growMs, this.clock) })) continue;
       // a turning cut can't be touched until it has turned
       if (!hit.turned && hit.turnAt !== Infinity) continue;
-      if (superArmored && hit.superArmor <= 0) continue;
+      if (only === 'answerable' && hit.cast) continue;
+      if (only === 'superArmored' && hit.superArmor <= 0) continue;
+      if (only === 'cast' && !hit.cast) continue;
       if (!target || hit.landsAt < target.landsAt) target = hit;
     }
     return target;
@@ -670,13 +692,14 @@ export class Duel {
       events.push({ kind: 'enemy-heal', hit, heal });
       return;
     }
-    const guard = this.guard;
+    // a cast goes through guards and blocks
+    const guard = hit.cast ? null : this.guard;
     const damage = this.hurt(Math.max(0, hit.damage * (guard ? guard.takes : 1) - this.armor));
     if (damage > 0) this.lastBlow = damage;
     this.enemy.hitLanded();
     events.push({ kind: 'hurt', hit, damage, blocked: !!guard });
     // a block pays for every blow it stops, by its damage: overspent, it drops
-    if (this.blocking && this.pay(hit.damage * this.rules.player.block.atbPerDamage, events)) events.push(...this.endHold());
+    if (guard && this.blocking && this.pay(hit.damage * this.rules.player.block.atbPerDamage, events)) events.push(...this.endHold());
     const zone = guard?.counter ? nearestZone(hit.angle, this.enemy.zones) : null;
     if (zone) this.strikeZone(zone, zone.angle, hit.damage, false, false, events);
   }
