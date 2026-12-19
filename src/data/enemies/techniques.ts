@@ -15,36 +15,22 @@ import type { EnemyTechniqueDef } from '../../model/battle/types';
  */
 export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
   // ---- signature attacks: in the rotation, with the enemy's plain attacks
-  'dual-strike': {
-    // the knight's, an evade check: two average cuts a third and a half of a lap ahead of the indicator, 0.45s apart.
-    // Time to reach them; miss one on the pass and it lands before the next, so it's a block, and a chunk of the bar
-    name: 'Dual Strike', icon: '🤺',
-    description: 'Two cuts ahead of you, one beat after the other.',
+  'trinity-edge': {
+    // the knight's, added before round 3: her three answers in one pattern, in the order they land. A jab just behind
+    // the indicator, out of reach (block it, 1.24s after the arcs start out); a cut ahead that the indicator reaches
+    // just after (evade it, 1.41–1.59s in, before it lands at 1.75s); a sigil the indicator passes through last
+    // (strike it, 2.13–2.27s in, before it lands at 2.5s). Times at 160°/s, from when the arcs start out
+    name: 'Trinity Edge', icon: '🔺',
+    description: 'A jab, a cut and a sigil, one after another: block, evade, strike.',
     effect: {
       kind: 'attack',
       attack: {
-        name: 'Dual Strike',
+        name: 'Trinity Edge',
         aim: 'indicator',
         hits: [
-          { offset: 120, width: 28, windupMs: 1500, damage: 12 },
-          { offset: 180, width: 28, windupMs: 1950, damage: 12 },
-        ],
-      },
-    },
-  },
-  'triple-strike': {
-    // Dual Strike grown, an evade check: three cuts ahead of the indicator, on the same beat. The knight adds it before round 2 and drops Dual Strike
-    name: 'Triple Strike', icon: '🔱',
-    description: 'Three cuts ahead of you, one beat after the other.',
-    effect: {
-      kind: 'attack',
-      attack: {
-        name: 'Triple Strike',
-        aim: 'indicator',
-        hits: [
-          { offset: 120, width: 28, windupMs: 1500, damage: 12 },
-          { offset: 180, width: 28, windupMs: 1950, damage: 12 },
-          { offset: 240, width: 28, windupMs: 2400, damage: 12 },
+          { offset: -45, width: 14, windupMs: 750, damage: 6 },
+          { offset: 240, width: 28, windupMs: 1260, damage: 12 },
+          { offset: 352, width: 22, windupMs: 2010, damage: 12, cast: true },
         ],
       },
     },
@@ -171,6 +157,34 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
     description: 'Thorns on two stretches of the ring: holding the button over them hurts a lot.',
     counters: ['charge', 'riposte'],
     effect: { kind: 'thorns', damagePerSecond: 36, bands: 2, width: [30, 60] },
+  },
+  'half-plate': {
+    // the knight's: two of her zones plated, opposite each other (one pair or the other, each round). Light blows
+    // (under 20) do half there; heavy ones (a near-full charge, Deathblow) go through whole. The open zones take everything
+    name: 'Half-Plate', icon: '🛡️',
+    description: 'Two of her zones are plated: light blows there do half. Heavy blows go through.',
+    effect: { kind: 'plate', sets: [[0, 2], [1, 3]], heavyFrom: 20, takes: 0.5 },
+  },
+  sharpened: {
+    // the knight's, added before round 2: each of her plain attacks harder in its own way. Grip Jab lands sooner
+    // (0.975s → 0.75s); Longsword Cut becomes two cuts on a 0.45s beat, each placed like the baseline (the indicator
+    // gets into each in its last 0.15s, 1.72s and 2.17s after the arcs start out): two late evades in rhythm, or a
+    // block through both; Sigil Flare's arc narrows (28° → 18°: a shorter window to strike it)
+    name: 'Sharpened', icon: '🗡️',
+    description: 'Her jab lands sooner, her cut comes twice, her sigil narrows.',
+    effect: {
+      kind: 'hone',
+      attacks: {
+        'Grip Jab': { windupMs: 750 },
+        'Longsword Cut': {
+          hits: [
+            { offset: 289, width: 28, windupMs: 1500, damage: 12 },
+            { offset: 1, width: 28, windupMs: 1950, damage: 12 },
+          ],
+        },
+        'Sigil Flare': { width: 18 },
+      },
+    },
   },
   'plate-armor': {
     // two stretches of the ring, 40–70° each, placed anew each round: a blow that comes down there does 3 less

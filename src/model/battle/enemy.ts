@@ -194,11 +194,11 @@ export class Enemy {
   ) {
     this.health = def.health;
     this.critScale = start.critScale ?? 1;
+    this.zones = placeZones(zones, 0, this.critScale);
     this.modules = loadout.map((technique) => effectModule(technique.effect));
-    this.techniques = loadout.map((technique, i) => ({ arcs: this.modules[i].start?.(technique.effect, technique, random).arcs ?? [] }));
+    this.techniques = loadout.map((technique, i) => ({ arcs: this.modules[i].start?.(technique.effect, technique, random, this.zones).arcs ?? [] }));
     this.contexts = loadout.map((def, index) => ({ enemy: this, index, def, state: this.techniques[index] }));
     this.options = this.rotationOf(def);
-    this.zones = placeZones(zones, 0, this.critScale);
     this.actionsLeft = randomCount(random, def.behavior.pacing.actions);
     this.nextActionAt = start.attacksAtOnce ? 0 : randomBetween(random, def.behavior.openingMs);
   }
@@ -249,6 +249,13 @@ export class Enemy {
     let multiple = 1;
     for (let i = 0; i < this.loadout.length; i++) multiple *= this.modules[i].narrow?.(this.loadout[i].effect, this.contexts[i]) ?? 1;
     return multiple;
+  }
+
+  /** An attack as it comes out: every technique's honing, in turn (the same attack if none hones it). */
+  honed(attack: EnemyAttackDef): EnemyAttackDef {
+    let honed = attack;
+    for (let i = 0; i < this.loadout.length; i++) honed = this.modules[i].hone?.(this.loadout[i].effect, this.contexts[i], honed) ?? honed;
+    return honed;
   }
 
   /** What a technique under way shows at the top of the stage, from `at`. */
@@ -332,7 +339,7 @@ export class Enemy {
     if (this.announced) {
       if (clock < this.announced.hitsAt) return [];
       // aimed now, as its arcs appear: so `indicator` is where the player is when they see it
-      const { attack } = this.announced;
+      const attack = this.honed(this.announced.attack);
       const hits = this.hitsOf(attack, this.aimAt(attack.aim ?? this.def.behavior.aim ?? 'random'), false, this.announced.at);
       this.announced = null;
       return [{ kind: 'hits', hits }];
@@ -428,7 +435,7 @@ export class Enemy {
         turned: false,
         pattern,
         growMs: pattern ? ARC_GROW_MS : 0,
-        cast: attack.cast ?? false,
+        cast: hit.cast ?? attack.cast ?? false,
       };
     });
   }

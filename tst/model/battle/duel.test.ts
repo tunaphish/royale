@@ -729,6 +729,49 @@ describe("the enemy's techniques", () => {
     expect(tap(duel, 143)[0]).toMatchObject({ kind: 'strike', damage: 4, armored: 0 });
   });
 
+  it('plate covers one of its sets of zones, and halves light blows there', () => {
+    const duel = duelWith({ techniques: [technique({ kind: 'plate', sets: [[0, 2]], heavyFrom: 20, takes: 0.5 })] });
+    expect(duel.enemy.techniques[0].arcs).toEqual([{ angle: 45, width: 22 }, { angle: 225, width: 22 }]);
+    duel.tapSlot(3);
+    // a plated zone, off its crit band: half
+    expect(tap(duel, 50)[0]).toMatchObject({ kind: 'strike', damage: 2, armored: 2 });
+    // an open zone: whole
+    expect(tap(duel, 140)[0]).toMatchObject({ kind: 'strike', damage: 4, armored: 0 });
+  });
+
+  it('plate lets a heavy blow through whole', () => {
+    const duel = duelWith({ techniques: [technique({ kind: 'plate', sets: [[0, 2]], heavyFrom: 4, takes: 0.5 })] });
+    duel.tapSlot(3);
+    expect(tap(duel, 50)[0]).toMatchObject({ kind: 'strike', damage: 4, armored: 0 });
+  });
+
+  it('honing changes the hits of the attacks it names, and no others', () => {
+    const honing = technique({ kind: 'hone', attacks: { Poke: { offset: 90, windupMs: 500 } } });
+    const duel = duelWith({ techniques: [honing] });
+    run(duel, 1550);
+    expect(duel.hits.map((hit) => [hit.angle, hit.landsAt])).toEqual([[90, 2000]]);
+
+    const other = duelWith({ techniques: [technique({ kind: 'hone', attacks: { Jab: { offset: 90 } } })] });
+    run(other, 1550);
+    expect(other.hits.map((hit) => [hit.angle, hit.landsAt])).toEqual([[0, 2500]]);
+  });
+
+  it('honing can make one hit two, a pattern', () => {
+    const twice = technique({ kind: 'hone', attacks: { Poke: { hits: [{ offset: 0, width: 30, windupMs: 1000, damage: 10 }, { offset: 90, width: 30, windupMs: 1500, damage: 10 }] } } });
+    const duel = duelWith({ techniques: [twice] });
+    run(duel, 1550);
+    expect(duel.hits.map((hit) => hit.angle)).toEqual([0, 90]);
+    expect(duel.hits[0].pattern).not.toBeNull();
+  });
+
+  it('a hit of a pattern can be a cast on its own', () => {
+    const duel = duelWith({
+      foe: enemy((def) => (def.behavior.rotation = [{ attack: attack('Poke', 10, (a) => a.hits.push({ offset: 90, width: 30, windupMs: 1500, damage: 10, cast: true })) }])),
+    });
+    run(duel, 1550);
+    expect(duel.hits.map((hit) => hit.cast)).toEqual([false, true]);
+  });
+
   it('a blow through a super-armored attack goes to the zone under it at half, and it still lands', () => {
     // over the zone at 45°
     const duel = duelWith({ techniques: [bigSwing((a) => {

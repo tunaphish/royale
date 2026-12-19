@@ -5,7 +5,7 @@
  * is optional but `check`.
  */
 import type { Enemy, EnemyEvent, EnemyTechniqueState } from '../enemy';
-import type { Arc } from '../ring';
+import type { Arc, Zone } from '../ring';
 import type { EnemyAttackDef, EnemyTechniqueDef } from '../types';
 
 /** One of the enemy's techniques, as its effect's hooks see it. */
@@ -57,8 +57,8 @@ export interface EnemyEffectModule<E extends { kind: string }> {
    * announcement, a stance going up).
    */
   take?(effect: E, ctx: EffectContext, clock: number): EnemyEvent[];
-  /** A round starts: the arcs it lays on the ring (armor's bands, thorns), placed at random. */
-  start?(effect: E, def: EnemyTechniqueDef, random: () => number): { arcs?: Arc[] };
+  /** A round starts: the arcs it lays on the ring (armor's bands, thorns, plate on its `zones`), placed at random. */
+  start?(effect: E, def: EnemyTechniqueDef, random: () => number, zones: readonly Zone[]): { arcs?: Arc[] };
   /** Each frame: while it holds the enemy (a stance up, a rest), its events (none, often), and nothing else happens; else null. */
   hold?(effect: E, ctx: EffectContext, clock: number, ms: number): EnemyEvent[] | null;
   /** A player's blow is about to land on an open zone (run in `BLOW_ORDER`). */
@@ -71,6 +71,8 @@ export interface EnemyEffectModule<E extends { kind: string }> {
   hitLanded?(effect: E, ctx: EffectContext): void;
   /** How long wind-ups and gaps take, and how slowly its bar refills, as a multiple (under 1 is faster). */
   haste?(effect: E, ctx: EffectContext): number;
+  /** One of the enemy's attacks as it comes out (its plain attacks honed): the same attack if it leaves it be. */
+  hone?(effect: E, ctx: EffectContext, attack: EnemyAttackDef): EnemyAttackDef;
   /** How wide its hits are on the ring, as a multiple (under 1 is narrower). */
   narrow?(effect: E, ctx: EffectContext): number;
   /** Damage a second to a player holding the button with the indicator at `angle` (thorns). */

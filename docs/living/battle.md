@@ -29,7 +29,7 @@ The duel week calls it through `BattleData`.
 **One action button** sits at the bottom of the screen, a plain button to the right of the four slots, as tall as they are, with the **ATB bar as its background**. **With nothing on it, it's Evade and Block** (`PLAYER.evade`, `PLAYER.block`): every enemy attack is answered by one or the other.
 
 - **Tapped, it evades:** inside an enemy hit's arc, that blow misses, however hard it hits (a crit in its crit zone, which staggers some attacks); outside one, or with none on the ring, the evade misses. Either way it costs half a bar.
-- **Held, it blocks:** the last line of defence. Raising it is free, but it drains a bar a second while held, and every blow that lands meanwhile is blocked whole (no damage) for a 24th of a bar a point of its damage (`atbPerDamage`: Grip Jab's 6, a quarter; Dual Strike's 12, half each). A block the bar runs out on (its drain, or a blow's cost) drops, and the player is locked out.
+- **Held, it blocks:** the last line of defence. Raising it is free, but it drains a bar a second while held, and every blow that lands meanwhile is blocked whole (no damage) for a 24th of a bar a point of its damage (`atbPerDamage`: Grip Jab's 6, a quarter; Longsword Cut's 12, half). A block the bar runs out on (its drain, or a blow's cost) drops, and the player is locked out.
 - A press is a tap until it's held 150ms (`holdMs`), so a block starts 150ms after the press.
 
 **Enemy attacks:** an announced action whose hits appear on the ring as arcs. **Every action is announced for the same time, whoever the enemy** (`ANNOUNCE_MS` in `data/battle.ts`, 1s): announcing is how the player gets time to react, so it isn't part of an enemy's behaviour.
@@ -135,15 +135,17 @@ Then preparing, laid over the stage (see **The screen**): the ring is up but sti
   - **Aim** (`aim`, or an attack's own), worked out as its arcs appear (after the announcement): `random`, `indicator` (where it is then), `away` (the far side of the ring), `last` (the zone the player last struck). Hits' offsets are from there, clockwise, the way the indicator runs.
   - **Between rounds** (`picks`): a set round (`rounds`) can **add** a technique (shown) and **drop** one (not shown); otherwise it adds one from its `pool` (every technique if left out), never one it has, at random by `weights`; picking by `counter`, three times as likely for each of the player's techniques it answers (`EnemyTechniqueDef.counters`).
 - **Actives** are in its rotation: a **signature attack**, a **heal** (an attack whose hits heal it if they land unanswered), a **stance**, a **rest**.
-- **Passives** are always on: **thorns**, **armor**, **haste**, **momentum**, **narrow**.
+- **Passives** are always on: **thorns**, **armor**, **plate**, **haste**, **momentum**, **narrow**, **hone**.
 
 What the effects do:
 - **Thorns:** stretches of the ring placed each round (`bands`, each `width` wide), drawn as green spiked bands. Holding the button (guarding, charging, sprinting) with the indicator over them hurts, every second; elsewhere they do nothing.
 - **Armor:** stretches of the ring placed each round; a blow that comes down inside one does its reduction less (3).
+- **Plate:** some of the enemy's own zones, one set of them at random each round (`sets`, by zone), drawn as armor. A light blow there (under `heavyFrom`) does `takes` of its damage (rounded); a heavy one goes through whole; open zones take everything. Plate meets a blow before armor.
+- **Hone:** the enemy's own plain attacks, by name, from the round it's added: new hits in place of an attack's (one cut made two), or a change to every hit (place, width, wind-up, damage). A scripted upgrade.
 - **Narrow:** every hit of the enemy's is narrower on the ring (its crit zone no wider than it), so answers have less room. Guards don't care where a blow is, so they're untouched.
 - **Momentum:** every blow of the enemy's that isn't answered is a stack (up to 3), each making its wind-ups, gaps and rests 10% quicker; cancelling or answering one of its attacks takes them all.
 - **Haste:** wind-ups, gaps and rests quicker.
-- **Cast** (on an attack, `cast`): magic, drawn violet, with no crit zone. It can't be evaded, parried, swept or blocked (a block or a guard takes it whole, and a block doesn't pay for it). **A blow inside its arc before it lands interrupts it** (any blow: Attack, a Triple Strike tap, a charge let go), **and always lands:** on the zone under it as usual (a crit on its crit band), or, off every zone, as a plain blow where it came down (no crit; her stance and armor meet it as on the nearest zone). Interrupting counts as countering it (momentum resets).
+- **Cast** (on an attack, `cast`, or on one hit of a pattern): magic, drawn violet, with no crit zone. It can't be evaded, parried, swept or blocked (a block or a guard takes it whole, and a block doesn't pay for it). **A blow inside its arc before it lands interrupts it** (any blow: Attack, a Triple Strike tap, a charge let go), **and always lands:** on the zone under it as usual (a crit on its crit band), or, off every zone, as a plain blow where it came down (no crit; her stance and armor meet it as on the nearest zone). Interrupting counts as countering it (momentum resets).
 - **Super armor** (on an attack): a blow into its arc goes through to the zone under it at half damage.
 - **Stance:** announced, then up for 3s: every blow on it is parried and struck back at (one counter at a time). A full charge breaks it.
 - **Rest:** announced, then without attacking, healing every second up to its most; a blow that lands ends it and flusters the enemy.
@@ -153,8 +155,7 @@ What the effects do:
 
 | Technique | Kind | Does |
 | --- | --- | --- |
-| **Dual Strike** | active | An evade check: two 12-damage cuts a third and a half of a lap ahead of the indicator, on a 0.45s beat, a 1.5s countdown once both are out. |
-| **Triple Strike** | active | Dual Strike grown: three 12-damage cuts, 120°, 180° and 240° ahead, on the same beat. |
+| **Trinity Edge** | active | The knight's three answers in one pattern: a 6-damage jab 45° behind the indicator (block), a 12-damage cut 240° ahead (evade), a 12-damage cast 352° ahead (strike), landing 1.24s, 1.75s and 2.5s after the arcs start out. |
 | **Hundred Cuts** | active | Three quick 11-damage cuts in a run along the ring (0°, 30°, 60° from where it aims). |
 | **Thousand Cuts** | active | Hundred Cuts grown: five 11-damage cuts in a run (25° apart, 0.3s apart). |
 | **Crescent Cleave** | active | A 45-damage blow. |
@@ -166,6 +167,8 @@ What the effects do:
 | **Tea Time** | active | A heal: a slow mark away from the indicator; unless answered, it heals 14 (a guard doesn't stop it). |
 | **Bramble Skin** | passive | Thorns on two stretches, 30–60° wide: 24 a second. |
 | **Bristle** | passive | Thorns on two stretches, 40–80° wide: 16 a second. |
+| **Half-Plate** | passive | Plate on two opposite zones (one pair or the other): blows under 20 do half there. |
+| **Sharpened** | passive | Hone: Grip Jab lands in 0.75s (0.975s); Longsword Cut becomes two 12-damage cuts on a 0.45s beat, each placed like the baseline (the indicator gets into each in its last 0.15s); Sigil Flare 18° wide (28°). |
 | **Plate Armor** | passive | Armor on two stretches, 40–70° wide: 3 less. |
 | **Momentum** | passive | Momentum, up to 3 stacks. |
 | **Razor Edge** | passive | Narrow: every hit 40% narrower. |
@@ -176,11 +179,11 @@ What the effects do:
 | Enemy | HP | Pacing | Rotation | Opens with | Between rounds |
 | --- | --- | --- | --- | --- | --- |
 | **Thief** | 50 | 1–2 actions, 1.2–1.6s apart; rests 6.5–8s | Needle Jab (15) a third of a lap behind the indicator | Hundred Cuts, Momentum | set: adds Razor Edge before round 2; adds Thousand Cuts and drops Hundred Cuts before round 3 |
-| **Knight** | 40 | 2–3 actions, 0.5–0.8s apart; rests 3–4s; first acts at 1.5–2.5s | Grip Jab (6, 14° wide, 0.975s, 45° behind the indicator), Longsword Cut (the baseline: 12, 28° wide, 1.5s, 230° ahead), Sigil Flare (a cast, the baseline's size, 150° ahead) | Dual Strike | set: Triple Strike in Dual Strike's place before round 2; nothing new before round 3 |
+| **Knight** | 40 | strings: 2 actions back to back (0.1–0.25s apart); rests 3–3.8s; first acts at 1.5–2.5s | Grip Jab (6, 14° wide, 0.975s, 45° behind the indicator), Longsword Cut (the baseline: 12, 28° wide, 1.5s, 230° ahead), Sigil Flare (a cast, the baseline's size, 150° ahead) | Half-Plate | set: Sharpened before round 2; Trinity Edge before round 3 |
 | **Rena** | 20 | 1–2 actions, 0.9–1.4s apart; rests 5.5–7s | Draw Cut (12) a third of a lap behind the indicator, Kesa Slash (11 + 11); Tea Time only once she's under 75% | Swallow Return, Tea Time | Iai always before round 3; else Quickstep, Vigil, Plate Armor, by counter |
 | **Beast** | 20 | 2–4 actions, 0.5–1.2s apart; rests 3.5–6s | Snap (11), Swipe (15); Maul favoured | Maul | Quickstep, Plate Armor, Bramble Skin |
 
-**The knight is the baseline:** a jack of all trades, there to test whether the basics are fun. **Every action of hers is a check of one answer:** Grip Jab, weak, quick and narrow and almost a lap away, is a block check (a cheap block if it's raised late); Dual Strike and Triple Strike (from round 2), cuts ahead of the indicator with time to reach them, are evade checks (miss one on the pass and it's a block, and a chunk of the bar). **Longsword Cut is the baseline attack**, what the others are measured against: one 12-damage cut, 28° wide, landing 1.5s after it shows, placed so the indicator only gets into it in its last 0.15s, so evading (late, half a bar) and blocking (early, about a bar) are both fair answers. **Sigil Flare** is a cast of the same size, placed for the indicator to pass through it 0.85–1.0s in: a strike check (a proof of concept). She keeps up a quick pace, so her short rests are where Attack fits. The thief is a build check (many attacks), not a test of the basics.
+**The knight is the baseline, the shoto:** a jack of all trades, there to test whether the basics are fun, and whether the player can switch between them. **Each of her three attacks is a check of one answer:** Grip Jab, weak, quick and narrow and almost a lap away, is a block check (a cheap block if it's raised late); **Longsword Cut is the baseline attack**, what the others are measured against: one 12-damage cut, 28° wide, landing 1.5s after it shows, placed so the indicator only gets into it in its last 0.15s, so evading (late, half a bar) and blocking (early, about a bar) are both fair answers; **Sigil Flare** is a cast of the same size, placed for the indicator to pass through it 0.85–1.0s in: a strike check. **Half-Plate** is her passive: two opposite zones plated, so cheap light blows suit the open zones and heavy blows the plate, and the player mixes what they strike with. Her rounds are scripted: **Sharpened** before round 2 (each attack harder its own way: the jab sooner, the cut twice, the sigil narrower), **Trinity Edge** before round 3 (block, evade and strike in one pattern). Her cadence is a string: two actions back to back (the second announced as the first lands), then a pause, which is where Attack fits. The thief is a build check (many attacks), not a test of the basics.
 
 The main menu's **Battle** lists every enemy in `ENEMIES`, with its rounds and HP. `?scene=Battle&enemy=knight` (or `rena`, `beast`) in dev. In a duel week, the knight and Rena fight with their own.
 
@@ -214,7 +217,7 @@ The main menu's **Battle** lists every enemy in `ENEMIES`, with its rounds and H
   - `match`: the fight (`Match`): mana, preparing before each round (the player's slots, the enemy's adds and drops), starting and ending rounds.
   - `duel`: one round, the player's side (`Duel`). It takes input and time and returns `DuelEvent`s, and says how the screen looks (`slotView`, `buttonMode`, `loadout`).
   - `enemy`: the enemy's side of a round (`Enemy`): its zones, its pacing and rotation (when it acts and on what), and its techniques' state, running their effects' hooks.
-  - `effects/`: one module per enemy effect (`stance`, `thorns`…): its shape, its hooks (a round starting, a blow meeting it, a hit landing, being countered, haste, thorns, armor, what shows), and its Boot check. `index.ts` lists them, with `BLOW_ORDER`, the order the defences meet a blow. `bands.ts` places armor's and thorns' stretches. A new effect is a module, a line there, and its techniques' data.
+  - `effects/`: one module per enemy effect (`stance`, `thorns`, `plate`, `hone`…): its shape, its hooks (a round starting, a blow meeting it, a hit landing, being countered, haste, thorns, armor, what shows), and its Boot check. `index.ts` lists them, with `BLOW_ORDER`, the order the defences meet a blow. `bands.ts` places armor's and thorns' stretches. A new effect is a module, a line there, and its techniques' data.
   - `view`: how the duel looks (`BattleViewModel`: the ring's geometry, the announcement, the ring's look (zones, armor, thorns); it changes its objects in place, so a frame where nothing changed allocates nothing), and how the preparation looks (`prepareViewOf`).
 - **`scenes/battle/`**, one job each:
   - **`Battle`** (the scene) orchestrates: it moves the match between preparing and rounds (playing the enemy's talk and `BattleStage.reveal` between them), judges where the indicator was at each pointer event, feeds the duel input and time (holding still through hit-stops), hands the duel's events to the stage, and copies state to the store.

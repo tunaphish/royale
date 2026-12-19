@@ -7,18 +7,20 @@
 import { armor, type ArmorEffect } from './armor';
 import { attack, type AttackEffect } from './attack';
 import { haste, type HasteEffect } from './haste';
+import { hone, type HoneEffect } from './hone';
 import { momentum, type MomentumEffect } from './momentum';
 import { narrow, type NarrowEffect } from './narrow';
+import { plate, type PlateEffect } from './plate';
 import { rest, type RestEffect } from './rest';
 import { stance, type StanceEffect } from './stance';
 import { thorns, type ThornsEffect } from './thorns';
 import type { EnemyEffectModule } from './types';
 
-export type { ArmorEffect, AttackEffect, HasteEffect, MomentumEffect, NarrowEffect, RestEffect, StanceEffect, ThornsEffect };
+export type { ArmorEffect, AttackEffect, HasteEffect, HoneEffect, MomentumEffect, NarrowEffect, PlateEffect, RestEffect, StanceEffect, ThornsEffect };
 export type { Blow, BlowOutcome, Checks, EffectContext, EnemyEffectModule } from './types';
 
 /** What an enemy technique does: one of the effect modules' shapes. */
-export type EnemyEffect = ThornsEffect | AttackEffect | HasteEffect | ArmorEffect | StanceEffect | MomentumEffect | NarrowEffect | RestEffect;
+export type EnemyEffect = ThornsEffect | AttackEffect | HasteEffect | ArmorEffect | StanceEffect | MomentumEffect | NarrowEffect | RestEffect | PlateEffect | HoneEffect;
 
 export const ENEMY_EFFECTS: { [K in EnemyEffect['kind']]: EnemyEffectModule<Extract<EnemyEffect, { kind: K }>> } = {
   thorns,
@@ -29,6 +31,8 @@ export const ENEMY_EFFECTS: { [K in EnemyEffect['kind']]: EnemyEffectModule<Extr
   momentum,
   narrow,
   rest,
+  plate,
+  hone,
 };
 
 /** An effect's module. */
@@ -43,7 +47,7 @@ export const isActiveEffect = (effect: EnemyEffect): boolean => (ACTIVE_EFFECTS 
 
 /**
  * The order the enemy's defences meet a player's blow: a stance parries it
- * (or a big enough charge breaks the stance and goes on), then armor takes
- * some off. The first to stop it is the last.
+ * (or a big enough charge breaks the stance and goes on), then plate halves a
+ * light one, then armor takes some off. The first to stop it is the last.
  */
-export const BLOW_ORDER: readonly EnemyEffect['kind'][] = ['stance', 'armor'];
+export const BLOW_ORDER: readonly EnemyEffect['kind'][] = ['stance', 'plate', 'armor'];

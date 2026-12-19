@@ -2,6 +2,28 @@
 
 Patch notes for the battle (`docs/living/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.17.0 (2026-12-19)
+
+The knight's kit, the shoto: three attacks (one check each), a passive, and a scripted upgrade before each round.
+
+**Added**
+- **Plate** (an enemy effect): some of the enemy's own zones, one set at random each round, drawn as armor. Light blows there (under `heavyFrom`) do a share of their damage; heavy ones go through whole.
+- **Hone** (an enemy effect): the enemy's own plain attacks, changed by name: new hits in their place, or a change to every hit (place, width, wind-up, damage).
+- **Casts on one hit:** a pattern can mix cuts and casts (`cast` on a hit).
+- **Knight: Half-Plate**, her passive from round 1: two opposite zones plated, blows under 20 do half there.
+- **Knight: Sharpened**, before round 2: Grip Jab lands in 0.75s (0.975s); Longsword Cut becomes two 12-damage cuts on a 0.45s beat, each placed like the baseline (late evades in rhythm, or a block through both); Sigil Flare 18° wide (28°).
+- **Knight: Trinity Edge**, before round 3: a jab (block), a cut (evade) and a sigil (strike) in one pattern, 6 + 12 + 12.
+
+**Removed**
+- **Knight: Dual Strike and Triple Strike.**
+
+## 0.16.1 (2026-12-19)
+
+The knight attacks in strings.
+
+**Changed**
+- **Knight's cadence:** two actions back to back, then a pause: bursts of exactly 2 (2–3), 0.1–0.25s apart (0.5–0.8s), rests 3–3.8s (3–4s). About as many attacks over a round.
+
 ## 0.16.0 (2026-12-19)
 
 Casts, a third kind of check, and a baseline attack to measure the others by. A proof of concept on the knight.

@@ -185,6 +185,8 @@ export interface HitDef {
   damage: number;
   /** Its crit zone's width, in degrees (at most the arc): the player's `attackCritWidth` if left out. */
   critWidth?: number;
+  /** A cast, this hit alone (a pattern mixing cuts and casts): the attack's `cast` if left out. */
+  cast?: boolean;
 }
 
 /**

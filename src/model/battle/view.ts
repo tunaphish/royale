@@ -132,8 +132,9 @@ export class BattleViewModel {
   ) {
     const { enemy } = duel;
     // armor's bands and thorns are placed when the round starts, and stay put
-    const arcsOf = (kind: 'armor' | 'thorns') => enemy.techniques.flatMap((state, i) => (enemy.loadout[i].effect.kind === kind ? state.arcs : []));
-    this.look = { zones: enemy.zones, armor: arcsOf('armor'), thorns: arcsOf('thorns'), stance: false, version: 0 };
+    const arcsOf = (...kinds: string[]) => enemy.techniques.flatMap((state, i) => (kinds.includes(enemy.loadout[i].effect.kind) ? state.arcs : []));
+    // plate is drawn as armor, on the zones it covers
+    this.look = { zones: enemy.zones, armor: arcsOf('armor', 'plate'), thorns: arcsOf('thorns'), stance: false, version: 0 };
     this.updateLook();
   }
 

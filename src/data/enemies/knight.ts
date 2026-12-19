@@ -1,13 +1,14 @@
 import type { EnemyDef } from '../../model/battle/types';
 
 /**
- * The knight: the baseline, a jack of all trades. Every action is a check of
- * one answer: Grip Jab (weak, quick, narrow, just behind the indicator, out of
- * reach: a block, a cheap one if it's raised late) and Dual Strike (two cuts
- * ahead, in reach: an evade); before round 2 Triple Strike takes Dual
- * Strike's place. Longsword Cut is the baseline attack, split between evading
- * and blocking; Sigil Flare is a cast (magic), answered only by striking it.
- * She keeps up a quick pace, with short rests between bursts.
+ * The knight: the baseline, the shoto, a jack of all trades. Three attacks,
+ * each a check of one answer: Grip Jab (weak, quick, narrow, just behind the
+ * indicator, out of reach: a block), Longsword Cut (the baseline attack, split
+ * between evading and blocking) and Sigil Flare (a cast, answered only by
+ * striking it). Half-Plate plates two of her zones, so light blows suit the
+ * open ones and heavy blows the plate. Before round 2 she's Sharpened (the
+ * three, tighter); before round 3 she adds Trinity Edge (all three answers in
+ * one pattern). Her cadence is a string: two actions back to back, then a pause.
  */
 export const KNIGHT: EnemyDef = {
   name: 'Knight',
@@ -18,10 +19,12 @@ export const KNIGHT: EnemyDef = {
   rounds: 3,
   pose: 'knight-pose',
   music: 'knight',
-  techniques: ['dual-strike'],
+  techniques: ['half-plate'],
   behavior: {
     openingMs: [1500, 2500],
-    pacing: { actions: [2, 3], gapMs: [500, 800], restMs: [3000, 4000] },
+    // a string: two actions back to back (the second announced as the first lands), then a pause. About as many
+    // attacks over a round as her old bursts of 2–3 (0.5–0.8s apart, rests 3–4s)
+    pacing: { actions: [2, 2], gapMs: [100, 250], restMs: [3000, 3800] },
     rotation: [
       // a block check: just behind the indicator, almost a lap away (2s at 160°/s), landing in under a second
       { attack: { name: 'Grip Jab', aim: 'indicator', hits: [{ offset: -45, width: 14, windupMs: 975, damage: 6 }] } },
@@ -33,7 +36,7 @@ export const KNIGHT: EnemyDef = {
       // (Attack) while the indicator passes through it, 0.85–1.0s in, to interrupt it
       { attack: { name: 'Sigil Flare', aim: 'indicator', cast: true, hits: [{ offset: 150, width: 28, windupMs: 1500, damage: 12 }] } },
     ],
-    // a set progression: Triple Strike in Dual Strike's place for round 2; nothing to pick from after (an empty pool), so nothing new for round 3
-    picks: { pool: [], rounds: { 2: { add: 'triple-strike', drop: 'dual-strike' } } },
+    // a set progression: Sharpened (her three attacks, tighter) for round 2; Trinity Edge (all three in one pattern) for round 3
+    picks: { pool: [], rounds: { 2: { add: 'sharpened' }, 3: { add: 'trinity-edge' } } },
   },
 };
