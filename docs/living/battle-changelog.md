@@ -2,6 +2,16 @@
 
 Patch notes for the battle (`docs/living/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.21.1 (2026-12-20)
+
+Every enemy at 50 HP, the thief's.
+
+**Buff** (the enemies)
+- **Knight:** 40 → 50 HP.
+- **Mage:** 35 → 50 HP.
+- **Rena:** 20 → 50 HP.
+- **Beast:** 20 → 50 HP.
+
 ## 0.21.0 (2026-12-20)
 
 The mage: magic, and a meteor that's harder to stop every round.

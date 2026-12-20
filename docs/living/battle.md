@@ -8,7 +8,7 @@ The duel week calls it through `BattleData`.
 
 ## Scope
 
-- **A fight is rounds:** every enemy is beaten in 3 rounds, each at its HP (`EnemyDef.health`: the thief 50, the knight 40, the mage 35, Rena and the beast 20). Each round is a duel on the ring from the enemy's full HP; the player's HP carries across. Losing any round loses the fight; winning the last wins it.
+- **A fight is rounds:** every enemy is beaten in 3 rounds, each at its HP (`EnemyDef.health`: 50 for every enemy). Each round is a duel on the ring from the enemy's full HP; the player's HP carries across. Losing any round loses the fight; winning the last wins it.
 - **The basics:** Evade and Block are the empty button; Attack and Sunder (a spell) fill two of the four slots by default, free. Every other active (Charge, Sprint among them) is a technique, fielded for mana.
 - **Loadouts:** four slots. Before every round the player gets their mana income and fields what they can afford from what they own, actives in slots (every technique in a test fight; a duel week's own); what isn't spent carries over. Passives are off for now (see **Passives**). The enemy has no mana: it opens with its own techniques, adds (and may silently drop) techniques between rounds, and fields everything it owns.
 - **One ATB bar:** every technique costs ATB to use, the basics too, and so do evading and blocking. Overspending locks the player out, taking double damage, until the bar is back to empty.
@@ -195,7 +195,7 @@ What the effects do:
 | --- | --- | --- | --- | --- | --- |
 | **Thief** | 50 | 1–2 actions, 1.2–1.6s apart; rests 6.5–8s | Needle Jab (6, 16° wide, 148° ahead of the indicator, 0.975s: reached in its last 0.1s), Smoke Hex (a 10-damage cast, 50° wide, 140° ahead, 1.8s) | Hundred Cuts, Razor Wire | set: Sleight of Hand before round 2; Shadow Partner before round 3 |
 | **Knight** | 40 | strings: 2 actions back to back (0.1–0.25s apart); rests 3–3.8s; first acts at 1.5–2.5s | Grip Jab (6, 14° wide, 0.975s, 45° behind the indicator), Longsword Cut (the baseline: 12, 28° wide, 1.5s, 230° ahead), Sigil Flare (a cast, the baseline's size, 150° ahead) | Half-Plate | set: Sharpened before round 2; Trinity Edge before round 3 |
-| **Mage** | 35 | 1–2 actions, 1.4–1.8s apart; rests 4–5s | Frost Needle (6, 14° wide, 0.975s, 45° behind the indicator), Arcane Bolt (a 10-damage cast, 28° wide, 150° ahead, 1.5s); Meteor at half weight | Meteor, Gravity Well | set: Quickcast before round 2; Arcane Ward before round 3 |
+| **Mage** | 40 | 1–2 actions, 1.4–1.8s apart; rests 4–5s | Frost Needle (6, 14° wide, 0.975s, 45° behind the indicator), Arcane Bolt (a 10-damage cast, 28° wide, 150° ahead, 1.5s); Meteor at half weight | Meteor, Gravity Well | set: Quickcast before round 2; Arcane Ward before round 3 |
 | **Rena** | 20 | 1–2 actions, 0.9–1.4s apart; rests 5.5–7s | Draw Cut (12) a third of a lap behind the indicator, Kesa Slash (11 + 11); Tea Time only once she's under 75% | Swallow Return, Tea Time | Iai always before round 3; else Quickstep, Vigil, by counter |
 | **Beast** | 20 | 2–4 actions, 0.5–1.2s apart; rests 3.5–6s | Snap (11), Swipe (15); Maul favoured | Maul | Quickstep, Razor Wire |
 

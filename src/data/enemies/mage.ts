@@ -15,7 +15,7 @@ export const MAGE: EnemyDef = {
   character: 'mage',
   story: 'battle-mage',
   background: 'forest',
-  health: 35,
+  health: 50,
   rounds: 3,
   pose: 'mage-pose',
   music: 'knight',

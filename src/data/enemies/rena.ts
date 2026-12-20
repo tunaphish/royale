@@ -11,7 +11,7 @@ export const RENA: EnemyDef = {
   character: 'rena',
   story: 'battle-rena',
   background: 'cafeteria',
-  health: 20,
+  health: 50,
   rounds: 3,
   pose: 'rena-pose',
   announceStyle: 'ink',
