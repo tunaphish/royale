@@ -21,7 +21,7 @@ const CONTENT: MatchContent = { ...MATCH_CONTENT, techniques: TEST_TECHNIQUES };
 
 /** A test enemy on the thief's base: three rounds of 10 HP, two actives and two passives, picking from every technique. */
 const thief = (change: (def: EnemyDef) => void = () => {}): EnemyDef => {
-  const def: EnemyDef = { ...ENEMIES.thief, health: 10, rounds: 3, techniques: ['hundred-cuts', 'crescent-cleave', 'razor-edge', 'bramble-skin'], behavior: { ...ENEMIES.thief.behavior, picks: {} } };
+  const def: EnemyDef = { ...ENEMIES.thief, health: 10, rounds: 3, techniques: ['hundred-cuts', 'crescent-cleave', 'razor-edge', 'razor-wire'], behavior: { ...ENEMIES.thief.behavior, picks: {} } };
   change(def);
   return def;
 };
@@ -120,7 +120,7 @@ describe('a match', () => {
     const duel = match.startRound()!;
     expect(match.phase).toBe('round');
     expect(duel.rules.passives).toEqual([]);
-    expect(duel.enemy.loadout.map((t) => t.name)).toEqual(['Hundred Cuts', 'Crescent Cleave', 'Razor Edge', 'Bramble Skin']);
+    expect(duel.enemy.loadout.map((t) => t.name)).toEqual(['Hundred Cuts', 'Crescent Cleave', 'Razor Edge', 'Razor Wire']);
     expect(duel.enemy.health).toBe(10);
     duel.health = 31;
     duel.enemy.health = 0;
@@ -237,19 +237,19 @@ describe('a match', () => {
   describe('the enemy', () => {
     it('has no mana: it fields everything it owns, every round, its pick too', () => {
       const match = matchWith(thief((def) => (def.behavior.picks = { pool: ['quickstep'] })));
-      expect(match.rules().enemyTechniqueIds).toEqual(['hundred-cuts', 'crescent-cleave', 'razor-edge', 'bramble-skin']);
+      expect(match.rules().enemyTechniqueIds).toEqual(['hundred-cuts', 'crescent-cleave', 'razor-edge', 'razor-wire']);
       winRound(match);
-      expect(match.rules().enemyTechniqueIds).toEqual(['hundred-cuts', 'crescent-cleave', 'razor-edge', 'bramble-skin', 'quickstep']);
+      expect(match.rules().enemyTechniqueIds).toEqual(['hundred-cuts', 'crescent-cleave', 'razor-edge', 'razor-wire', 'quickstep']);
     });
 
-    it("the thief's set progression: Razor Edge before round 2, then Thousand Cuts, Hundred Cuts dropped unsaid", () => {
+    it("the thief's set progression: Sleight of Hand before round 2, then Shadow Partner", () => {
       const match = matchWith(ENEMIES.thief);
-      expect(match.enemyLoadout).toEqual(['hundred-cuts', 'momentum']);
+      expect(match.enemyLoadout).toEqual(['hundred-cuts', 'razor-wire']);
       winRound(match);
-      expect(match.enemyPick).toEqual({ id: 'razor-edge' });
+      expect(match.enemyPick).toEqual({ id: 'sleight-of-hand' });
       winRound(match);
-      expect(match.enemyPick).toEqual({ id: 'thousand-cuts' });
-      expect(match.enemyLoadout).toEqual(['momentum', 'razor-edge', 'thousand-cuts']);
+      expect(match.enemyPick).toEqual({ id: 'shadow-partner' });
+      expect(match.enemyLoadout).toEqual(['hundred-cuts', 'razor-wire', 'sleight-of-hand', 'shadow-partner']);
     });
 
     it('adds what it picks, replacing nothing', () => {
@@ -263,7 +263,7 @@ describe('a match', () => {
       const match = matchWith(thief((def) => (def.behavior.picks = { pool: ['quickstep'], rounds: { 2: { drop: 'crescent-cleave' } } })));
       winRound(match);
       expect(match.enemyPick).toBeNull();
-      expect(match.enemyLoadout).toEqual(['hundred-cuts', 'razor-edge', 'bramble-skin']);
+      expect(match.enemyLoadout).toEqual(['hundred-cuts', 'razor-edge', 'razor-wire']);
       // the round after has no set pick: one from its pool
       winRound(match);
       expect(match.enemyPick).toEqual({ id: 'quickstep' });
@@ -386,7 +386,7 @@ describe('prepareViewOf', () => {
 
   it("shows the enemy's techniques, in the order it owns them, and not what it dropped", () => {
     const view = prepareViewOf(matchWith());
-    expect(view.enemy.map((t) => t.name)).toEqual(['Hundred Cuts', 'Crescent Cleave', 'Razor Edge', 'Bramble Skin']);
+    expect(view.enemy.map((t) => t.name)).toEqual(['Hundred Cuts', 'Crescent Cleave', 'Razor Edge', 'Razor Wire']);
     expect(view.enemy[0]).toEqual({ name: 'Hundred Cuts', icon: '🗡️', description: MATCH_CONTENT.enemyTechniques['hundred-cuts'].description });
     const dropped = matchWith(thief((def) => (def.behavior.picks = { rounds: { 2: { drop: 'crescent-cleave' } } })));
     winRound(dropped);

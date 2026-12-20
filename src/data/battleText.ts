@@ -67,8 +67,8 @@ export const BATTLE_TEXT = {
     interrupted: (name: string) => `${name} interrupted!`,
     /** The player's spell broken by losing HP. */
     fizzle: 'FIZZLE',
-    /** Sunder: its damage (the plate on the zone it hit broken with it, if there was any). */
-    sunder: (damage: number, crit: boolean) => `${crit ? 'CRIT ' : ''}SUNDER ${damage}`,
+    /** Sunder: its damage (what it broke where it landed goes with it, if there was any). */
+    sunder: (damage: number) => `SUNDER ${damage}`,
     /** A replating cast landed. */
     replate: 'plated',
     /** HP the enemy got back resting, shown when the rest is over. */

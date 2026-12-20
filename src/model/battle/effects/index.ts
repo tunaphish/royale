@@ -6,6 +6,7 @@
  */
 import { armor, type ArmorEffect } from './armor';
 import { attack, type AttackEffect } from './attack';
+import { echo, type EchoEffect } from './echo';
 import { haste, type HasteEffect } from './haste';
 import { hone, type HoneEffect } from './hone';
 import { momentum, type MomentumEffect } from './momentum';
@@ -16,11 +17,11 @@ import { stance, type StanceEffect } from './stance';
 import { thorns, type ThornsEffect } from './thorns';
 import type { EnemyEffectModule } from './types';
 
-export type { ArmorEffect, AttackEffect, HasteEffect, HoneEffect, MomentumEffect, NarrowEffect, PlateEffect, RestEffect, StanceEffect, ThornsEffect };
+export type { ArmorEffect, AttackEffect, EchoEffect, HasteEffect, HoneEffect, MomentumEffect, NarrowEffect, PlateEffect, RestEffect, StanceEffect, ThornsEffect };
 export type { Blow, BlowOutcome, Checks, EffectContext, EnemyEffectModule } from './types';
 
 /** What an enemy technique does: one of the effect modules' shapes. */
-export type EnemyEffect = ThornsEffect | AttackEffect | HasteEffect | ArmorEffect | StanceEffect | MomentumEffect | NarrowEffect | RestEffect | PlateEffect | HoneEffect;
+export type EnemyEffect = ThornsEffect | AttackEffect | HasteEffect | ArmorEffect | StanceEffect | MomentumEffect | NarrowEffect | RestEffect | PlateEffect | HoneEffect | EchoEffect;
 
 export const ENEMY_EFFECTS: { [K in EnemyEffect['kind']]: EnemyEffectModule<Extract<EnemyEffect, { kind: K }>> } = {
   thorns,
@@ -33,6 +34,7 @@ export const ENEMY_EFFECTS: { [K in EnemyEffect['kind']]: EnemyEffectModule<Extr
   rest,
   plate,
   hone,
+  echo,
 };
 
 /** An effect's module. */

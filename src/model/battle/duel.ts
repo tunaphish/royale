@@ -15,6 +15,9 @@ import { critArc, exponential, grownWidth, inArc, strikeAt, wrapAngle, type Arc,
 import { nearestZone } from './zones';
 import type { ActionDef, BlowDef, DuelRules, HoldDef, PassiveEffect, PlacedTechnique, TapDef } from './types';
 
+/** How wide Sunder's mark is where it lands off every zone and every cast, in degrees: only a look. */
+const SUNDER_MARK = 16;
+
 export type { IncomingHit } from './enemy';
 
 /** The action button while it's down. */
@@ -104,10 +107,10 @@ export type DuelEvent =
   /** The player lost HP: the spell in `slot` (casting, cast or on the button) is broken. */
   | { kind: 'fizzle'; slot: number }
   /**
-   * Sunder landed on a zone (`at`: the zone, or its crit band): what the enemy had built there came down, these arcs
-   * off the ring (none: nothing was there), and `damage` to its HP.
+   * Sunder landed (`at`: the zone it hit, the cast it interrupted, or where it came down): what the enemy had built
+   * there came down, these arcs off the ring (none: nothing was there), and `damage` to its HP.
    */
-  | { kind: 'sunder'; arcs: Arc[]; damage: number; crit: boolean; at: Arc }
+  | { kind: 'sunder'; arcs: Arc[]; damage: number; at: Arc }
   /** A replating hit landed: plate on the zone at `arc` (null: every zone was plated). */
   | { kind: 'replate'; hit: IncomingHit; arc: Arc | null }
   /** An enemy heal landed unanswered: it got `heal` HP back. */
@@ -578,22 +581,17 @@ export class Duel {
   }
 
   /**
-   * Sunder at `angle`: inside a cast's arc it interrupts it, as a blow does.
-   * Aimed: off every zone it's spent on nothing, unless it interrupted (then
-   * it lands, plain, where it came down). Magic: it breaks the plate on the
-   * zone it hit, and its damage goes straight to the enemy's HP, past its defences.
+   * Sunder at `angle`: magic, it never misses and never crits. Inside a
+   * cast's arc it interrupts it, as a blow does. Wherever it came down it
+   * breaks what the enemy built there (plate, thorns, armor), and its damage
+   * goes straight to the enemy's HP, past its defences.
    */
   private sunder(angle: number, tap: Extract<TapDef, { kind: 'sunder' }>, events: DuelEvent[]): void {
     const cast = this.interruptAt(angle, events);
     const struck = strikeAt(angle, this.enemy.zones);
-    if (!struck && !cast) {
-      events.push({ kind: 'miss' });
-      return;
-    }
-    const crit = !!struck?.crit;
-    const at = !struck ? { angle, width: cast!.width } : crit ? critArc(struck.zone) : { angle: struck.zone.angle, width: struck.zone.width };
-    const damage = Math.min(crit ? tap.critDamage : tap.damage, this.enemy.health);
-    events.push({ kind: 'sunder', arcs: struck ? this.enemy.sunder(struck.zone.angle) : [], damage, crit, at });
+    const at = struck ? { angle: struck.zone.angle, width: struck.zone.width } : { angle, width: cast?.width ?? SUNDER_MARK };
+    const damage = Math.min(tap.damage, this.enemy.health);
+    events.push({ kind: 'sunder', arcs: this.enemy.sunder(angle), damage, at });
     this.damageEnemy(damage, events);
   }
 

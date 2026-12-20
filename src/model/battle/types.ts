@@ -65,13 +65,13 @@ export type TapDef =
    */
   | { kind: 'answer'; all: boolean; refund: 'always' | 'crit' | 'half' | 'never'; look: 'parry' | 'evade' | 'sweep' }
   /**
-   * Sunder: aimed like a blow. On a zone, it breaks what the enemy built
-   * there (its plate on that zone) and deals `damage` (`critDamage` on its
-   * crit band) straight to its HP, past its defences; off every zone, a miss.
-   * Inside a cast's arc it interrupts it, as a blow does, and always deals
-   * its damage (plain, off every zone). A spell's tap (`TechniqueDef.cast`).
+   * Sunder: magic, it never misses and never crits. Wherever it's tapped it
+   * deals `damage` straight to the enemy's HP, past its defences, and breaks
+   * what the enemy built there (plate on a zone, a stretch of thorns or
+   * armor). Inside a cast's arc it interrupts it, as a blow does. A spell's
+   * tap (`TechniqueDef.cast`).
    */
-  | { kind: 'sunder'; damage: number; critDamage: number };
+  | { kind: 'sunder'; damage: number };
 
 /** What a hold does, for as long as it's held. */
 export type HoldDef =
@@ -203,6 +203,8 @@ export interface HitDef {
   critWidth?: number;
   /** A cast, this hit alone (a pattern mixing cuts and casts): the attack's `cast` if left out. */
   cast?: boolean;
+  /** Its shadow's (an echo, `effects/echo.ts`): drawn dark. Only a look. */
+  shadow?: boolean;
 }
 
 /**

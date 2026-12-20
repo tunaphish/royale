@@ -36,37 +36,18 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
     },
   },
   'hundred-cuts': {
-    // the thief's: three quick cuts in a run along one stretch of the ring, each a little later
+    // the thief's: two quick cuts in a run along one stretch of the ring, the second a little later (three once she's
+    // added Sleight of Hand)
     name: 'Hundred Cuts', icon: '🗡️',
-    description: 'Three quick cuts in a run along the ring.',
+    description: 'Two quick cuts in a run along the ring.',
     counters: ['deathblow'],
     effect: {
       kind: 'attack',
       attack: {
         name: 'Hundred Cuts',
         hits: [
-          { offset: 0, width: 20, windupMs: 1950, damage: 11 },
-          { offset: 30, width: 20, windupMs: 2325, damage: 11 },
-          { offset: 60, width: 20, windupMs: 2700, damage: 11 },
-        ],
-      },
-    },
-  },
-  'thousand-cuts': {
-    // Hundred Cuts grown: five cuts in a longer run. The thief adds it and drops Hundred Cuts
-    name: 'Thousand Cuts', icon: '⚔️',
-    description: 'Five quick cuts in a run along the ring.',
-    counters: ['deathblow'],
-    effect: {
-      kind: 'attack',
-      attack: {
-        name: 'Thousand Cuts',
-        hits: [
-          { offset: 0, width: 20, windupMs: 1950, damage: 11 },
-          { offset: 25, width: 20, windupMs: 2250, damage: 11 },
-          { offset: 50, width: 20, windupMs: 2550, damage: 11 },
-          { offset: 75, width: 20, windupMs: 2850, damage: 11 },
-          { offset: 100, width: 20, windupMs: 3150, damage: 11 },
+          { offset: 0, width: 28, windupMs: 1950, damage: 11 },
+          { offset: 30, width: 28, windupMs: 2325, damage: 11 },
         ],
       },
     },
@@ -149,12 +130,13 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
 
 
   // ---- passives: always on
-  'bramble-skin': {
-    // thorns on two stretches of the ring, 30–60° each: holding the button over them hurts a lot
-    name: 'Bramble Skin', icon: '🌿',
-    description: 'Thorns on two stretches of the ring: holding the button over them hurts a lot.',
+  'razor-wire': {
+    // the thief's (the beast can pick it too): thorns on two 45° stretches of the ring, apart. Holding the button
+    // over them hurts a lot, so her strings, long to block, are better evaded
+    name: 'Razor Wire', icon: '➰',
+    description: 'Wire on two stretches of the ring: holding the button over it hurts a lot.',
     counters: ['charge'],
-    effect: { kind: 'thorns', damagePerSecond: 36, bands: 2, width: [30, 60] },
+    effect: { kind: 'thorns', damagePerSecond: 36, bands: 2, width: [45, 45] },
   },
   'half-plate': {
     // the knight's: all four of her zones plated as each round starts. Light blows (under 20) do half; heavy ones (a
@@ -184,6 +166,48 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
       },
     },
   },
+  'sleight-of-hand': {
+    // the thief's, added before round 2: each of her attacks one blow longer. Hundred Cuts a third cut on its beat;
+    // Needle Jab a second jab on the indicator's way, each reached in its last 0.1s (a pattern's arcs come out first, so
+    // they land at 1.345s and 1.57s); Smoke Hex a second sigil further along
+    // the indicator's way, which it passes through 1.2–1.5s in
+    name: 'Sleight of Hand', icon: '🃏',
+    description: 'Every attack of hers comes with one more blow.',
+    effect: {
+      kind: 'hone',
+      attacks: {
+        'Hundred Cuts': {
+          hits: [
+            { offset: 0, width: 28, windupMs: 1950, damage: 11 },
+            { offset: 30, width: 28, windupMs: 2325, damage: 11 },
+            { offset: 60, width: 28, windupMs: 2700, damage: 11 },
+          ],
+        },
+        'Needle Jab': {
+          hits: [
+            { offset: 207, width: 16, windupMs: 975, damage: 6 },
+            { offset: 243, width: 16, windupMs: 1200, damage: 6 },
+          ],
+        },
+        'Smoke Hex': {
+          hits: [
+            { offset: 140, width: 50, windupMs: 1800, damage: 10 },
+            { offset: 220, width: 50, windupMs: 2300, damage: 10 },
+          ],
+        },
+      },
+    },
+  },
+  'shadow-partner': {
+    // the thief's, added before round 3: her two physical attacks (not Smoke Hex) played over by her shadow at half
+    // damage, drawn dark: the whole attack again 0.9s after its last blow, turned round the ring by as far as the
+    // indicator runs meanwhile (at 160°/s) less 0.2s, so the indicator, following on from each blow, gets to its
+    // shadow 0.2s before it lands, clear of the attack.
+    // Twice the blows to evade; cheap to block, but a long hold crosses her Razor Wire
+    name: 'Shadow Partner', icon: '👥',
+    description: 'Her shadow plays her cuts and jabs over again after her, at half damage.',
+    effect: { kind: 'echo', attacks: ['Hundred Cuts', 'Needle Jab'], delayMs: 900, leadMs: 200, indicatorSpeed: 160, share: 0.5 },
+  },
   momentum: {
     // every blow not cancelled speeds it up 10%, up to 3; cancelling one of its attacks resets it
     name: 'Momentum', icon: '🔥',
@@ -205,7 +229,7 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
     effect: { kind: 'narrow', multiplier: 0.6 },
   },
   bristle: {
-    // the beast's thorns, lighter than Bramble Skin's but wider
+    // the beast's thorns, lighter than Razor Wire's but wider
     name: 'Bristle', icon: '🌵',
     description: 'Thorns on two wide stretches of the ring: holding the button over them hurts.',
     counters: ['charge'],

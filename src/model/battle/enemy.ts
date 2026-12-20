@@ -83,6 +83,8 @@ export interface IncomingHit {
   cast: boolean;
   /** Replating: landing uninterrupted, it plates one of the enemy's open zones instead of hurting. */
   replate: boolean;
+  /** Its shadow's (an echo): drawn dark. Only a look. */
+  shadow: boolean;
 }
 
 export interface EnemyTechniqueState {
@@ -329,7 +331,7 @@ export class Enemy {
     this.each((m, effect, ctx) => m.hitLanded?.(effect, ctx));
   }
 
-  /** Sundered on the zone at `angle`: what it has built there comes down. The arcs taken off the ring (none: it had nothing there). */
+  /** Sundered at `angle`: what it has built there (plate, thorns, armor) comes down. The arcs taken off the ring (none: it had nothing there). */
   sunder(angle: number): Arc[] {
     const broken = this.fold<Arc[]>([], (arcs, m, effect, ctx) => {
       arcs.push(...(m.sunder?.(effect, ctx, angle) ?? []));
@@ -460,6 +462,7 @@ export class Enemy {
         growMs: pattern ? ARC_GROW_MS : 0,
         cast: hit.cast ?? attack.cast ?? false,
         replate: attack.replate ?? false,
+        shadow: hit.shadow ?? false,
       };
     });
   }

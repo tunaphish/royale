@@ -1,6 +1,6 @@
 import * as Phaser from 'phaser';
 import { DEPTH } from '../../fx/types';
-import { ATTACK_COLOR, BIG_HIT, CAST_COLOR, HEAVY_ATTACK_COLOR } from '../../data/battleLook';
+import { ATTACK_COLOR, BIG_HIT, CAST_COLOR, HEAVY_ATTACK_COLOR, SHADOW_ATTACK_COLOR, SHADOW_CAST_COLOR } from '../../data/battleLook';
 import { countdownLeft, critArc, grownWidth } from '../../model/battle/ring';
 import { ringGeometry, ringPlace, ringRadians as toRadians, type RingLook } from '../../model/battle/view';
 
@@ -22,6 +22,8 @@ export interface RingHit {
   pattern: { countsFrom: number } | null;
   /** A cast: drawn in its own color, with no crit zone (it can't be answered). */
   cast: boolean;
+  /** Its shadow's (an echo): drawn dark. */
+  shadow: boolean;
 }
 
 const ZONE_COLOR = 0xfdfcfa;
@@ -175,9 +177,9 @@ export class Ring {
       // on the ring itself, see-through so the zones under it still show; its fill tells when it lands.
       // big ones are thicker and darker: they cost more to block
       const heavy = hit.damage >= BIG_HIT;
-      const color = hit.cast ? CAST_COLOR : heavy ? HEAVY_ATTACK_COLOR : ATTACK_COLOR;
+      const color = hit.shadow ? (hit.cast ? SHADOW_CAST_COLOR : SHADOW_ATTACK_COLOR) : hit.cast ? CAST_COLOR : heavy ? HEAVY_ATTACK_COLOR : ATTACK_COLOR;
       const thickness = heavy ? 26 : 16;
-      g.lineStyle(thickness, color, heavy ? 0.6 : 0.4);
+      g.lineStyle(thickness, color, heavy || hit.shadow ? 0.6 : 0.4);
       g.beginPath();
       g.arc(this.x, this.y, this.radius, start, end);
       g.strokePath();

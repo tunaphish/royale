@@ -1,5 +1,5 @@
-import { inArc } from '../ring';
 import { inAnyArc } from '../zones';
+import { breakBandsAt } from './bands';
 import type { EnemyEffectModule } from './types';
 
 /**
@@ -31,9 +31,8 @@ export const plate: EnemyEffectModule<PlateEffect> = {
     return { armored: blow.damage - Math.round(blow.damage * effect.takes) };
   },
   sunder: (_effect, { state }, angle) => {
-    const broken = state.arcs.filter((arc) => inArc(angle, arc));
-    if (broken.length === 0) return null;
-    state.arcs = state.arcs.filter((arc) => !broken.includes(arc));
+    const { left, broken } = breakBandsAt(state.arcs, angle);
+    state.arcs = left;
     return broken;
   },
   replate: (_effect, { enemy, state }) => {

@@ -96,6 +96,9 @@ export const BIG_HIT = 30;
 export const HEAVY_ATTACK_COLOR = 0xa01830;
 /** A cast's arc (magic: only a blow interrupts it), violet so it never reads as a cut to evade or block. */
 export const CAST_COLOR = 0x9b6bff;
+/** A shadow's hits (an echo: the thief's Shadow Partner), cuts and casts: a muted rose (violet for a cast), dimmer than her own blows but clear on a dark stage. */
+export const SHADOW_ATTACK_COLOR = 0x9a4060;
+export const SHADOW_CAST_COLOR = 0x6a4cb8;
 
 /** Ring flash colors: a blow landing, a crit, a hurt, a guard, an evade, a parry. */
 export const FLASH = {

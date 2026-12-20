@@ -189,7 +189,8 @@ describe("the enemy's techniques", () => {
     const duel = duelWith({ techniques: [technique({ kind: 'thorns', damagePerSecond: 5, bands: 2, width: [30, 30] })] });
     const { arcs } = duel.enemy.techniques[0];
     expect(arcs).toHaveLength(2);
-    expect(arcs[0]).toEqual({ angle: 0, width: 30 });
+    // each in its own half of the ring, from a random start: never overlapping
+    expect(arcs).toEqual([{ angle: 0, width: 30 }, { angle: 180, width: 30 }]);
     expect(duel.enemy.thornsAt(10)).toBe(5);
     expect(duel.enemy.thornsAt(90)).toBe(0);
   });
@@ -247,6 +248,55 @@ describe("the enemy's techniques", () => {
     run(duel, 1550);
     expect(duel.hits.map((hit) => hit.angle)).toEqual([0, 90]);
     expect(duel.hits[0].pattern).not.toBeNull();
+  });
+
+  /** Shadow Partner's, on the fixtures' Poke: 0.45s after the attack, turned as far as the indicator runs meanwhile. */
+  const ECHO: EnemyEffect = { kind: 'echo', attacks: ['Poke'], delayMs: 450, leadMs: 0, indicatorSpeed: 160, share: 0.5 };
+
+  it("an echo plays an attack over after it, turned with the indicator, at its share of the damage, drawn as its shadow's", () => {
+    const duel = duelWith({ techniques: [technique(ECHO)] });
+    run(duel, 1550);
+    // one hit made a pattern of two: its arcs out by 1870, the first landing a wind-up later, the shadow 450ms after,
+    // 72° on (160°/s for 0.45s)
+    expect(duel.hits.map((hit) => [hit.angle, hit.damage, hit.landsAt, hit.shadow])).toEqual([
+      [0, 10, 2870, false],
+      [72, 5, 3320, true],
+    ]);
+  });
+
+  it('an echo with a lead turns its shadow short of where the indicator will be when it lands', () => {
+    const duel = duelWith({ techniques: [technique({ ...ECHO, leadMs: 200 })] });
+    run(duel, 1550);
+    // 0.45s less 0.2s at 160°/s: 40° on
+    expect(duel.hits.map((hit) => hit.angle)).toEqual([0, 40]);
+  });
+
+  it('an echo leaves the attacks it doesn\'t name alone', () => {
+    const duel = duelWith({ techniques: [technique({ ...ECHO, attacks: ['Jab'] })] });
+    run(duel, 1550);
+    expect(duel.hits.map((hit) => hit.shadow)).toEqual([false]);
+  });
+
+  it('an echo follows honing: the hits honed in are echoed too, after the last of them', () => {
+    const twice = technique({ kind: 'hone', attacks: { Poke: { hits: [{ offset: 0, width: 30, windupMs: 1000, damage: 10 }, { offset: 90, width: 30, windupMs: 1500, damage: 10, cast: true }] } } });
+    const duel = duelWith({ techniques: [twice, technique(ECHO)] });
+    run(duel, 1550);
+    expect(duel.hits.map((hit) => [hit.angle, hit.cast, hit.shadow])).toEqual([
+      [0, false, false],
+      [90, true, false],
+      // 0.5s between the first and last, then 0.45s: 0.95s, 152° on
+      [152, false, true],
+      [242, true, true],
+    ]);
+  });
+
+  it('a blow and its shadow are answered in turn, each on its own arc', () => {
+    const duel = duelWith({ techniques: [technique(ECHO)], empty: true });
+    run(duel, 2300);
+    tap(duel, 0);
+    expect(duel.hits.map((hit) => hit.answered)).toEqual([true, false]);
+    tap(duel, 72);
+    expect(duel.hits.map((hit) => hit.answered)).toEqual([true, true]);
   });
 
   it('a hit of a pattern can be a cast on its own', () => {

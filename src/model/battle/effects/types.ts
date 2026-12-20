@@ -79,7 +79,7 @@ export interface EnemyEffectModule<E extends { kind: string }> {
   holdDamage?(effect: E, ctx: EffectContext, angle: number): number;
   /** How much less a blow at `angle` does (armor). */
   armor?(effect: E, ctx: EffectContext, angle: number): number;
-  /** Sundered on the zone at `angle` (the player's spell): what it had built there comes down. The arcs it took off the ring, or null if it had none there. */
+  /** Sundered at `angle` (the player's spell, wherever it came down): what it had built there comes down. The arcs it took off the ring, or null if it had none there. */
   sunder?(effect: E, ctx: EffectContext, angle: number): Arc[] | null;
   /** A replating hit landed: plate put back on one open zone. The arc it covers, or null if none was open. */
   replate?(effect: E, ctx: EffectContext): Arc | null;

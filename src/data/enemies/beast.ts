@@ -18,6 +18,6 @@ export const BEAST: EnemyDef = {
       { attack: { name: 'Swipe', hits: [{ offset: 0, width: 36, windupMs: 2100, damage: 15 }] } },
       { use: 'maul', weight: 2 },
     ],
-    picks: { pool: ['quickstep', 'bramble-skin'] },
+    picks: { pool: ['quickstep', 'razor-wire'] },
   },
 };

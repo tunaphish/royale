@@ -2,6 +2,62 @@
 
 Patch notes for the battle (`docs/living/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.20.3 (2026-12-20)
+
+Her shadow follows her attacks rather than threading through them, and leaves her magic alone.
+
+**Changed**
+- **Shadow Partner** (echo): the shadow plays the whole attack over 0.9s after its last blow (it was 0.45s), turned round the ring so the indicator, following on from each blow, gets to its shadow 0.2s before it lands (it got there as it landed). No shadow overlaps the attack. Shadows turned: a lone jab's 112° on, two jabs' 148°; Hundred Cuts' two cuts' 172°, three's 232°.
+- **Shadow arcs** drawn brighter (a muted rose, violet for a cast): the dark ones were hard to see on the forest.
+
+**Nerf**
+- **Shadow Partner:** echoes Hundred Cuts and Needle Jab only; Smoke Hex isn't echoed.
+
+## 0.20.2 (2026-12-20)
+
+The thief's blows answered in turn: her shadow's land further on, her jab can be evaded.
+
+**Changed**
+- **Shadow Partner** (echo): each shadow lands 72° further on than its blow (on the same arc), where the indicator is going after the beat, so a blow and its shadow are answered one after the other.
+- **Needle Jab:** 45° behind the indicator, out of reach → 148° ahead, 16° wide (14°): the indicator gets into it only in its last 0.1s, a hard evade. Sleight of Hand's two jabs placed the same way (207° and 243°).
+
+**Buff** (the player)
+- **Hundred Cuts:** 20° → 28° wide, easier to evade.
+
+## 0.20.1 (2026-12-20)
+
+Magic always hits, and breaks whatever the enemy built where it lands.
+
+**Changed**
+- **Sunder** never misses: off every zone it still deals its 8 (it missed). Wherever it lands it breaks what's there: the plate on a zone, as before, and now a stretch of thorns or armor too (both where they overlap), for the round.
+- **Thorns and armor** are placed apart: never overlapping, at least 15° between stretches (they could overlap and read as one).
+
+**Nerf**
+- **Sunder:** no crits (15 on a zone's crit band → 8).
+- **Razor Wire:** 30–60° stretches → 45°.
+
+## 0.20.0 (2026-12-20)
+
+The thief rebuilt around multi-hit: every attack of hers is several blows, each a check of one answer, and her rounds add a blow, then a shadow.
+
+**Added**
+- **Thief: Needle Jab** (plain attack, a block check, as the knight's Grip Jab): one 6-damage jab, 14° wide, 45° behind the indicator, landing at 0.975s.
+- **Thief: Smoke Hex** (plain attack, an easy cast): one 10-damage cast, 50° wide, 140° ahead of the indicator, landing at 1.8s.
+- **Sleight of Hand** (the thief's, before round 2): every attack of hers one blow longer.
+- **Shadow Partner** (the thief's, before round 3) and its effect, **echo**: every hit again on its arc 0.45s later, at half damage, drawn dark.
+
+**Removed**
+- **Thief: the old Needle Jab** (15, a third of a lap behind).
+- **Thousand Cuts.** Sleight of Hand gives Hundred Cuts its third cut back instead.
+- From the thief: Momentum and Razor Edge (both stay in the table, on no enemy).
+
+**Nerf**
+- **Hundred Cuts:** 3 cuts → 2.
+
+**Changed**
+- **Bramble Skin** renamed **Razor Wire** (same numbers), now the thief's opening passive; in the beast's pool too.
+- **Thief's progression:** Razor Edge before round 2, Thousand Cuts for Hundred Cuts before round 3 → Sleight of Hand, then Shadow Partner.
+
 ## 0.19.1 (2026-12-19)
 
 **Changed**

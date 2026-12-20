@@ -11,7 +11,7 @@ import type { Loadout, PassiveDef, PlayerTuning, TechniqueDef, ZoneDef } from '.
  * The battle's version. Bump the patch number with every change to the battle
  * (the minor for a restructuring) and add its notes to `docs/living/battle-changelog.md`.
  */
-export const BATTLE_VERSION = '0.19.1';
+export const BATTLE_VERSION = '0.20.3';
 
 /** The patch notes, rendered on GitHub; the main menu links to them. */
 export const PATCH_NOTES_URL = 'https://github.com/tunaphish/royale/blob/main/docs/living/battle-changelog.md';
@@ -173,16 +173,16 @@ export const BASICS: Record<string, TechniqueDef> = {
   },
   sunder: {
     // magic, the player's: cast in its slot over 4s (longer than the knight's rests, so it's defended through a
-    // string), paid for as it starts; then on the button, aimed like a blow: on a zone it breaks the plate there and
-    // deals an Attack's damage straight to her HP (past plate and armor); off every zone, a miss. Inside a cast it
-    // interrupts it, as a blow does. Losing HP breaks it
+    // string), paid for as it starts; then on the button: it never misses and never crits, dealing an Attack's damage
+    // straight to the enemy's HP (past plate and armor) wherever it's tapped, and breaking what's there (plate on a
+    // zone, a stretch of thorns or armor). Inside a cast it interrupts it, as a blow does. Losing HP breaks it
     name: 'Sunder',
-    description: 'A spell: tap to cast it, then strike an opening with it to break its plate. Losing HP breaks it.',
+    description: 'A spell: tap to cast it, then strike with it. It always hurts, and breaks the plate or wire where it lands. Losing HP breaks it.',
     cost: 0,
     atb: 1,
     cast: { ms: 4000 },
     uses: { kind: 'once' },
-    tap: { kind: 'sunder', damage: 8, critDamage: 15 },
+    tap: { kind: 'sunder', damage: 8 },
   },
 };
 

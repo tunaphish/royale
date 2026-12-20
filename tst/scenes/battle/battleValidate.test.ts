@@ -81,12 +81,12 @@ describe('checkBattleData', () => {
 
   it('catches thorns out of range', () => {
     const problems = problemsWith((c) => {
-      c.enemyTechniques['bramble-skin'].effect = { kind: 'thorns', damagePerSecond: 0, bands: 7, width: [20, 10] };
+      c.enemyTechniques['razor-wire'].effect = { kind: 'thorns', damagePerSecond: 0, bands: 7, width: [20, 10] };
     });
     expect(problems).toEqual([
-      'ENEMY_TECHNIQUES.bramble-skin.damagePerSecond: must be > 0 (is 0)',
-      'ENEMY_TECHNIQUES.bramble-skin.bands: must be a whole number, 1 to 6 (is 7)',
-      expect.stringContaining('ENEMY_TECHNIQUES.bramble-skin.width'),
+      'ENEMY_TECHNIQUES.razor-wire.damagePerSecond: must be > 0 (is 0)',
+      'ENEMY_TECHNIQUES.razor-wire.bands: must be a whole number, 1 to 6 (is 7)',
+      expect.stringContaining('ENEMY_TECHNIQUES.razor-wire.width'),
     ]);
   });
 
@@ -177,9 +177,9 @@ describe('checkBattleData', () => {
       byId(c, 'quickstep').counters = ['nope'];
     });
     expect(problems).toEqual([
-      'ENEMIES.thief.behavior.rotation[1].use: "nope" is neither a technique in ENEMY_TECHNIQUES nor an active kind (attack, stance, rest)',
-      'ENEMIES.thief.behavior.rotation[2].weight: must be > 0 (is 0)',
-      'ENEMIES.thief.behavior.rotation[2].when.hpBelow: must be 0 to 1 (is 2)',
+      'ENEMIES.thief.behavior.rotation[2].use: "nope" is neither a technique in ENEMY_TECHNIQUES nor an active kind (attack, stance, rest)',
+      'ENEMIES.thief.behavior.rotation[3].weight: must be > 0 (is 0)',
+      'ENEMIES.thief.behavior.rotation[3].when.hpBelow: must be 0 to 1 (is 2)',
       'ENEMIES.thief.behavior.picks.pool: no technique "nope" in ENEMY_TECHNIQUES',
       'ENEMIES.thief.behavior.picks.weights.quickstep: must be > 0 (is 0)',
       'ENEMIES.thief.behavior.picks.rounds.1: picks come before rounds 2 to 3',

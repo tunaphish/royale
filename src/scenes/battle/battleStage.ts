@@ -275,8 +275,8 @@ export class BattleStage {
         return;
       case 'sunder':
         for (const arc of event.arcs) this.ring.flash(arc.angle, arc.width, FLASH.plate, clock);
-        this.blowLands(event.at, SUNDER_JUICE, event.crit ? FLASH.crit : FLASH.interrupt);
-        this.popup(BATTLE_TEXT.popup.sunder(event.damage, event.crit), 'crit', this.ring.placeAt(event.at.angle, -POPUP_INSET));
+        this.blowLands(event.at, SUNDER_JUICE, FLASH.interrupt);
+        this.popup(BATTLE_TEXT.popup.sunder(event.damage), 'crit', this.ring.placeAt(event.at.angle, -POPUP_INSET));
         return;
       case 'replate':
         if (!event.arc) return;

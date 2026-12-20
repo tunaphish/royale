@@ -405,7 +405,7 @@ describe('techniques', () => {
 
 describe("the player's spells", () => {
   /** Sunder, cast in a second, in slot 3. */
-  const SUNDER: PlacedTechnique = { name: 'Sunder', description: '', cost: 0, slot: 3, atb: 1, cast: { ms: 1000 }, uses: { kind: 'once' }, tap: { kind: 'sunder', damage: 8, critDamage: 15 } };
+  const SUNDER: PlacedTechnique = { name: 'Sunder', description: '', cost: 0, slot: 3, atb: 1, cast: { ms: 1000 }, uses: { kind: 'once' }, tap: { kind: 'sunder', damage: 8 } };
   const spellDuel = (techniques: EnemyTechniqueDef[] = []) => duelWith({ loadout: [CHARGE, PARRY, EVADE, SUNDER], techniques });
   const PLATE = technique({ kind: 'plate', sets: [[0, 2]], heavyFrom: 20, takes: 0.5 });
 
@@ -431,7 +431,7 @@ describe("the player's spells", () => {
     // the plated zone at 45°, off its crit band
     const events = tap(duel, 50);
     expect(duel.atb.value).toBe(bar);
-    expect(events).toEqual([{ kind: 'sunder', arcs: [{ angle: 45, width: 22 }], damage: 8, crit: false, at: { angle: 45, width: 22 } }]);
+    expect(events).toEqual([{ kind: 'sunder', arcs: [{ angle: 45, width: 22 }], damage: 8, at: { angle: 45, width: 22 } }]);
     // only that zone's plate: the one at 225° stays
     expect(duel.enemy.techniques[0].arcs).toEqual([{ angle: 225, width: 22 }]);
     expect(duel.enemy.health).toBe(92);
@@ -467,18 +467,41 @@ describe("the player's spells", () => {
     expect(duel.spell).toBeNull();
   });
 
-  it("Sunder on a zone's crit band crits", () => {
+  it("Sunder never crits: on a zone's crit band it deals its damage", () => {
     const duel = sunderReady([PLATE]);
-    expect(tap(duel, 45)).toMatchObject([{ kind: 'sunder', arcs: [{ angle: 45, width: 22 }], damage: 15, crit: true }]);
+    expect(tap(duel, 45)).toEqual([{ kind: 'sunder', arcs: [{ angle: 45, width: 22 }], damage: 8, at: { angle: 45, width: 22 } }]);
   });
 
-  it('Sunder off every zone misses, and is spent', () => {
+  it('Sunder never misses: off every zone it still hurts, and is spent', () => {
     const duel = sunderReady([PLATE]);
-    expect(tap(duel, 90)).toEqual([{ kind: 'miss' }]);
+    expect(tap(duel, 90)).toEqual([{ kind: 'sunder', arcs: [], damage: 8, at: { angle: 90, width: 16 } }]);
     expect(duel.enemy.plated).toBe(2);
-    expect(duel.enemy.health).toBe(100);
+    expect(duel.enemy.health).toBe(92);
     expect(duel.spell).toBeNull();
     expect(duel.committed).toBeNull();
+  });
+
+  it('Sunder in a stretch of thorns takes it off the ring for the round, and hurts', () => {
+    const duel = sunderReady([technique({ kind: 'thorns', damagePerSecond: 5, bands: 2, width: [30, 30] })]);
+    // the stretches at 0° and 180°: Sunder on the first's edge
+    expect(tap(duel, 10)).toEqual([{ kind: 'sunder', arcs: [{ angle: 0, width: 30 }], damage: 8, at: { angle: 10, width: 16 } }]);
+    expect(duel.enemy.techniques[0].arcs).toEqual([{ angle: 180, width: 30 }]);
+    expect(duel.enemy.thornsAt(0)).toBe(0);
+    expect(duel.enemy.thornsAt(180)).toBe(5);
+    expect(duel.enemy.health).toBe(92);
+  });
+
+  it('Sunder in a stretch of armor takes it off the ring', () => {
+    const duel = sunderReady([technique({ kind: 'armor', reduction: 3, bands: 1, width: [20, 20] })]);
+    duel.enemy.techniques[0].arcs = [{ angle: 130, width: 20 }];
+    expect(tap(duel, 127)).toMatchObject([{ kind: 'sunder', arcs: [{ angle: 130, width: 20 }], damage: 8 }]);
+    expect(duel.enemy.techniques[0].arcs).toEqual([]);
+  });
+
+  it('Sunder where plate and thorns overlap breaks both', () => {
+    const duel = sunderReady([PLATE, technique({ kind: 'thorns', damagePerSecond: 5, bands: 1, width: [30, 30] })]);
+    duel.enemy.techniques[1].arcs = [{ angle: 50, width: 30 }];
+    expect(tap(duel, 50)).toMatchObject([{ kind: 'sunder', arcs: [{ angle: 45, width: 22 }, { angle: 50, width: 30 }] }]);
   });
 
   it('Sunder inside a cast interrupts it, and lands, plain, even off every zone', () => {
@@ -488,7 +511,7 @@ describe("the player's spells", () => {
     expect(duel.hits).toHaveLength(1);
     const events = tap(duel, POKE_EDGE);
     expect(kinds(events)).toEqual(['interrupt', 'sunder']);
-    expect(events[1]).toMatchObject({ arcs: [], damage: 8, crit: false, at: { angle: POKE_EDGE, width: 30 } });
+    expect(events[1]).toMatchObject({ arcs: [], damage: 8, at: { angle: POKE_EDGE, width: 30 } });
     expect(kinds(run(duel, 1000))).not.toContain('hurt');
   });
 

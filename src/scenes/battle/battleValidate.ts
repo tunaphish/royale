@@ -172,7 +172,6 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
     if (def.cast) positive(`${where}.cast.ms`, def.cast.ms);
     if (def.tap?.kind === 'sunder') {
       notNegative(`${where}.tap.damage`, def.tap.damage);
-      notNegative(`${where}.tap.critDamage`, def.tap.critDamage);
       if (!def.cast) fail(`${where}.tap`, 'Sunder is magic: it needs a cast');
     }
   };
