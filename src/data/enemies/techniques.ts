@@ -35,6 +35,18 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
       },
     },
   },
+  meteor: {
+    // the mage's signature: a 54-damage cast, wide and slow, ahead of the indicator. From full HP (60) it leaves the
+    // player one jab from losing. At 160°/s the indicator gets into it 0.6s after it shows (through by 0.9s) and
+    // passes through again 2.8–3.2s in, before it lands at 4s: easy to stop, if it's seen. Quickcast (round 2) lands
+    // it at 3s; Arcane Ward (round 3) wards its first 37.5°, leaving 12.5° to stop it in one blow
+    name: 'Meteor', icon: '☄️',
+    description: 'A huge, slow cast. Strike it before it lands.',
+    effect: {
+      kind: 'attack',
+      attack: { name: 'Meteor', aim: 'indicator', cast: true, hits: [{ offset: 120, width: 50, windupMs: 4000, damage: 54 }] },
+    },
+  },
   'hundred-cuts': {
     // the thief's: two quick cuts in a run along one stretch of the ring, the second a little later (three once she's
     // added Sleight of Hand)
@@ -207,6 +219,30 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
     name: 'Shadow Partner', icon: '👥',
     description: 'Her shadow plays her cuts and jabs over again after her, at half damage.',
     effect: { kind: 'echo', attacks: ['Hundred Cuts', 'Needle Jab'], delayMs: 900, leadMs: 200, indicatorSpeed: 160, share: 0.5 },
+  },
+  'gravity-well': {
+    // the mage's: two 40° stretches of the ring, apart, where the indicator runs at half its speed (a sprint's too),
+    // so a cast just past one is harder to reach. Sunder inside one takes it off for the round
+    name: 'Gravity Well', icon: '🌀',
+    description: 'Two stretches of the ring where your indicator slows to half speed.',
+    counters: ['sprint'],
+    effect: { kind: 'well', multiplier: 0.5, bands: 2, width: [40, 40] },
+  },
+  quickcast: {
+    // the mage's, added before round 2: her casts land 25% sooner. Arcane Bolt 1.5s → 1.125s (the indicator through it
+    // by 1.03s); Meteor 4s → 3s (still two passes through it). Frost Needle as it was
+    name: 'Quickcast', icon: '✨',
+    description: 'Her casts land 25% sooner.',
+    effect: { kind: 'hone', attacks: { 'Arcane Bolt': { windupMs: 1125 }, Meteor: { windupMs: 3000 } } },
+  },
+  'arcane-ward': {
+    // the mage's, added before round 3: every cast of hers warded over the first three quarters of its arc (the part
+    // the indicator gets to first). A blow there breaks the ward, and a second interrupts; a blow in the last quarter
+    // interrupts it at once. Sunder breaks one layer, like any blow
+    name: 'Arcane Ward', icon: '🔮',
+    description: 'Her casts are warded: a blow breaks the ward, a second stops the cast. Strike the far end to stop it in one.',
+    counters: ['triple-strike', 'flurry'],
+    effect: { kind: 'ward', share: 0.75 },
   },
   momentum: {
     // every blow not cancelled speeds it up 10%, up to 3; cancelling one of its attacks resets it

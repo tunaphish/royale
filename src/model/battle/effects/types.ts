@@ -77,6 +77,8 @@ export interface EnemyEffectModule<E extends { kind: string }> {
   narrow?(effect: E, ctx: EffectContext): number;
   /** Damage a second to a player holding the button with the indicator at `angle` (thorns). */
   holdDamage?(effect: E, ctx: EffectContext, angle: number): number;
+  /** How fast the indicator runs at `angle`, as a multiple (under 1 is slower: a well). */
+  slow?(effect: E, ctx: EffectContext, angle: number): number;
   /** How much less a blow at `angle` does (armor). */
   armor?(effect: E, ctx: EffectContext, angle: number): number;
   /** Sundered at `angle` (the player's spell, wherever it came down): what it had built there comes down. The arcs it took off the ring, or null if it had none there. */

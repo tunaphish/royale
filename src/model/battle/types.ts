@@ -205,6 +205,8 @@ export interface HitDef {
   cast?: boolean;
   /** Its shadow's (an echo, `effects/echo.ts`): drawn dark. Only a look. */
   shadow?: boolean;
+  /** A cast's ward (`effects/ward.ts`): this share of its arc, the part the indicator gets to first, takes a blow to break before the cast can be interrupted there. */
+  ward?: number;
 }
 
 /**

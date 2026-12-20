@@ -7,6 +7,7 @@
 import type { EnemyDef } from '../../model/battle/types';
 import { BEAST } from './beast';
 import { KNIGHT } from './knight';
+import { MAGE } from './mage';
 import { RENA } from './rena';
 import { THIEF } from './thief';
 
@@ -17,6 +18,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   knight: KNIGHT,
   rena: RENA,
   beast: BEAST,
+  mage: MAGE,
 };
 
 /** What an enemy dressed as someone else (a duel week's cast) says between rounds, in place of its own `story`: narration about `them`. */

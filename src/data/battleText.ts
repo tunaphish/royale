@@ -63,6 +63,8 @@ export const BATTLE_TEXT = {
     stagger: 'STAGGER!',
     /** A cast cut off by a blow inside its arc. */
     interrupt: 'INTERRUPT',
+    /** A cast's ward broken by a blow: the cast goes on. */
+    wardBreak: 'WARD BROKEN',
     /** A rest cut short by a blow. */
     interrupted: (name: string) => `${name} interrupted!`,
     /** The player's spell broken by losing HP. */

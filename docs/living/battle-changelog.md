@@ -2,6 +2,17 @@
 
 Patch notes for the battle (`docs/living/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.21.0 (2026-12-20)
+
+The mage: magic, and a meteor that's harder to stop every round.
+
+**Added**
+- **Mage** (35 HP): Frost Needle (6, a block check, 45° behind the indicator), Arcane Bolt (a 10-damage cast, a strike check, 150° ahead, 1.5s) and Meteor; opens with Meteor and Gravity Well; Quickcast before round 2, Arcane Ward before round 3. 1–2 actions 1.4–1.8s apart, rests 4–5s. Her pose, and placeholder lines between rounds (`battle-mage.ink`).
+- **Meteor:** a 54-damage cast, 50° wide, 120° ahead of the indicator, landing in 4s. No cooldown: half as likely as each of her plain attacks.
+- **Gravity Well** (a new effect, `well`): two 40° stretches of the ring where the indicator runs at half speed. Sunder takes one off for the round.
+- **Quickcast** (hone): her casts land 25% sooner: Arcane Bolt 1.5s → 1.125s, Meteor 4s → 3s.
+- **Arcane Ward** (a new effect, `ward`): her casts warded over the first three quarters of their arc. A blow there breaks the ward (and lands); a second interrupts. A blow on the last quarter interrupts at once. Sunder breaks one layer.
+
 ## 0.20.3 (2026-12-20)
 
 Her shadow follows her attacks rather than threading through them, and leaves her magic alone.

@@ -11,7 +11,7 @@ import type { Loadout, PassiveDef, PlayerTuning, TechniqueDef, ZoneDef } from '.
  * The battle's version. Bump the patch number with every change to the battle
  * (the minor for a restructuring) and add its notes to `docs/living/battle-changelog.md`.
  */
-export const BATTLE_VERSION = '0.20.3';
+export const BATTLE_VERSION = '0.21.0';
 
 /** The patch notes, rendered on GitHub; the main menu links to them. */
 export const PATCH_NOTES_URL = 'https://github.com/tunaphish/royale/blob/main/docs/living/battle-changelog.md';
@@ -177,7 +177,7 @@ export const BASICS: Record<string, TechniqueDef> = {
     // straight to the enemy's HP (past plate and armor) wherever it's tapped, and breaking what's there (plate on a
     // zone, a stretch of thorns or armor). Inside a cast it interrupts it, as a blow does. Losing HP breaks it
     name: 'Sunder',
-    description: 'A spell: tap to cast it, then strike with it. It always hurts, and breaks the plate or wire where it lands. Losing HP breaks it.',
+    description: 'A spell: tap to cast it, then strike with it. It always hurts, and breaks the plate, wire or well where it lands. Losing HP breaks it.',
     cost: 0,
     atb: 1,
     cast: { ms: 4000 },
@@ -217,6 +217,8 @@ export const HIT_STOP_MS = {
   evade: 30,
   /** A cast interrupted. */
   interrupt: 110,
+  /** A cast's ward broken (the cast goes on). */
+  wardBreak: 70,
   /** The player's spell broken by losing HP. */
   fizzle: 80,
   /** Sunder breaking the enemy's plate. */

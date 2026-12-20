@@ -75,6 +75,8 @@ export const SOUNDS = {
   turn: 'window-advance',
   /** A cast interrupted by a blow (placeholder: the stance-broken sound). */
   interrupt: 'vow-stopped',
+  /** A cast's ward broken by a blow (placeholder: the block sound). */
+  wardBreak: 'block',
   /** The player starting to cast a spell, the spell cast, and broken by losing HP. */
   cast: 'magic',
   castReady: 'action-ready',
@@ -99,6 +101,10 @@ export const CAST_COLOR = 0x9b6bff;
 /** A shadow's hits (an echo: the thief's Shadow Partner), cuts and casts: a muted rose (violet for a cast), dimmer than her own blows but clear on a dark stage. */
 export const SHADOW_ATTACK_COLOR = 0x9a4060;
 export const SHADOW_CAST_COLOR = 0x6a4cb8;
+/** A cast's ward (the mage's Arcane Ward): a pale shell around the part of its arc it covers, until it's broken. */
+export const WARD_COLOR = 0xeee6ff;
+/** The enemy's wells (the mage's Gravity Well), where the indicator slows: a teal band, clear of casts' violet. */
+export const WELL_COLOR = 0x3aa6a0;
 
 /** Ring flash colors: a blow landing, a crit, a hurt, a guard, an evade, a parry. */
 export const FLASH = {
@@ -110,6 +116,8 @@ export const FLASH = {
   parry: 0xf7f6f2,
   /** A cast interrupted by a blow. */
   interrupt: 0xc9a8ff,
+  /** A cast's ward broken. */
+  ward: 0xeee6ff,
   /** Plate broken by Sunder, or put back by a replating cast. */
   plate: 0x9fb4c8,
 };

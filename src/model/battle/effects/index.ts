@@ -15,13 +15,15 @@ import { plate, type PlateEffect } from './plate';
 import { rest, type RestEffect } from './rest';
 import { stance, type StanceEffect } from './stance';
 import { thorns, type ThornsEffect } from './thorns';
+import { ward, type WardEffect } from './ward';
+import { well, type WellEffect } from './well';
 import type { EnemyEffectModule } from './types';
 
-export type { ArmorEffect, AttackEffect, EchoEffect, HasteEffect, HoneEffect, MomentumEffect, NarrowEffect, PlateEffect, RestEffect, StanceEffect, ThornsEffect };
+export type { ArmorEffect, AttackEffect, EchoEffect, HasteEffect, HoneEffect, MomentumEffect, NarrowEffect, PlateEffect, RestEffect, StanceEffect, ThornsEffect, WardEffect, WellEffect };
 export type { Blow, BlowOutcome, Checks, EffectContext, EnemyEffectModule } from './types';
 
 /** What an enemy technique does: one of the effect modules' shapes. */
-export type EnemyEffect = ThornsEffect | AttackEffect | HasteEffect | ArmorEffect | StanceEffect | MomentumEffect | NarrowEffect | RestEffect | PlateEffect | HoneEffect | EchoEffect;
+export type EnemyEffect = ThornsEffect | AttackEffect | HasteEffect | ArmorEffect | StanceEffect | MomentumEffect | NarrowEffect | RestEffect | PlateEffect | HoneEffect | EchoEffect | WellEffect | WardEffect;
 
 export const ENEMY_EFFECTS: { [K in EnemyEffect['kind']]: EnemyEffectModule<Extract<EnemyEffect, { kind: K }>> } = {
   thorns,
@@ -35,6 +37,8 @@ export const ENEMY_EFFECTS: { [K in EnemyEffect['kind']]: EnemyEffectModule<Extr
   plate,
   hone,
   echo,
+  well,
+  ward,
 };
 
 /** An effect's module. */

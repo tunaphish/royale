@@ -43,7 +43,7 @@ export const ringPlace = (angle: number, beyond: number, width: number, height: 
   return { x: (ring.x + Math.cos(a) * r) / width, y: (ring.y + Math.sin(a) * r) / height };
 };
 
-/** What's on the ring besides the hits: the enemy's open zones, armor's bands, thorns, and whether a stance is up. */
+/** What's on the ring besides the hits: the enemy's open zones, armor's bands, thorns, wells, and whether a stance is up. */
 export interface RingLook {
   /** The enemy's open hit zones, with their crit bands. */
   zones: readonly Zone[];
@@ -51,6 +51,8 @@ export interface RingLook {
   armor: Arc[];
   /** Where thorns lie on the ring. */
   thorns: Arc[];
+  /** Where the enemy's wells lie on the ring (the indicator slows in them). */
+  wells: Arc[];
   stance: boolean;
   /** Goes up whenever any of the above changes, so the ring redraws only then. */
   version: number;
@@ -132,7 +134,7 @@ export class BattleViewModel {
   ) {
     const { enemy } = duel;
     // armor's bands and thorns are placed when the round starts, and stay put; plate can be broken and put back
-    this.look = { zones: enemy.zones, armor: this.arcsOf('armor', 'plate'), thorns: this.arcsOf('thorns'), stance: false, version: 0 };
+    this.look = { zones: enemy.zones, armor: this.arcsOf('armor', 'plate'), thorns: this.arcsOf('thorns'), wells: this.arcsOf('well'), stance: false, version: 0 };
     this.lookVersion = enemy.lookVersion;
     this.updateLook();
   }
@@ -166,6 +168,7 @@ export class BattleViewModel {
       this.lookVersion = duel.enemy.lookVersion;
       look.armor = this.arcsOf('armor', 'plate');
       look.thorns = this.arcsOf('thorns');
+      look.wells = this.arcsOf('well');
       changed = true;
     }
     const stance = duel.enemy.stanceUp !== null;

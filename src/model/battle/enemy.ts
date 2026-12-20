@@ -85,6 +85,9 @@ export interface IncomingHit {
   replate: boolean;
   /** Its shadow's (an echo): drawn dark. Only a look. */
   shadow: boolean;
+  /** A warded cast: this share of its arc (`wardArc`) is warded until a blow breaks it (0: no ward). */
+  ward: number;
+  wardBroken: boolean;
 }
 
 export interface EnemyTechniqueState {
@@ -247,6 +250,11 @@ export class Enemy {
   /** How much less a blow at `angle` does: every armor over it, added up. */
   armor(angle: number): number {
     return this.fold(0, (sum, m, effect, ctx) => sum + (m.armor?.(effect, ctx, angle) ?? 0));
+  }
+
+  /** How fast the indicator runs at `angle`, as a multiple: every well over it, multiplied together. */
+  slowAt(angle: number): number {
+    return this.fold(1, (multiple, m, effect, ctx) => multiple * (m.slow?.(effect, ctx, angle) ?? 1));
   }
 
   /** Damage a second the player takes holding the button with the indicator at `angle`: every thorns over it. */
@@ -463,6 +471,8 @@ export class Enemy {
         cast: hit.cast ?? attack.cast ?? false,
         replate: attack.replate ?? false,
         shadow: hit.shadow ?? false,
+        ward: hit.ward ?? 0,
+        wardBroken: false,
       };
     });
   }

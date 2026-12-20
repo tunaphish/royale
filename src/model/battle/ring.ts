@@ -58,3 +58,9 @@ export const grownWidth = (width: number, from: number, growMs: number, clock: n
 /** How much of a countdown is left at `clock`, 1 (full, until `from`) to 0 (at `to`). */
 export const countdownLeft = (from: number, to: number, clock: number): number =>
   to <= from ? 0 : Math.min(1, Math.max(0, (to - clock) / (to - from)));
+
+/**
+ * A warded cast's ward as an arc: the `share` of its arc the indicator gets to
+ * first (it runs clockwise, so the arc's start), the rest open.
+ */
+export const wardArc = (hit: Arc, share: number): Arc => ({ angle: wrapAngle(hit.angle - hit.width / 2 + (hit.width * share) / 2), width: hit.width * share });

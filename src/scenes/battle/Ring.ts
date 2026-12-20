@@ -1,7 +1,7 @@
 import * as Phaser from 'phaser';
 import { DEPTH } from '../../fx/types';
-import { ATTACK_COLOR, BIG_HIT, CAST_COLOR, HEAVY_ATTACK_COLOR, SHADOW_ATTACK_COLOR, SHADOW_CAST_COLOR } from '../../data/battleLook';
-import { countdownLeft, critArc, grownWidth } from '../../model/battle/ring';
+import { ATTACK_COLOR, BIG_HIT, CAST_COLOR, HEAVY_ATTACK_COLOR, SHADOW_ATTACK_COLOR, SHADOW_CAST_COLOR, WARD_COLOR, WELL_COLOR } from '../../data/battleLook';
+import { countdownLeft, critArc, grownWidth, wardArc } from '../../model/battle/ring';
 import { ringGeometry, ringPlace, ringRadians as toRadians, type RingLook } from '../../model/battle/view';
 
 /** An incoming hit as the ring draws it. */
@@ -24,6 +24,9 @@ export interface RingHit {
   cast: boolean;
   /** Its shadow's (an echo): drawn dark. */
   shadow: boolean;
+  /** A warded cast: the share of its arc warded (0: none), drawn as a shell until it's broken. */
+  ward: number;
+  wardBroken: boolean;
 }
 
 const ZONE_COLOR = 0xfdfcfa;
@@ -191,6 +194,18 @@ export class Ring {
         g.arc(this.x, this.y, this.radius, toRadians(hit.angle - left / 2), toRadians(hit.angle + left / 2));
         g.strokePath();
       }
+      // its ward, until it's broken: a pale shell round the part it covers, the first the indicator gets to
+      if (hit.ward > 0 && !hit.wardBroken) {
+        const ward = wardArc({ angle: hit.angle, width }, hit.ward);
+        const from = toRadians(ward.angle - ward.width / 2);
+        const to = toRadians(ward.angle + ward.width / 2);
+        g.lineStyle(3, WARD_COLOR, 0.95);
+        for (const r of [this.radius + thickness / 2 + 2, this.radius - thickness / 2 - 2]) {
+          g.beginPath();
+          g.arc(this.x, this.y, r, from, to);
+          g.strokePath();
+        }
+      }
       // its crit zone, at the centre: a defensive tap there is a crit
       const crit = hit.cast ? 0 : Math.min(hit.critWidth, width);
       if (crit > 0) {
@@ -239,6 +254,22 @@ export class Ring {
         const cos = Math.cos(r);
         const sin = Math.sin(r);
         g.lineBetween(this.x + cos * (this.radius + 6), this.y + sin * (this.radius + 6), this.x + cos * (this.radius + 15), this.y + sin * (this.radius + 15));
+      }
+    }
+
+    // wells: a deep band over the ring, edged, where the indicator slows
+    for (const arc of this.look?.wells ?? []) {
+      const from = toRadians(arc.angle - arc.width / 2);
+      const to = toRadians(arc.angle + arc.width / 2);
+      g.lineStyle(20, WELL_COLOR, 0.45);
+      g.beginPath();
+      g.arc(this.x, this.y, this.radius, from, to);
+      g.strokePath();
+      g.lineStyle(2, WELL_COLOR, 0.95);
+      for (const r of [this.radius + 11, this.radius - 11]) {
+        g.beginPath();
+        g.arc(this.x, this.y, r, from, to);
+        g.strokePath();
       }
     }
 

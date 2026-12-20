@@ -5,8 +5,8 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('../../../src/data/battle', async (importOriginal) => ({ ...(await importOriginal<object>()), ANNOUNCE_MS: 500 }));
 import { Duel } from '../../../src/model/battle/duel';
 import { PLAYER } from '../../../src/data/battle';
-import type { EnemyAttackDef, EnemyEffect, RotationEntry } from '../../../src/model/battle/types';
-import { CHARGE, PARRY, TRIPLE, SWEEP, LOADOUT, passive, attack, enemy, technique, bigSwing, rules, duelWith, run, tap, kinds, announced, announcedAt, RESTING, OPENING, POKE_EDGE, POKE_CRIT } from './duelFixtures';
+import type { EnemyAttackDef, EnemyEffect, PlacedTechnique, RotationEntry } from '../../../src/model/battle/types';
+import { CHARGE, PARRY, EVADE, SPRINT, TRIPLE, SWEEP, LOADOUT, passive, attack, enemy, technique, bigSwing, rules, duelWith, run, tap, kinds, announced, announcedAt, RESTING, OPENING, POKE_EDGE, POKE_CRIT } from './duelFixtures';
 
 describe("the enemy's zones", () => {
   it('are four, at the diagonals, the same all round: a blow there lands, anywhere else misses', () => {
@@ -392,6 +392,90 @@ describe("the enemy's techniques", () => {
       expect(events[1]).toMatchObject({ damage: 4, crit: false, arc: { angle: POKE_EDGE, width: 30 } });
       expect(duel.enemy.health).toBe(96);
       expect(kinds(run(duel, 1000))).not.toContain('hurt');
+    });
+  });
+
+  describe('a warded cast (Arcane Ward)', () => {
+    // a 30° cast centred at 0°: the ward covers its first 22.5° (-15° to 7.5°), the indicator's way; open from 7.5° to 15°
+    const WARD = technique({ kind: 'ward', share: 0.75 });
+    const SUNDER: PlacedTechnique = { name: 'Sunder', description: '', cost: 0, slot: 3, atb: 1, cast: { ms: 1000 }, uses: { kind: 'once' }, tap: { kind: 'sunder', damage: 8 } };
+    const wardDuel = (loadout = LOADOUT) => duelWith({ loadout, techniques: [bigSwing((a) => (a.cast = true)), WARD] });
+
+    it('is warded over the part of its arc the indicator gets to first', () => {
+      const duel = wardDuel();
+      run(duel, 1600);
+      expect(duel.hits[0]).toMatchObject({ ward: 0.75, wardBroken: false });
+    });
+
+    it('a blow on the ward breaks it and lands, but the cast goes on; a second blow interrupts it', () => {
+      const duel = wardDuel();
+      run(duel, 1600);
+      duel.tapSlot(3);
+      const first = tap(duel, -5);
+      expect(kinds(first)).toEqual(['ward-break', 'strike']);
+      expect(first[0]).toMatchObject({ at: { angle: 356.25, width: 22.5 } });
+      expect(duel.hits[0]).toMatchObject({ wardBroken: true, answered: false });
+      const second = tap(duel, -5);
+      expect(kinds(second)).toEqual(['interrupt', 'strike']);
+      expect(kinds(run(duel, 1000))).not.toContain('hurt');
+    });
+
+    it('a blow on the open part interrupts it at once', () => {
+      const duel = wardDuel();
+      run(duel, 1600);
+      duel.tapSlot(3);
+      expect(kinds(tap(duel, POKE_EDGE))).toEqual(['interrupt', 'strike']);
+      expect(kinds(run(duel, 1000))).not.toContain('hurt');
+    });
+
+    it('left alone, it lands whole', () => {
+      const duel = wardDuel();
+      expect(run(duel, 2600).find((e) => e.kind === 'hurt')).toMatchObject({ damage: 30 });
+    });
+
+    it('Sunder breaks one layer, like any blow', () => {
+      const duel = wardDuel([CHARGE, PARRY, EVADE, SUNDER]);
+      duel.tapSlot(3);
+      run(duel, 1600);
+      duel.tapSlot(3);
+      expect(kinds(tap(duel, -5))).toEqual(['ward-break', 'sunder']);
+      expect(duel.hits[0]).toMatchObject({ wardBroken: true, answered: false });
+    });
+
+    it("leaves the enemy's other attacks alone", () => {
+      const duel = duelWith({ techniques: [bigSwing(), WARD] });
+      run(duel, 1600);
+      expect(duel.hits[0].ward).toBe(0);
+    });
+  });
+
+  describe('wells (Gravity Well)', () => {
+    const WELL = technique({ kind: 'well', multiplier: 0.5, bands: 2, width: [40, 40] });
+
+    it('lie on stretches of the ring placed each round, and slow the indicator inside them', () => {
+      const duel = duelWith({ techniques: [WELL] });
+      expect(duel.enemy.techniques[0].arcs).toEqual([{ angle: 0, width: 40 }, { angle: 180, width: 40 }]);
+      duel.indicator = 10;
+      expect(duel.indicatorSpeed).toBe(PLAYER.indicatorSpeed / 2);
+      duel.indicator = 90;
+      expect(duel.indicatorSpeed).toBe(PLAYER.indicatorSpeed);
+    });
+
+    it('slow a sprint too', () => {
+      const duel = duelWith({ loadout: [CHARGE, PARRY, EVADE, { ...SPRINT, slot: 3 }], techniques: [WELL] });
+      duel.indicator = 10;
+      duel.tapSlot(3);
+      duel.pressButton(10);
+      run(duel, 50);
+      expect(duel.sprinting).toBe(true);
+      expect(duel.indicatorSpeed).toBe(150);
+    });
+
+    it('Sunder inside one takes it off for the round', () => {
+      const duel = duelWith({ techniques: [WELL] });
+      expect(duel.enemy.sunder(10)).toEqual([{ angle: 0, width: 40 }]);
+      duel.indicator = 10;
+      expect(duel.indicatorSpeed).toBe(PLAYER.indicatorSpeed);
     });
   });
 

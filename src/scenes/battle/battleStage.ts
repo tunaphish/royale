@@ -262,6 +262,11 @@ export class BattleStage {
         this.scene.sound.play(SOUNDS.interrupt);
         this.popup(BATTLE_TEXT.popup.interrupt, 'broken', this.ring.placeAt(event.hit.angle, -POPUP_INSET));
         return;
+      case 'ward-break':
+        this.ring.flash(event.at.angle, event.at.width, FLASH.ward, clock);
+        this.scene.sound.play(SOUNDS.wardBreak);
+        this.popup(BATTLE_TEXT.popup.wardBreak, 'broken', this.ring.placeAt(event.at.angle, -POPUP_INSET));
+        return;
       case 'cast':
         this.scene.sound.play(SOUNDS.cast);
         return;

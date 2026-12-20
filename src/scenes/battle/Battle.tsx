@@ -78,6 +78,8 @@ const hitStopFor = (event: DuelEvent): number => {
       return HIT_STOP_MS.stagger;
     case 'interrupt':
       return HIT_STOP_MS.interrupt;
+    case 'ward-break':
+      return HIT_STOP_MS.wardBreak;
     case 'fizzle':
       return HIT_STOP_MS.fizzle;
     case 'sunder':

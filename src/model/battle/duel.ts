@@ -11,7 +11,7 @@
  */
 import { Atb } from './atb';
 import { Enemy, type EnemyEvent, type EnemySees, type IncomingHit } from './enemy';
-import { critArc, exponential, grownWidth, inArc, strikeAt, wrapAngle, type Arc, type Zone } from './ring';
+import { critArc, exponential, grownWidth, inArc, strikeAt, wardArc, wrapAngle, type Arc, type Zone } from './ring';
 import { nearestZone } from './zones';
 import type { ActionDef, BlowDef, DuelRules, HoldDef, PassiveEffect, PlacedTechnique, TapDef } from './types';
 
@@ -100,6 +100,8 @@ export type DuelEvent =
   | { kind: 'answer'; hits: IncomingHit[]; crit: boolean; refund: boolean; look: 'parry' | 'evade' | 'sweep' }
   /** A blow came down inside a cast's arc: the cast is interrupted (that hit won't land). */
   | { kind: 'interrupt'; hit: IncomingHit }
+  /** A blow came down on a warded cast's ward: the ward breaks (`at`: the ward's arc), the cast goes on. */
+  | { kind: 'ward-break'; hit: IncomingHit; at: Arc }
   /** The player started casting the spell in `slot`. */
   | { kind: 'cast'; slot: number }
   /** The spell in `slot` is cast: it can go on the button. */
@@ -260,8 +262,13 @@ export class Duel {
     return this.hold?.kind === 'sprint';
   }
 
-  /** How fast the indicator goes: the action's speed; a charge speeds it up as it builds; a zone slows it; a sprint speeds it up. */
+  /** How fast the indicator goes: its own speed (`ownSpeed`), slowed while it's in one of the enemy's wells. */
   get indicatorSpeed(): number {
+    return this.ownSpeed * this.enemy.slowAt(this.indicator);
+  }
+
+  /** The indicator's own speed: the action's; a charge speeds it up as it builds; a zone slows it; a sprint speeds it up. */
+  private get ownSpeed(): number {
     const base = this.rules.player.indicatorSpeed;
     const uses = this.committed?.def.uses;
     if (uses?.kind === 'zone' && this.committed?.zone) return uses.indicatorSpeed;
@@ -595,10 +602,22 @@ export class Duel {
     this.damageEnemy(damage, events);
   }
 
-  /** The cast whose arc `angle` is in, interrupted (it won't land, and counts as countering the enemy), if there is one. */
+  /**
+   * The cast whose arc `angle` is in, interrupted (it won't land, and counts
+   * as countering the enemy), if there is one. On its ward, still up, the
+   * ward breaks instead and the cast goes on; either way the blow lands.
+   */
   private interruptAt(angle: number, events: DuelEvent[]): IncomingHit | null {
     const cast = this.hitAt(angle, 'cast');
     if (!cast) return null;
+    if (cast.ward > 0 && !cast.wardBroken) {
+      const ward = wardArc(cast, cast.ward);
+      if (inArc(angle, ward)) {
+        cast.wardBroken = true;
+        events.push({ kind: 'ward-break', hit: cast, at: ward });
+        return cast;
+      }
+    }
     cast.answered = true;
     this.enemy.countered();
     events.push({ kind: 'interrupt', hit: cast });

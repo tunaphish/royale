@@ -8,12 +8,12 @@ The duel week calls it through `BattleData`.
 
 ## Scope
 
-- **A fight is rounds:** every enemy is beaten in 3 rounds, each at its HP (`EnemyDef.health`: the thief 50, the knight 40, Rena and the beast 20). Each round is a duel on the ring from the enemy's full HP; the player's HP carries across. Losing any round loses the fight; winning the last wins it.
+- **A fight is rounds:** every enemy is beaten in 3 rounds, each at its HP (`EnemyDef.health`: the thief 50, the knight 40, the mage 35, Rena and the beast 20). Each round is a duel on the ring from the enemy's full HP; the player's HP carries across. Losing any round loses the fight; winning the last wins it.
 - **The basics:** Evade and Block are the empty button; Attack and Sunder (a spell) fill two of the four slots by default, free. Every other active (Charge, Sprint among them) is a technique, fielded for mana.
 - **Loadouts:** four slots. Before every round the player gets their mana income and fields what they can afford from what they own, actives in slots (every technique in a test fight; a duel week's own); what isn't spent carries over. Passives are off for now (see **Passives**). The enemy has no mana: it opens with its own techniques, adds (and may silently drop) techniques between rounds, and fields everything it owns.
 - **One ATB bar:** every technique costs ATB to use, the basics too, and so do evading and blocking. Overspending locks the player out, taking double damage, until the bar is back to empty.
 - **No healing between rounds** but Second Wind: a duel week's HP is the run's.
-- Four test enemies (the thief, the knight, Rena, the beast).
+- Five test enemies (the thief, the knight, the mage, Rena, the beast).
 - Tuning in `data/battle.ts`, enemies in `data/enemies/` (one file each, and a table of their techniques); rules in plain modules under `model/battle/`.
 - `BattleData` (HP, the player's build, a place, ambush, flee, `returnTo`) is how the duel week starts a fight.
 - Not in it yet: potions while preparing, upgraded techniques (Charge+, a passive+) unlocked by a build, enemies picking by personality.
@@ -69,7 +69,7 @@ To the left of the action button are the **four slots**, two rows of two squares
 | **Evade** (empty button, tap) | 0.5 | normal | Inside an enemy hit's arc, that blow misses; outside one (or with none on the ring), a miss. |
 | **Block** (empty button, hold) | 1 a second, 1/24 a point of damage | normal | Free to raise. Every blow blocked whole, while the bar lasts. |
 | **Attack** | 1 | normal | A blow, 8 (15 on a crit). |
-| **Sunder** (a spell, cast 4s) | 1 | normal | Magic: never misses, never crits. Wherever it's tapped, 8 straight to the enemy's HP, past plate and armor, and what the enemy built there breaks: the plate on that zone, a stretch of thorns or armor (both, where they overlap). Inside a cast it interrupts it, as a blow does. |
+| **Sunder** (a spell, cast 4s) | 1 | normal | Magic: never misses, never crits. Wherever it's tapped, 8 straight to the enemy's HP, past plate and armor, and what the enemy built there breaks: the plate on that zone, a stretch of thorns, armor or a well (all, where they overlap). Inside a cast it interrupts it, as a blow does (on a ward, it breaks the ward). |
 
 | Active | Mana | ATB | Indicator | What it does |
 | --- | --- | --- | --- | --- |
@@ -142,7 +142,7 @@ Then preparing, laid over the stage (see **The screen**): the ring is up but sti
   - **Aim** (`aim`, or an attack's own), worked out as its arcs appear (after the announcement): `random`, `indicator` (where it is then), `away` (the far side of the ring), `last` (the zone the player last struck). Hits' offsets are from there, clockwise, the way the indicator runs.
   - **Between rounds** (`picks`): a set round (`rounds`) can **add** a technique (shown) and **drop** one (not shown); otherwise it adds one from its `pool` (every technique if left out), never one it has, at random by `weights`; picking by `counter`, three times as likely for each of the player's techniques it answers (`EnemyTechniqueDef.counters`).
 - **Actives** are in its rotation: a **signature attack**, a **heal** (an attack whose hits heal it if they land unanswered), a **stance**, a **rest**.
-- **Passives** are always on: **thorns**, **armor**, **plate**, **haste**, **momentum**, **narrow**, **hone**, **echo**.
+- **Passives** are always on: **thorns**, **armor**, **plate**, **haste**, **momentum**, **narrow**, **hone**, **echo**, **well**, **ward**.
 
 What the effects do:
 - **Thorns:** stretches of the ring placed each round (`bands`, each `width` wide), at random spots that never overlap (`placeBands`: the ring split into equal sectors from a random start, one stretch in each, at least 15° apart), drawn as green spiked bands. Holding the button (guarding, charging, sprinting) with the indicator over them hurts, every second; elsewhere they do nothing. **Sunder inside one takes that stretch off for the round.**
@@ -151,6 +151,8 @@ What the effects do:
 - **Replate** (on an attack, `replate`): its hits do no damage; each that lands uninterrupted plates one of the enemy's open zones, at random, up to all four. No enemy has one now.
 - **Hone:** the enemy's own plain attacks, by name, from the round it's added: new hits in place of an attack's (one cut made two), or a change to every hit (place, width, wind-up, damage). A scripted upgrade.
 - **Echo:** the attacks it names (`attacks`) come again from the enemy's shadow, after them: the whole attack played over `delayMs` after its last blow, at a share of each hit's damage (`share`, rounded, at least 1), drawn dark, and turned round the ring (the indicator's way) by as far as the indicator runs in that time (`indicatorSpeed`) less `leadMs`, so the indicator, following on from each blow, gets to its shadow `leadMs` before it lands, clear of the attack: answered in turn. One hit becomes a pattern of two. It echoes the attack as honed, so it comes after hone in the loadout.
+- **Well:** stretches of the ring placed each round, apart like thorns, drawn as teal bands. While the indicator is inside one it runs at a share of its speed (`multiplier`), whatever that speed is (a sprint, a charge, a Flurry). **Sunder inside one takes it off for the round.**
+- **Ward:** every cast of the enemy's is warded over a share of its arc (`share`), the part the indicator gets to first (its start, clockwise; `wardArc` in `ring.ts`), drawn as a pale shell. A blow there **breaks the ward** and lands (on the zone under it, or plain where it came down, as an interrupting blow does), but the cast goes on; once it's broken, any blow in the arc interrupts it. A blow on the open part interrupts it at once. Sunder is a blow here: one layer at a time.
 - **Narrow:** every hit of the enemy's is narrower on the ring (its crit zone no wider than it), so answers have less room. Guards don't care where a blow is, so they're untouched.
 - **Momentum:** every blow of the enemy's that isn't answered is a stack (up to 3), each making its wind-ups, gaps and rests 10% quicker; cancelling or answering one of its attacks takes them all.
 - **Haste:** wind-ups, gaps and rests quicker.
@@ -179,6 +181,10 @@ What the effects do:
 | **Sleight of Hand** | passive | Hone: each of the thief's attacks one blow longer: Hundred Cuts a third cut (60°, on the beat); Needle Jab a second jab further along the indicator's way (207° and 243°, landing 0.225s apart, each reached in its last 0.1s); Smoke Hex a second sigil (220°, 50° wide, 2.3s). |
 | **Shadow Partner** | passive | Echo, Hundred Cuts and Needle Jab only (not Smoke Hex): the attack again 0.9s after its last blow, at half damage, turned so the indicator, following on, gets to each shadow 0.2s before it lands. |
 | **Sharpened** | passive | Hone: Grip Jab lands in 0.75s (0.975s); Longsword Cut becomes two 12-damage cuts on a 0.45s beat, each placed like the baseline (the indicator gets into each in its last 0.15s); Sigil Flare 18° wide (28°). |
+| **Meteor** | active | The mage's: a 54-damage cast, 50° wide, 120° ahead of the indicator, landing in 4s. |
+| **Gravity Well** | passive | Wells on two 40° stretches, apart: the indicator at half speed in them. Sunder takes one off. |
+| **Quickcast** | passive | Hone: the mage's casts land 25% sooner: Arcane Bolt in 1.125s (1.5s), Meteor in 3s (4s). |
+| **Arcane Ward** | passive | Ward: every cast warded over the first three quarters of its arc. |
 | **Momentum** | passive | Momentum, up to 3 stacks. |
 | **Razor Edge** | passive | Narrow: every hit 40% narrower. |
 | **Quickstep** | passive | Haste: everything 15% quicker. |
@@ -189,6 +195,7 @@ What the effects do:
 | --- | --- | --- | --- | --- | --- |
 | **Thief** | 50 | 1–2 actions, 1.2–1.6s apart; rests 6.5–8s | Needle Jab (6, 16° wide, 148° ahead of the indicator, 0.975s: reached in its last 0.1s), Smoke Hex (a 10-damage cast, 50° wide, 140° ahead, 1.8s) | Hundred Cuts, Razor Wire | set: Sleight of Hand before round 2; Shadow Partner before round 3 |
 | **Knight** | 40 | strings: 2 actions back to back (0.1–0.25s apart); rests 3–3.8s; first acts at 1.5–2.5s | Grip Jab (6, 14° wide, 0.975s, 45° behind the indicator), Longsword Cut (the baseline: 12, 28° wide, 1.5s, 230° ahead), Sigil Flare (a cast, the baseline's size, 150° ahead) | Half-Plate | set: Sharpened before round 2; Trinity Edge before round 3 |
+| **Mage** | 35 | 1–2 actions, 1.4–1.8s apart; rests 4–5s | Frost Needle (6, 14° wide, 0.975s, 45° behind the indicator), Arcane Bolt (a 10-damage cast, 28° wide, 150° ahead, 1.5s); Meteor at half weight | Meteor, Gravity Well | set: Quickcast before round 2; Arcane Ward before round 3 |
 | **Rena** | 20 | 1–2 actions, 0.9–1.4s apart; rests 5.5–7s | Draw Cut (12) a third of a lap behind the indicator, Kesa Slash (11 + 11); Tea Time only once she's under 75% | Swallow Return, Tea Time | Iai always before round 3; else Quickstep, Vigil, by counter |
 | **Beast** | 20 | 2–4 actions, 0.5–1.2s apart; rests 3.5–6s | Snap (11), Swipe (15); Maul favoured | Maul | Quickstep, Razor Wire |
 
@@ -196,7 +203,9 @@ What the effects do:
 
 **The thief is multi-hit:** every attack of hers is several blows, and each is a check of one answer, like the knight's. **Hundred Cuts** (two cuts in a run) is evaded; **Needle Jab** (weak, quick and narrow, the indicator only getting into it in its last 0.1s) is a hard evade or a cheap block; **Smoke Hex** (a wide, slow cast the indicator passes through 0.7–1.0s in) is struck, an easy one. More blows make evading dearer (half a bar each), so **Razor Wire**, her passive, makes long blocks hurt instead. Her rounds are scripted: **Sleight of Hand** before round 2 (every attack one blow longer), **Shadow Partner** before round 3 (her cuts and jabs played over by her shadow after them, at half damage, clear of them and answered in turn: twice the evades, or blocks long enough to cross the wire; her magic isn't echoed).
 
-The main menu's **Battle** lists every enemy in `ENEMIES`, with its rounds and HP. `?scene=Battle&enemy=knight` (or `rena`, `beast`) in dev. In a duel week, the knight and Rena fight with their own.
+**The mage is magic, and Meteor is her threat:** a 54-damage cast that leaves a player at full HP one jab from losing, and only a blow inside its arc stops it. There's no cooldown: it's half as likely as each of her plain attacks. Her plain attacks are a block check (**Frost Needle**, the knight's Grip Jab) and a strike check (**Arcane Bolt**, the knight's Sigil Flare), so the fight still switches answers. **Gravity Well**, her passive, slows the indicator on two stretches of the ring, so a cast just past one is harder to reach: Sunder takes a well off, a reason to cast against an enemy whose casts break spells. **Each round Meteor is harder to stop:** in round 1 it's wide and slow (the indicator passes through it twice); **Quickcast** before round 2 lands her casts 25% sooner; **Arcane Ward** before round 3 wards her casts' first three quarters, so stopping one takes two blows, or one well-timed blow on the far end.
+
+The main menu's **Battle** lists every enemy in `ENEMIES`, with its rounds and HP. `?scene=Battle&enemy=knight` (or `thief`, `mage`, `rena`, `beast`) in dev. In a duel week, the knight and Rena fight with their own.
 
 ## Inputs (`BattleData`)
 
@@ -229,7 +238,7 @@ The main menu's **Battle** lists every enemy in `ENEMIES`, with its rounds and H
   - `match`: the fight (`Match`): mana, preparing before each round (the player's slots, the enemy's adds and drops), starting and ending rounds.
   - `duel`: one round, the player's side (`Duel`). It takes input and time and returns `DuelEvent`s, and says how the screen looks (`slotView`, `buttonMode`, `loadout`).
   - `enemy`: the enemy's side of a round (`Enemy`): its zones, its pacing and rotation (when it acts and on what), and its techniques' state, running their effects' hooks (`fold` and `each`, in loadout order). Tested through a duel in `enemy.test.ts`; `duel.test.ts` is the player's side, and both share `duelFixtures.ts`.
-  - `effects/`: one module per enemy effect (`stance`, `thorns`, `plate`, `hone`…): its shape, its hooks (a round starting, a blow meeting it, a hit landing, being countered, haste, thorns, armor, what shows), and its Boot check. `index.ts` lists them, with `BLOW_ORDER`, the order the defences meet a blow. `bands.ts` places armor's and thorns' stretches (apart) and breaks them under a Sunder. A new effect is a module, a line there, and its techniques' data.
+  - `effects/`: one module per enemy effect (`stance`, `thorns`, `plate`, `hone`, `well`, `ward`…): its shape, its hooks (a round starting, a blow meeting it, a hit landing, being countered, haste, thorns, armor, what shows), and its Boot check. `index.ts` lists them, with `BLOW_ORDER`, the order the defences meet a blow. `bands.ts` places armor's and thorns' stretches (apart) and breaks them under a Sunder. A new effect is a module, a line there, and its techniques' data.
   - `view`: how the duel looks (`BattleViewModel`: the ring's geometry, the announcement, the ring's look (zones, armor, thorns); it changes its objects in place, so a frame where nothing changed allocates nothing), and how the preparation looks (`prepareViewOf`).
 - **`scenes/battle/`**, one job each:
   - **`Battle`** (the scene) orchestrates: it moves the match between preparing and rounds (playing the enemy's talk and `BattleStage.reveal` between them), judges where the indicator was at each pointer event, feeds the duel input and time (holding still through hit-stops), hands the duel's events to the stage, and copies state to the store.
