@@ -166,6 +166,27 @@
 
 .slotCommitted .slotFill { background: #ffd25e; }
 
+/* a spell casting: its slot goes dark and fills violet, the enemy's casts' color, from the left */
+.slotCastingOn { border-color: #c9a8ff; }
+.slotCastingOn .slotFill { background: #2c2550; }
+.slotCasting {
+  background: #b394ff;
+  box-shadow: inset -2px 0 0 #f1e8ff;
+}
+
+/* a spell cast, waiting: it glows violet (gold again once it's on the button) */
+.slotCast:not(.slotCommitted) {
+  border-color: #c9a8ff;
+  box-shadow: 0 0 10px rgba(201, 168, 255, 0.95);
+  animation: slotCastPulse 1.2s ease-in-out infinite;
+}
+.slotCast:not(.slotCommitted) .slotFill { background: #9a7cf0; }
+
+@keyframes slotCastPulse {
+  0%, 100% { box-shadow: 0 0 6px rgba(201, 168, 255, 0.7); }
+  50% { box-shadow: 0 0 14px rgba(201, 168, 255, 1); }
+}
+
 /* preparing: an empty slot, plain (gold when it's the one picked) */
 .slotBasic { color: var(--paper-offwhite); }
 .slotBasic.slotCommitted { background: #ffd25e; color: var(--ink-black); }

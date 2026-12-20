@@ -9,7 +9,7 @@ The duel week calls it through `BattleData`.
 ## Scope
 
 - **A fight is rounds:** every enemy is beaten in 3 rounds, each at its HP (`EnemyDef.health`: the thief 50, the knight 40, Rena and the beast 20). Each round is a duel on the ring from the enemy's full HP; the player's HP carries across. Losing any round loses the fight; winning the last wins it.
-- **The basics:** Evade and Block are the empty button; Attack fills one of the four slots by default, free. Every other active (Charge, Parry, Sprint among them) is a technique, fielded for mana.
+- **The basics:** Evade and Block are the empty button; Attack and Sunder (a spell) fill two of the four slots by default, free. Every other active (Charge, Parry, Sprint among them) is a technique, fielded for mana.
 - **Loadouts:** four slots. Before every round the player gets their mana income and fields what they can afford from what they own, actives in slots (every technique in a test fight; a duel week's own); what isn't spent carries over. Passives are off for now (see **Passives**). The enemy has no mana: it opens with its own techniques, adds (and may silently drop) techniques between rounds, and fields everything it owns.
 - **One ATB bar:** every technique costs ATB to use, the basics too, and so do evading and blocking. Overspending locks the player out, taking double damage, until the bar is back to empty.
 - **No healing between rounds** but Second Wind: a duel week's HP is the run's.
@@ -49,7 +49,7 @@ The duel week calls it through `BattleData`.
 
 - **It refills all the time,** a technique on the button or not (a lockout too, so it always ends).
 
-- **A technique pays on its first use:** its tap, its first of several taps, the start of its hold (a charge pays when it's let go instead, and goes off even if that overspends). Holds also **drain while held** (`atbPerSecond`). Taking a technique off the button, or switching, costs nothing.
+- **A technique pays on its first use:** its tap, its first of several taps, the start of its hold (a charge pays when it's let go instead, and goes off even if that overspends). Holds also **drain while held** (`atbPerSecond`). Taking a technique off the button, or switching, costs nothing. **A spell pays when it starts casting** (see **Spells**), and nothing more on the button.
 - **An evade costs half a bar, hit or miss; a block drains while held, and pays by the damage of each blow it blocks** (see **The ring**).
 - **Overspending** (paying more than is in the bar) takes it below empty: **the player is locked out** (the button red, LOCKED) until it refills to empty, and **takes double damage** meanwhile. A hold that drains it below empty stops.
 - **Clean answers give ATB back:** a Parry that lands, all it cost.
@@ -57,7 +57,7 @@ The duel week calls it through `BattleData`.
 
 ## Actives (the player)
 
-To the left of the action button are the **four slots**, two rows of two squares, each with the active's name and its ATB cost (its bars) under it. **Attack fills one of them by default** (`BASICS`, `data/battle.ts`): free to field, always offered, and replaceable like any active; the other three start empty. Any active can go in any slot.
+To the left of the action button are the **four slots**, two rows of two squares, each with the active's name and its ATB cost (its bars) under it. **Attack and Sunder fill two of them by default** (`BASICS`, `data/battle.ts`): free to field, always offered, and replaceable like any active; the other two start empty. Any active can go in any slot.
 
 1. **Tap a slot** to put its active on the button: the button's next tap (or hold) is the technique. Tap it again to take it off, unused; tap another to switch (the one given up isn't used).
 2. **It comes off the button once it's used** (its taps, its hold, its zone), back to Evade and Block: using a technique is a commitment. Tapping its slot again takes it off unused; tapping another switches.
@@ -69,6 +69,7 @@ To the left of the action button are the **four slots**, two rows of two squares
 | **Evade** (empty button, tap) | 0.5 | normal | Inside an enemy hit's arc, that blow misses; outside one (or with none on the ring), a miss. |
 | **Block** (empty button, hold) | 1 a second, 1/24 a point of damage | normal | Free to raise. Every blow blocked whole, while the bar lasts. |
 | **Attack** | 1 | normal | A blow, 8 (15 on a crit). |
+| **Sunder** (a spell, cast 4s) | 1 | normal | Tap on a zone: breaks the plate on that zone, and 8 (15 on a crit) straight to the enemy's HP, past plate and armor. Off every zone, a miss. Inside a cast it interrupts it, as a blow does (and lands, plain, even off every zone). |
 
 | Active | Mana | ATB | Indicator | What it does |
 | --- | --- | --- | --- | --- |
@@ -80,6 +81,15 @@ To the left of the action button are the **four slots**, two rows of two squares
 | **Charge** | 3 | 1 when let go, 0.5 a second held | speeds up | Hold to charge (3.5s to full), let go to strike: 5–30 (+8 on a crit), building exponentially (barely at first: 8 at half time, 14 at three quarters); the indicator speeds up the same way, 160 to 360°/s. |
 | **Parry** | 3 | 2 | 280°/s | Tap inside an attack's arc: cancels it outright, no damage; free if it lands. |
 | **Sprint** | 1 | 0, 1 a second | 300°/s | Hold: the indicator at 300°/s, draining the bar while held; holding over thorns still hurts. |
+
+### Spells
+
+**Magic, the player's side of casts.** The enemy's casts are stopped by the player's blows; the player's spells are stopped by the enemy's. A spell is a technique with a `cast` (Sunder, for now).
+
+- **Tap its slot to start casting:** it pays its bars then (overspending locks the player out, the cast going on), and its slot goes dark and fills violet, from the left, over its cast time. **The button stays Evade and Block**, and other techniques can go on it: the cast runs beside it. Tapping a slot while its spell casts does nothing. Not while locked out.
+- **Cast, the slot glows violet:** tap it to put the spell on the button like any technique (nothing more to pay), tap again to take it off (still cast). Used, it's gone; the slot can cast again.
+- **Fragile until it's spent:** **losing any HP** (a blow that hurts, thorns, a cast, since casts go through blocks) while it's casting, cast, or on the button **breaks it** (`FIZZLE`), paid for and gone. An evade, a full block, an interrupted cast keep it.
+- **One spell at a time,** casting or cast.
 
 ## Passives (the player)
 
@@ -131,7 +141,7 @@ Then preparing, laid over the stage (see **The screen**): the ring is up but sti
 - **An enemy opens with its own techniques** (`EnemyDef.techniques`, IDs in `ENEMY_TECHNIQUES`), and fields everything it owns, every round.
 - **Its behaviour** (`EnemyDef.behavior`, in its own file) says how it fights:
   - **Its pacing** (`pacing`): it acts in **bursts** of a few actions (`actions`, a range), `gapMs` apart, then **rests** `restMs` before the next burst. It first acts after `openingMs` (at once when it ambushes the player). There are no cooldowns.
-  - **Its rotation** (`rotation`): its plain attacks and rules for its actives (`use`: a technique's ID, or every one of a kind, with a condition, `when`, and a `weight`). When it's due to act it picks, at random by weight, among what it's allowed: every active it owns (weight 1 unless a rule names it; the first rule naming it whose condition holds counts, and none holding means not now) and its plain attacks. Conditions: its HP below or above a share, the player holding the button, the player's HP below a share.
+  - **Its rotation** (`rotation`): its plain attacks and rules for its actives (`use`: a technique's ID, or every one of a kind, with a condition, `when`, and a `weight`). When it's due to act it picks, at random by weight, among what it's allowed: every active it owns (weight 1 unless a rule names it; the first rule naming it whose condition holds counts, and none holding means not now) and its plain attacks. Conditions: its HP below or above a share, the player holding the button, the player's HP below a share, fewer than so many of its zones plated (`platedBelow`).
   - **Aim** (`aim`, or an attack's own), worked out as its arcs appear (after the announcement): `random`, `indicator` (where it is then), `away` (the far side of the ring), `last` (the zone the player last struck). Hits' offsets are from there, clockwise, the way the indicator runs.
   - **Between rounds** (`picks`): a set round (`rounds`) can **add** a technique (shown) and **drop** one (not shown); otherwise it adds one from its `pool` (every technique if left out), never one it has, at random by `weights`; picking by `counter`, three times as likely for each of the player's techniques it answers (`EnemyTechniqueDef.counters`).
 - **Actives** are in its rotation: a **signature attack**, a **heal** (an attack whose hits heal it if they land unanswered), a **stance**, a **rest**.
@@ -140,12 +150,13 @@ Then preparing, laid over the stage (see **The screen**): the ring is up but sti
 What the effects do:
 - **Thorns:** stretches of the ring placed each round (`bands`, each `width` wide), drawn as green spiked bands. Holding the button (guarding, charging, sprinting) with the indicator over them hurts, every second; elsewhere they do nothing.
 - **Armor:** stretches of the ring placed each round; a blow that comes down inside one does its reduction less (3).
-- **Plate:** some of the enemy's own zones, one set of them at random each round (`sets`, by zone), drawn as armor. A light blow there (under `heavyFrom`) does `takes` of its damage (rounded); a heavy one goes through whole; open zones take everything. Plate meets a blow before armor.
+- **Plate:** some of the enemy's own zones, one set of them at random as each round starts (`sets`, by zone), drawn as armor. A light blow there (under `heavyFrom`) does `takes` of its damage (rounded); a heavy one goes through whole; open zones take everything. Plate meets a blow before armor. **It's built, so it breaks:** the player's Sunder takes it off the zone it hits, and a **replating** attack (`replate`) puts it back.
+- **Replate** (on an attack, `replate`): its hits do no damage; each that lands uninterrupted plates one of the enemy's open zones, at random, up to all four. No enemy has one now.
 - **Hone:** the enemy's own plain attacks, by name, from the round it's added: new hits in place of an attack's (one cut made two), or a change to every hit (place, width, wind-up, damage). A scripted upgrade.
 - **Narrow:** every hit of the enemy's is narrower on the ring (its crit zone no wider than it), so answers have less room. Guards don't care where a blow is, so they're untouched.
 - **Momentum:** every blow of the enemy's that isn't answered is a stack (up to 3), each making its wind-ups, gaps and rests 10% quicker; cancelling or answering one of its attacks takes them all.
 - **Haste:** wind-ups, gaps and rests quicker.
-- **Cast** (on an attack, `cast`, or on one hit of a pattern): magic, drawn violet, with no crit zone. It can't be evaded, parried, swept or blocked (a block or a guard takes it whole, and a block doesn't pay for it). **A blow inside its arc before it lands interrupts it** (any blow: Attack, a Triple Strike tap, a charge let go), **and always lands:** on the zone under it as usual (a crit on its crit band), or, off every zone, as a plain blow where it came down (no crit; her stance and armor meet it as on the nearest zone). Interrupting counts as countering it (momentum resets).
+- **Cast** (on an attack, `cast`, or on one hit of a pattern): magic, drawn violet, with no crit zone. It can't be evaded, parried, swept or blocked (a block or a guard takes it whole, and a block doesn't pay for it). **A blow inside its arc before it lands interrupts it** (any blow: Attack, a Triple Strike tap, a charge let go; and Sunder), **and always lands:** on the zone under it as usual (a crit on its crit band), or, off every zone, as a plain blow where it came down (no crit; her stance and armor meet it as on the nearest zone). Interrupting counts as countering it (momentum resets).
 - **Super armor** (on an attack): a blow into its arc goes through to the zone under it at half damage.
 - **Stance:** announced, then up for 3s: every blow on it is parried and struck back at (one counter at a time). A full charge breaks it.
 - **Rest:** announced, then without attacking, healing every second up to its most; a blow that lands ends it and flusters the enemy.
@@ -167,7 +178,7 @@ What the effects do:
 | **Tea Time** | active | A heal: a slow mark away from the indicator; unless answered, it heals 14 (a guard doesn't stop it). |
 | **Bramble Skin** | passive | Thorns on two stretches, 30–60° wide: 24 a second. |
 | **Bristle** | passive | Thorns on two stretches, 40–80° wide: 16 a second. |
-| **Half-Plate** | passive | Plate on two opposite zones (one pair or the other): blows under 20 do half there. |
+| **Half-Plate** | passive | Plate on all four zones as each round starts: blows under 20 do half there. Sunder breaks it, a zone at a time, for the round. |
 | **Sharpened** | passive | Hone: Grip Jab lands in 0.75s (0.975s); Longsword Cut becomes two 12-damage cuts on a 0.45s beat, each placed like the baseline (the indicator gets into each in its last 0.15s); Sigil Flare 18° wide (28°). |
 | **Plate Armor** | passive | Armor on two stretches, 40–70° wide: 3 less. |
 | **Momentum** | passive | Momentum, up to 3 stacks. |
@@ -183,7 +194,7 @@ What the effects do:
 | **Rena** | 20 | 1–2 actions, 0.9–1.4s apart; rests 5.5–7s | Draw Cut (12) a third of a lap behind the indicator, Kesa Slash (11 + 11); Tea Time only once she's under 75% | Swallow Return, Tea Time | Iai always before round 3; else Quickstep, Vigil, Plate Armor, by counter |
 | **Beast** | 20 | 2–4 actions, 0.5–1.2s apart; rests 3.5–6s | Snap (11), Swipe (15); Maul favoured | Maul | Quickstep, Plate Armor, Bramble Skin |
 
-**The knight is the baseline, the shoto:** a jack of all trades, there to test whether the basics are fun, and whether the player can switch between them. **Each of her three attacks is a check of one answer:** Grip Jab, weak, quick and narrow and almost a lap away, is a block check (a cheap block if it's raised late); **Longsword Cut is the baseline attack**, what the others are measured against: one 12-damage cut, 28° wide, landing 1.5s after it shows, placed so the indicator only gets into it in its last 0.15s, so evading (late, half a bar) and blocking (early, about a bar) are both fair answers; **Sigil Flare** is a cast of the same size, placed for the indicator to pass through it 0.85–1.0s in: a strike check. **Half-Plate** is her passive: two opposite zones plated, so cheap light blows suit the open zones and heavy blows the plate, and the player mixes what they strike with. Her rounds are scripted: **Sharpened** before round 2 (each attack harder its own way: the jab sooner, the cut twice, the sigil narrower), **Trinity Edge** before round 3 (block, evade and strike in one pattern). Her cadence is a string: two actions back to back (the second announced as the first lands), then a pause, which is where Attack fits. The thief is a build check (many attacks), not a test of the basics.
+**The knight is the baseline, the shoto:** a jack of all trades, there to test whether the basics are fun, and whether the player can switch between them. **Each of her three attacks is a check of one answer:** Grip Jab, weak, quick and narrow and almost a lap away, is a block check (a cheap block if it's raised late); **Longsword Cut is the baseline attack**, what the others are measured against: one 12-damage cut, 28° wide, landing 1.5s after it shows, placed so the indicator only gets into it in its last 0.15s, so evading (late, half a bar) and blocking (early, about a bar) are both fair answers; **Sigil Flare** is a cast of the same size, placed for the indicator to pass through it 0.85–1.0s in: a strike check. **Half-Plate** is her passive: every zone plated as each round starts, so light blows do half until a Sunder (cast, defended, then aimed) breaks the plate on a zone, or a heavy blow goes through. Her rounds are scripted: **Sharpened** before round 2 (each attack harder its own way: the jab sooner, the cut twice, the sigil narrower), **Trinity Edge** before round 3 (block, evade and strike in one pattern). Her cadence is a string: two actions back to back (the second announced as the first lands), then a pause, which is where Attack fits. The thief is a build check (many attacks), not a test of the basics.
 
 The main menu's **Battle** lists every enemy in `ENEMIES`, with its rounds and HP. `?scene=Battle&enemy=knight` (or `rena`, `beast`) in dev. In a duel week, the knight and Rena fight with their own.
 
@@ -199,7 +210,8 @@ The main menu's **Battle** lists every enemy in `ENEMIES`, with its rounds and H
 ## How it's built
 
 **One shape for every active.** Player actives are `TechniqueDef`s (`model/battle/types.ts`): an `ActionDef` plus a `cost` (mana), an `atb` (and `atbPerSecond` for holds) and `uses`.
-- **A tap:** a **blow** (`damage`, `critDamage`, `critOnly`; it passes through arcs) or an **answer** (cancel one attack or `all`; free `always`, on a `crit`, or `never`; `look` is only presentation).
+- **A tap:** a **blow** (`damage`, `critDamage`, `critOnly`; it passes through arcs) or an **answer** (cancel one attack or `all`; free `always`, on a `crit`, or `never`; `look` is only presentation), or **sunder** (aimed: on a zone, `damage` or `critDamage` straight to the enemy's HP, and what it built there broken: effects' `sunder` hooks, by angle).
+- **A spell:** any active with a `cast` (`ms`): cast in its slot (`Duel.spell`), broken by losing HP.
 - **A hold:** a **guard** (`takes` a share of each blow, up for at most `maxMs` if it has one, `counter`), a **charge** or a **sprint**. Block is a guard too, built into the duel (`NEUTRAL` in `duel.ts`, with Evade), not a technique; an answer gives back `always`, on a `crit`, `half`, or `never` of what that use cost (its bars and its drain).
 - **An optional `indicatorSpeed`.**
 - **Uses:** `once` (one tap or hold), `taps` (a number of taps), `zone` (its first blow must land on a zone; then taps while the indicator stays in it).
@@ -244,6 +256,7 @@ Battle → moments (events) → BattleStage
 - **No limbs, four fixed zones** (0.11.0): breaking limbs is gone (0.10.0). Dynamic zones that moved with the enemy's actions were tried in 0.10.x and taken out; the four zones at the diagonals came back without limbs.
 - **No clashes, for now** (0.12.0): blows pass through attacks, and only answers and blocks deal with them. Clashes that cancelled and spilled (0.11.0) and that whittled (0.10.x) were tried and taken out.
 - **Casts are the third check** (0.16.0): neither evade nor block, only a blow inside the arc, so Attack is a defence too. A proof of concept on the knight.
+- **Spells mirror casts** (0.18.0): a blow beats a cast, defence protects a spell, magic breaks what the enemy builds. A spell runs in its slot beside the button, so defending well is how it's kept; it stays fragile until spent, so holding one is a gamble. **Steel answers what the enemy swings; magic breaks what it builds.** An enemy can build again (`replate`) to keep magic in play all round; the knight doesn't, for now: she starts each round fully plated, and each Sunder opens one zone. Nothing of the player's goes on the ring: everything but the indicator lives off it.
 - **Every attack is answered by evading or blocking** (0.15.0), both on the empty button. Attacks are designed as one or the other: a **block check** is too quick, or too narrow, to reach and evade (its countdown shorter than the indicator's way to it), and a block raised just in time leaves the bar about even; an **evade check** gives time for the indicator to reach it (at 160°/s, a lap is 2.25s), and missing it on the pass means blocking it, the bar down. Jab (0.13.0–0.14.2) and Evade as a slot with its own fast indicator (0.14.0) were taken out.
 - **The basics are the core skills** (0.13.0): Attack lands hits, Evade and Block answer attacks. Charge and Parry are techniques: tuning, not the core.
 - **Techniques come off once used** (0.15.0): a commitment, back to defence after. Staying on the button (0.12.0–0.14.2) made a technique a stance.

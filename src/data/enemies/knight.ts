@@ -5,8 +5,8 @@ import type { EnemyDef } from '../../model/battle/types';
  * each a check of one answer: Grip Jab (weak, quick, narrow, just behind the
  * indicator, out of reach: a block), Longsword Cut (the baseline attack, split
  * between evading and blocking) and Sigil Flare (a cast, answered only by
- * striking it). Half-Plate plates two of her zones, so light blows suit the
- * open ones and heavy blows the plate. Before round 2 she's Sharpened (the
+ * striking it). Half-Plate plates all four of her zones as each round
+ * starts, so light blows do half until Sunder breaks it. Before round 2 she's Sharpened (the
  * three, tighter); before round 3 she adds Trinity Edge (all three answers in
  * one pattern). Her cadence is a string: two actions back to back, then a pause.
  */

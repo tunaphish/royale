@@ -131,11 +131,19 @@ export class BattleViewModel {
     private readonly letterMs: number,
   ) {
     const { enemy } = duel;
-    // armor's bands and thorns are placed when the round starts, and stay put
-    const arcsOf = (...kinds: string[]) => enemy.techniques.flatMap((state, i) => (kinds.includes(enemy.loadout[i].effect.kind) ? state.arcs : []));
-    // plate is drawn as armor, on the zones it covers
-    this.look = { zones: enemy.zones, armor: arcsOf('armor', 'plate'), thorns: arcsOf('thorns'), stance: false, version: 0 };
+    // armor's bands and thorns are placed when the round starts, and stay put; plate can be broken and put back
+    this.look = { zones: enemy.zones, armor: this.arcsOf('armor', 'plate'), thorns: this.arcsOf('thorns'), stance: false, version: 0 };
+    this.lookVersion = enemy.lookVersion;
     this.updateLook();
+  }
+
+  /** The enemy's `lookVersion` the ring's armor and thorns were last read at. */
+  private lookVersion: number;
+
+  /** What the enemy's techniques of these kinds have on the ring. Plate is drawn as armor, on the zones it covers. */
+  private arcsOf(...kinds: string[]): Arc[] {
+    const { enemy } = this.duel;
+    return enemy.techniques.flatMap((state, i) => (kinds.includes(enemy.loadout[i].effect.kind) ? state.arcs : []));
   }
 
   /** Brings everything up to date with the duel. */
@@ -151,6 +159,13 @@ export class BattleViewModel {
     const zones = duel.result ? [] : duel.enemy.zones;
     if (look.zones !== zones && !(zones.length === 0 && look.zones.length === 0)) {
       look.zones = zones;
+      changed = true;
+    }
+    // plate broken or put back mid-round: read the ring's arcs again (rare, so allocating then is fine)
+    if (duel.enemy.lookVersion !== this.lookVersion) {
+      this.lookVersion = duel.enemy.lookVersion;
+      look.armor = this.arcsOf('armor', 'plate');
+      look.thorns = this.arcsOf('thorns');
       changed = true;
     }
     const stance = duel.enemy.stanceUp !== null;

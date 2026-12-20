@@ -2,6 +2,53 @@
 
 Patch notes for the battle (`docs/living/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.18.4 (2026-12-19)
+
+**Changed**
+- **Sunder interrupts casts** (it didn't), as a blow does: inside a cast's arc it cancels it and always deals its damage, plain where it came down if that's off every zone.
+
+## 0.18.3 (2026-12-19)
+
+Sunder is aimed: it opens the zone it hits.
+
+**Changed**
+- **Sunder** is tapped on a zone like a blow: it breaks the plate on that zone only (every plate), and deals 8, 15 on a crit (8 wherever it was tapped), straight to the enemy's HP. Off every zone it misses and is spent. It doesn't interrupt casts.
+
+## 0.18.2 (2026-12-19)
+
+The knight starts fully plated, and one Sunder opens her up for the round.
+
+**Changed**
+- **Knight: Half-Plate** plates all four zones as each round starts (two opposite ones).
+
+**Nerf**
+- **Sunder:** 15 → 8 damage, an Attack's.
+
+**Removed**
+- **Knight: Plate Sigil.** Replating stays as a mechanic (`replate`), on no enemy.
+
+## 0.18.1 (2026-12-19)
+
+Sunder hurts: the wait and the risk of casting it are its price.
+
+**Changed**
+- **Sunder** deals 15 straight to the enemy's HP as it breaks her plate (it only broke plate), past zones, plate and armor: an Attack's crit, wherever it's tapped. With nothing to break, it still hurts.
+
+## 0.18.0 (2026-12-19)
+
+Magic for the player: spells, cast in their slots and broken by losing HP. The first is Sunder, and the knight's plate can be broken and built again.
+
+**Added**
+- **Spells** (`cast` on a technique): tap the slot to start casting (paid then); the slot fills violet over the cast time while the button stays Evade and Block. Cast, it glows: tap it onto the button and use it. Losing any HP while it's casting, cast or on the button breaks it (`FIZZLE`). One at a time.
+- **Sunder**, a free basic spell (1 bar, cast 4s), in the second slot to start: tapped, it breaks every plate on the enemy's zones.
+- **Replate** (`replate` on an attack): its hits do no damage; each that lands plates one of the enemy's open zones, up to all four.
+- **Knight: Plate Sigil**, a replating cast (28° wide, 1.5s, 100° ahead): strike it to stop it. Favoured once she's under two plates, now and then under four.
+- **`platedBelow`**, a rotation condition: fewer than so many zones plated.
+
+**Changed**
+- **Plate is built, not fixed:** Sunder takes it off and replating puts it back; the ring redraws as it changes. Half-Plate still starts each round on two opposite zones.
+- **The opening loadout:** Attack and Sunder (Attack alone).
+
 ## 0.17.0 (2026-12-19)
 
 The knight's kit, the shoto: three attacks (one check each), a passive, and a scripted upgrade before each round.

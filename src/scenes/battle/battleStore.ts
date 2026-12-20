@@ -28,9 +28,10 @@ const step = (fraction: number): number => Math.round(Math.min(1, Math.max(0, fr
 /** ATB shown to a fiftieth of a bar: smooth to the eye, few re-renders. */
 const stepAtb = (value: number): number => Math.round(value * 50) / 50;
 
-const emptySlot = (): SlotView => ({ ready: false, committed: false, taps: 0, cost: 0, short: false });
+const emptySlot = (): SlotView => ({ ready: false, casting: 0, cast: false, committed: false, taps: 0, cost: 0, short: false });
 
-const sameSlot = (a: SlotView, b: SlotView): boolean => a.ready === b.ready && a.committed === b.committed && a.taps === b.taps && a.cost === b.cost && a.short === b.short;
+const sameSlot = (a: SlotView, b: SlotView): boolean =>
+  a.ready === b.ready && a.casting === b.casting && a.cast === b.cast && a.committed === b.committed && a.taps === b.taps && a.cost === b.cost && a.short === b.short;
 
 /**
  * The battle's state, and only state: the scene writes it every frame from
@@ -176,8 +177,10 @@ export class BattleStore {
   /** Sets a slot; only when something shown changed. */
   setSlot(key: number, view: SlotView): void {
     const current = this.slots[key];
-    if (current && sameSlot(current, view)) return;
-    this.slots[key] = { ...view };
+    // a spell's casting shown in steps, so the slot re-renders only as its fill moves
+    const stepped = view.casting > 0 ? { ...view, casting: step(view.casting) } : view;
+    if (current && sameSlot(current, stepped)) return;
+    this.slots[key] = { ...stepped };
   }
 
   slot(key: number): SlotView {

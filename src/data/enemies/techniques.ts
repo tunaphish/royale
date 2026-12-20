@@ -159,11 +159,11 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
     effect: { kind: 'thorns', damagePerSecond: 36, bands: 2, width: [30, 60] },
   },
   'half-plate': {
-    // the knight's: two of her zones plated, opposite each other (one pair or the other, each round). Light blows
-    // (under 20) do half there; heavy ones (a near-full charge, Deathblow) go through whole. The open zones take everything
+    // the knight's: all four of her zones plated as each round starts. Light blows (under 20) do half; heavy ones (a
+    // near-full charge, Deathblow) go through whole. Sunder breaks it for the rest of the round
     name: 'Half-Plate', icon: '🛡️',
-    description: 'Two of her zones are plated: light blows there do half. Heavy blows go through.',
-    effect: { kind: 'plate', sets: [[0, 2], [1, 3]], heavyFrom: 20, takes: 0.5 },
+    description: 'Her zones start plated: light blows there do half, heavy blows go through.',
+    effect: { kind: 'plate', sets: [[0, 1, 2, 3]], heavyFrom: 20, takes: 0.5 },
   },
   sharpened: {
     // the knight's, added before round 2: each of her plain attacks harder in its own way. Grip Jab lands sooner

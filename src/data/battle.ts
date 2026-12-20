@@ -11,7 +11,7 @@ import type { Loadout, PassiveDef, PlayerTuning, TechniqueDef, ZoneDef } from '.
  * The battle's version. Bump the patch number with every change to the battle
  * (the minor for a restructuring) and add its notes to `docs/living/battle-changelog.md`.
  */
-export const BATTLE_VERSION = '0.17.0';
+export const BATTLE_VERSION = '0.18.4';
 
 /** The patch notes, rendered on GitHub; the main menu links to them. */
 export const PATCH_NOTES_URL = 'https://github.com/tunaphish/royale/blob/main/docs/living/battle-changelog.md';
@@ -188,7 +188,7 @@ export const PASSIVES: Record<string, PassiveDef> = {
 
 /**
  * The basics, by ID: free (no mana), always on offer whatever the player
- * owns. Attack fills a slot to start; anything can replace it.
+ * owns. Attack and Sunder fill a slot each to start; anything can replace them.
  * Evade and Block are the empty button (`PLAYER.evade`, `PLAYER.block`).
  * Kept apart from `TECHNIQUES` so a duel week never offers them as finds.
  */
@@ -201,11 +201,24 @@ export const BASICS: Record<string, TechniqueDef> = {
     uses: { kind: 'once' },
     tap: { kind: 'blow', blow: { damage: 8, critDamage: 15 } },
   },
+  sunder: {
+    // magic, the player's: cast in its slot over 4s (longer than the knight's rests, so it's defended through a
+    // string), paid for as it starts; then on the button, aimed like a blow: on a zone it breaks the plate there and
+    // deals an Attack's damage straight to her HP (past plate and armor); off every zone, a miss. Inside a cast it
+    // interrupts it, as a blow does. Losing HP breaks it
+    name: 'Sunder',
+    description: 'A spell: tap to cast it, then strike an opening with it to break its plate. Losing HP breaks it.',
+    cost: 0,
+    atb: 1,
+    cast: { ms: 4000 },
+    uses: { kind: 'once' },
+    tap: { kind: 'sunder', damage: 8, critDamage: 15 },
+  },
 };
 
-/** What the first round's preparing starts on: Attack, three slots empty. Each round after starts on the last one's loadout. */
+/** What the first round's preparing starts on: Attack and Sunder, two slots empty. Each round after starts on the last one's loadout. */
 export const OPENING_LOADOUT: Loadout = {
-  actives: ['attack', null, null, null],
+  actives: ['attack', 'sunder', null, null],
   passives: [],
 };
 
@@ -234,6 +247,10 @@ export const HIT_STOP_MS = {
   evade: 30,
   /** A cast interrupted. */
   interrupt: 110,
+  /** The player's spell broken by losing HP. */
+  fizzle: 80,
+  /** Sunder breaking the enemy's plate. */
+  sunder: 140,
   sweep: 140,
   hurt: 80,
   blocked: 40,

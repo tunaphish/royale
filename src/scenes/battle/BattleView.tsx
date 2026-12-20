@@ -287,6 +287,7 @@ const EnemyCard = ({ prepare, index, onClose }: { prepare: PrepareView; index: n
  * A slot in a round: its active's name and its ATB cost. Lit while it can go
  * on the button: tap it to put it there (tap again to take it off). Its cost
  * shows red while the bar doesn't cover it: using it then would lock you out.
+ * A spell's slot fills violet while it's casting, and glows violet once it's cast.
  */
 const SlotButton = observer((props: { battle: Battle; slot: number }): React.JSX.Element => {
   const { battle, slot: index } = props;
@@ -296,12 +297,15 @@ const SlotButton = observer((props: { battle: Battle; slot: number }): React.JSX
     styles.slot,
     name ? styles.slotFull : '',
     slot.ready ? styles.slotReady : '',
+    slot.casting > 0 ? styles.slotCastingOn : '',
+    slot.cast ? styles.slotCast : '',
     slot.committed ? styles.slotCommitted : '',
   ].join(' ');
 
   return (
     <button className={classes} onPointerDown={() => battle.tapSlot(index)} onContextMenu={(e) => e.preventDefault()} disabled={!name}>
       {name && <span className={styles.slotFill} />}
+      {slot.casting > 0 && <span className={styles.slotCasting} style={{ transform: `scaleX(${slot.casting})` }} />}
       <span className={styles.slotName}>{name}</span>
       {/* free taps left on it, while it's committed */}
       {slot.taps > 0 && <span className={styles.slotTaps}>{BATTLE_TEXT.hud.taps(slot.taps)}</span>}

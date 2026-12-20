@@ -75,7 +75,16 @@ export const SOUNDS = {
   turn: 'window-advance',
   /** A cast interrupted by a blow (placeholder: the stance-broken sound). */
   interrupt: 'vow-stopped',
+  /** The player starting to cast a spell, the spell cast, and broken by losing HP. */
+  cast: 'magic',
+  castReady: 'action-ready',
+  fizzle: 'vow-broken',
+  /** The enemy's plate put back by a replating cast. */
+  replate: 'block',
 };
+
+/** Sunder: a clash on the zone it hit, the enemy shaken (and a flash where the plate came off). */
+export const SUNDER_JUICE: Juice = { fx: 'parry-clash', sound: 'bomb', shakePx: 12, shakeMs: 350 };
 
 /** A crit on a draw: petals scatter where it was cut off, and the enemy reels. */
 export const STAGGER_JUICE: Juice = { fx: 'petal-burst', sound: 'bomb', shakePx: 16, shakeMs: 450 };
@@ -98,6 +107,8 @@ export const FLASH = {
   parry: 0xf7f6f2,
   /** A cast interrupted by a blow. */
   interrupt: 0xc9a8ff,
+  /** Plate broken by Sunder, or put back by a replating cast. */
+  plate: 0x9fb4c8,
 };
 
 /**

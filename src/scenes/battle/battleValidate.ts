@@ -168,6 +168,13 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
       positive(`${where}.hold.indicatorSpeed`, def.hold.indicatorSpeed);
       if (!(def.atbPerSecond! > 0)) fail(`${where}.atbPerSecond`, 'a sprint needs a drain, or it runs forever');
     }
+    // a spell: cast over a while; Sunder is magic, so only a spell has it
+    if (def.cast) positive(`${where}.cast.ms`, def.cast.ms);
+    if (def.tap?.kind === 'sunder') {
+      notNegative(`${where}.tap.damage`, def.tap.damage);
+      notNegative(`${where}.tap.critDamage`, def.tap.critDamage);
+      if (!def.cast) fail(`${where}.tap`, 'Sunder is magic: it needs a cast');
+    }
   };
   for (const [id, def] of Object.entries(content.basics)) {
     technique(`BASICS.${id}`, def);
@@ -220,6 +227,7 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
     if (def.superArmor !== undefined && !(def.superArmor >= 0 && def.superArmor <= 1)) fail(`${where}.superArmor`, `must be 0 to 1 (is ${def.superArmor})`);
     if (def.staggerMs !== undefined) notNegative(`${where}.staggerMs`, def.staggerMs);
     if (def.heal !== undefined) positive(`${where}.heal`, def.heal);
+    if (def.replate && def.heal !== undefined) fail(`${where}.replate`, 'a hit can replate or heal, not both');
     if (def.hiddenMs !== undefined) {
       notNegative(`${where}.hiddenMs`, def.hiddenMs);
       // something has to show: a draw is hidden only until its last moments
@@ -291,6 +299,7 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
         const share = rule.when?.[key];
         if (share !== undefined && !(share >= 0 && share <= 1)) fail(`${m}.when.${key}`, `must be 0 to 1 (is ${share})`);
       }
+      if (rule.when?.platedBelow !== undefined) checks.whole(`${m}.when.platedBelow`, rule.when.platedBelow, 1, Infinity);
     });
     // its picks: real techniques, weights over 0, set picks for rounds it has
     const { picks } = behavior;

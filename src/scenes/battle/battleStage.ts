@@ -4,6 +4,7 @@ import { DEPTH } from '../../fx/types';
 import type { Stage } from '../../stage/Stage';
 import {
   CAST_JUICE,
+  SUNDER_JUICE,
   DEFEND_JUICE,
   FLASH,
   HURT_JUICE,
@@ -260,6 +261,28 @@ export class BattleStage {
         this.ring.flash(event.hit.angle, event.hit.width, FLASH.interrupt, clock);
         this.scene.sound.play(SOUNDS.interrupt);
         this.popup(BATTLE_TEXT.popup.interrupt, 'broken', this.ring.placeAt(event.hit.angle, -POPUP_INSET));
+        return;
+      case 'cast':
+        this.scene.sound.play(SOUNDS.cast);
+        return;
+      case 'cast-ready':
+        // the slot shows it, glowing
+        this.scene.sound.play(SOUNDS.castReady);
+        return;
+      case 'fizzle':
+        this.scene.sound.play(SOUNDS.fizzle);
+        this.popup(BATTLE_TEXT.popup.fizzle, 'broken');
+        return;
+      case 'sunder':
+        for (const arc of event.arcs) this.ring.flash(arc.angle, arc.width, FLASH.plate, clock);
+        this.blowLands(event.at, SUNDER_JUICE, event.crit ? FLASH.crit : FLASH.interrupt);
+        this.popup(BATTLE_TEXT.popup.sunder(event.damage, event.crit), 'crit', this.ring.placeAt(event.at.angle, -POPUP_INSET));
+        return;
+      case 'replate':
+        if (!event.arc) return;
+        this.ring.flash(event.arc.angle, event.arc.width, FLASH.plate, clock);
+        this.scene.sound.play(SOUNDS.replate);
+        this.popup(BATTLE_TEXT.popup.replate, 'block', this.ring.placeAt(event.arc.angle, -POPUP_INSET));
         return;
       case 'enemy-heal':
         this.scene.sound.play(SOUNDS.rest);

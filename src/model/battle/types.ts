@@ -63,7 +63,15 @@ export type TapDef =
    * all of it `always`, all of it on a `crit` (in the attack's crit zone),
    * `half` of it, or `never`. `look` is only how it's shown.
    */
-  | { kind: 'answer'; all: boolean; refund: 'always' | 'crit' | 'half' | 'never'; look: 'parry' | 'evade' | 'sweep' };
+  | { kind: 'answer'; all: boolean; refund: 'always' | 'crit' | 'half' | 'never'; look: 'parry' | 'evade' | 'sweep' }
+  /**
+   * Sunder: aimed like a blow. On a zone, it breaks what the enemy built
+   * there (its plate on that zone) and deals `damage` (`critDamage` on its
+   * crit band) straight to its HP, past its defences; off every zone, a miss.
+   * Inside a cast's arc it interrupts it, as a blow does, and always deals
+   * its damage (plain, off every zone). A spell's tap (`TechniqueDef.cast`).
+   */
+  | { kind: 'sunder'; damage: number; critDamage: number };
 
 /** What a hold does, for as long as it's held. */
 export type HoldDef =
@@ -124,6 +132,14 @@ export interface TechniqueDef extends ActionDef {
   /** A hold's drain: bars of ATB a second while it's held. */
   atbPerSecond?: number;
   uses: UsesDef;
+  /**
+   * A spell: tapping its slot starts casting it, paying its `atb` then, and
+   * its slot fills for `ms` while the button stays Evade and Block. Cast, a
+   * tap of its slot puts it on the button like any technique. Losing HP while
+   * it's casting, ready or on the button breaks it, paid for and gone. One
+   * spell at a time.
+   */
+  cast?: { ms: number };
 }
 
 /** An active in the slot the player put it in, as a round plays it. */
@@ -227,6 +243,11 @@ export interface EnemyAttackDef {
    * lands interrupts it (cancels that hit) and goes on to the zone under it.
    */
   cast?: boolean;
+  /**
+   * Replating: its hits do no damage; each that lands without being
+   * interrupted plates one of the enemy's open zones (its plate's, `effects/plate.ts`).
+   */
+  replate?: boolean;
 }
 
 /** What an enemy technique does: one of the effect modules' shapes (`model/battle/effects/`). */
@@ -299,6 +320,8 @@ export interface MoveCondition {
   playerHolding?: boolean;
   /** The player's HP is under this share of their full HP. */
   playerHpBelow?: number;
+  /** Fewer than this many of its zones are plated. */
+  platedBelow?: number;
 }
 
 /**

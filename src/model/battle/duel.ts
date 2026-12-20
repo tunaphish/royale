@@ -45,10 +45,26 @@ export interface Committed {
   spent: number;
 }
 
+/**
+ * A spell being cast in its slot, or cast and waiting (on the button or not):
+ * paid for, and broken if the player loses HP.
+ */
+export interface Spell {
+  slot: number;
+  startedAt: number;
+  readyAt: number;
+  /** Cast: it can go on the button. */
+  ready: boolean;
+}
+
 /** How a technique slot looks. */
 export interface SlotView {
-  /** It can go on the button now. */
+  /** It can go on the button now (a spell: be cast, or go on once it's cast). */
   ready: boolean;
+  /** A spell casting in it: how far, 0 to 1 (0 when none is). */
+  casting: number;
+  /** A spell cast in it, waiting to be used. */
+  cast: boolean;
   /** On the button. */
   committed: boolean;
   /** Taps left on it, for a technique with several. */
@@ -81,6 +97,19 @@ export type DuelEvent =
   | { kind: 'answer'; hits: IncomingHit[]; crit: boolean; refund: boolean; look: 'parry' | 'evade' | 'sweep' }
   /** A blow came down inside a cast's arc: the cast is interrupted (that hit won't land). */
   | { kind: 'interrupt'; hit: IncomingHit }
+  /** The player started casting the spell in `slot`. */
+  | { kind: 'cast'; slot: number }
+  /** The spell in `slot` is cast: it can go on the button. */
+  | { kind: 'cast-ready'; slot: number }
+  /** The player lost HP: the spell in `slot` (casting, cast or on the button) is broken. */
+  | { kind: 'fizzle'; slot: number }
+  /**
+   * Sunder landed on a zone (`at`: the zone, or its crit band): what the enemy had built there came down, these arcs
+   * off the ring (none: nothing was there), and `damage` to its HP.
+   */
+  | { kind: 'sunder'; arcs: Arc[]; damage: number; crit: boolean; at: Arc }
+  /** A replating hit landed: plate on the zone at `arc` (null: every zone was plated). */
+  | { kind: 'replate'; hit: IncomingHit; arc: Arc | null }
   /** An enemy heal landed unanswered: it got `heal` HP back. */
   | { kind: 'enemy-heal'; hit: IncomingHit; heal: number }
   /** A blow landed on the player: `damage` taken, after a guard or a block (`blocked`), armor, and doubled while locked out. */
@@ -139,6 +168,8 @@ export class Duel {
   /** What the enemy sees of the player, brought up to date each frame. */
   private readonly sees: EnemySees = { indicator: 0, holding: false, health: 1 };
   committed: Committed | null = null;
+  /** The spell being cast, or cast and waiting. One at a time. */
+  spell: Spell | null = null;
 
   readonly enemy: Enemy;
   /** Enemy hits on the ring. */
@@ -237,20 +268,31 @@ export class Duel {
   /** In the loadout, not already on the button, and nothing mid-use. Locked out or not: the button is what's locked. */
   canCommit(slot: number): boolean {
     if (this.result || this.midUse || this.committed?.slot === slot) return false;
-    return !!this.technique(slot);
+    const def = this.technique(slot);
+    if (!def) return false;
+    // a spell goes on the button only once it's cast
+    return !def.cast || (this.spell?.slot === slot && this.spell.ready);
+  }
+
+  /** A spell that can start casting: no spell under way, and not locked out (casting pays). */
+  canCast(slot: number): boolean {
+    return !this.result && !this.spell && !this.atb.locked && !!this.technique(slot)?.cast;
   }
 
   /** How a slot looks now. */
   slotView(slot: number): SlotView {
     const committed = this.committed?.slot === slot ? this.committed : null;
     const cost = this.technique(slot)?.atb ?? 0;
+    const spell = this.spell?.slot === slot ? this.spell : null;
     return {
-      ready: this.canCommit(slot),
+      ready: this.canCommit(slot) || this.canCast(slot),
+      casting: spell && !spell.ready ? Math.min(1, (this.clock - spell.startedAt) / (spell.readyAt - spell.startedAt)) : 0,
+      cast: !!spell?.ready,
       committed: !!committed,
       taps: committed && committed.def.uses.kind === 'taps' ? committed.usesLeft : 0,
       cost,
-      // what's on the button and already paid for costs nothing more
-      short: !committed?.paid && !this.atb.covers(cost),
+      // what's on the button and already paid for (a spell once it's started) costs nothing more
+      short: !committed?.paid && !spell && !this.atb.covers(cost),
     };
   }
 
@@ -304,10 +346,22 @@ export class Duel {
       return [{ kind: 'uncommit', slot }];
     }
     const def = this.technique(slot);
-    if (!def || !this.canCommit(slot)) return [];
+    if (!def) return [];
+    if (this.canCast(slot) && def.cast) return this.startCast(slot, def.atb, def.cast.ms);
+    if (!this.canCommit(slot)) return [];
     const switchedFrom = this.committed?.slot ?? null;
-    this.committed = { slot, def, usesLeft: def.uses.kind === 'taps' ? def.uses.count : 1, zone: null, paid: false, spent: 0 };
+    // a spell was paid for when it started casting
+    const paid = !!def.cast;
+    this.committed = { slot, def, usesLeft: def.uses.kind === 'taps' ? def.uses.count : 1, zone: null, paid, spent: paid ? def.atb : 0 };
     return [{ kind: 'commit', slot, name: def.name, switchedFrom }];
+  }
+
+  /** A spell starts casting in its slot: paid for now (overspending locks the player out, the cast going on). */
+  private startCast(slot: number, atb: number, ms: number): DuelEvent[] {
+    const events: DuelEvent[] = [{ kind: 'cast', slot }];
+    this.spell = { slot, startedAt: this.clock, readyAt: this.clock + ms, ready: false };
+    this.pay(atb, events);
+    return events;
   }
 
   flee(): DuelEvent[] {
@@ -327,6 +381,7 @@ export class Duel {
 
     // the bar refills all the time, a technique on the button or not
     this.atb.refill(ms);
+    this.updateSpell(events);
     this.updateZone(events);
     this.updateTurns(events);
     this.updatePress(seconds, events);
@@ -341,6 +396,14 @@ export class Duel {
 
     if (this.health <= 0) events.push(...this.end('lost'));
     return events;
+  }
+
+  /** A spell casting is cast once its time is up. */
+  private updateSpell(events: DuelEvent[]): void {
+    const spell = this.spell;
+    if (!spell || spell.ready || this.clock < spell.readyAt) return;
+    spell.ready = true;
+    events.push({ kind: 'cast-ready', slot: spell.slot });
   }
 
   /** Turning cuts jump round the ring when their time comes. */
@@ -382,7 +445,7 @@ export class Duel {
     // thorns hurt while the button is held with the indicator over them
     const thorns = this.enemy.thornsAt(this.indicator);
     if (thorns > 0) {
-      this.hurt(thorns * seconds);
+      this.hurt(thorns * seconds, events);
       if (!this.inThorns) events.push({ kind: 'thorns' });
     }
     this.inThorns = thorns > 0;
@@ -459,6 +522,8 @@ export class Duel {
     if (!committed) return;
     if (refund > 0) this.atb.refund(committed.spent * refund);
     this.committed = null;
+    // a spell used is gone
+    if (this.spell?.slot === committed.slot) this.spell = null;
   }
 
   /** One use of the committed technique done; it's used up when it has none left (`refund`: a share of its cost back). */
@@ -485,6 +550,30 @@ export class Duel {
     }
     if (tap.kind === 'answer') {
       this.useOne(this.answer(angle, tap, events));
+      return events;
+    }
+    if (tap.kind === 'sunder') {
+      this.useOne();
+      // inside a cast's arc it interrupts it, as a blow does
+      const cast = this.hitAt(angle, 'cast');
+      if (cast) {
+        cast.answered = true;
+        this.enemy.countered();
+        events.push({ kind: 'interrupt', hit: cast });
+      }
+      // aimed: off every zone it's spent on nothing, unless it interrupted (then it lands, plain, where it came down)
+      const struck = strikeAt(angle, this.enemy.zones);
+      if (!struck && !cast) {
+        events.push({ kind: 'miss' });
+        return events;
+      }
+      // magic: it breaks the plate on the zone it hit, and its damage goes straight to the enemy's HP, past its defences
+      const crit = !!struck?.crit;
+      const at = !struck ? { angle, width: cast!.width } : crit ? critArc(struck.zone) : { angle: struck.zone.angle, width: struck.zone.width };
+      const damage = Math.min(crit ? tap.critDamage : tap.damage, this.enemy.health);
+      events.push({ kind: 'sunder', arcs: struck ? this.enemy.sunder(struck.zone.angle) : [], damage, crit, at });
+      this.enemy.health -= damage;
+      if (this.enemy.health === 0) events.push(...this.end('won'));
       return events;
     }
     const landed = this.blow(angle, tap.blow, false, events);
@@ -692,9 +781,14 @@ export class Duel {
       events.push({ kind: 'enemy-heal', hit, heal });
       return;
     }
+    // replating: plate back on one of the enemy's open zones, whatever the player's guard
+    if (hit.replate) {
+      events.push({ kind: 'replate', hit, arc: this.enemy.replate() });
+      return;
+    }
     // a cast goes through guards and blocks
     const guard = hit.cast ? null : this.guard;
-    const damage = this.hurt(Math.max(0, hit.damage * (guard ? guard.takes : 1) - this.armor));
+    const damage = this.hurt(Math.max(0, hit.damage * (guard ? guard.takes : 1) - this.armor), events);
     if (damage > 0) this.lastBlow = damage;
     this.enemy.hitLanded();
     events.push({ kind: 'hurt', hit, damage, blocked: !!guard });
@@ -704,11 +798,21 @@ export class Duel {
     if (zone) this.strikeZone(zone, zone.angle, hit.damage, false, false, events);
   }
 
-  /** Damage to the player: doubled while they're locked out. Returns what it came to. */
-  private hurt(damage: number): number {
+  /** Damage to the player: doubled while they're locked out; any at all breaks their spell. Returns what it came to. */
+  private hurt(damage: number, events: DuelEvent[]): number {
     const taken = this.atb.locked ? damage * 2 : damage;
     this.health = Math.max(0, this.health - taken);
+    if (taken > 0) this.fizzle(events);
     return taken;
+  }
+
+  /** The player's spell broken: casting, cast, or on the button, it's gone. */
+  private fizzle(events: DuelEvent[]): void {
+    const spell = this.spell;
+    if (!spell) return;
+    this.spell = null;
+    if (this.committed?.slot === spell.slot) this.committed = null;
+    events.push({ kind: 'fizzle', slot: spell.slot });
   }
 
   private end(result: DuelResult): DuelEvent[] {
@@ -716,6 +820,7 @@ export class Duel {
     this.result = result;
     this.press = null;
     this.committed = null;
+    this.spell = null;
     this.enemy.stop();
     this.hits = [];
     return [{ kind: 'end', result }];

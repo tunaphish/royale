@@ -81,6 +81,8 @@ export interface IncomingHit {
   growMs: number;
   /** A cast: answers and guards don't touch it; a blow inside its arc interrupts it. */
   cast: boolean;
+  /** Replating: landing uninterrupted, it plates one of the enemy's open zones instead of hurting. */
+  replate: boolean;
 }
 
 export interface EnemyTechniqueState {
@@ -163,6 +165,8 @@ export class Enemy {
   lastStruck: number | null = null;
   /** What it sees of the player, as of the last update. */
   sees: EnemySees = { indicator: 0, holding: false, health: 1 };
+  /** Goes up whenever what its techniques have on the ring changes mid-round (plate broken or put back), so the ring redraws. */
+  lookVersion = 0;
   /** When it next acts, in battle time. */
   nextActionAt: number;
   /** Actions left in its burst before it rests. */
@@ -258,6 +262,13 @@ export class Enemy {
     return honed;
   }
 
+  /** How many of its zones are plated now. */
+  get plated(): number {
+    let sum = 0;
+    for (let i = 0; i < this.loadout.length; i++) sum += this.modules[i].plated?.(this.loadout[i].effect, this.contexts[i]) ?? 0;
+    return sum;
+  }
+
   /** What a technique under way shows at the top of the stage, from `at`. */
   shown(index: number): { at: number } | null {
     return this.modules[index].shown?.(this.loadout[index].effect, this.contexts[index]) ?? null;
@@ -314,6 +325,25 @@ export class Enemy {
   /** One of its blows got through (it hurt, or was blocked). */
   hitLanded(): void {
     for (let i = 0; i < this.loadout.length; i++) this.modules[i].hitLanded?.(this.loadout[i].effect, this.contexts[i]);
+  }
+
+  /** Sundered on the zone at `angle`: what it has built there comes down. The arcs taken off the ring (none: it had nothing there). */
+  sunder(angle: number): Arc[] {
+    const broken: Arc[] = [];
+    for (let i = 0; i < this.loadout.length; i++) broken.push(...(this.modules[i].sunder?.(this.loadout[i].effect, this.contexts[i], angle) ?? []));
+    if (broken.length > 0) this.lookVersion += 1;
+    return broken;
+  }
+
+  /** A replating hit landed: the first of its techniques with an open zone plates it. The arc plated, or null. */
+  replate(): Arc | null {
+    for (let i = 0; i < this.loadout.length; i++) {
+      const arc = this.modules[i].replate?.(this.loadout[i].effect, this.contexts[i]);
+      if (!arc) continue;
+      this.lookVersion += 1;
+      return arc;
+    }
+    return null;
   }
 
   /** Staggered: its next action comes `ms` later. */
@@ -383,6 +413,7 @@ export class Enemy {
     if (when.hpAbove !== undefined && !(share >= when.hpAbove)) return false;
     if (when.playerHolding !== undefined && this.sees.holding !== when.playerHolding) return false;
     if (when.playerHpBelow !== undefined && !(this.sees.health < when.playerHpBelow)) return false;
+    if (when.platedBelow !== undefined && !(this.plated < when.platedBelow)) return false;
     return true;
   }
 
@@ -436,6 +467,7 @@ export class Enemy {
         pattern,
         growMs: pattern ? ARC_GROW_MS : 0,
         cast: hit.cast ?? attack.cast ?? false,
+        replate: attack.replate ?? false,
       };
     });
   }

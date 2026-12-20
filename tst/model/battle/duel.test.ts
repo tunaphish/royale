@@ -287,7 +287,7 @@ describe('the ATB bar', () => {
 
   it('says on a slot what it costs, and when the bar falls short of it', () => {
     const duel = duelWith({ empty: true });
-    expect(duel.slotView(1)).toEqual({ ready: true, committed: false, taps: 0, cost: 2, short: true });
+    expect(duel.slotView(1)).toEqual({ ready: true, casting: 0, cast: false, committed: false, taps: 0, cost: 2, short: true });
     duel.atb.value = 2;
     expect(duel.slotView(1).short).toBe(false);
   });
@@ -860,6 +860,179 @@ describe("the enemy's techniques", () => {
     });
   });
 
+  describe('plate, built and broken', () => {
+    const PLATE: EnemyEffect = { kind: 'plate', sets: [[0, 2]], heavyFrom: 20, takes: 0.5 };
+    /** A replating cast, at 90°: it lands 1s after it's on the ring. */
+    const SIGIL = attack('Sigil', 0, (a) => {
+      a.cast = true;
+      a.replate = true;
+      a.hits[0].offset = 90;
+    });
+
+    it('a replating cast that lands plates an open zone, and hurts no one', () => {
+      const duel = duelWith({ foe: enemy((def) => (def.behavior.rotation = [{ attack: SIGIL }])), techniques: [technique(PLATE)] });
+      const version = duel.enemy.lookVersion;
+      const events = run(duel, 2600);
+      expect(events.find((e) => e.kind === 'replate')).toMatchObject({ arc: { angle: 135, width: 22 } });
+      expect(kinds(events)).not.toContain('hurt');
+      expect(duel.enemy.plated).toBe(3);
+      expect(duel.enemy.lookVersion).toBe(version + 1);
+    });
+
+    it('a blow inside a replating cast stops it', () => {
+      const duel = duelWith({ foe: enemy((def) => (def.behavior.rotation = [{ attack: SIGIL }])), techniques: [technique(PLATE)] });
+      run(duel, 1600);
+      duel.tapSlot(3);
+      expect(kinds(tap(duel, 100))).toContain('interrupt');
+      expect(kinds(run(duel, 1000))).not.toContain('replate');
+      expect(duel.enemy.plated).toBe(2);
+    });
+
+    it('an enemy can wait to replate until it has fewer plates than it wants', () => {
+      const foe = enemy((def) => (def.behavior.rotation = [{ attack: SIGIL, when: { platedBelow: 2 } }, { attack: attack('Poke') }]));
+      const duel = duelWith({ foe, techniques: [technique(PLATE)] });
+      expect(announced(run(duel, 1100))).toEqual(['Poke']);
+      duel.enemy.sunder(45);
+      expect(announced(run(duel, 7000))).toEqual(['Sigil']);
+    });
+  });
+
+  describe("the player's spells", () => {
+    /** Sunder, cast in a second, in slot 3. */
+    const SUNDER: PlacedTechnique = { name: 'Sunder', description: '', cost: 0, slot: 3, atb: 1, cast: { ms: 1000 }, uses: { kind: 'once' }, tap: { kind: 'sunder', damage: 8, critDamage: 15 } };
+    const spellDuel = (techniques: EnemyTechniqueDef[] = []) => duelWith({ loadout: [CHARGE, PARRY, EVADE, SUNDER], techniques });
+    const PLATE = technique({ kind: 'plate', sets: [[0, 2]], heavyFrom: 20, takes: 0.5 });
+
+    it('casts in its slot, paid for as it starts, while the button stays Evade and Block', () => {
+      const duel = spellDuel();
+      expect(duel.tapSlot(3)).toEqual([{ kind: 'cast', slot: 3 }]);
+      expect(duel.atb.value).toBe(2);
+      expect(duel.committed).toBeNull();
+      run(duel, 500);
+      expect(duel.slotView(3)).toMatchObject({ ready: false, casting: 0.5, cast: false, short: false });
+      // casting, it can't go on the button, and tapping it does nothing
+      expect(duel.tapSlot(3)).toEqual([]);
+      expect(duel.action.name).toBe('Block');
+    });
+
+    it('cast, it goes on the button with nothing more to pay, and Sunder breaks the plate on the zone it hits and hurts, past it', () => {
+      const duel = spellDuel([PLATE]);
+      duel.tapSlot(3);
+      expect(kinds(run(duel, 1000))).toContain('cast-ready');
+      expect(duel.slotView(3)).toMatchObject({ ready: true, casting: 0, cast: true });
+      const bar = duel.atb.value;
+      expect(kinds(duel.tapSlot(3))).toEqual(['commit']);
+      // the plated zone at 45°, off its crit band
+      const events = tap(duel, 50);
+      expect(duel.atb.value).toBe(bar);
+      expect(events).toEqual([{ kind: 'sunder', arcs: [{ angle: 45, width: 22 }], damage: 8, crit: false, at: { angle: 45, width: 22 } }]);
+      // only that zone's plate: the one at 225° stays
+      expect(duel.enemy.techniques[0].arcs).toEqual([{ angle: 225, width: 22 }]);
+      expect(duel.enemy.health).toBe(92);
+      // used, it's gone: back to the button with nothing on it, and the slot can cast again
+      expect(duel.spell).toBeNull();
+      expect(duel.committed).toBeNull();
+      expect(duel.slotView(3).ready).toBe(true);
+    });
+
+    it('taken off the button, it stays cast', () => {
+      const duel = spellDuel();
+      duel.tapSlot(3);
+      run(duel, 1000);
+      duel.tapSlot(3);
+      expect(kinds(duel.tapSlot(3))).toEqual(['uncommit']);
+      expect(duel.slotView(3).cast).toBe(true);
+    });
+
+    /** A duel with Sunder cast and on the button. */
+    const sunderReady = (techniques: EnemyTechniqueDef[] = []) => {
+      const duel = spellDuel(techniques);
+      duel.tapSlot(3);
+      run(duel, 1000);
+      duel.tapSlot(3);
+      return duel;
+    };
+
+    it('Sunder on an open zone breaks nothing, but still hurts', () => {
+      const duel = sunderReady([PLATE]);
+      expect(tap(duel, RESTING)).toMatchObject([{ kind: 'sunder', arcs: [], damage: 8 }]);
+      expect(duel.enemy.plated).toBe(2);
+      expect(duel.enemy.health).toBe(92);
+      expect(duel.spell).toBeNull();
+    });
+
+    it("Sunder on a zone's crit band crits", () => {
+      const duel = sunderReady([PLATE]);
+      expect(tap(duel, 45)).toMatchObject([{ kind: 'sunder', arcs: [{ angle: 45, width: 22 }], damage: 15, crit: true }]);
+    });
+
+    it('Sunder off every zone misses, and is spent', () => {
+      const duel = sunderReady([PLATE]);
+      expect(tap(duel, 90)).toEqual([{ kind: 'miss' }]);
+      expect(duel.enemy.plated).toBe(2);
+      expect(duel.enemy.health).toBe(100);
+      expect(duel.spell).toBeNull();
+      expect(duel.committed).toBeNull();
+    });
+
+    it('Sunder inside a cast interrupts it, and lands, plain, even off every zone', () => {
+      const duel = sunderReady([bigSwing((a) => (a.cast = true))]);
+      run(duel, 600);
+      // Big Swing's arc, at 0°, is on the ring: Sunder on its edge, off every zone
+      expect(duel.hits).toHaveLength(1);
+      const events = tap(duel, POKE_EDGE);
+      expect(kinds(events)).toEqual(['interrupt', 'sunder']);
+      expect(events[1]).toMatchObject({ arcs: [], damage: 8, crit: false, at: { angle: POKE_EDGE, width: 30 } });
+      expect(kinds(run(duel, 1000))).not.toContain('hurt');
+    });
+
+    it('Sunder can win the round', () => {
+      const duel = sunderReady();
+      duel.enemy.health = 5;
+      expect(kinds(tap(duel, RESTING))).toEqual(['sunder', 'end']);
+      expect(duel.result).toBe('won');
+    });
+
+    it('losing HP breaks it while it casts', () => {
+      const duel = spellDuel();
+      run(duel, 1600);
+      duel.tapSlot(3);
+      const events = run(duel, 1000);
+      expect(kinds(events)).toEqual(expect.arrayContaining(['hurt', 'fizzle']));
+      expect(duel.spell).toBeNull();
+      expect(duel.slotView(3)).toMatchObject({ ready: true, casting: 0 });
+    });
+
+    it('losing HP breaks it on the button too', () => {
+      const duel = spellDuel();
+      duel.tapSlot(3);
+      run(duel, 1000);
+      duel.tapSlot(3);
+      expect(kinds(run(duel, 1600))).toContain('fizzle');
+      expect(duel.committed).toBeNull();
+      expect(duel.action.name).toBe('Block');
+    });
+
+    it('a blow blocked whole keeps it', () => {
+      const duel = spellDuel();
+      run(duel, 1600);
+      duel.tapSlot(3);
+      duel.pressButton(90);
+      const events = run(duel, 1000);
+      expect(events.find((e) => e.kind === 'hurt')).toMatchObject({ damage: 0, blocked: true });
+      expect(kinds(events)).not.toContain('fizzle');
+      expect(duel.spell).not.toBeNull();
+    });
+
+    it("can't start casting while locked out", () => {
+      const duel = spellDuel();
+      duel.atb.spend(4);
+      expect(duel.atb.locked).toBe(true);
+      expect(duel.tapSlot(3)).toEqual([]);
+      expect(duel.slotView(3).ready).toBe(false);
+    });
+  });
+
   const VIGIL: EnemyEffect = { kind: 'stance', durationMs: 3000, breakCharge: 1, counter: { name: 'Riposte', hits: [{ offset: 0, width: 28, windupMs: 900, damage: 12 }] } };
   const stanceDuel = () => duelWith({ techniques: [technique(VIGIL)] });
 
@@ -1042,7 +1215,7 @@ describe('the end of a round', () => {
 describe('what the view asks', () => {
   it('says how each slot looks', () => {
     const duel = duelWith();
-    expect(duel.slotView(2)).toEqual({ ready: true, committed: false, taps: 0, cost: 1, short: false });
+    expect(duel.slotView(2)).toEqual({ ready: true, casting: 0, cast: false, committed: false, taps: 0, cost: 1, short: false });
     duel.tapSlot(2);
     expect(duel.slotView(2)).toMatchObject({ ready: false, committed: true });
   });
