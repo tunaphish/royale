@@ -167,7 +167,7 @@ describe('the ATB bar', () => {
 
   it('says on a slot what it costs, and when the bar falls short of it', () => {
     const duel = duelWith({ empty: true });
-    expect(duel.slotView(1)).toEqual({ ready: true, casting: 0, cast: false, committed: false, taps: 0, cost: 2, short: true });
+    expect(duel.slotView(1)).toEqual({ ready: true, casting: 0, cast: false, committed: false, taps: 0, cost: 2, short: true, sealed: false });
     duel.atb.value = 2;
     expect(duel.slotView(1).short).toBe(false);
   });
@@ -583,7 +583,7 @@ describe('the end of a round', () => {
 describe('what the view asks', () => {
   it('says how each slot looks', () => {
     const duel = duelWith();
-    expect(duel.slotView(2)).toEqual({ ready: true, casting: 0, cast: false, committed: false, taps: 0, cost: 1, short: false });
+    expect(duel.slotView(2)).toEqual({ ready: true, casting: 0, cast: false, committed: false, taps: 0, cost: 1, short: false, sealed: false });
     duel.tapSlot(2);
     expect(duel.slotView(2)).toMatchObject({ ready: false, committed: true });
   });

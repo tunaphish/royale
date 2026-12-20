@@ -7,6 +7,7 @@
 import type { Enemy, EnemyEvent, EnemyTechniqueState } from '../enemy';
 import type { Arc, Zone } from '../ring';
 import type { EnemyAttackDef, EnemyTechniqueDef } from '../types';
+import type { CurseKind } from './curse';
 
 /** One of the enemy's techniques, as its effect's hooks see it. */
 export interface EffectContext {
@@ -85,6 +86,16 @@ export interface EnemyEffectModule<E extends { kind: string }> {
   sunder?(effect: E, ctx: EffectContext, angle: number): Arc[] | null;
   /** A replating hit landed: plate put back on one open zone. The arc it covers, or null if none was open. */
   replate?(effect: E, ctx: EffectContext): Arc | null;
+  /** A cursing hit landed at `angle`: its sigil goes there, if this is that curse. The sigil's arc, or null. */
+  sigil?(effect: E, ctx: EffectContext, kind: CurseKind, angle: number): Arc | null;
+  /** How fast the player's ATB bar refills, as a multiple (a curse: under 1 is slower). */
+  refill?(effect: E, ctx: EffectContext): number;
+  /** How fast the player's block drains the bar, as a multiple (a curse: over 1 is faster). */
+  blockDrain?(effect: E, ctx: EffectContext): number;
+  /** Whether a slot of the player's is sealed now (a curse). */
+  seals?(effect: E, ctx: EffectContext): boolean;
+  /** Whether its curses get through blocks. */
+  seeps?(effect: E, ctx: EffectContext): boolean;
   /** How many of the enemy's zones it plates now. */
   plated?(effect: E, ctx: EffectContext): number;
   /** Its name shown at the top while it's under way, from `at`. */

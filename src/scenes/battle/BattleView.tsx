@@ -300,6 +300,7 @@ const SlotButton = observer((props: { battle: Battle; slot: number }): React.JSX
     slot.casting > 0 ? styles.slotCastingOn : '',
     slot.cast ? styles.slotCast : '',
     slot.committed ? styles.slotCommitted : '',
+    slot.sealed ? styles.slotSealed : '',
   ].join(' ');
 
   return (
@@ -331,7 +332,7 @@ const ActionButton = observer(({ battle }: { battle: Battle }): React.JSX.Elemen
 
   return (
     <button
-      className={`${styles.activate} ${styles[`mode-${button}`] ?? ''}`}
+      className={`${styles.activate} ${styles[`mode-${button}`] ?? ''} ${atb.jinxed ? styles.jinxed : ''} ${atb.leaden ? styles.leaden : ''}`}
       onPointerDown={onPointerDown}
       onPointerUp={(e) => battle.releaseButton(e.timeStamp)}
       onPointerCancel={(e) => battle.releaseButton(e.timeStamp)}

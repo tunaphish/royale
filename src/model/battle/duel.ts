@@ -13,6 +13,7 @@ import { Atb } from './atb';
 import { Enemy, type EnemyEvent, type EnemySees, type IncomingHit } from './enemy';
 import { critArc, exponential, grownWidth, inArc, strikeAt, wardArc, wrapAngle, type Arc, type Zone } from './ring';
 import { nearestZone } from './zones';
+import type { CurseKind } from './effects';
 import type { ActionDef, BlowDef, DuelRules, HoldDef, PassiveEffect, PlacedTechnique, TapDef } from './types';
 
 /** How wide Sunder's mark is where it lands off every zone and every cast, in degrees: only a look. */
@@ -76,6 +77,8 @@ export interface SlotView {
   cost: number;
   /** The bar doesn't cover it: using it now would overspend. */
   short: boolean;
+  /** Sealed by a curse (the witch's Sealed): it can't go on the button until the sigil is lifted. */
+  sealed: boolean;
 }
 
 /** What the button is doing: nothing on it (`idle`), blocking or a technique's guard (`guard`), a technique on it, or its hold under way. Locked: overspent. */
@@ -115,6 +118,8 @@ export type DuelEvent =
   | { kind: 'sunder'; arcs: Arc[]; damage: number; at: Arc }
   /** A replating hit landed: plate on the zone at `arc` (null: every zone was plated). */
   | { kind: 'replate'; hit: IncomingHit; arc: Arc | null }
+  /** A cursing hit landed: its curse's sigil is on the ring at `arc` (moved there, if it was up). */
+  | { kind: 'curse'; hit: IncomingHit; curse: CurseKind; arc: Arc }
   /** An enemy heal landed unanswered: it got `heal` HP back. */
   | { kind: 'enemy-heal'; hit: IncomingHit; heal: number }
   /** A blow landed on the player: `damage` taken, after a guard or a block (`blocked`), armor, and doubled while locked out. */
@@ -195,6 +200,10 @@ export class Duel {
 
   /** What the passives add up to. */
   private readonly armor: number;
+  /** The slot last used (paid for on the button; never a spell's): what Sealed seals. */
+  private lastSlot: number | null = null;
+  /** The slot Sealed sealed when its sigil last went up: sealed while it's up. */
+  private sealedSlot: number | null = null;
 
   constructor(
     readonly rules: DuelRules,
@@ -279,6 +288,21 @@ export class Duel {
     return this.action.indicatorSpeed ?? base;
   }
 
+  /** The slot a curse seals now (Sealed's sigil up), or null. */
+  get sealed(): number | null {
+    return this.sealedSlot !== null && this.enemy.seals ? this.sealedSlot : null;
+  }
+
+  /** Cursed with Leaden: the bar refills slower. */
+  get leaden(): boolean {
+    return this.enemy.refillRate < 1;
+  }
+
+  /** Cursed with Jinx: blocking drains faster. */
+  get jinxed(): boolean {
+    return this.enemy.blockDrain > 1;
+  }
+
   /** The committed technique is mid-use: a hold under way, or a zone running. It can't be swapped then. */
   private get midUse(): boolean {
     return this.press?.mode === 'hold' || !!this.committed?.zone;
@@ -286,7 +310,7 @@ export class Duel {
 
   /** In the loadout, not already on the button, and nothing mid-use. Locked out or not: the button is what's locked. */
   canCommit(slot: number): boolean {
-    if (this.result || this.midUse || this.committed?.slot === slot) return false;
+    if (this.result || this.midUse || this.committed?.slot === slot || this.sealed === slot) return false;
     const def = this.technique(slot);
     if (!def) return false;
     // a spell goes on the button only once it's cast
@@ -295,7 +319,7 @@ export class Duel {
 
   /** A spell that can start casting: no spell under way, and not locked out (casting pays). */
   canCast(slot: number): boolean {
-    return !this.result && !this.spell && !this.atb.locked && !!this.technique(slot)?.cast;
+    return !this.result && !this.spell && !this.atb.locked && this.sealed !== slot && !!this.technique(slot)?.cast;
   }
 
   /** How a slot looks now. */
@@ -312,6 +336,7 @@ export class Duel {
       cost,
       // what's on the button and already paid for (a spell once it's started) costs nothing more
       short: !committed?.paid && !spell && !this.atb.covers(cost),
+      sealed: this.sealed === slot,
     };
   }
 
@@ -398,8 +423,8 @@ export class Duel {
     this.clock += ms;
     this.indicator = wrapAngle(this.indicator + this.indicatorSpeed * seconds);
 
-    // the bar refills all the time, a technique on the button or not
-    this.atb.refill(ms);
+    // the bar refills all the time, a technique on the button or not (slower under Leaden)
+    this.atb.refill(ms * this.enemy.refillRate);
     this.updateSpell(events);
     this.updateZone(events);
     this.updateTurns(events);
@@ -455,7 +480,7 @@ export class Duel {
     }
     if (press.mode !== 'hold') return;
     // a hold drains the bar while it's held (a block, fast): overspent, it ends (a charge goes off where it is)
-    const drain = this.committed ? (this.committed.def.atbPerSecond ?? 0) : this.rules.player.block.atbPerSecond;
+    const drain = this.committed ? (this.committed.def.atbPerSecond ?? 0) : this.rules.player.block.atbPerSecond * this.enemy.blockDrain;
     if (this.committed) this.committed.spent += drain * seconds;
     if (drain > 0 && this.pay(drain * seconds, events)) {
       events.push(...this.endHold());
@@ -526,6 +551,7 @@ export class Duel {
     if (!committed) return false;
     if (committed.paid) return false;
     committed.paid = true;
+    this.lastSlot = committed.slot;
     committed.spent += committed.def.atb;
     return this.pay(committed.def.atb, events);
   }
@@ -828,10 +854,29 @@ export class Duel {
     if (damage > 0) this.lastBlow = damage;
     this.enemy.hitLanded();
     events.push({ kind: 'hurt', hit, damage, blocked: !!guard });
+    // a cursing hit puts its curse on: blocked, only if the enemy's curses seep through
+    if (hit.curse && (!guard || this.enemy.seeps)) this.curse(hit, hit.curse, events);
     // a block pays for every blow it stops, by its damage: overspent, it drops
     if (guard && this.blocking && this.pay(hit.damage * this.rules.player.block.atbPerDamage, events)) events.push(...this.endHold());
     const zone = guard?.counter ? nearestZone(hit.angle, this.enemy.zones) : null;
     if (zone) this.strikeZone(zone, zone.angle, hit.damage, false, false, events);
+  }
+
+  /**
+   * A curse lands: its sigil goes on the ring where the hit came down. Sealed
+   * seals the slot last used (the first that isn't a spell's, if none has
+   * been), taking it off the button if it's there and not mid-use.
+   */
+  private curse(hit: IncomingHit, kind: CurseKind, events: DuelEvent[]): void {
+    const arc = this.enemy.sigil(kind, hit.angle);
+    if (!arc) return;
+    events.push({ kind: 'curse', hit, curse: kind, arc });
+    if (kind !== 'sealed') return;
+    this.sealedSlot = this.lastSlot ?? this.loadout.find((t) => !t.cast)?.slot ?? null;
+    if (this.sealedSlot !== null && this.committed?.slot === this.sealedSlot && !this.midUse) {
+      this.committed = null;
+      events.push({ kind: 'uncommit', slot: this.sealedSlot });
+    }
   }
 
   /** Damage to the player: doubled while they're locked out; any at all breaks their spell. Returns what it came to. */

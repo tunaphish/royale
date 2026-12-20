@@ -187,6 +187,15 @@
   50% { box-shadow: 0 0 14px rgba(201, 168, 255, 1); }
 }
 
+/* sealed by a curse (the witch's Sealed): dark, crossed in its crimson, until the sigil is lifted */
+.slotSealed {
+  border-color: #d0417e;
+  box-shadow: none;
+  color: #8a6a78;
+  background: repeating-linear-gradient(45deg, transparent 0 7px, rgba(208, 65, 126, 0.35) 7px 9px);
+}
+.slotSealed .slotFill { background: #1e1418; }
+
 /* preparing: an empty slot, plain (gold when it's the one picked) */
 .slotBasic { color: var(--paper-offwhite); }
 .slotBasic.slotCommitted { background: #ffd25e; color: var(--ink-black); }
@@ -382,6 +391,12 @@
 
 /* a whole bar, ready to spend */
 .atbFull { background: #4ea8de; }
+
+/* cursed with Leaden: the bar fills lead grey */
+.leaden .atbFill { background: #4b5878; }
+.leaden .atbFull { background: #8ea4d2; }
+/* cursed with Jinx: the button's border sour green, as it is when blocking drains faster */
+.jinxed:not(.mode-locked) { border-color: #b8c43a; box-shadow: 0 0 10px rgba(184, 196, 58, 0.7); }
 
 /* overspent: red, draining back to empty */
 .atbLocked { background: #e8505b; }

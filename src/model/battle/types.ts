@@ -2,7 +2,7 @@
  * The shapes of battle data (`data/battle.ts`) and of a fight in progress.
  * Angles are degrees clockwise from the top of the ring; times are ms.
  */
-import type { ActiveKind, EnemyEffect } from './effects';
+import type { ActiveKind, CurseKind, EnemyEffect } from './effects';
 
 /** How many slots the player's loadout has: the basics fill them by default. */
 export const SLOT_COUNT = 4;
@@ -207,6 +207,8 @@ export interface HitDef {
   shadow?: boolean;
   /** A cast's ward (`effects/ward.ts`): this share of its arc, the part the indicator gets to first, takes a blow to break before the cast can be interrupted there. */
   ward?: number;
+  /** A curse it carries (`effects/curse.ts`, put there by the curse's technique): landing, it puts the curse's sigil on the ring. */
+  curse?: CurseKind;
 }
 
 /**

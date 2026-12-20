@@ -10,6 +10,7 @@ import { KNIGHT } from './knight';
 import { MAGE } from './mage';
 import { RENA } from './rena';
 import { THIEF } from './thief';
+import { WITCH } from './witch';
 
 export { ENEMY_TECHNIQUES } from './techniques';
 
@@ -19,6 +20,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   rena: RENA,
   beast: BEAST,
   mage: MAGE,
+  witch: WITCH,
 };
 
 /** What an enemy dressed as someone else (a duel week's cast) says between rounds, in place of its own `story`: narration about `them`. */

@@ -83,6 +83,8 @@ export const SOUNDS = {
   fizzle: 'vow-broken',
   /** The enemy's plate put back by a replating cast. */
   replate: 'block',
+  /** A curse put on the player (the witch's): its sigil going up. */
+  curse: 'restriction-violated',
 };
 
 /** Sunder: a clash on the zone it hit, the enemy shaken (and a flash where the plate came off). */
@@ -106,6 +108,13 @@ export const WARD_COLOR = 0xeee6ff;
 /** The enemy's wells (the mage's Gravity Well), where the indicator slows: a teal band, clear of casts' violet. */
 export const WELL_COLOR = 0x3aa6a0;
 
+/**
+ * The witch's curses, by curse: their sigils on the ring, the flash as one
+ * goes up, and the HUD they mark (Leaden the ATB bar, Jinx the button's
+ * border, Sealed the slot). Lead grey, a sealing crimson, a sour green.
+ */
+export const CURSE_COLORS = { leaden: 0x8ea4d2, sealed: 0xd0417e, jinx: 0xb8c43a } as const;
+
 /** Ring flash colors: a blow landing, a crit, a hurt, a guard, an evade, a parry. */
 export const FLASH = {
   hit: 0xf7f6f2,
@@ -118,7 +127,7 @@ export const FLASH = {
   interrupt: 0xc9a8ff,
   /** A cast's ward broken. */
   ward: 0xeee6ff,
-  /** Plate broken by Sunder, or put back by a replating cast. */
+  /** Plate broken by Sunder, or put back by a replating cast; a sigil lifted by Sunder. */
   plate: 0x9fb4c8,
 };
 

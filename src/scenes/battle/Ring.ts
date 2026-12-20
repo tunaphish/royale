@@ -1,6 +1,6 @@
 import * as Phaser from 'phaser';
 import { DEPTH } from '../../fx/types';
-import { ATTACK_COLOR, BIG_HIT, CAST_COLOR, HEAVY_ATTACK_COLOR, SHADOW_ATTACK_COLOR, SHADOW_CAST_COLOR, WARD_COLOR, WELL_COLOR } from '../../data/battleLook';
+import { ATTACK_COLOR, BIG_HIT, CAST_COLOR, CURSE_COLORS, HEAVY_ATTACK_COLOR, SHADOW_ATTACK_COLOR, SHADOW_CAST_COLOR, WARD_COLOR, WELL_COLOR } from '../../data/battleLook';
 import { countdownLeft, critArc, grownWidth, wardArc } from '../../model/battle/ring';
 import { ringGeometry, ringPlace, ringRadians as toRadians, type RingLook } from '../../model/battle/view';
 
@@ -37,6 +37,11 @@ const CRIT_COLOR = 0xf2b134;
 const ATTACK_CRIT_COLOR = 0xffe9a8;
 /** Armor: a steel band just inside the ring. */
 const ARMOR_COLOR = 0x9aa6b2;
+/** A curse's sigil: its band on a track this far outside the ring, edged dark; its diamond mark this far out, this big (half its length). */
+const SIGIL_TRACK = 12;
+const SIGIL_EDGE = 0x140a10;
+const SIGIL_MARK_AT = 28;
+const SIGIL_MARK = 8;
 /** Thorns: a green band over the ring with spikes outward. */
 const THORN_COLOR = 0x6fbf5a;
 /** Degrees between thorn spikes. */
@@ -292,6 +297,40 @@ export class Ring {
       g.beginPath();
       g.arc(this.x, this.y, this.radius, toRadians(crit.angle - crit.width / 2), toRadians(crit.angle + crit.width / 2));
       g.strokePath();
+    }
+
+    // curses' sigils, over everything on the ring: a band on a track just outside it, edged dark so it reads on any
+    // stage, and a diamond mark outside its middle, in the curse's color
+    for (const sigil of this.look?.sigils ?? []) {
+      const color = CURSE_COLORS[sigil.curse];
+      const from = toRadians(sigil.angle - sigil.width / 2);
+      const to = toRadians(sigil.angle + sigil.width / 2);
+      const track = this.radius + SIGIL_TRACK;
+      g.lineStyle(10, SIGIL_EDGE, 0.85);
+      g.beginPath();
+      g.arc(this.x, this.y, track, from, to);
+      g.strokePath();
+      g.lineStyle(6, color, 1);
+      g.beginPath();
+      g.arc(this.x, this.y, track, from, to);
+      g.strokePath();
+      const r = toRadians(sigil.angle);
+      const cos = Math.cos(r);
+      const sin = Math.sin(r);
+      const cx = this.x + cos * (this.radius + SIGIL_MARK_AT);
+      const cy = this.y + sin * (this.radius + SIGIL_MARK_AT);
+      // a diamond, long along the radius: its outer and inner tips, and its sides
+      const corner = (along: number, across: number): [number, number] => [cx + cos * along - sin * across, cy + sin * along + cos * across];
+      const [ox, oy] = corner(SIGIL_MARK, 0);
+      const [ix, iy] = corner(-SIGIL_MARK, 0);
+      const [ax, ay] = corner(0, SIGIL_MARK * 0.6);
+      const [bx, by] = corner(0, -SIGIL_MARK * 0.6);
+      g.lineStyle(2, SIGIL_EDGE, 0.85);
+      g.fillStyle(color, 1);
+      g.fillTriangle(ox, oy, ax, ay, ix, iy);
+      g.fillTriangle(ox, oy, bx, by, ix, iy);
+      g.strokeTriangle(ox, oy, ax, ay, ix, iy);
+      g.strokeTriangle(ox, oy, bx, by, ix, iy);
     }
   }
 }

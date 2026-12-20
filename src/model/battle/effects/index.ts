@@ -6,6 +6,7 @@
  */
 import { armor, type ArmorEffect } from './armor';
 import { attack, type AttackEffect } from './attack';
+import { curse, type CurseEffect } from './curse';
 import { echo, type EchoEffect } from './echo';
 import { haste, type HasteEffect } from './haste';
 import { hone, type HoneEffect } from './hone';
@@ -13,17 +14,19 @@ import { momentum, type MomentumEffect } from './momentum';
 import { narrow, type NarrowEffect } from './narrow';
 import { plate, type PlateEffect } from './plate';
 import { rest, type RestEffect } from './rest';
+import { seep, type SeepEffect } from './seep';
 import { stance, type StanceEffect } from './stance';
 import { thorns, type ThornsEffect } from './thorns';
 import { ward, type WardEffect } from './ward';
 import { well, type WellEffect } from './well';
 import type { EnemyEffectModule } from './types';
 
-export type { ArmorEffect, AttackEffect, EchoEffect, HasteEffect, HoneEffect, MomentumEffect, NarrowEffect, PlateEffect, RestEffect, StanceEffect, ThornsEffect, WardEffect, WellEffect };
+export type { Curse, CurseKind } from './curse';
+export type { ArmorEffect, AttackEffect, CurseEffect, SeepEffect, EchoEffect, HasteEffect, HoneEffect, MomentumEffect, NarrowEffect, PlateEffect, RestEffect, StanceEffect, ThornsEffect, WardEffect, WellEffect };
 export type { Blow, BlowOutcome, Checks, EffectContext, EnemyEffectModule } from './types';
 
 /** What an enemy technique does: one of the effect modules' shapes. */
-export type EnemyEffect = ThornsEffect | AttackEffect | HasteEffect | ArmorEffect | StanceEffect | MomentumEffect | NarrowEffect | RestEffect | PlateEffect | HoneEffect | EchoEffect | WellEffect | WardEffect;
+export type EnemyEffect = ThornsEffect | AttackEffect | HasteEffect | ArmorEffect | StanceEffect | MomentumEffect | NarrowEffect | RestEffect | PlateEffect | HoneEffect | EchoEffect | WellEffect | WardEffect | CurseEffect | SeepEffect;
 
 export const ENEMY_EFFECTS: { [K in EnemyEffect['kind']]: EnemyEffectModule<Extract<EnemyEffect, { kind: K }>> } = {
   thorns,
@@ -39,6 +42,8 @@ export const ENEMY_EFFECTS: { [K in EnemyEffect['kind']]: EnemyEffectModule<Extr
   echo,
   well,
   ward,
+  curse,
+  seep,
 };
 
 /** An effect's module. */

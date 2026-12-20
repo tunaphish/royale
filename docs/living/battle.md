@@ -13,7 +13,7 @@ The duel week calls it through `BattleData`.
 - **Loadouts:** four slots. Before every round the player gets their mana income and fields what they can afford from what they own, actives in slots (every technique in a test fight; a duel week's own); what isn't spent carries over. Passives are off for now (see **Passives**). The enemy has no mana: it opens with its own techniques, adds (and may silently drop) techniques between rounds, and fields everything it owns.
 - **One ATB bar:** every technique costs ATB to use, the basics too, and so do evading and blocking. Overspending locks the player out, taking double damage, until the bar is back to empty.
 - **No healing between rounds** but Second Wind: a duel week's HP is the run's.
-- Five test enemies (the thief, the knight, the mage, Rena, the beast).
+- Six test enemies (the thief, the knight, the mage, the witch, Rena, the beast).
 - Tuning in `data/battle.ts`, enemies in `data/enemies/` (one file each, and a table of their techniques); rules in plain modules under `model/battle/`.
 - `BattleData` (HP, the player's build, a place, ambush, flee, `returnTo`) is how the duel week starts a fight.
 - Not in it yet: potions while preparing, upgraded techniques (Charge+, a passive+) unlocked by a build, enemies picking by personality.
@@ -142,7 +142,7 @@ Then preparing, laid over the stage (see **The screen**): the ring is up but sti
   - **Aim** (`aim`, or an attack's own), worked out as its arcs appear (after the announcement): `random`, `indicator` (where it is then), `away` (the far side of the ring), `last` (the zone the player last struck). Hits' offsets are from there, clockwise, the way the indicator runs.
   - **Between rounds** (`picks`): a set round (`rounds`) can **add** a technique (shown) and **drop** one (not shown); otherwise it adds one from its `pool` (every technique if left out), never one it has, at random by `weights`; picking by `counter`, three times as likely for each of the player's techniques it answers (`EnemyTechniqueDef.counters`).
 - **Actives** are in its rotation: a **signature attack**, a **heal** (an attack whose hits heal it if they land unanswered), a **stance**, a **rest**.
-- **Passives** are always on: **thorns**, **armor**, **plate**, **haste**, **momentum**, **narrow**, **hone**, **echo**, **well**, **ward**.
+- **Passives** are always on: **thorns**, **armor**, **plate**, **haste**, **momentum**, **narrow**, **hone**, **echo**, **well**, **ward**, **curse**, **seep**.
 
 What the effects do:
 - **Thorns:** stretches of the ring placed each round (`bands`, each `width` wide), at random spots that never overlap (`placeBands`: the ring split into equal sectors from a random start, one stretch in each, at least 15° apart), drawn as green spiked bands. Holding the button (guarding, charging, sprinting) with the indicator over them hurts, every second; elsewhere they do nothing. **Sunder inside one takes that stretch off for the round.**
@@ -153,6 +153,8 @@ What the effects do:
 - **Echo:** the attacks it names (`attacks`) come again from the enemy's shadow, after them: the whole attack played over `delayMs` after its last blow, at a share of each hit's damage (`share`, rounded, at least 1), drawn dark, and turned round the ring (the indicator's way) by as far as the indicator runs in that time (`indicatorSpeed`) less `leadMs`, so the indicator, following on from each blow, gets to its shadow `leadMs` before it lands, clear of the attack: answered in turn. One hit becomes a pattern of two. It echoes the attack as honed, so it comes after hone in the loadout.
 - **Well:** stretches of the ring placed each round, apart like thorns, drawn as teal bands. While the indicator is inside one it runs at a share of its speed (`multiplier`), whatever that speed is (a sprint, a charge, a Flurry). **Sunder inside one takes it off for the round.**
 - **Ward:** every cast of the enemy's is warded over a share of its arc (`share`), the part the indicator gets to first (its start, clockwise; `wardArc` in `ring.ts`), drawn as a pale shell. A blow there **breaks the ward** and lands (on the zone under it, or plain where it came down, as an interrupting blow does), but the cast goes on; once it's broken, any blow in the arc interrupts it. A blow on the open part interrupts it at once. Sunder is a blow here: one layer at a time.
+- **Curse:** the attacks it names (`attacks`) carry it. One of their hits that lands (hurting, or blocked with **seep**) puts its **sigil** on the ring where it landed (`width`), drawn in the curse's color on a track just outside the ring, a diamond mark outside its middle; the curse is on the player while it's up, and shown on the HUD, not in words. One sigil a curse: a new hit moves it. **Sunder on a sigil lifts it** for the round (until another hit puts it back). The curses: **leaden**, the ATB bar refills at `refill` of its speed (the bar drawn lead grey); **jinx**, blocking drains `blockDrain` times as fast (the button's border sour green); **sealed**, the slot used last (paid for on the button; never a spell's, so Sunder can't be sealed; the first slot that isn't a spell's if none has been) can't go on the button, and comes off it if it's there and not mid-use (the slot dark, edged crimson).
+- **Seep:** the enemy's curses get through blocks: a blocked cursing hit still puts its curse on. Only evading (or interrupting a cast) keeps one off.
 - **Narrow:** every hit of the enemy's is narrower on the ring (its crit zone no wider than it), so answers have less room. Guards don't care where a blow is, so they're untouched.
 - **Momentum:** every blow of the enemy's that isn't answered is a stack (up to 3), each making its wind-ups, gaps and rests 10% quicker; cancelling or answering one of its attacks takes them all.
 - **Haste:** wind-ups, gaps and rests quicker.
@@ -185,6 +187,10 @@ What the effects do:
 | **Gravity Well** | passive | Wells on two 40° stretches, apart: the indicator at half speed in them. Sunder takes one off. |
 | **Quickcast** | passive | Hone: the mage's casts land 25% sooner: Arcane Bolt in 1.125s (1.5s), Meteor in 3s (4s). |
 | **Arcane Ward** | passive | Ward: every cast warded over the first three quarters of its arc. |
+| **Hexed Touch** | passive | Seep: her curses get through blocks. |
+| **Leaden** | passive | Curse, on Pinprick: the ATB bar refills at 70% while its sigil is up. |
+| **Sealed** | passive | Curse, on Evil Eye: the slot used last is sealed while its sigil is up. |
+| **Jinx** | passive | Curse, on Wisp: blocking drains 2 bars a second while its sigil is up. |
 | **Momentum** | passive | Momentum, up to 3 stacks. |
 | **Razor Edge** | passive | Narrow: every hit 40% narrower. |
 | **Quickstep** | passive | Haste: everything 15% quicker. |
@@ -196,6 +202,7 @@ What the effects do:
 | **Thief** | 50 | 1–2 actions, 1.2–1.6s apart; rests 6.5–8s | Needle Jab (6, 16° wide, 148° ahead of the indicator, 0.975s: reached in its last 0.1s), Smoke Hex (a 10-damage cast, 50° wide, 140° ahead, 1.8s) | Hundred Cuts, Razor Wire | set: Sleight of Hand before round 2; Shadow Partner before round 3 |
 | **Knight** | 40 | strings: 2 actions back to back (0.1–0.25s apart); rests 3–3.8s; first acts at 1.5–2.5s | Grip Jab (6, 14° wide, 0.975s, 45° behind the indicator), Longsword Cut (the baseline: 12, 28° wide, 1.5s, 230° ahead), Sigil Flare (a cast, the baseline's size, 150° ahead) | Half-Plate | set: Sharpened before round 2; Trinity Edge before round 3 |
 | **Mage** | 40 | 1–2 actions, 1.4–1.8s apart; rests 4–5s | Frost Needle (6, 14° wide, 0.975s, 45° behind the indicator), Arcane Bolt (a 10-damage cast, 28° wide, 150° ahead, 1.5s); Meteor at half weight | Meteor, Gravity Well | set: Quickcast before round 2; Arcane Ward before round 3 |
+| **Witch** | 50 | 2 actions, 1–1.4s apart; rests 3.5–4.5s | Pinprick (5, 16° wide, 136° ahead, 0.9s: reached in its last 0.1s), Wisp (6, 20° wide, 90° ahead, 1.6s: passed through 0.5–0.625s in), Evil Eye (a 6-damage cast, 20° wide, 138° ahead, 1.2s: passed through 0.8–0.925s in) | Hexed Touch, Leaden | set: Sealed before round 2; Jinx before round 3 |
 | **Rena** | 20 | 1–2 actions, 0.9–1.4s apart; rests 5.5–7s | Draw Cut (12) a third of a lap behind the indicator, Kesa Slash (11 + 11); Tea Time only once she's under 75% | Swallow Return, Tea Time | Iai always before round 3; else Quickstep, Vigil, by counter |
 | **Beast** | 20 | 2–4 actions, 0.5–1.2s apart; rests 3.5–6s | Snap (11), Swipe (15); Maul favoured | Maul | Quickstep, Razor Wire |
 
@@ -205,7 +212,9 @@ What the effects do:
 
 **The mage is magic, and Meteor is her threat:** a 54-damage cast that leaves a player at full HP one jab from losing, and only a blow inside its arc stops it. There's no cooldown: it's half as likely as each of her plain attacks. Her plain attacks are a block check (**Frost Needle**, the knight's Grip Jab) and a strike check (**Arcane Bolt**, the knight's Sigil Flare), so the fight still switches answers. **Gravity Well**, her passive, slows the indicator on two stretches of the ring, so a cast just past one is harder to reach: Sunder takes a well off, a reason to cast against an enemy whose casts break spells. **Each round Meteor is harder to stop:** in round 1 it's wide and slow (the indicator passes through it twice); **Quickcast** before round 2 lands her casts 25% sooner; **Arcane Ward** before round 3 wards her casts' first three quarters, so stopping one takes two blows, or one well-timed blow on the far end.
 
-The main menu's **Battle** lists every enemy in `ENEMIES`, with its rounds and HP. `?scene=Battle&enemy=knight` (or `thief`, `mage`, `rena`, `beast`) in dev. In a duel week, the knight and Rena fight with their own.
+**The witch is curses:** her hits are light (5–6) but hard to answer, and each round one more of them carries a curse whose sigil stays on the ring until Sunder lifts it. Her two evade checks want opposite timing: **Pinprick** is caught late (the indicator reaches it in its last 0.1s), **Wisp** early (one pass, 0.5s in, then it's out of reach until after it lands, so a missed pass leaves only blocking); **Evil Eye** is a small cast, struck in a short window. **Hexed Touch**, her passive, makes blocking no escape: a blocked hit still curses, so blocks stay cheap in bars but cost a curse, and evading is the clean answer. Pinprick curses from the start (**Leaden**: the bar slower), Evil Eye from round 2 (**Sealed**: the slot last used shut), Wisp from round 3 (**Jinx**: blocking twice as dear). Lifting a curse means casting Sunder (4s, broken by losing any HP) against an enemy who's always swinging.
+
+The main menu's **Battle** lists every enemy in `ENEMIES`, with its rounds and HP. `?scene=Battle&enemy=knight` (or `thief`, `mage`, `witch`, `rena`, `beast`) in dev. In a duel week, the knight and Rena fight with their own.
 
 ## Inputs (`BattleData`)
 

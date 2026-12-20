@@ -676,3 +676,128 @@ describe("the enemy's techniques", () => {
     expect(kinds(tap(duel, 230))).toContain('answer');
   });
 });
+
+describe('curses (the witch)', () => {
+  // Poke (10, 30° wide) is on the ring at 1.5s, at 0°, and lands at 2.5s; the next is announced at 7.5s
+  const LEADEN = technique({ kind: 'curse', curse: { kind: 'leaden', refill: 0.7 }, attacks: ['Poke'], width: 30 });
+  const JINX = technique({ kind: 'curse', curse: { kind: 'jinx', blockDrain: 2 }, attacks: ['Poke'], width: 30 });
+  const SEALED = technique({ kind: 'curse', curse: { kind: 'sealed' }, attacks: ['Poke'], width: 30 });
+  const SEEP = technique({ kind: 'seep' });
+  const SUNDER: PlacedTechnique = { name: 'Sunder', description: '', cost: 0, slot: 1, atb: 1, cast: { ms: 1000 }, uses: { kind: 'once' }, tap: { kind: 'sunder', damage: 8 } };
+
+  /** Holds the button (blocking, with nothing on it) through Poke landing. */
+  const blockPoke = (duel: Duel) => {
+    run(duel, 2000);
+    duel.pressButton(200);
+    const events = run(duel, 600);
+    duel.releaseButton(200);
+    return events;
+  };
+
+  it('a cursing hit that hurts puts its sigil on the ring where it landed', () => {
+    const duel = duelWith({ techniques: [LEADEN] });
+    const version = duel.enemy.lookVersion;
+    const events = run(duel, 2600);
+    expect(kinds(events)).toEqual(expect.arrayContaining(['hurt', 'curse']));
+    expect(events.find((e) => e.kind === 'curse')).toMatchObject({ curse: 'leaden', arc: { angle: 0, width: 30 } });
+    expect(duel.enemy.techniques[0].arcs).toEqual([{ angle: 0, width: 30 }]);
+    expect(duel.enemy.lookVersion).toBe(version + 1);
+  });
+
+  it("an attack it doesn't name doesn't curse", () => {
+    const duel = duelWith({ techniques: [technique({ kind: 'curse', curse: { kind: 'sealed' }, attacks: ['Jab'], width: 30 })] });
+    expect(kinds(run(duel, 2600))).not.toContain('curse');
+  });
+
+  it('evaded, it puts nothing on', () => {
+    const duel = duelWith({ techniques: [LEADEN, SEEP] });
+    run(duel, 1600);
+    expect(kinds(tap(duel, POKE_EDGE))).toContain('answer');
+    expect(kinds(run(duel, 1000))).not.toContain('curse');
+    expect(duel.leaden).toBe(false);
+  });
+
+  it('blocked, it puts nothing on; with Hexed Touch (seep) it does', () => {
+    const plain = duelWith({ techniques: [LEADEN] });
+    const blocked = blockPoke(plain);
+    expect(blocked.find((e) => e.kind === 'hurt')).toMatchObject({ blocked: true, damage: 0 });
+    expect(kinds(blocked)).not.toContain('curse');
+
+    const seeped = duelWith({ techniques: [LEADEN, SEEP] });
+    const events = blockPoke(seeped);
+    expect(events.find((e) => e.kind === 'hurt')).toMatchObject({ blocked: true, damage: 0 });
+    expect(kinds(events)).toContain('curse');
+  });
+
+  it('a cast curses whatever the guard: it goes through blocks', () => {
+    const duel = duelWith({ foe: enemy((def) => (def.behavior.rotation = [{ attack: attack('Poke', 10, (a) => (a.cast = true)) }])), techniques: [LEADEN] });
+    expect(kinds(blockPoke(duel))).toContain('curse');
+  });
+
+  it('Leaden: the bar refills at its share of the speed while its sigil is up', () => {
+    const duel = duelWith({ techniques: [LEADEN] });
+    run(duel, 2600);
+    expect(duel.leaden).toBe(true);
+    duel.atb.value = 0;
+    run(duel, 1000);
+    expect(duel.atb.value).toBeCloseTo((1000 * 0.7) / PLAYER.atb.refillMs, 5);
+  });
+
+  it('Jinx: blocking drains twice as fast while its sigil is up', () => {
+    const plain = duelWith();
+    run(plain, 2600);
+    plain.pressButton(200);
+    run(plain, 1000);
+    const jinxed = duelWith({ techniques: [JINX] });
+    run(jinxed, 2600);
+    expect(jinxed.jinxed).toBe(true);
+    jinxed.pressButton(200);
+    run(jinxed, 1000);
+    // the same hold, a bar more drained (both held 0.9s: the press is a hold from its third frame)
+    expect(plain.atb.value - jinxed.atb.value).toBeCloseTo(0.9, 5);
+  });
+
+  it('Sealed: the slot used last is sealed, taken off the button, until the sigil is lifted', () => {
+    const duel = duelWith({ techniques: [SEALED] });
+    run(duel, 1600);
+    duel.tapSlot(3);
+    tap(duel, RESTING);
+    expect(duel.committed?.slot).toBe(3);
+    const events = run(duel, 1000);
+    expect(events.find((e) => e.kind === 'uncommit')).toMatchObject({ slot: 3 });
+    expect(duel.sealed).toBe(3);
+    expect(duel.committed).toBeNull();
+    expect(duel.canCommit(3)).toBe(false);
+    expect(duel.slotView(3).sealed).toBe(true);
+    expect(kinds(duel.tapSlot(3))).toEqual([]);
+    expect(duel.canCommit(0)).toBe(true);
+  });
+
+  it('Sealed with no slot used yet seals the first that isnt a spell', () => {
+    const duel = duelWith({ techniques: [SEALED], loadout: [{ ...SUNDER, slot: 0 }, { ...PARRY, slot: 1 }, EVADE] });
+    run(duel, 2600);
+    expect(duel.sealed).toBe(1);
+  });
+
+  it('Sunder on the sigil lifts its curse; a slot sealed is free again', () => {
+    const duel = duelWith({ techniques: [SEALED], loadout: [CHARGE, SUNDER, EVADE, TRIPLE] });
+    run(duel, 2600);
+    expect(duel.sealed).toBe(0);
+    duel.tapSlot(1);
+    run(duel, 1050);
+    duel.tapSlot(1);
+    const events = tap(duel, 0);
+    expect(events.find((e) => e.kind === 'sunder')).toMatchObject({ arcs: [{ angle: 0, width: 30 }] });
+    expect(duel.sealed).toBeNull();
+    expect(duel.canCommit(0)).toBe(true);
+  });
+
+  it('one sigil a curse: a new hit moves it', () => {
+    const duel = duelWith({ foe: enemy((def) => (def.behavior.aim = 'indicator')), techniques: [LEADEN] });
+    run(duel, 2600);
+    const first = duel.enemy.techniques[0].arcs[0].angle;
+    run(duel, 7000);
+    expect(duel.enemy.techniques[0].arcs).toHaveLength(1);
+    expect(duel.enemy.techniques[0].arcs[0].angle).not.toBeCloseTo(first, 0);
+  });
+});

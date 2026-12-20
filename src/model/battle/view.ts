@@ -1,5 +1,6 @@
 import { ANNOUNCE_MS } from '../../data/battle';
 import type { Duel } from './duel';
+import type { CurseKind } from './effects';
 import type { Match } from './match';
 import type { Arc, Zone } from './ring';
 import { SLOT_COUNT } from './types';
@@ -43,6 +44,11 @@ export const ringPlace = (angle: number, beyond: number, width: number, height: 
   return { x: (ring.x + Math.cos(a) * r) / width, y: (ring.y + Math.sin(a) * r) / height };
 };
 
+/** A curse's sigil on the ring: Sunder on it lifts the curse. */
+export interface Sigil extends Arc {
+  curse: CurseKind;
+}
+
 /** What's on the ring besides the hits: the enemy's open zones, armor's bands, thorns, wells, and whether a stance is up. */
 export interface RingLook {
   /** The enemy's open hit zones, with their crit bands. */
@@ -53,6 +59,8 @@ export interface RingLook {
   thorns: Arc[];
   /** Where the enemy's wells lie on the ring (the indicator slows in them). */
   wells: Arc[];
+  /** The enemy's curses' sigils on the ring (the witch's), each with its curse. */
+  sigils: Sigil[];
   stance: boolean;
   /** Goes up whenever any of the above changes, so the ring redraws only then. */
   version: number;
@@ -134,7 +142,7 @@ export class BattleViewModel {
   ) {
     const { enemy } = duel;
     // armor's bands and thorns are placed when the round starts, and stay put; plate can be broken and put back
-    this.look = { zones: enemy.zones, armor: this.arcsOf('armor', 'plate'), thorns: this.arcsOf('thorns'), wells: this.arcsOf('well'), stance: false, version: 0 };
+    this.look = { zones: enemy.zones, armor: this.arcsOf('armor', 'plate'), thorns: this.arcsOf('thorns'), wells: this.arcsOf('well'), sigils: this.sigils(), stance: false, version: 0 };
     this.lookVersion = enemy.lookVersion;
     this.updateLook();
   }
@@ -146,6 +154,15 @@ export class BattleViewModel {
   private arcsOf(...kinds: string[]): Arc[] {
     const { enemy } = this.duel;
     return enemy.techniques.flatMap((state, i) => (kinds.includes(enemy.loadout[i].effect.kind) ? state.arcs : []));
+  }
+
+  /** The curses' sigils up now, each with its curse. */
+  private sigils(): Sigil[] {
+    const { enemy } = this.duel;
+    return enemy.techniques.flatMap((state, i) => {
+      const { effect } = enemy.loadout[i];
+      return effect.kind === 'curse' ? state.arcs.map((arc) => ({ ...arc, curse: effect.curse.kind })) : [];
+    });
   }
 
   /** Brings everything up to date with the duel. */
@@ -169,6 +186,7 @@ export class BattleViewModel {
       look.armor = this.arcsOf('armor', 'plate');
       look.thorns = this.arcsOf('thorns');
       look.wells = this.arcsOf('well');
+      look.sigils = this.sigils();
       changed = true;
     }
     const stance = duel.enemy.stanceUp !== null;

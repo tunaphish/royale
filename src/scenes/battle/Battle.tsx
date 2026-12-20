@@ -424,7 +424,7 @@ export class Battle extends Phaser.Scene {
     store.setEnemy(this.enemy.name, duel.enemy.health);
     store.setButton(duel.buttonMode, duel.charge ?? 0);
     for (const technique of duel.loadout) store.setSlot(technique.slot, duel.slotView(technique.slot));
-    store.setAtb(duel.atb.value, duel.atb.bars, duel.atb.locked);
+    store.setAtb(duel.atb.value, duel.atb.bars, duel.atb.locked, duel.leaden, duel.jinxed);
     const { name, kind, revealed } = view.announcement;
     store.setAnnouncement(name, kind, revealed);
     store.setRing(duel.indicator, duel.hits, duel.guarding, duel.charge, view.look);

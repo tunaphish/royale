@@ -2,6 +2,18 @@
 
 Patch notes for the battle (`docs/living/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.22.0 (2026-12-20)
+
+The witch: curses. Light hits, hard to answer, and blocking doesn't keep her curses off.
+
+**Added**
+- **Witch** (50 HP): Pinprick (5, a late evade: 16° wide, 136° ahead of the indicator, 0.9s, reached in its last 0.1s), Wisp (6, an early evade: 20° wide, 90° ahead, 1.6s, the indicator through it 0.5–0.625s in and gone a lap before it lands) and Evil Eye (a 6-damage cast, 20° wide, 138° ahead, 1.2s, the indicator through it 0.8–0.925s in). Opens with Hexed Touch and Leaden; Sealed before round 2, Jinx before round 3. 2 actions 1–1.4s apart, rests 3.5–4.5s. Her pose, and placeholder lines between rounds (`battle-witch.ink`).
+- **Curses** (a new effect, `curse`): a technique names the attacks that carry it. One of their hits that lands puts a sigil on the ring where it landed (30° wide, on a track just outside it, in the curse's color), and the curse is on while it's up. One sigil a curse: a new one moves it. Sunder on the sigil lifts it.
+- **Leaden** (on Pinprick): the ATB bar refills at 70% (a bar every 4s, not 2.8s). The bar fills lead grey.
+- **Sealed** (on Evil Eye): the slot used last (never a spell's; the first that isn't, if none has been) is sealed: it can't go on the button, and comes off it. The slot goes dark, edged crimson.
+- **Jinx** (on Wisp): blocking drains 2 bars a second (1). The button's border goes sour green.
+- **Hexed Touch** (a new effect, `seep`): her curses get through blocks. Without it, a blocked hit puts no curse on; casts go through blocks anyway.
+
 ## 0.21.1 (2026-12-20)
 
 Every enemy at 50 HP, the thief's.

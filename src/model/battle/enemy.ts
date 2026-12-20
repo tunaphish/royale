@@ -7,7 +7,7 @@
  * The duel keeps the hits on the ring and lands them, and tells the enemy
  * what happened.
  */
-import { BLOW_ORDER, effectModule, isActiveEffect, type Blow, type EffectContext, type EnemyEffect, type EnemyEffectModule } from './effects';
+import { BLOW_ORDER, effectModule, isActiveEffect, type Blow, type CurseKind, type EffectContext, type EnemyEffect, type EnemyEffectModule } from './effects';
 import { ANNOUNCE_MS, ARC_APPEAR_MS, ARC_GROW_MS } from '../../data/battle';
 import { wrapAngle, type Arc, type Zone } from './ring';
 import { pickWeighted, randomBetween, randomCount } from './random';
@@ -88,6 +88,8 @@ export interface IncomingHit {
   /** A warded cast: this share of its arc (`wardArc`) is warded until a blow breaks it (0: no ward). */
   ward: number;
   wardBroken: boolean;
+  /** A curse it carries: landing (hurting, or blocked through a seep), its sigil goes on the ring (null: none). */
+  curse: CurseKind | null;
 }
 
 export interface EnemyTechniqueState {
@@ -277,6 +279,26 @@ export class Enemy {
     return this.fold(attack, (honed, m, effect, ctx) => m.hone?.(effect, ctx, honed) ?? honed);
   }
 
+  /** How fast the player's ATB bar refills, as a multiple: every curse on them (Leaden) multiplied together. */
+  get refillRate(): number {
+    return this.fold(1, (multiple, m, effect, ctx) => multiple * (m.refill?.(effect, ctx) ?? 1));
+  }
+
+  /** How fast the player's block drains, as a multiple: every curse on them (Jinx) multiplied together. */
+  get blockDrain(): number {
+    return this.fold(1, (multiple, m, effect, ctx) => multiple * (m.blockDrain?.(effect, ctx) ?? 1));
+  }
+
+  /** Whether a curse seals one of the player's slots now (Sealed). */
+  get seals(): boolean {
+    return this.fold(false, (any, m, effect, ctx) => any || (m.seals?.(effect, ctx) ?? false));
+  }
+
+  /** Whether its curses get through the player's blocks (Hexed Touch). */
+  get seeps(): boolean {
+    return this.fold(false, (any, m, effect, ctx) => any || (m.seeps?.(effect, ctx) ?? false));
+  }
+
   /** How many of its zones are plated now. */
   get plated(): number {
     return this.fold(0, (sum, m, effect, ctx) => sum + (m.plated?.(effect, ctx) ?? 0));
@@ -353,6 +375,17 @@ export class Enemy {
   replate(): Arc | null {
     for (let i = 0; i < this.loadout.length; i++) {
       const arc = this.modules[i].replate?.(this.loadout[i].effect, this.contexts[i]);
+      if (!arc) continue;
+      this.lookVersion += 1;
+      return arc;
+    }
+    return null;
+  }
+
+  /** A cursing hit landed at `angle`: the curse's sigil goes there (moved, if it was up). The sigil's arc, or null if it owns no such curse. */
+  sigil(kind: CurseKind, angle: number): Arc | null {
+    for (let i = 0; i < this.loadout.length; i++) {
+      const arc = this.modules[i].sigil?.(this.loadout[i].effect, this.contexts[i], kind, angle);
       if (!arc) continue;
       this.lookVersion += 1;
       return arc;
@@ -473,6 +506,7 @@ export class Enemy {
         shadow: hit.shadow ?? false,
         ward: hit.ward ?? 0,
         wardBroken: false,
+        curse: hit.curse ?? null,
       };
     });
   }

@@ -19,6 +19,9 @@ export interface AtbView {
   value: number;
   bars: number;
   locked: boolean;
+  /** Cursed (the witch's): Leaden, refilling slower; Jinx, blocking draining faster. */
+  leaden: boolean;
+  jinxed: boolean;
 }
 
 export type BattleResult = 'won' | 'lost' | 'fled' | null;
@@ -28,10 +31,10 @@ const step = (fraction: number): number => Math.round(Math.min(1, Math.max(0, fr
 /** ATB shown to a fiftieth of a bar: smooth to the eye, few re-renders. */
 const stepAtb = (value: number): number => Math.round(value * 50) / 50;
 
-const emptySlot = (): SlotView => ({ ready: false, casting: 0, cast: false, committed: false, taps: 0, cost: 0, short: false });
+const emptySlot = (): SlotView => ({ ready: false, casting: 0, cast: false, committed: false, taps: 0, cost: 0, short: false, sealed: false });
 
 const sameSlot = (a: SlotView, b: SlotView): boolean =>
-  a.ready === b.ready && a.casting === b.casting && a.cast === b.cast && a.committed === b.committed && a.taps === b.taps && a.cost === b.cost && a.short === b.short;
+  a.ready === b.ready && a.casting === b.casting && a.cast === b.cast && a.committed === b.committed && a.taps === b.taps && a.cost === b.cost && a.short === b.short && a.sealed === b.sealed;
 
 /**
  * The battle's state, and only state: the scene writes it every frame from
@@ -73,7 +76,7 @@ export class BattleStore {
   /** How far a charge has built, 0 to 1. */
   charge = 0;
   /** The ATB bar. */
-  atb: AtbView = { value: 0, bars: 3, locked: false };
+  atb: AtbView = { value: 0, bars: 3, locked: false, leaden: false, jinxed: false };
   /** The player's slots, in order (the keys 1–4); set each round. */
   loadout: LoadoutSlot[] = [];
   /** The technique slots, by slot. */
@@ -169,9 +172,10 @@ export class BattleStore {
   }
 
   /** The ATB bar, rounded; only when something shown changed. */
-  setAtb(value: number, bars: number, locked: boolean): void {
+  setAtb(value: number, bars: number, locked: boolean, leaden = false, jinxed = false): void {
     const rounded = stepAtb(value);
-    if (this.atb.value !== rounded || this.atb.bars !== bars || this.atb.locked !== locked) this.atb = { value: rounded, bars, locked };
+    const { atb } = this;
+    if (atb.value !== rounded || atb.bars !== bars || atb.locked !== locked || atb.leaden !== leaden || atb.jinxed !== jinxed) this.atb = { value: rounded, bars, locked, leaden, jinxed };
   }
 
   /** Sets a slot; only when something shown changed. */
@@ -232,7 +236,7 @@ export class BattleStore {
     this.button = 'idle';
     this.charge = 0;
     this.slots = {};
-    this.atb = { value: 0, bars: this.atb.bars, locked: false };
+    this.atb = { value: 0, bars: this.atb.bars, locked: false, leaden: false, jinxed: false };
     this.enemyAction = null;
     this.announceRevealed = 0;
     this.enemyHealth = this.enemyMaxHealth;
@@ -254,7 +258,7 @@ export class BattleStore {
     this.inspecting = null;
     this.button = 'idle';
     this.charge = 0;
-    this.atb = { value: 0, bars: 3, locked: false };
+    this.atb = { value: 0, bars: 3, locked: false, leaden: false, jinxed: false };
     this.slots = {};
     this.loadout = [];
     this.enemyAction = null;

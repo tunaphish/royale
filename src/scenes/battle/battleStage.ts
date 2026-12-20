@@ -5,6 +5,7 @@ import type { Stage } from '../../stage/Stage';
 import {
   CAST_JUICE,
   SUNDER_JUICE,
+  CURSE_COLORS,
   DEFEND_JUICE,
   FLASH,
   HURT_JUICE,
@@ -288,6 +289,12 @@ export class BattleStage {
         this.ring.flash(event.arc.angle, event.arc.width, FLASH.plate, clock);
         this.scene.sound.play(SOUNDS.replate);
         this.popup(BATTLE_TEXT.popup.replate, 'block', this.ring.placeAt(event.arc.angle, -POPUP_INSET));
+        return;
+      case 'curse':
+        // its sigil shows on the ring through the store; the HUD it marks, through the store too
+        this.ring.flash(event.arc.angle, event.arc.width, CURSE_COLORS[event.curse], clock);
+        this.scene.sound.play(SOUNDS.curse);
+        this.popup(BATTLE_TEXT.popup.curse[event.curse], 'broken', this.ring.placeAt(event.arc.angle, -POPUP_INSET));
         return;
       case 'enemy-heal':
         this.scene.sound.play(SOUNDS.rest);

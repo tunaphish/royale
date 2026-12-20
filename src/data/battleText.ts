@@ -71,6 +71,8 @@ export const BATTLE_TEXT = {
     fizzle: 'FIZZLE',
     /** Sunder: its damage (what it broke where it landed goes with it, if there was any). */
     sunder: (damage: number) => `SUNDER ${damage}`,
+    /** A curse put on: its name, by curse (its sigil on the ring). */
+    curse: { leaden: 'LEADEN', sealed: 'SEALED', jinx: 'JINXED' },
     /** A replating cast landed. */
     replate: 'plated',
     /** HP the enemy got back resting, shown when the rest is over. */

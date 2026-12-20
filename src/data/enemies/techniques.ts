@@ -244,6 +244,33 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
     counters: ['triple-strike', 'flurry'],
     effect: { kind: 'ward', share: 0.75 },
   },
+  'hexed-touch': {
+    // the witch's, from the start: her curses get through blocks, so only an evade (or interrupting Evil Eye) keeps one off
+    name: 'Hexed Touch', icon: '🖐️',
+    description: 'Her curses get through blocks: only an evade keeps one off.',
+    counters: ['iron-skin'],
+    effect: { kind: 'seep' },
+  },
+  leaden: {
+    // the witch's, from the start: Pinprick curses. Its sigil up, the bar refills at 70% (a bar every 4s, not 2.8s)
+    name: 'Leaden', icon: '⚓',
+    description: 'Pinprick curses you: your ATB refills 30% slower until Sunder lifts its sigil.',
+    counters: ['quick-hands'],
+    effect: { kind: 'curse', curse: { kind: 'leaden', refill: 0.7 }, attacks: ['Pinprick'], width: 30 },
+  },
+  sealed: {
+    // the witch's, added before round 2: Evil Eye curses. Its sigil up, the slot last used (never a spell's) is sealed
+    name: 'Sealed', icon: '⛓️',
+    description: 'Evil Eye curses you: the slot you used last is sealed until Sunder lifts its sigil.',
+    effect: { kind: 'curse', curse: { kind: 'sealed' }, attacks: ['Evil Eye'], width: 30 },
+  },
+  jinx: {
+    // the witch's, added before round 3: Wisp curses. Its sigil up, blocking drains 2 bars a second (1)
+    name: 'Jinx', icon: '🐈‍⬛',
+    description: 'Wisp curses you: blocking drains twice as fast until Sunder lifts its sigil.',
+    counters: ['charge'],
+    effect: { kind: 'curse', curse: { kind: 'jinx', blockDrain: 2 }, attacks: ['Wisp'], width: 30 },
+  },
   momentum: {
     // every blow not cancelled speeds it up 10%, up to 3; cancelling one of its attacks resets it
     name: 'Momentum', icon: '🔥',
