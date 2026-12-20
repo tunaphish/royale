@@ -23,10 +23,10 @@ import { BATTLE_TEXT } from '../../data/battleText';
  *   round (its open zones on it), still while preparing, with the enemy's
  *   techniques in a row under its name (tap one to read it), only while
  *   preparing. Hits' countdowns sit inside the ring.
- * - **Bottom:** the player's hands: four square slots on the left, one plain,
- *   wide button whose background is the ATB bar
- *   it; the same while preparing (tap a slot to pick for it; the button is
- *   Fight) and fighting; the mana while preparing; the run's HUD under them.
+ * - **Bottom:** the player's hands: four square slots on the left, and one
+ *   plain button whose background is the ATB bar; the same while preparing
+ *   (tap a slot to pick for it; the button is Fight) and fighting; the mana
+ *   while preparing; the run's HUD under them.
  * - **The message box** only for words: the enemy's talk between rounds, the
  *   fight's end, and the menu. It sits over the controls, which dim under it.
  *

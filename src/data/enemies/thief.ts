@@ -24,7 +24,7 @@ export const THIEF: EnemyDef = {
     ],
     // set picks; the pool is only a fallback
     picks: {
-      pool: ['quickstep', 'swallow-return', 'plate-armor'],
+      pool: ['quickstep', 'swallow-return'],
       rounds: { 2: { add: 'razor-edge' }, 3: { add: 'thousand-cuts', drop: 'hundred-cuts' } },
     },
   },

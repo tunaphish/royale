@@ -62,7 +62,6 @@ export type BattleData = {
   hud?: HudBag;
 };
 
-/** How long the screen fades in and out, like every scene's. */
 /** Furthest a tap is judged from the last frame, either way (a stalled frame shouldn't move the judgement far). */
 const MAX_TAP_OFFSET_MS = 100;
 

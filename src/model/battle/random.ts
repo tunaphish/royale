@@ -14,3 +14,24 @@ export const shuffle = <T>(random: () => number, items: T[]): T[] => {
   }
   return items;
 };
+
+/**
+ * One of `items` at random, each as likely as its weight (none with a weight of 0 or less): null if no weight is
+ * over 0. Takes one roll of `random`, and only when there's something to pick.
+ */
+export const pickWeighted = <T>(random: () => number, items: readonly T[], weightOf: (item: T) => number): T | null => {
+  const weights = items.map(weightOf);
+  let total = 0;
+  for (const weight of weights) if (weight > 0) total += weight;
+  if (total <= 0) return null;
+  let roll = random() * total;
+  let last: T | null = null;
+  for (let i = 0; i < items.length; i++) {
+    if (weights[i] <= 0) continue;
+    last = items[i];
+    roll -= weights[i];
+    if (roll < 0) return items[i];
+  }
+  // rounding: the roll ran off the end
+  return last;
+};

@@ -11,7 +11,7 @@ import type { Loadout, PassiveDef, PlayerTuning, TechniqueDef, ZoneDef } from '.
  * The battle's version. Bump the patch number with every change to the battle
  * (the minor for a restructuring) and add its notes to `docs/living/battle-changelog.md`.
  */
-export const BATTLE_VERSION = '0.18.4';
+export const BATTLE_VERSION = '0.19.1';
 
 /** The patch notes, rendered on GitHub; the main menu links to them. */
 export const PATCH_NOTES_URL = 'https://github.com/tunaphish/royale/blob/main/docs/living/battle-changelog.md';
@@ -35,7 +35,7 @@ export const PLAYER: PlayerTuning = {
   // the empty button's tap, while an enemy hit's arc is on the ring: half a bar, dodging or missing
   evade: { atb: 0.5 },
   // the empty button held: free to raise, a bar a second held, and a 24th of a bar for every point of a blow it blocks
-  // (Grip Jab's 6: a quarter; each of Dual Strike's 12: half)
+  // (Grip Jab's 6: a quarter; Longsword Cut's 12: half)
   block: { atbPerDamage: 1 / 24, atbPerSecond: 1 },
 };
 
@@ -102,25 +102,6 @@ export const TECHNIQUES: Record<string, TechniqueDef> = {
     indicatorSpeed: 80,
     tap: { kind: 'blow', blow: { damage: 0, critDamage: 42, critOnly: true } },
   },
-  sweep: {
-    // clears every attack on the ring: the strongest answer, a whole bar
-    name: 'Sweep',
-    description: 'Tap to clear every attack on the ring.',
-    cost: 4,
-    atb: 3,
-    uses: { kind: 'once' },
-    tap: { kind: 'answer', all: true, refund: 'never', look: 'sweep' },
-  },
-  riposte: {
-    // a guard that takes half, and strikes back at the opening nearest each blow blocked, for its damage
-    name: 'Riposte',
-    description: 'Hold to guard for up to 2 seconds: blows take half, and each strikes back.',
-    cost: 3,
-    atb: 2,
-    atbPerSecond: 0.5,
-    uses: { kind: 'once' },
-    hold: { kind: 'guard', takes: 0.5, maxMs: 2000, counter: true },
-  },
   charge: {
     // offence: a big blow, building exponentially over 3.5s (barely anything at first, steep
     // at the end), the indicator speeding up the same way, so a big one is hard to aim
@@ -131,17 +112,6 @@ export const TECHNIQUES: Record<string, TechniqueDef> = {
     atbPerSecond: 0.5,
     uses: { kind: 'once' },
     hold: { kind: 'charge', chargeMs: 3500, damage: 5, maxDamage: 30, critBonus: 8, maxIndicatorSpeed: 360 },
-  },
-  parry: {
-    // defence: the indicator spins faster; cancels any attack, and a parry that lands gives its ATB back.
-    // A miss is dear
-    name: 'Parry',
-    description: 'Tap inside an attack to cancel it. Free if it lands; a miss is dear.',
-    cost: 3,
-    atb: 2,
-    uses: { kind: 'once' },
-    indicatorSpeed: 280,
-    tap: { kind: 'answer', all: false, refund: 'always', look: 'parry' },
   },
   sprint: {
     // nothing to start, then a bar a second while it's held

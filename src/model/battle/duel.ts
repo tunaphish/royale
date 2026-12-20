@@ -144,11 +144,20 @@ export interface DuelSetup {
   ambush?: 'you' | 'them';
 }
 
+/** The player's HP going into a round or a fight: what they came in with, at most their full HP; full if none was given. */
+export const startingHealth = (health: number | undefined, full: number): number =>
+  health !== undefined && health > 0 ? Math.min(health, full) : full;
+
+type AnswerTap = Extract<TapDef, { kind: 'answer' }>;
+
+/** The empty button's tap: an answer to the hit it's in, paid for as an evade (`PlayerTuning.evade`), never refunded. */
+const EVADE: AnswerTap = { kind: 'answer', all: false, refund: 'never', look: 'evade' };
+
 /**
- * The button with nothing on it: a tap evades (`PlayerTuning.evade`, played
- * by `evade`, not as a technique's tap) and a hold blocks: every blow blocked whole.
+ * The button with nothing on it: a tap evades (played by `evade`, not as a
+ * technique's tap) and a hold blocks: every blow blocked whole.
  */
-const NEUTRAL: ActionDef = { name: 'Block', tap: { kind: 'answer', all: false, refund: 'never', look: 'evade' }, hold: { kind: 'guard', takes: 0, counter: false } };
+const NEUTRAL: ActionDef = { name: 'Block', tap: EVADE, hold: { kind: 'guard', takes: 0, counter: false } };
 
 /** Every passive effect of a kind, in the loadout. */
 const effectsOf = <K extends PassiveEffect['kind']>(rules: DuelRules, kind: K): Extract<PassiveEffect, { kind: K }>[] =>
@@ -188,7 +197,7 @@ export class Duel {
     random: () => number = Math.random,
   ) {
     const { player } = rules;
-    this.health = setup.health !== undefined && setup.health > 0 ? Math.min(setup.health, player.health) : player.health;
+    this.health = startingHealth(setup.health, player.health);
     this.armor = effectsOf(rules, 'armor').reduce((sum, e) => sum + e.reduction, 0);
     const refill = effectsOf(rules, 'refill').reduce((m, e) => m * e.multiplier, 1);
     // empty at the start of a round; full if the player ambushed the enemy
@@ -554,26 +563,7 @@ export class Duel {
     }
     if (tap.kind === 'sunder') {
       this.useOne();
-      // inside a cast's arc it interrupts it, as a blow does
-      const cast = this.hitAt(angle, 'cast');
-      if (cast) {
-        cast.answered = true;
-        this.enemy.countered();
-        events.push({ kind: 'interrupt', hit: cast });
-      }
-      // aimed: off every zone it's spent on nothing, unless it interrupted (then it lands, plain, where it came down)
-      const struck = strikeAt(angle, this.enemy.zones);
-      if (!struck && !cast) {
-        events.push({ kind: 'miss' });
-        return events;
-      }
-      // magic: it breaks the plate on the zone it hit, and its damage goes straight to the enemy's HP, past its defences
-      const crit = !!struck?.crit;
-      const at = !struck ? { angle, width: cast!.width } : crit ? critArc(struck.zone) : { angle: struck.zone.angle, width: struck.zone.width };
-      const damage = Math.min(crit ? tap.critDamage : tap.damage, this.enemy.health);
-      events.push({ kind: 'sunder', arcs: struck ? this.enemy.sunder(struck.zone.angle) : [], damage, crit, at });
-      this.enemy.health -= damage;
-      if (this.enemy.health === 0) events.push(...this.end('won'));
+      this.sunder(angle, tap, events);
       return events;
     }
     const landed = this.blow(angle, tap.blow, false, events);
@@ -588,6 +578,42 @@ export class Duel {
   }
 
   /**
+   * Sunder at `angle`: inside a cast's arc it interrupts it, as a blow does.
+   * Aimed: off every zone it's spent on nothing, unless it interrupted (then
+   * it lands, plain, where it came down). Magic: it breaks the plate on the
+   * zone it hit, and its damage goes straight to the enemy's HP, past its defences.
+   */
+  private sunder(angle: number, tap: Extract<TapDef, { kind: 'sunder' }>, events: DuelEvent[]): void {
+    const cast = this.interruptAt(angle, events);
+    const struck = strikeAt(angle, this.enemy.zones);
+    if (!struck && !cast) {
+      events.push({ kind: 'miss' });
+      return;
+    }
+    const crit = !!struck?.crit;
+    const at = !struck ? { angle, width: cast!.width } : crit ? critArc(struck.zone) : { angle: struck.zone.angle, width: struck.zone.width };
+    const damage = Math.min(crit ? tap.critDamage : tap.damage, this.enemy.health);
+    events.push({ kind: 'sunder', arcs: struck ? this.enemy.sunder(struck.zone.angle) : [], damage, crit, at });
+    this.damageEnemy(damage, events);
+  }
+
+  /** The cast whose arc `angle` is in, interrupted (it won't land, and counts as countering the enemy), if there is one. */
+  private interruptAt(angle: number, events: DuelEvent[]): IncomingHit | null {
+    const cast = this.hitAt(angle, 'cast');
+    if (!cast) return null;
+    cast.answered = true;
+    this.enemy.countered();
+    events.push({ kind: 'interrupt', hit: cast });
+    return cast;
+  }
+
+  /** Damage to the enemy's HP (never below 0); down to 0, the round is won. */
+  private damageEnemy(damage: number, events: DuelEvent[]): void {
+    this.enemy.health = Math.max(0, this.enemy.health - damage);
+    if (this.enemy.health === 0) events.push(...this.end('won'));
+  }
+
+  /**
    * A blow at `angle`: it passes through attacks' arcs (a super-armored
    * one's at the hit's share of its damage) and strikes the zone under it
    * (a crit-only blow misses off a crit band). Inside a cast's arc it
@@ -597,12 +623,7 @@ export class Duel {
    * that landed only by interrupting).
    */
   private blow(angle: number, blow: BlowDef, charged: boolean, events: DuelEvent[], built = 0): Zone | null {
-    const cast = this.hitAt(angle, 'cast');
-    if (cast) {
-      cast.answered = true;
-      this.enemy.countered();
-      events.push({ kind: 'interrupt', hit: cast });
-    }
+    const cast = this.interruptAt(angle, events);
     const armored = this.hitAt(angle, 'superArmored');
     const struck = strikeAt(angle, this.enemy.zones);
     if (!struck || (blow.critOnly && !struck.crit)) {
@@ -630,13 +651,12 @@ export class Duel {
   private evade(angle: number): DuelEvent[] {
     const events: DuelEvent[] = [];
     this.pay(this.rules.player.evade.atb, events);
-    const tap = NEUTRAL.tap;
-    if (tap?.kind === 'answer') this.answer(angle, tap, events);
+    this.answer(angle, EVADE, events);
     return events;
   }
 
   /** An answer: the attack at `angle` (or every attack) cancelled; casts can't be. Returns the share of its cost that comes back. */
-  private answer(angle: number, tap: Extract<TapDef, { kind: 'answer' }>, events: DuelEvent[]): number {
+  private answer(angle: number, tap: AnswerTap, events: DuelEvent[]): number {
     const at = this.hitAt(angle);
     const hits = tap.all ? this.hits.filter((hit) => !hit.answered && !hit.landed && !hit.cast) : at ? [at] : [];
     if (hits.length === 0) {
@@ -711,8 +731,7 @@ export class Duel {
     damage -= armored;
     events.push({ kind: 'strike', crit, damage, arc: { angle: arc.angle, width: arc.width }, charged, halved, armored });
     events.push(...this.enemy.afterStrike(this.clock));
-    this.enemy.health = Math.max(0, this.enemy.health - damage);
-    if (this.enemy.health === 0) events.push(...this.end('won'));
+    this.damageEnemy(damage, events);
     return zone;
   }
 

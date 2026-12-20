@@ -10,7 +10,7 @@
 import { BLOW_ORDER, effectModule, isActiveEffect, type Blow, type EffectContext, type EnemyEffect, type EnemyEffectModule } from './effects';
 import { ANNOUNCE_MS, ARC_APPEAR_MS, ARC_GROW_MS } from '../../data/battle';
 import { wrapAngle, type Arc, type Zone } from './ring';
-import { randomBetween, randomCount } from './random';
+import { pickWeighted, randomBetween, randomCount } from './random';
 import { placeZones } from './zones';
 import type { Aim, EnemyAttackDef, EnemyDef, EnemyTechniqueDef, MoveCondition, MoveRule, ZoneDef } from './types';
 
@@ -227,46 +227,49 @@ export class Enemy {
 
   // ---- what its techniques add up to
 
+  /**
+   * Runs `step` over every technique's module, in loadout order, carrying a
+   * result along: how the enemy adds up its techniques' hooks.
+   */
+  private fold<T>(start: T, step: (acc: T, module: Module, effect: EnemyEffect, context: EffectContext) => T): T {
+    let acc = start;
+    for (let i = 0; i < this.loadout.length; i++) acc = step(acc, this.modules[i], this.loadout[i].effect, this.contexts[i]);
+    return acc;
+  }
+
+  /** Runs `step` over every technique's module, in loadout order. */
+  private each(step: (module: Module, effect: EnemyEffect, context: EffectContext) => void): void {
+    for (let i = 0; i < this.loadout.length; i++) step(this.modules[i], this.loadout[i].effect, this.contexts[i]);
+  }
+
   /** How much less a blow at `angle` does: every armor over it, added up. */
   armor(angle: number): number {
-    let sum = 0;
-    for (let i = 0; i < this.loadout.length; i++) sum += this.modules[i].armor?.(this.loadout[i].effect, this.contexts[i], angle) ?? 0;
-    return sum;
+    return this.fold(0, (sum, m, effect, ctx) => sum + (m.armor?.(effect, ctx, angle) ?? 0));
   }
 
   /** Damage a second the player takes holding the button with the indicator at `angle`: every thorns over it. */
   thornsAt(angle: number): number {
-    let sum = 0;
-    for (let i = 0; i < this.loadout.length; i++) sum += this.modules[i].holdDamage?.(this.loadout[i].effect, this.contexts[i], angle) ?? 0;
-    return sum;
+    return this.fold(0, (sum, m, effect, ctx) => sum + (m.holdDamage?.(effect, ctx, angle) ?? 0));
   }
 
   /** How long wind-ups, gaps and rests take, as a multiple: every technique's haste multiplied together. */
   get haste(): number {
-    let multiple = 1;
-    for (let i = 0; i < this.loadout.length; i++) multiple *= this.modules[i].haste?.(this.loadout[i].effect, this.contexts[i]) ?? 1;
-    return multiple;
+    return this.fold(1, (multiple, m, effect, ctx) => multiple * (m.haste?.(effect, ctx) ?? 1));
   }
 
   /** How wide its hits are, as a multiple: every technique's narrowing, multiplied together. */
   get narrow(): number {
-    let multiple = 1;
-    for (let i = 0; i < this.loadout.length; i++) multiple *= this.modules[i].narrow?.(this.loadout[i].effect, this.contexts[i]) ?? 1;
-    return multiple;
+    return this.fold(1, (multiple, m, effect, ctx) => multiple * (m.narrow?.(effect, ctx) ?? 1));
   }
 
   /** An attack as it comes out: every technique's honing, in turn (the same attack if none hones it). */
   honed(attack: EnemyAttackDef): EnemyAttackDef {
-    let honed = attack;
-    for (let i = 0; i < this.loadout.length; i++) honed = this.modules[i].hone?.(this.loadout[i].effect, this.contexts[i], honed) ?? honed;
-    return honed;
+    return this.fold(attack, (honed, m, effect, ctx) => m.hone?.(effect, ctx, honed) ?? honed);
   }
 
   /** How many of its zones are plated now. */
   get plated(): number {
-    let sum = 0;
-    for (let i = 0; i < this.loadout.length; i++) sum += this.modules[i].plated?.(this.loadout[i].effect, this.contexts[i]) ?? 0;
-    return sum;
+    return this.fold(0, (sum, m, effect, ctx) => sum + (m.plated?.(effect, ctx) ?? 0));
   }
 
   /** What a technique under way shows at the top of the stage, from `at`. */
@@ -309,28 +312,29 @@ export class Enemy {
 
   /** A blow landed on a zone (and has been reported): what follows (a rest ended). */
   afterStrike(clock: number): EnemyEvent[] {
-    const events: EnemyEvent[] = [];
-    for (let i = 0; i < this.loadout.length; i++) {
-      const after = this.modules[i].afterStrike?.(this.loadout[i].effect, this.contexts[i], clock);
+    return this.fold<EnemyEvent[]>([], (events, m, effect, ctx) => {
+      const after = m.afterStrike?.(effect, ctx, clock);
       if (after) events.push(...after);
-    }
-    return events;
+      return events;
+    });
   }
 
   /** The player got the better of it: an attack cancelled by an answer. */
   countered(): void {
-    for (let i = 0; i < this.loadout.length; i++) this.modules[i].countered?.(this.loadout[i].effect, this.contexts[i]);
+    this.each((m, effect, ctx) => m.countered?.(effect, ctx));
   }
 
   /** One of its blows got through (it hurt, or was blocked). */
   hitLanded(): void {
-    for (let i = 0; i < this.loadout.length; i++) this.modules[i].hitLanded?.(this.loadout[i].effect, this.contexts[i]);
+    this.each((m, effect, ctx) => m.hitLanded?.(effect, ctx));
   }
 
   /** Sundered on the zone at `angle`: what it has built there comes down. The arcs taken off the ring (none: it had nothing there). */
   sunder(angle: number): Arc[] {
-    const broken: Arc[] = [];
-    for (let i = 0; i < this.loadout.length; i++) broken.push(...(this.modules[i].sunder?.(this.loadout[i].effect, this.contexts[i], angle) ?? []));
+    const broken = this.fold<Arc[]>([], (arcs, m, effect, ctx) => {
+      arcs.push(...(m.sunder?.(effect, ctx, angle) ?? []));
+      return arcs;
+    });
     if (broken.length > 0) this.lookVersion += 1;
     return broken;
   }
@@ -384,19 +388,7 @@ export class Enemy {
 
   /** What it does now: of what's allowed, one at random by weight. */
   private choose(): Option | null {
-    let total = 0;
-    for (const option of this.options) total += this.weightOf(option);
-    if (total <= 0) return null;
-    let roll = this.random() * total;
-    let last: Option | null = null;
-    for (const option of this.options) {
-      const weight = this.weightOf(option);
-      if (weight <= 0) continue;
-      last = option;
-      roll -= weight;
-      if (roll < 0) return option;
-    }
-    return last;
+    return pickWeighted(this.random, this.options, (option) => this.weightOf(option));
   }
 
   /** How much it favours an option now: its first rule whose `when` holds says how much; none holding, not now. */

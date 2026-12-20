@@ -192,7 +192,7 @@ export interface ZoneDef {
 
 /** One blow of an enemy attack: an arc on the ring, with a countdown, landing `windupMs` after it appears. */
 export interface HitDef {
-  /** Shown in its countdown box; the attack's name if left out. */
+  /** Its own name (announced while it's a hidden draw's); the attack's if left out. */
   name?: string;
   /** Degrees from where the attack is aimed. */
   offset: number;
@@ -207,18 +207,18 @@ export interface HitDef {
 
 /**
  * A named enemy attack, announced at the top of the stage. One hit: its arc
- * appears with its own countdown. Several: a pattern. The announcement stays
- * up and counts down to the first hit landing, and the arcs appear one by one
- * in the rhythm they'll land in (each `windupMs` after the first's appears as
- * much later as it lands), with no countdowns of their own.
+ * appears and counts down on itself. Several: a pattern. The announcement
+ * stays up until they're all done; the arcs come out quickly in the order
+ * they'll land, then all count down together, landing on their beats
+ * (`patternTimes` in `enemy.ts`).
  */
 export interface EnemyAttackDef {
   name: string;
   hits: HitDef[];
   /**
    * Super armor: a blow into one of its arcs goes through to the zone under
-   * it at this share of its damage (0.5: half). Answers (Evade, Parry, Sweep)
-   * and guards work as usual.
+   * it at this share of its damage (0.5: half). Answers (Evade) and guards
+   * work as usual.
    */
   superArmor?: number;
   /** Where it aims: the enemy's `aim` if left out. */

@@ -47,7 +47,7 @@ export const CAST_JUICE: Juice = { fx: 'rank-up' };
 export const SOUNDS = {
   /** A blow that found nothing. */
   miss: 'menu-exit',
-  /** Raising a guard (a block, a riposte), and starting a charge. */
+  /** Raising a guard (a block), and starting a charge. */
   guard: 'block',
   charge: 'scan',
   /** A sprint starting, and cut short by being locked out. */
@@ -89,7 +89,7 @@ export const SUNDER_JUICE: Juice = { fx: 'parry-clash', sound: 'bomb', shakePx: 
 /** A crit on a draw: petals scatter where it was cut off, and the enemy reels. */
 export const STAGGER_JUICE: Juice = { fx: 'petal-burst', sound: 'bomb', shakePx: 16, shakeMs: 450 };
 
-/** Enemy hits' color, on the ring and their countdown boxes; big ones (`BIG_HIT` damage or more) are darker and thicker. */
+/** Enemy hits' color on the ring; big ones (`BIG_HIT` damage or more) are darker and thicker. */
 export const ATTACK_COLOR = 0xe8505b;
 /** A hit this hard or harder is drawn big: thicker, darker, its countdown marked. Only a look: what it costs is its damage. */
 export const BIG_HIT = 30;

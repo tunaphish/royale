@@ -68,13 +68,13 @@ describe('checkBattleData', () => {
     const problems = problemsWith((c) => {
       delete c.techniques.sprint.atbPerSecond;
       c.basics.attack.atbPerSecond = 1;
-      c.techniques.sweep.atb = 4;
+      c.techniques.deathblow.atb = 4;
       c.player.atb.refillMs = 0;
     });
     expect(problems).toEqual([
       'PLAYER.atb.refillMs: must be > 0 (is 0)',
       'BASICS.attack.atbPerSecond: drains while held, but it has no hold',
-      'TECHNIQUES.sweep.atb: 4 is more than the whole bar (3)',
+      'TECHNIQUES.deathblow.atb: 4 is more than the whole bar (3)',
       'TECHNIQUES.sprint.atbPerSecond: a sprint needs a drain, or it runs forever',
     ]);
   });
@@ -103,7 +103,7 @@ describe('checkBattleData', () => {
 
   it("catches the player's costs and income out of range", () => {
     const problems = problemsWith((c) => {
-      c.techniques.sweep.cost = -1;
+      c.techniques.deathblow.cost = -1;
       c.basics.attack.cost = 1;
       c.player.evade.atb = -1;
       c.passives.focus.cost = 1.5;
@@ -113,7 +113,7 @@ describe('checkBattleData', () => {
       "PLAYER.income: needs at least one round's income",
       "PLAYER.evade.atb: can't be negative (is -1)",
       'BASICS.attack.cost: basics are free (is 1)',
-      'TECHNIQUES.sweep.cost: must be a whole number, at least 0 (is -1)',
+      'TECHNIQUES.deathblow.cost: must be a whole number, at least 0 (is -1)',
       'PASSIVES.focus.cost: must be a whole number, at least 0 (is 1.5)',
     ]);
   });
@@ -127,19 +127,19 @@ describe('checkBattleData', () => {
   });
 
   it('catches an active with no description', () => {
-    expect(problemsWith((c) => (c.techniques.sweep.description = ' '))).toEqual(['TECHNIQUES.sweep.description: needs a description: the pick shows it']);
+    expect(problemsWith((c) => (c.techniques.deathblow.description = ' '))).toEqual(['TECHNIQUES.deathblow.description: needs a description: the pick shows it']);
   });
 
   it('catches an action that does nothing, uses that need a tap it lacks, and a guard out of range', () => {
     const problems = problemsWith((c) => {
       c.techniques.flurry = { name: 'Nothing', description: 'Nothing.', cost: 2, atb: 1, uses: { kind: 'taps', count: 2 } };
-      c.techniques.riposte.hold = { kind: 'guard', takes: 2, maxMs: 0, counter: true };
+      c.techniques.charge.hold = { kind: 'guard', takes: 2, maxMs: 0, counter: true };
     });
     expect(problems).toEqual([
       'TECHNIQUES.flurry: does nothing: it needs a tap, a hold, or both',
       'TECHNIQUES.flurry.uses: "taps" counts taps, but it has no tap',
-      'TECHNIQUES.riposte.hold.takes: must be 0 to 1 (is 2)',
-      'TECHNIQUES.riposte.hold.maxMs: must be > 0 (is 0)',
+      'TECHNIQUES.charge.hold.takes: must be 0 to 1 (is 2)',
+      'TECHNIQUES.charge.hold.maxMs: must be > 0 (is 0)',
     ]);
   });
 
@@ -210,7 +210,7 @@ describe('checkBattleData', () => {
   });
   it("catches the knight's techniques out of range", () => {
     const problems = problemsWith((c) => {
-      byId(c, 'plate-armor').effect = { kind: 'armor', reduction: 3, bands: 0, width: [40, 70] };
+      c.enemyTechniques['test-armor'] = { name: 'Armor', icon: '🛡️', description: 'Armor.', effect: { kind: 'armor', reduction: 3, bands: 0, width: [40, 70] } };
       const vigil = byId(c, 'vigil').effect;
       if (vigil.kind === 'stance') vigil.breakCharge = 2;
       byId(c, 'momentum').effect = { kind: 'momentum', perStack: 0.4, maxStacks: 3 };
@@ -218,7 +218,7 @@ describe('checkBattleData', () => {
       if (oath.kind === 'attack') oath.attack.superArmor = 1.5;
     });
     expect(problems).toEqual(expect.arrayContaining([
-      'ENEMY_TECHNIQUES.plate-armor.bands: must be a whole number, 1 to 6 (is 0)',
+      'ENEMY_TECHNIQUES.test-armor.bands: must be a whole number, 1 to 6 (is 0)',
       'ENEMY_TECHNIQUES.vigil.breakCharge: must be 0 to 1 (is 2)',
       'ENEMY_TECHNIQUES.momentum.perStack: must be over 0, and perStack × maxStacks under 1 (is 0.4 × 3)',
       'ENEMY_TECHNIQUES.oathblade "Oathblade".superArmor: must be 0 to 1 (is 1.5)',

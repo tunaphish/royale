@@ -2,6 +2,22 @@
 
 Patch notes for the battle (`docs/living/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.19.1 (2026-12-19)
+
+**Changed**
+- Nothing in play: the rules' code tidied (one weighted pick for the enemy's rotation and its picks, the enemy's hooks run by one helper, Sunder and interrupting casts in their own steps) and the duel's tests split into the player's side and the enemy's.
+
+## 0.19.0 (2026-12-19)
+
+Clearing out what the defensive core (evade, block, interrupt) made redundant; it'll be rebuilt on the core. The duel week starts with no techniques.
+
+**Removed**
+- **Sweep, Parry, Riposte.** The answer and guard rules they were built from stay.
+- **Plate Armor** (enemy passive), from Rena's, the beast's and the thief's pools. Armor stays as an effect, on no enemy.
+
+**Changed**
+- **The duel week's starting techniques:** none (Charge, Parry, Iron Skin).
+
 ## 0.18.4 (2026-12-19)
 
 **Changed**

@@ -6,7 +6,7 @@ import { BASICS, MATCH_CONTENT } from '../../../src/data/battle';
 import { ENEMIES } from '../../../src/data/enemies';
 
 /** A duel week's training: its owned techniques, its max HP, one round. */
-const narrowing = { owned: ['sweep', 'riposte', 'iron-skin'], maxHp: 70, rounds: 1 };
+const narrowing = { owned: ['charge', 'sprint', 'iron-skin'], maxHp: 70, rounds: 1 };
 
 describe('a narrowed fight', () => {
   it('lists only what the player owns, with their max HP', () => {
@@ -14,7 +14,7 @@ describe('a narrowed fight', () => {
     const match = new Match(content, narrowEnemy(ENEMIES.thief, narrowing), { health: 40 }, () => 0);
     const view = prepareViewOf(match);
     // the basics are always offered
-    expect(view.choices.map((c) => c.id)).toEqual(['sweep', 'riposte', ...Object.keys(BASICS)]);
+    expect(view.choices.map((c) => c.id)).toEqual(['charge', 'sprint', ...Object.keys(BASICS)]);
     expect(view.passives.map((p) => p.id)).toEqual(['iron-skin']);
     expect(match.health).toBe(40);
     expect(match.content.player.health).toBe(70);

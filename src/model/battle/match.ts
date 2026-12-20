@@ -13,7 +13,8 @@
  * stops using it), and fields everything it owns. Winning the last round
  * wins the fight; losing any round loses it.
  */
-import { Duel, type DuelResult, type DuelSetup } from './duel';
+import { Duel, startingHealth, type DuelResult, type DuelSetup } from './duel';
+import { pickWeighted } from './random';
 import { SLOT_COUNT, type DuelRules, type EnemyDef, type EnemyTechniqueDef, type Loadout, type PassiveDef, type PlayerTuning, type TechniqueDef, type ZoneDef } from './types';
 
 /** Mana income for a round, from an income list (the last repeats; 0 if it's empty). */
@@ -67,8 +68,7 @@ export class Match {
     private readonly setup: DuelSetup = {},
     private readonly random: () => number = Math.random,
   ) {
-    const { health } = content.player;
-    this.health = setup.health !== undefined && setup.health > 0 ? Math.min(setup.health, health) : health;
+    this.health = startingHealth(setup.health, content.player.health);
     this.loadout = {
       actives: Array.from({ length: SLOT_COUNT }, (_, slot) => {
         const id = content.opening.actives[slot];
@@ -299,18 +299,11 @@ export class Match {
 
   /** One of `pool` at random, by the enemy's weights (and what it counters of the player's): null if it's empty. */
   private pickFrom(pool: string[]): string | null {
-    if (pool.length === 0) return null;
     const { picks } = this.enemy.behavior;
     const theirs = new Set<string>([...this.loadout.actives.filter((id): id is string => !!id), ...this.loadout.passives]);
-    const weights = pool.map((id) => {
+    return pickWeighted(this.random, pool, (id) => {
       const answers = picks.style === 'counter' ? (this.content.enemyTechniques[id].counters ?? []).filter((other) => theirs.has(other)).length : 0;
       return (picks.weights?.[id] ?? 1) * 3 ** answers;
     });
-    let roll = this.random() * weights.reduce((sum, w) => sum + w, 0);
-    for (let i = 0; i < pool.length; i++) {
-      roll -= weights[i];
-      if (roll < 0) return pool[i];
-    }
-    return pool[pool.length - 1];
   }
 }

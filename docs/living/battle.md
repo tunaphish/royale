@@ -9,7 +9,7 @@ The duel week calls it through `BattleData`.
 ## Scope
 
 - **A fight is rounds:** every enemy is beaten in 3 rounds, each at its HP (`EnemyDef.health`: the thief 50, the knight 40, Rena and the beast 20). Each round is a duel on the ring from the enemy's full HP; the player's HP carries across. Losing any round loses the fight; winning the last wins it.
-- **The basics:** Evade and Block are the empty button; Attack and Sunder (a spell) fill two of the four slots by default, free. Every other active (Charge, Parry, Sprint among them) is a technique, fielded for mana.
+- **The basics:** Evade and Block are the empty button; Attack and Sunder (a spell) fill two of the four slots by default, free. Every other active (Charge, Sprint among them) is a technique, fielded for mana.
 - **Loadouts:** four slots. Before every round the player gets their mana income and fields what they can afford from what they own, actives in slots (every technique in a test fight; a duel week's own); what isn't spent carries over. Passives are off for now (see **Passives**). The enemy has no mana: it opens with its own techniques, adds (and may silently drop) techniques between rounds, and fields everything it owns.
 - **One ATB bar:** every technique costs ATB to use, the basics too, and so do evading and blocking. Overspending locks the player out, taking double damage, until the bar is back to empty.
 - **No healing between rounds** but Second Wind: a duel week's HP is the run's.
@@ -38,7 +38,7 @@ The duel week calls it through `BattleData`.
 - **One hit:** its arc appears and starts counting down at once, and the announcement goes.
 - **Several hits are a pattern:** the announcement stays up until they're all done. After it the arcs come out quickly, in the order they'll land: one every `ARC_APPEAR_MS` (0.12s), each **growing out from its centre** over `ARC_GROW_MS` (0.25s, both in `data/battle.ts`), so the next starts before the last is whole. That's for feel, not balance: the player sees the whole attack at once, then gets ready. Once the last is out, every arc starts counting down (the first hit's countdown is its `windupMs`); the hits land on their beats (each hit's `windupMs` less the first's), so later arcs drain more slowly. A hit can't be answered or jabbed against before it appears, nor outside as much of its arc as has grown. Patterns are spaced evenly in the data, so each attack keeps the same beat every time.
 
-**Blows pass through attacks:** a blow lands on the zone under the indicator, or misses, whether or not it's inside an incoming attack's arc; the attack still comes. Only answers (Evade, Parry, Sweep) and blocks deal with attacks, but for casts, which only a blow inside their arc interrupts.
+**Blows pass through attacks:** a blow lands on the zone under the indicator, or misses, whether or not it's inside an incoming attack's arc; the attack still comes. Only answers (Evade) and blocks deal with attacks, but for casts, which only a blow inside their arc interrupts.
 
 - **There are no weights:** a blow's damage is what makes it big. Big blows are drawn thicker and darker (`BIG_HIT`, 30 damage or more).
 - **Crit zones:** every enemy hit has one, a pale gold band down the middle of its arc (`attackCritWidth`, or its own). An answer there is a crit: it staggers some attacks, and some answers give their bar back on one.
@@ -52,7 +52,7 @@ The duel week calls it through `BattleData`.
 - **A technique pays on its first use:** its tap, its first of several taps, the start of its hold (a charge pays when it's let go instead, and goes off even if that overspends). Holds also **drain while held** (`atbPerSecond`). Taking a technique off the button, or switching, costs nothing. **A spell pays when it starts casting** (see **Spells**), and nothing more on the button.
 - **An evade costs half a bar, hit or miss; a block drains while held, and pays by the damage of each blow it blocks** (see **The ring**).
 - **Overspending** (paying more than is in the bar) takes it below empty: **the player is locked out** (the button red, LOCKED) until it refills to empty, and **takes double damage** meanwhile. A hold that drains it below empty stops.
-- **Clean answers give ATB back:** a Parry that lands, all it cost.
+- **Clean answers can give ATB back** (an answer's `refund`); no technique does now.
 - **Costs are whole bars, drawn as bars like the button's segments** (1, 2 or 3; a hold's drain isn't shown), on each slot and in the picker, red while the bar is short of it. Boot fails on a cost that isn't a whole number.
 
 ## Actives (the player)
@@ -76,10 +76,7 @@ To the left of the action button are the **four slots**, two rows of two squares
 | **Triple Strike** | 2 | 2 | normal | 3 taps, anywhere: each a light blow on a zone (6, 12 on a crit). |
 | **Deathblow** | 2 | 2 | 80°/s | Tap on a zone's crit band: 42. Anywhere else is a miss. |
 | **Flurry** | 3 | 2 | 30°/s once it lands | Tap a zone: 5 (9 on a crit), and every tap while the indicator's still in that zone hits again. Ends when it leaves. |
-| **Riposte** | 3 | 2, 0.5 a second | normal | Hold, up to 2s: blows take half, and each strikes back at the zone nearest it for its damage. |
-| **Sweep** | 4 | 3 | normal | Tap: clears every attack on the ring. |
 | **Charge** | 3 | 1 when let go, 0.5 a second held | speeds up | Hold to charge (3.5s to full), let go to strike: 5–30 (+8 on a crit), building exponentially (barely at first: 8 at half time, 14 at three quarters); the indicator speeds up the same way, 160 to 360°/s. |
-| **Parry** | 3 | 2 | 280°/s | Tap inside an attack's arc: cancels it outright, no damage; free if it lands. |
 | **Sprint** | 1 | 0, 1 a second | 300°/s | Hold: the indicator at 300°/s, draining the bar while held; holding over thorns still hurts. |
 
 ### Spells
@@ -149,7 +146,7 @@ Then preparing, laid over the stage (see **The screen**): the ring is up but sti
 
 What the effects do:
 - **Thorns:** stretches of the ring placed each round (`bands`, each `width` wide), drawn as green spiked bands. Holding the button (guarding, charging, sprinting) with the indicator over them hurts, every second; elsewhere they do nothing.
-- **Armor:** stretches of the ring placed each round; a blow that comes down inside one does its reduction less (3).
+- **Armor:** stretches of the ring placed each round; a blow that comes down inside one does its reduction less. No enemy technique has it now.
 - **Plate:** some of the enemy's own zones, one set of them at random as each round starts (`sets`, by zone), drawn as armor. A light blow there (under `heavyFrom`) does `takes` of its damage (rounded); a heavy one goes through whole; open zones take everything. Plate meets a blow before armor. **It's built, so it breaks:** the player's Sunder takes it off the zone it hits, and a **replating** attack (`replate`) puts it back.
 - **Replate** (on an attack, `replate`): its hits do no damage; each that lands uninterrupted plates one of the enemy's open zones, at random, up to all four. No enemy has one now.
 - **Hone:** the enemy's own plain attacks, by name, from the round it's added: new hits in place of an attack's (one cut made two), or a change to every hit (place, width, wind-up, damage). A scripted upgrade.
@@ -176,11 +173,10 @@ What the effects do:
 | **Maul** | active | A 27-damage wide blow. |
 | **Vigil** | active | A counter stance (Riposte, 12). |
 | **Tea Time** | active | A heal: a slow mark away from the indicator; unless answered, it heals 14 (a guard doesn't stop it). |
-| **Bramble Skin** | passive | Thorns on two stretches, 30–60° wide: 24 a second. |
-| **Bristle** | passive | Thorns on two stretches, 40–80° wide: 16 a second. |
+| **Bramble Skin** | passive | Thorns on two stretches, 30–60° wide: 36 a second. |
+| **Bristle** | passive | Thorns on two stretches, 40–80° wide: 24 a second. |
 | **Half-Plate** | passive | Plate on all four zones as each round starts: blows under 20 do half there. Sunder breaks it, a zone at a time, for the round. |
 | **Sharpened** | passive | Hone: Grip Jab lands in 0.75s (0.975s); Longsword Cut becomes two 12-damage cuts on a 0.45s beat, each placed like the baseline (the indicator gets into each in its last 0.15s); Sigil Flare 18° wide (28°). |
-| **Plate Armor** | passive | Armor on two stretches, 40–70° wide: 3 less. |
 | **Momentum** | passive | Momentum, up to 3 stacks. |
 | **Razor Edge** | passive | Narrow: every hit 40% narrower. |
 | **Quickstep** | passive | Haste: everything 15% quicker. |
@@ -191,8 +187,8 @@ What the effects do:
 | --- | --- | --- | --- | --- | --- |
 | **Thief** | 50 | 1–2 actions, 1.2–1.6s apart; rests 6.5–8s | Needle Jab (15) a third of a lap behind the indicator | Hundred Cuts, Momentum | set: adds Razor Edge before round 2; adds Thousand Cuts and drops Hundred Cuts before round 3 |
 | **Knight** | 40 | strings: 2 actions back to back (0.1–0.25s apart); rests 3–3.8s; first acts at 1.5–2.5s | Grip Jab (6, 14° wide, 0.975s, 45° behind the indicator), Longsword Cut (the baseline: 12, 28° wide, 1.5s, 230° ahead), Sigil Flare (a cast, the baseline's size, 150° ahead) | Half-Plate | set: Sharpened before round 2; Trinity Edge before round 3 |
-| **Rena** | 20 | 1–2 actions, 0.9–1.4s apart; rests 5.5–7s | Draw Cut (12) a third of a lap behind the indicator, Kesa Slash (11 + 11); Tea Time only once she's under 75% | Swallow Return, Tea Time | Iai always before round 3; else Quickstep, Vigil, Plate Armor, by counter |
-| **Beast** | 20 | 2–4 actions, 0.5–1.2s apart; rests 3.5–6s | Snap (11), Swipe (15); Maul favoured | Maul | Quickstep, Plate Armor, Bramble Skin |
+| **Rena** | 20 | 1–2 actions, 0.9–1.4s apart; rests 5.5–7s | Draw Cut (12) a third of a lap behind the indicator, Kesa Slash (11 + 11); Tea Time only once she's under 75% | Swallow Return, Tea Time | Iai always before round 3; else Quickstep, Vigil, by counter |
+| **Beast** | 20 | 2–4 actions, 0.5–1.2s apart; rests 3.5–6s | Snap (11), Swipe (15); Maul favoured | Maul | Quickstep, Bramble Skin |
 
 **The knight is the baseline, the shoto:** a jack of all trades, there to test whether the basics are fun, and whether the player can switch between them. **Each of her three attacks is a check of one answer:** Grip Jab, weak, quick and narrow and almost a lap away, is a block check (a cheap block if it's raised late); **Longsword Cut is the baseline attack**, what the others are measured against: one 12-damage cut, 28° wide, landing 1.5s after it shows, placed so the indicator only gets into it in its last 0.15s, so evading (late, half a bar) and blocking (early, about a bar) are both fair answers; **Sigil Flare** is a cast of the same size, placed for the indicator to pass through it 0.85–1.0s in: a strike check. **Half-Plate** is her passive: every zone plated as each round starts, so light blows do half until a Sunder (cast, defended, then aimed) breaks the plate on a zone, or a heavy blow goes through. Her rounds are scripted: **Sharpened** before round 2 (each attack harder its own way: the jab sooner, the cut twice, the sigil narrower), **Trinity Edge** before round 3 (block, evade and strike in one pattern). Her cadence is a string: two actions back to back (the second announced as the first lands), then a pause, which is where Attack fits. The thief is a build check (many attacks), not a test of the basics.
 
@@ -225,10 +221,10 @@ The main menu's **Battle** lists every enemy in `ENEMIES`, with its rounds and H
 - **`data/battleLook.ts`** holds how it looks and sounds; **`data/battleText.ts`** every word on screen (`BATTLE_TEXT`). The font draws `·` and `×` as hearts and has no `−`.
 - **`model/battle/`** holds the rules, as plain modules tested in `tst/model/battle/`:
   - `ring`: angles and arcs. `zones`: placing the zones on the ring, and which one a blow finds.
-  - `atb`: the player's bar (`Atb`: paying, draining, the lockout).
+  - `atb`: the player's bar (`Atb`: paying, draining, the lockout). `random`: the rules' random picks, from the `random` a round is given (`pickWeighted`: the enemy's rotation and its picks between rounds).
   - `match`: the fight (`Match`): mana, preparing before each round (the player's slots, the enemy's adds and drops), starting and ending rounds.
   - `duel`: one round, the player's side (`Duel`). It takes input and time and returns `DuelEvent`s, and says how the screen looks (`slotView`, `buttonMode`, `loadout`).
-  - `enemy`: the enemy's side of a round (`Enemy`): its zones, its pacing and rotation (when it acts and on what), and its techniques' state, running their effects' hooks.
+  - `enemy`: the enemy's side of a round (`Enemy`): its zones, its pacing and rotation (when it acts and on what), and its techniques' state, running their effects' hooks (`fold` and `each`, in loadout order). Tested through a duel in `enemy.test.ts`; `duel.test.ts` is the player's side, and both share `duelFixtures.ts`.
   - `effects/`: one module per enemy effect (`stance`, `thorns`, `plate`, `hone`…): its shape, its hooks (a round starting, a blow meeting it, a hit landing, being countered, haste, thorns, armor, what shows), and its Boot check. `index.ts` lists them, with `BLOW_ORDER`, the order the defences meet a blow. `bands.ts` places armor's and thorns' stretches. A new effect is a module, a line there, and its techniques' data.
   - `view`: how the duel looks (`BattleViewModel`: the ring's geometry, the announcement, the ring's look (zones, armor, thorns); it changes its objects in place, so a frame where nothing changed allocates nothing), and how the preparation looks (`prepareViewOf`).
 - **`scenes/battle/`**, one job each:
@@ -258,7 +254,7 @@ Battle → moments (events) → BattleStage
 - **Casts are the third check** (0.16.0): neither evade nor block, only a blow inside the arc, so Attack is a defence too. A proof of concept on the knight.
 - **Spells mirror casts** (0.18.0): a blow beats a cast, defence protects a spell, magic breaks what the enemy builds. A spell runs in its slot beside the button, so defending well is how it's kept; it stays fragile until spent, so holding one is a gamble. **Steel answers what the enemy swings; magic breaks what it builds.** An enemy can build again (`replate`) to keep magic in play all round; the knight doesn't, for now: she starts each round fully plated, and each Sunder opens one zone. Nothing of the player's goes on the ring: everything but the indicator lives off it.
 - **Every attack is answered by evading or blocking** (0.15.0), both on the empty button. Attacks are designed as one or the other: a **block check** is too quick, or too narrow, to reach and evade (its countdown shorter than the indicator's way to it), and a block raised just in time leaves the bar about even; an **evade check** gives time for the indicator to reach it (at 160°/s, a lap is 2.25s), and missing it on the pass means blocking it, the bar down. Jab (0.13.0–0.14.2) and Evade as a slot with its own fast indicator (0.14.0) were taken out.
-- **The basics are the core skills** (0.13.0): Attack lands hits, Evade and Block answer attacks. Charge and Parry are techniques: tuning, not the core.
+- **The basics are the core skills** (0.13.0): Attack lands hits, Evade and Block answer attacks. Charge and the other techniques are tuning, not the core.
 - **Techniques come off once used** (0.15.0): a commitment, back to defence after. Staying on the button (0.12.0–0.14.2) made a technique a stance.
 - **The bar refills all the time** (0.15.0), so a technique on the button costs only its bars. Pausing it while one was on (0.14.0–0.15.0) made picking one up too costly; the refill is a little slower to make up for it.
 - **Countdowns are on the arcs** (0.14.2): boxes beside the arcs (and the announcement's fill, 0.14.0–0.14.1) took the eye off the ring.

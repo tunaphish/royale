@@ -3,17 +3,31 @@ import { incomeFor, Match, type MatchContent } from '../../../src/model/battle/m
 import { prepareViewOf } from '../../../src/model/battle/view';
 import { BASICS, MATCH_CONTENT, PLAYER } from '../../../src/data/battle';
 import { ENEMIES } from '../../../src/data/enemies';
-import type { EnemyDef } from '../../../src/model/battle/types';
+import type { EnemyDef, TechniqueDef } from '../../../src/model/battle/types';
+
+/**
+ * The game's techniques and three of the tests' own, so the mana sums below don't move when the game's data does:
+ * `sweep` (4 mana), `parry` and `riposte` (3 each).
+ */
+const TEST_TECHNIQUES: Record<string, TechniqueDef> = {
+  ...MATCH_CONTENT.techniques,
+  sweep: { name: 'Sweep', description: 'Clears the ring.', cost: 4, atb: 3, uses: { kind: 'once' }, tap: { kind: 'answer', all: true, refund: 'never', look: 'sweep' } },
+  parry: { name: 'Parry', description: 'Cancels an attack.', cost: 3, atb: 2, uses: { kind: 'once' }, tap: { kind: 'answer', all: false, refund: 'always', look: 'parry' } },
+  riposte: { name: 'Riposte', description: 'Guards and strikes back.', cost: 3, atb: 2, atbPerSecond: 0.5, uses: { kind: 'once' }, hold: { kind: 'guard', takes: 0.5, maxMs: 2000, counter: true } },
+};
+
+/** The game's own content, with the tests' techniques. */
+const CONTENT: MatchContent = { ...MATCH_CONTENT, techniques: TEST_TECHNIQUES };
 
 /** A test enemy on the thief's base: three rounds of 10 HP, two actives and two passives, picking from every technique. */
 const thief = (change: (def: EnemyDef) => void = () => {}): EnemyDef => {
-  const def: EnemyDef = { ...ENEMIES.thief, health: 10, rounds: 3, techniques: ['hundred-cuts', 'crescent-cleave', 'plate-armor', 'bramble-skin'], behavior: { ...ENEMIES.thief.behavior, picks: {} } };
+  const def: EnemyDef = { ...ENEMIES.thief, health: 10, rounds: 3, techniques: ['hundred-cuts', 'crescent-cleave', 'razor-edge', 'bramble-skin'], behavior: { ...ENEMIES.thief.behavior, picks: {} } };
   change(def);
   return def;
 };
 
 /** Mana for anything, and four slots filled: for tests that aren't about mana. */
-const RICH: MatchContent = { ...MATCH_CONTENT, player: { ...PLAYER, income: [99] }, opening: { actives: ['attack', 'sprint', 'charge', 'parry'], passives: [] } };
+const RICH: MatchContent = { ...CONTENT, player: { ...PLAYER, income: [99] }, opening: { actives: ['attack', 'sprint', 'charge', 'parry'], passives: [] } };
 
 /** Basics and an active from the start (the game opens on the basics alone), with mana for anything. */
 const FULL: MatchContent = {
@@ -22,7 +36,7 @@ const FULL: MatchContent = {
 };
 
 /** The game's own mana, from the basics: the player's income as it is. */
-const PLAIN: MatchContent = MATCH_CONTENT;
+const PLAIN: MatchContent = CONTENT;
 
 const matchWith = (def = thief(), content: MatchContent = FULL, setup = {}): Match => new Match(content, def, setup, () => 0);
 
@@ -35,7 +49,7 @@ const winRound = (match: Match): void => {
 };
 
 /** The cost of some player techniques and passives, by ID. */
-const costOf = (...ids: string[]): number => ids.reduce((sum, id) => sum + (MATCH_CONTENT.techniques[id] ?? MATCH_CONTENT.passives[id]).cost, 0);
+const costOf = (...ids: string[]): number => ids.reduce((sum, id) => sum + (CONTENT.techniques[id] ?? CONTENT.passives[id]).cost, 0);
 
 describe('a match', () => {
   it("opens preparing the first round, on Attack and Sunder with two slots empty, full HP and the first round's income", () => {
@@ -106,7 +120,7 @@ describe('a match', () => {
     const duel = match.startRound()!;
     expect(match.phase).toBe('round');
     expect(duel.rules.passives).toEqual([]);
-    expect(duel.enemy.loadout.map((t) => t.name)).toEqual(['Hundred Cuts', 'Crescent Cleave', 'Plate Armor', 'Bramble Skin']);
+    expect(duel.enemy.loadout.map((t) => t.name)).toEqual(['Hundred Cuts', 'Crescent Cleave', 'Razor Edge', 'Bramble Skin']);
     expect(duel.enemy.health).toBe(10);
     duel.health = 31;
     duel.enemy.health = 0;
@@ -223,9 +237,9 @@ describe('a match', () => {
   describe('the enemy', () => {
     it('has no mana: it fields everything it owns, every round, its pick too', () => {
       const match = matchWith(thief((def) => (def.behavior.picks = { pool: ['quickstep'] })));
-      expect(match.rules().enemyTechniqueIds).toEqual(['hundred-cuts', 'crescent-cleave', 'plate-armor', 'bramble-skin']);
+      expect(match.rules().enemyTechniqueIds).toEqual(['hundred-cuts', 'crescent-cleave', 'razor-edge', 'bramble-skin']);
       winRound(match);
-      expect(match.rules().enemyTechniqueIds).toEqual(['hundred-cuts', 'crescent-cleave', 'plate-armor', 'bramble-skin', 'quickstep']);
+      expect(match.rules().enemyTechniqueIds).toEqual(['hundred-cuts', 'crescent-cleave', 'razor-edge', 'bramble-skin', 'quickstep']);
     });
 
     it("the thief's set progression: Razor Edge before round 2, then Thousand Cuts, Hundred Cuts dropped unsaid", () => {
@@ -249,7 +263,7 @@ describe('a match', () => {
       const match = matchWith(thief((def) => (def.behavior.picks = { pool: ['quickstep'], rounds: { 2: { drop: 'crescent-cleave' } } })));
       winRound(match);
       expect(match.enemyPick).toBeNull();
-      expect(match.enemyLoadout).toEqual(['hundred-cuts', 'plate-armor', 'bramble-skin']);
+      expect(match.enemyLoadout).toEqual(['hundred-cuts', 'razor-edge', 'bramble-skin']);
       // the round after has no set pick: one from its pool
       winRound(match);
       expect(match.enemyPick).toEqual({ id: 'quickstep' });
@@ -352,7 +366,7 @@ describe('prepareViewOf', () => {
   it('lists every active the player owns, then the basics, with both costs, the slot each is in and where the next goes', () => {
     const view = prepareViewOf(matchWith());
     expect(view.opening).toBe(true);
-    expect(view.choices.map((c) => c.id)).toEqual([...Object.keys(MATCH_CONTENT.techniques), ...Object.keys(BASICS)]);
+    expect(view.choices.map((c) => c.id)).toEqual([...Object.keys(CONTENT.techniques), ...Object.keys(BASICS)]);
     expect(view.choices.find((c) => c.id === 'triple-strike')).toEqual({
       id: 'triple-strike', name: 'Triple Strike', description: MATCH_CONTENT.techniques['triple-strike'].description, cost: costOf('triple-strike'), atb: MATCH_CONTENT.techniques['triple-strike'].atb, slot: 4, disabled: false,
     });
@@ -372,7 +386,7 @@ describe('prepareViewOf', () => {
 
   it("shows the enemy's techniques, in the order it owns them, and not what it dropped", () => {
     const view = prepareViewOf(matchWith());
-    expect(view.enemy.map((t) => t.name)).toEqual(['Hundred Cuts', 'Crescent Cleave', 'Plate Armor', 'Bramble Skin']);
+    expect(view.enemy.map((t) => t.name)).toEqual(['Hundred Cuts', 'Crescent Cleave', 'Razor Edge', 'Bramble Skin']);
     expect(view.enemy[0]).toEqual({ name: 'Hundred Cuts', icon: '🗡️', description: MATCH_CONTENT.enemyTechniques['hundred-cuts'].description });
     const dropped = matchWith(thief((def) => (def.behavior.picks = { rounds: { 2: { drop: 'crescent-cleave' } } })));
     winRound(dropped);
