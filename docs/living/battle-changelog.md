@@ -2,6 +2,31 @@
 
 Patch notes for the battle (`docs/living/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.23.2 (2026-12-21)
+
+A new starting kit, and a slow start.
+
+**Changed**
+- **Opening bars:** every stance full as an HP bar starts → the first stance 3 bars, the others empty (`PLAYER.atb.opening`).
+- **The starting kit:** stance 1 Attack and Evade, stance 2 Magic, Block and Buff → stance 1 Attack, Evade, Block, Magic; stance 2 Attack, Evade, Block, Buff; stance 3 empty.
+- **A test fight's loadout** is the starting kit (Charge, Deathblow, Sprint and the extra Evade out of stance 3).
+
+## 0.23.1 (2026-12-21)
+
+Closer to Lightning Returns: spend a stance down, then switch. Bigger, slower bars; casting no longer ties a stance up; the knight comes in bursts.
+
+**Added**
+- **Buff starts up** every fight (`PLAYER.techniques`), shown on the slot holding it.
+- **Heavy Plate** (the knight, from HP bar 2, in place of Half-Plate): three zones plated.
+
+**Changed**
+- **ATB:** 3 bars a stance → 6; a bar every 2.8s → 6s (inactive stances still twice as fast). Every stance starts each HP bar **full** (was empty; an ambush no longer changes it).
+- **Casting doesn't lock its stance:** its other slots work, and it keeps refilling, while one channels.
+- **Evade:** half a bar → 1. Every cost is whole bars, at least 1 (0 only for a hold that drains: Block, Sprint).
+- **Half-Plate:** all four zones → two (any two). Replate plates back only up to that many (`plateOpen`).
+- **The knight's cadence:** strings of 2 → 3, rests 3–3.8s → 4.5–5.5s.
+- **The slots** are a 2×2 grid again.
+
 ## 0.23.0 (2026-12-21)
 
 Stances: a proof of concept (`docs/features/007-stances.md`). Three stances of four slots instead of the action button, casts with thresholds on both sides, and Stagger. Against the knight only.

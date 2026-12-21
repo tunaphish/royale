@@ -1,6 +1,6 @@
 # Stances
 
-**Status:** building (first playable built, battle 0.23.0; waiting on a playtest)
+**Status:** building (first playable built; playtested once, battle 0.23.1)
 **Lives now in:** <!-- once shipped: the living docs that hold its rules -->
 
 A new proof of concept for the battle, after Lightning Returns. It has three stances of four actions, each stance with its own ATB bar, and no action button. There are Techniques to cast, Magic to break them, and Attacks to stop casts. Stripping every enemy Technique staggers the enemy. Enemy phases replace rounds, and mana is gone. It replaces the current battle.
@@ -180,7 +180,6 @@ The battle keeps its shape (`docs/living/battle.md`, "Working on it"): rules in 
 - **Superseding 005 (dueling combat) and 006 (open guard):** wait until the proof of concept is approved.
 - **For the owner to review after the first build** (2026-12-21; each was settled by best judgement, see Decisions):
   - **Stagger is hard to reach.** Against the knight with the starting kit, plain damage (Attacks, interrupting her casts) empties an HP bar before four 6s Magic channels break all four plates, and Replate undoes progress. Levers: a shorter Magic channel (4s?), more HP a bar, a smaller damage share outside Stagger, Replate rarer.
-  - **Evade costs half a bar**, the one cost that isn't whole bars (it was half before).
   - **The enemy's random and counter picks** are kept in the code (the knight's are set); only mana and preparing went.
   - **Passives are still dealt as cards** in the duel week, though they do nothing in fights.
   - **The other enemies are shelved** (`SHELVED_ENEMIES`), not deleted: their data, Boot checks aside, and tests stay for the rework.
@@ -200,6 +199,27 @@ Each slice is built in passes: **works** (with its tests), **habitable** (cleane
 ## Playtests
 
 Dated, newest last. The owner plays; `/feature-5-playtest` logs it and iterates.
+
+### 2026-12-21
+
+- **Played:** the first build (battle 0.23.0) against the knight.
+- **Notes:**
+  - It should feel more like Lightning Returns: you exhaust a stance, then switch to another.
+  - ATB regain much slower, the max higher: 6.
+  - Casting shouldn't stop you doing anything else in that stance.
+  - The knight: a quick round of 3 attacks, then a pause so the player can attack.
+  - Slots back to 2×2.
+  - The knight's first HP bar has 2 plates, her second 3, and it stays at 3.
+  - The player starts with Buff up.
+  - (During the fix) Evade costs a full bar too: nothing ever costs less than 1.
+- **So** (battle 0.23.1, all the owner's calls, made as asked):
+  - **ATB:** 6 bars, one every 6s (was 2.8s), inactive stances twice as fast; every stance starts an HP bar **full** (my call: with a refill this slow, starting empty would leave the opening with almost nothing).
+  - **Casting no longer locks its stance:** its other slots work and it keeps refilling.
+  - **Knight:** strings of 3 (0.1–0.25s apart), rests 4.5–5.5s; Half-Plate is two zones (any two); from HP bar 2, Heavy Plate (three), added quietly with Sharpened (set picks got `also`); Replate only refills up to her plate count (`plateOpen`).
+  - **Slots** 2×2; **Buff** up as every fight starts (`PLAYER.techniques`), on the slot holding it.
+  - **Evade** costs 1; costs are whole bars, at least 1, 0 only for a draining hold (Block, Sprint).
+  - Seen while checking: with Buff up from the start, Sigil Flare (weight 2, only while you have a Technique) comes in her first string and takes it almost at once.
+- **Then, asked directly (battle 0.23.2):** every stance starts an HP bar empty but the first, at 3 bars; the kit is Attack, Evade, Block, Magic in stance 1 and Attack, Evade, Block, Buff in stance 2, stance 3 empty (the test loadout too).
 
 ## Decisions
 

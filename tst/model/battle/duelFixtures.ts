@@ -7,11 +7,18 @@ import { Duel, type DuelEvent, type DuelSetup } from '../../../src/model/battle/
 import { PLAYER, ZONES } from '../../../src/data/battle';
 import type { ActionDef, DuelRules, EnemyAttackDef, EnemyDef, EnemyEffect, EnemyTechniqueDef, PlacedAction } from '../../../src/model/battle/types';
 
+/**
+ * The player the duel tests play: the game's, with the ATB pinned to 3 bars a
+ * 2.8s each (so tuning the game's doesn't move every number here) and no
+ * opening Techniques.
+ */
+export const TEST_PLAYER = { ...PLAYER, atb: { bars: 3, refillMs: 2800, inactiveRate: 2, opening: 3 }, techniques: [] };
+
 const place = (def: ActionDef, stance: number, slot: number): PlacedAction => ({ ...def, stance, slot });
 
 /** Every kind of action, so the rules are tested beyond the data's. Stance 1 (index 0): Charge, Evade, Block, Attack. */
 export const CHARGE = place({ name: 'Charge', description: '', atb: 1, atbPerSecond: 0.5, use: { kind: 'hold', hold: { kind: 'charge', chargeMs: 1200, damage: 12, maxDamage: 30, critBonus: 12, maxIndicatorSpeed: 360 } } }, 0, 0);
-export const EVADE = place({ name: 'Evade', description: '', atb: 0.5, use: { kind: 'tap', tap: { kind: 'evade' } } }, 0, 1);
+export const EVADE = place({ name: 'Evade', description: '', atb: 1, use: { kind: 'tap', tap: { kind: 'evade' } } }, 0, 1);
 export const BLOCK = place({ name: 'Block', description: '', atb: 0, atbPerSecond: 1, use: { kind: 'hold', hold: { kind: 'block' } } }, 0, 2);
 /** A light blow, 4 (8 on a crit), so numbers stay small. */
 export const ATTACK = place({ name: 'Attack', description: '', atb: 1, use: { kind: 'tap', tap: { kind: 'blow', blow: { damage: 4, critDamage: 8 } } } }, 0, 3);
@@ -74,7 +81,7 @@ export interface Fixture {
 }
 
 export const rules = ({ foe = enemy(), techniques = [], actions = LOADOUT, ids }: Fixture = {}): DuelRules => ({
-  player: PLAYER,
+  player: TEST_PLAYER,
   zones: ZONES,
   actions,
   enemy: foe,
@@ -87,10 +94,11 @@ export const fill = (duel: Duel): void => {
   for (const stance of duel.stances) stance.atb.value = stance.atb.bars;
 };
 
-/** A duel with `random` at 0. Its bars start the HP bar empty, as in the game; most tests want them full, so they are, unless `empty`. */
+/** A duel with `random` at 0. Its bars start the HP bar full, as in the game, unless `empty`. */
 export const duelWith = (fixture: Fixture & { empty?: boolean } = {}): Duel => {
   const duel = new Duel(rules(fixture), fixture.setup ?? {}, () => 0);
-  if (!fixture.empty) fill(duel);
+  if (fixture.empty) for (const stance of duel.stances) stance.atb.value = 0;
+  else fill(duel);
   return duel;
 };
 
@@ -127,7 +135,7 @@ export const magicAt = (duel: Duel, angle: number): DuelEvent[] => {
   pick(duel, MAGIC);
   duel.stances[MAGIC.stance].atb.value = Math.max(1, duel.stances[MAGIC.stance].atb.value);
   press(duel, angle);
-  const cast = duel.stances[MAGIC.stance].cast;
+  const cast = duel.castIn(MAGIC.stance, MAGIC.slot);
   if (cast) cast.readyAt = duel.clock;
   duel.tick(0);
   return press(duel, angle);

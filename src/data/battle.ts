@@ -11,7 +11,7 @@ import type { ActionDef, Loadout, PassiveDef, PlayerTuning, ZoneDef } from '../m
  * The battle's version. Bump the patch number with every change to the battle
  * (the minor for a restructuring) and add its notes to `docs/living/battle-changelog.md`.
  */
-export const BATTLE_VERSION = '0.23.0';
+export const BATTLE_VERSION = '0.23.2';
 
 /** The patch notes, rendered on GitHub; the main menu links to them. */
 export const PATCH_NOTES_URL = 'https://github.com/tunaphish/royale/blob/main/docs/living/battle-changelog.md';
@@ -26,14 +26,17 @@ export const PLAYER: PlayerTuning = {
   indicatorSpeed: 160,
   // the crit zone at the centre of every enemy hit: an evade there is a crit
   attackCritWidth: 3,
-  // each stance: 3 bars, one every 2.8s, twice as fast while it isn't the active one; none while it channels
-  atb: { bars: 3, refillMs: 2800, inactiveRate: 2 },
+  // each stance: 6 bars, one back every 6s (a slow trickle), twice as fast while it isn't the active one: spend a stance
+  // down, then switch while it comes back. As every HP bar starts, the first stance has 3, the others none
+  atb: { bars: 6, refillMs: 6000, inactiveRate: 2, opening: 3 },
   // overspend a stance and every blow that hurts does double until it's back to empty
   exhaustedTakes: 2,
   // a 24th of a bar for every point of a blow Block stops (Grip Jab's 6: a quarter; Longsword Cut's 12: half)
   block: { atbPerDamage: 1 / 24 },
   // the damage that breaks a cast, on either side, unless it sets its own: one Longsword Cut, or two Attacks
   castThreshold: 12,
+  // Techniques up as every fight starts (actions' IDs), shown on the first slot holding each, if any
+  techniques: ['buff'],
 };
 
 /** Stagger: the enemy with nothing left built on the ring stops for `ms` (its own `staggerMs` if it has one), taking `takes` times the damage. */
@@ -80,7 +83,7 @@ export const BASICS: Record<string, ActionDef> = {
     // tapped inside an enemy hit's arc it dodges that hit; anywhere else a miss
     name: 'Evade',
     description: "Tap inside an attack's arc to dodge it.",
-    atb: 0.5,
+    atb: 1,
     use: { kind: 'tap', tap: { kind: 'evade' } },
   },
   block: {
@@ -153,23 +156,17 @@ export const PASSIVES: Record<string, PassiveDef> = {
   'second-wind': { name: 'Second Wind', icon: '🌬️', description: '8 HP back at the start of every round after the first.', effect: { kind: 'second-wind', heal: 8 } },
 };
 
-/** The starting kit: Attack and Evade in the first stance, Magic, Block and Buff in the second, the third empty. */
+/** The starting kit: Attack, Evade, Block and Magic in the first stance; Attack, Evade, Block and Buff in the second; the third empty. */
 export const OPENING_LOADOUT: Loadout = {
   stances: [
-    ['attack', 'evade', null, null],
-    ['magic', 'block', 'buff', null],
+    ['attack', 'evade', 'block', 'magic'],
+    ['attack', 'evade', 'block', 'buff'],
     [null, null, null, null],
   ],
 };
 
-/** A test fight's loadout (the main menu's Battle): the starting kit, and every find in the third stance to try. */
-export const TEST_LOADOUT: Loadout = {
-  stances: [
-    ['attack', 'evade', null, null],
-    ['magic', 'block', 'buff', null],
-    ['charge', 'deathblow', 'sprint', 'evade'],
-  ],
-};
+/** A test fight's loadout (the main menu's Battle): the starting kit. */
+export const TEST_LOADOUT: Loadout = { stances: OPENING_LOADOUT.stances.map((stance) => [...stance]) };
 
 /** Everything a fight (`Match`) reads: the data above. */
 export const MATCH_CONTENT = {

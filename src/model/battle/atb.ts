@@ -1,10 +1,10 @@
 /**
- * The player's ATB bar: one resource every technique is paid from in a
- * round (`docs/living/battle.md`, "ATB"). It refills over time; a technique
- * takes its cost when it's used (a charge, when it's let go), and a hold
- * drains it while it's held.
- * Paying more than it holds takes it below empty: the player is locked out
- * (the button does nothing, and blows do double) until it refills back to empty.
+ * A stance's ATB bar: what its slots' actions are paid from
+ * (`docs/living/battle.md`, "Stances and ATB"). It refills over time; an
+ * action takes its cost when it's used (a charge, when it's let go), and a
+ * hold drains it while it's held.
+ * Paying more than it holds takes it below empty: the stance is exhausted
+ * (its slots do nothing, and blows do double) until it refills back to empty.
  */
 export class Atb {
   /** Bars in it: from below 0 (overspent, locked) to `bars`. */
@@ -15,7 +15,7 @@ export class Atb {
     readonly bars: number,
     /** How long one bar takes to refill, in ms. */
     readonly refillMs: number,
-    /** Full at the start (an ambush), else empty. */
+    /** Full at the start, else empty. */
     full = false,
     /** How fast it refills, as a multiple (Quick Hands). */
     readonly rate = 1,

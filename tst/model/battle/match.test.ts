@@ -30,7 +30,7 @@ describe('a match', () => {
     expect(match.round).toBe(1);
     expect(match.health).toBe(PLAYER.health);
     expect(match.actionIn(0, 0)?.name).toBe('Attack');
-    expect(match.actionIn(1, 2)?.name).toBe('Buff');
+    expect(match.actionIn(1, 3)?.name).toBe('Buff');
     expect(match.actionIn(2, 0)).toBeNull();
   });
 
@@ -47,18 +47,17 @@ describe('a match', () => {
   it('plays each action in its stance and slot', () => {
     const actions = matchWith(thief(), TEST_LOADOUT).rules().actions;
     expect(actions.map((a) => [a.name, a.stance, a.slot])).toEqual([
-      ['Attack', 0, 0], ['Evade', 0, 1],
-      ['Magic', 1, 0], ['Block', 1, 1], ['Buff', 1, 2],
-      ['Charge', 2, 0], ['Deathblow', 2, 1], ['Sprint', 2, 2], ['Evade', 2, 3],
+      ['Attack', 0, 0], ['Evade', 0, 1], ['Block', 0, 2], ['Magic', 0, 3],
+      ['Attack', 1, 0], ['Evade', 1, 1], ['Block', 1, 2], ['Buff', 1, 3],
     ]);
   });
 
-  it("plays each HP bar as a duel, the enemy at full HP, the player's HP and Techniques carried, the stances' bars empty", () => {
+  it("plays each HP bar as a duel, the enemy at full HP, the player's HP and Techniques carried, the first stance's bar at its opening, the others empty", () => {
     const match = matchWith();
     const first = match.startRound()!;
     expect(match.phase).toBe('round');
     first.health = 40;
-    first.techniques.push(BUFFED);
+    first.techniques = [BUFFED];
     first.enemy.health = 0;
     first.result = 'won';
     match.endRound();
@@ -68,7 +67,14 @@ describe('a match', () => {
     expect(second.health).toBe(40);
     expect(second.enemy.health).toBe(10);
     expect(second.techniques).toEqual([BUFFED]);
-    expect(second.stances.map((s) => s.atb.value)).toEqual([0, 0, 0]);
+    expect(second.stances.map((s) => s.atb.value)).toEqual([PLAYER.atb.opening, 0, 0]);
+  });
+
+  it('starts the fight with the opening Techniques up (Buff), on the slot holding each', () => {
+    const match = matchWith();
+    expect(match.startRound()!.techniques).toMatchObject([{ name: 'Buff', stance: 1, slot: 3 }]);
+    const without = matchWith(thief(), { stances: [['attack', null, null, null], [null, null, null, null], [null, null, null, null]] });
+    expect(without.techniques).toMatchObject([{ name: 'Buff', stance: -1, slot: -1 }]);
   });
 
   it("can't start an HP bar while one is under way", () => {
@@ -85,13 +91,19 @@ describe('a match', () => {
       expect(match.rules().enemyTechniqueIds).toEqual(['hundred-cuts', 'crescent-cleave', 'razor-edge', 'razor-wire', 'quickstep']);
     });
 
-    it("the knight's set progression: Sharpened before her second HP bar, then Trinity Edge", () => {
+    it("the knight's set progression: Sharpened and three plates (quietly) before her second HP bar, then Trinity Edge", () => {
       const match = matchWith(ENEMIES.knight);
       expect(match.enemyLoadout).toEqual(['half-plate']);
-      winRound(match);
+      expect(match.startRound()!.enemy.plated).toBe(2);
+      match.duel!.result = 'won';
+      match.endRound();
       expect(match.enemyPick).toEqual({ id: 'sharpened' });
-      winRound(match);
+      expect(match.enemyLoadout).toEqual(['heavy-plate', 'sharpened']);
+      expect(match.startRound()!.enemy.plated).toBe(3);
+      match.duel!.result = 'won';
+      match.endRound();
       expect(match.enemyPick).toEqual({ id: 'trinity-edge' });
+      expect(match.startRound()!.enemy.plated).toBe(3);
     });
 
     it('can drop a technique without adding one: nothing is told', () => {
@@ -122,9 +134,10 @@ describe('a match', () => {
     });
 
     it("picking by counter, favours what answers the player's actions: three times for each", () => {
-      // the test loadout has a charge: Bristle answers it (3 to 1), Quickstep nothing
-      expect(pickWith({ pool: ['quickstep', 'bristle'] }, 0.3)).toBe('quickstep');
-      expect(pickWith({ pool: ['quickstep', 'bristle'], style: 'counter' }, 0.3)).toBe('bristle');
+      // a loadout with a charge: Bristle answers it (3 to 1), Quickstep nothing
+      const charging: Loadout = { stances: [['attack', 'charge', null, null], [null, null, null, null], [null, null, null, null]] };
+      expect(pickWith({ pool: ['quickstep', 'bristle'] }, 0.3, charging)).toBe('quickstep');
+      expect(pickWith({ pool: ['quickstep', 'bristle'], style: 'counter' }, 0.3, charging)).toBe('bristle');
     });
 
     it('takes a set pick for its HP bar, unless it has it', () => {
@@ -160,10 +173,10 @@ describe('a match', () => {
   });
 
   it('passes an ambush to the first HP bar only', () => {
-    const match = matchWith(thief(), OPENING_LOADOUT, { ambush: 'you' });
-    expect(match.startRound()!.stances[0].atb.value).toBe(PLAYER.atb.bars);
+    const match = matchWith(thief(), OPENING_LOADOUT, { ambush: 'them' });
+    expect(match.startRound()!.enemy.nextActionAt).toBe(0);
     match.duel!.result = 'won';
     match.endRound();
-    expect(match.startRound()!.stances[0].atb.value).toBe(0);
+    expect(match.startRound()!.enemy.nextActionAt).toBeGreaterThan(0);
   });
 });

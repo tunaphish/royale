@@ -6,7 +6,7 @@ vi.mock('../../../src/data/battle', async (importOriginal) => ({ ...(await impor
 import { Duel } from '../../../src/model/battle/duel';
 import { PLAYER } from '../../../src/data/battle';
 import type { EnemyAttackDef, EnemyEffect, RotationEntry } from '../../../src/model/battle/types';
-import { CHARGE, EVADE, BLOCK, ATTACK, MAGIC, SPRINT, attack, enemy, technique, bigSwing, rules, duelWith, fill, run, pick, press, release, tap, magicAt, kinds, announced, announcedAt, RESTING, OPENING, POKE_EDGE, POKE_CRIT } from './duelFixtures';
+import { CHARGE, EVADE, BLOCK, ATTACK, MAGIC, SPRINT, attack, enemy, technique, bigSwing, rules, duelWith, fill, run, pick, press, release, tap, magicAt, kinds, announced, announcedAt, RESTING, OPENING, POKE_EDGE, POKE_CRIT, TEST_PLAYER } from './duelFixtures';
 
 describe("the enemy's zones", () => {
   it('are four, at the diagonals, the same all round: a blow there lands, anywhere else misses', () => {
@@ -281,7 +281,7 @@ describe("the enemy's techniques", () => {
   });
 
   it('a blow and its shadow are answered in turn, each on its own arc', () => {
-    const duel = duelWith({ techniques: [technique(ECHO)], empty: true });
+    const duel = duelWith({ techniques: [technique(ECHO)] });
     run(duel, 2300);
     tap(duel, 0);
     expect(duel.hits.map((hit) => hit.answered)).toEqual([true, false]);
@@ -479,12 +479,30 @@ describe("the enemy's techniques", () => {
 
     it('a replating cast that lands plates an open zone, and hurts no one', () => {
       const duel = duelWith({ foe: enemy((def) => (def.behavior.rotation = [{ attack: SIGIL }])), techniques: [technique(PLATE)] });
+      duel.enemy.sunder(45);
       const version = duel.enemy.lookVersion;
       const events = run(duel, 2600);
-      expect(events.find((e) => e.kind === 'replate')).toMatchObject({ arc: { angle: 135, width: 22 } });
+      expect(events.find((e) => e.kind === 'replate')).toMatchObject({ arc: { angle: 45, width: 22 } });
       expect(kinds(events)).not.toContain('hurt');
-      expect(duel.enemy.plated).toBe(3);
+      expect(duel.enemy.plated).toBe(2);
       expect(duel.enemy.lookVersion).toBe(version + 1);
+    });
+
+    it('plates no more zones than its set holds', () => {
+      const duel = duelWith({ foe: enemy((def) => (def.behavior.rotation = [{ attack: SIGIL }])), techniques: [technique(PLATE)] });
+      const events = run(duel, 2600);
+      expect(events.find((e) => e.kind === 'replate')).toMatchObject({ arc: null });
+      expect(duel.enemy.plated).toBe(2);
+      expect(duel.enemy.plateRoom).toBe(0);
+    });
+
+    it('an enemy can wait to replate until one of its plates is down', () => {
+      const foe = enemy((def) => (def.behavior.rotation = [{ attack: SIGIL, when: { plateOpen: true } }, { attack: attack('Poke') }]));
+      const duel = duelWith({ foe, techniques: [technique(PLATE)] });
+      expect(announced(run(duel, 1100))).toEqual(['Poke']);
+      duel.enemy.sunder(45);
+      expect(duel.enemy.plateRoom).toBe(1);
+      expect(announced(run(duel, 7000))).toEqual(['Sigil']);
     });
 
     it('a blow inside a replating cast stops it', () => {
@@ -732,7 +750,7 @@ describe('curses (the witch)', () => {
     expect(duel.leaden).toBe(true);
     duel.stances[0].atb.value = 0;
     run(duel, 1000);
-    expect(duel.stances[0].atb.value).toBeCloseTo((1000 * 0.7) / PLAYER.atb.refillMs, 5);
+    expect(duel.stances[0].atb.value).toBeCloseTo((1000 * 0.7) / TEST_PLAYER.atb.refillMs, 5);
   });
 
   it('Jinx: blocking drains twice as fast while its sigil is up', () => {

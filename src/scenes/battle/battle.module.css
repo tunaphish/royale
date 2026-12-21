@@ -106,8 +106,6 @@
   outline: 1px solid #1c1c1c;
 }
 
-/* half a bar: half as wide */
-.atbCostHalf { width: 5px; }
 
 .atbShort { color: #ff6b6b; }
 
@@ -297,11 +295,13 @@
 }
 
 /* the active stance's four slots, in a row */
+/* two by two */
 .slotRow {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(2, 1fr);
+  grid-template-rows: repeat(2, 1fr);
   gap: 6px;
-  height: 72px;
+  height: 116px;
   flex-shrink: 0;
 }
 
@@ -315,7 +315,7 @@
   min-width: 0;
 }
 
-/* a square: its name, its cost under it */
+/* its name, its cost under it */
 .slotCell .slot {
   min-height: 0;
   flex-direction: column;

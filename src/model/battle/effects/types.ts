@@ -84,6 +84,8 @@ export interface EnemyEffectModule<E extends { kind: string }> {
   armor?(effect: E, ctx: EffectContext, angle: number): number;
   /** Broken by Magic at `angle` (the player's spell, wherever it came down): what it had built there comes down. The arcs it took off the ring, or null if it had none there. */
   sunder?(effect: E, ctx: EffectContext, angle: number): Arc[] | null;
+  /** How many more zones it could plate now (plate). */
+  room?(effect: E, ctx: EffectContext): number;
   /** A replating hit landed: plate put back on one open zone. The arc it covers, or null if none was open. */
   replate?(effect: E, ctx: EffectContext): Arc | null;
   /** A cursing hit landed at `angle`: its sigil goes there, if this is that curse. The sigil's arc, or null. */

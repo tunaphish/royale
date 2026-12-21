@@ -20,10 +20,11 @@ export interface PlayerTuning {
   attackCritWidth: number;
   /**
    * Each stance's ATB bar: `bars` of it, each refilling in `refillMs`, and
-   * `inactiveRate` times as fast while it isn't the active stance. A stance
-   * channelling a cast doesn't refill. Empty at an HP bar's start (full in an ambush).
+   * `inactiveRate` times as fast while it isn't the active stance. At an HP
+   * bar's start the first stance (the active one) has `opening` bars, the
+   * others none.
    */
-  atb: { bars: number; refillMs: number; inactiveRate: number };
+  atb: { bars: number; refillMs: number; inactiveRate: number; opening: number };
   /** Blows that hurt do this many times their damage while any stance is exhausted (overspent). */
   exhaustedTakes: number;
   /**
@@ -35,6 +36,8 @@ export interface PlayerTuning {
   block: { atbPerDamage: number };
   /** A cast's threshold if it doesn't set its own: the damage that breaks it. The enemy's too. */
   castThreshold: number;
+  /** Techniques up as every fight starts: actions' IDs (each a `technique` use), shown on the first slot holding each. */
+  techniques?: string[];
 }
 
 /** A blow: on a hit zone, it deals damage. It passes through attacks' arcs, to the zones under them. */
@@ -284,6 +287,8 @@ export interface MoveCondition {
   playerHpBelow?: number;
   /** Fewer than this many of its zones are plated. */
   platedBelow?: number;
+  /** A plate it can put back is down: fewer zones plated than its plate covers. */
+  plateOpen?: boolean;
   /** The player has (or hasn't) a Technique up: Magic is for a player with one. */
   playerTechniques?: boolean;
 }
@@ -307,10 +312,11 @@ export interface PickRule {
   style?: 'random' | 'counter';
   /**
    * Set picks for some rounds, by the round they're for (`2`: before round
-   * 2), in place of a random one: what it adds (shown), and what it drops
-   * (not shown: it just stops using it). Either or both.
+   * 2), in place of a random one: what it adds (shown), what it drops
+   * (not shown: it just stops using it), and what else it adds without
+   * showing it (`also`). Any of them.
    */
-  rounds?: Record<number, { add?: string; drop?: string }>;
+  rounds?: Record<number, { add?: string; drop?: string; also?: string[] }>;
 }
 
 /** An enemy: one file each in `data/enemies/`, its techniques referenced from `ENEMY_TECHNIQUES`. */

@@ -108,9 +108,13 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
   if (!(Number.isInteger(player.atb.bars) && player.atb.bars >= 1)) fail('PLAYER.atb.bars', `must be a whole number, at least 1 (is ${player.atb.bars})`);
   positive('PLAYER.atb.refillMs', player.atb.refillMs);
   positive('PLAYER.atb.inactiveRate', player.atb.inactiveRate);
+  if (!(player.atb.opening >= 0 && player.atb.opening <= player.atb.bars)) fail('PLAYER.atb.opening', `must be 0 to the whole bar ${player.atb.bars} (is ${player.atb.opening})`);
   positive('PLAYER.exhaustedTakes', player.exhaustedTakes);
   notNegative('PLAYER.block.atbPerDamage', player.block.atbPerDamage);
   positive('PLAYER.castThreshold', player.castThreshold);
+  (player.techniques ?? []).forEach((id, i) => {
+    if ({ ...content.basics, ...content.techniques }[id]?.use.kind !== 'technique') fail(`PLAYER.techniques[${i}]`, `"${id}" isn't an action that's a Technique`);
+  });
   positive('STAGGER.ms', battle.STAGGER.ms);
   positive('STAGGER.takes', battle.STAGGER.takes);
   zones('ZONES', content.zones);
@@ -124,8 +128,9 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
   /** An action: its costs in whole bars, and what it does in range. */
   const action = (where: string, def: ActionDef) => {
     if (!def.description.trim()) fail(`${where}.description`, 'needs a description: the loadout shows it');
-    // whole bars; a half only for the cheapest (Evade's)
-    if (!Number.isInteger(def.atb * 2) || def.atb < 0) fail(`${where}.atb`, `must be whole bars or a half, 0 or more (is ${def.atb})`);
+    // whole bars, never under 1; 0 only for a hold that drains (Block, Sprint), paid as it's held
+    const drains = (def.atbPerSecond ?? 0) > 0;
+    if (!Number.isInteger(def.atb) || def.atb < (drains ? 0 : 1)) fail(`${where}.atb`, `must be whole bars, at least 1 (0 only for a hold that drains) (is ${def.atb})`);
     if (def.atb > player.atb.bars) fail(`${where}.atb`, `${def.atb} is more than the whole bar (${player.atb.bars})`);
     const { use } = def;
     if (def.atbPerSecond !== undefined) {
@@ -239,7 +244,7 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
    * its own speed gets into each hit's arc before it lands.
    */
   const reachable = (where: string, enemy: EnemyDef) => {
-    const ids = [...enemy.techniques, ...Object.values(enemy.behavior.picks.rounds ?? {}).flatMap((set) => (set.add ? [set.add] : []))];
+    const ids = [...enemy.techniques, ...Object.values(enemy.behavior.picks.rounds ?? {}).flatMap((set) => [...(set.add ? [set.add] : []), ...(set.also ?? [])])];
     const defs = ids.flatMap((id) => (content.enemyTechniques[id] ? [content.enemyTechniques[id]] : []));
     const attacks = [
       ...enemy.behavior.rotation.flatMap((entry) => ('attack' in entry ? [entry.attack] : [])),
@@ -321,8 +326,8 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
       const n = Number(round);
       const r = `${where}.behavior.picks.rounds.${round}`;
       if (!(Number.isInteger(n) && n >= 2 && n <= enemy.rounds)) fail(r, `picks come before rounds 2 to ${enemy.rounds}`);
-      if (!set.add && !set.drop) fail(r, 'adds nothing and drops nothing');
-      for (const id of [set.add, set.drop]) if (id && !content.enemyTechniques[id]) fail(r, `no technique "${id}" in ENEMY_TECHNIQUES`);
+      if (!set.add && !set.drop && !set.also?.length) fail(r, 'adds nothing and drops nothing');
+      for (const id of [set.add, set.drop, ...(set.also ?? [])]) if (id && !content.enemyTechniques[id]) fail(r, `no technique "${id}" in ENEMY_TECHNIQUES`);
     }
     if (!(Number.isInteger(enemy.rounds) && enemy.rounds >= 1)) fail(`${where}.rounds`, `must be a whole number, at least 1 (is ${enemy.rounds})`);
     roundStory(`${where}.story`, enemy.story, enemy.rounds);

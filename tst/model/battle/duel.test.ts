@@ -4,12 +4,11 @@ import { describe, expect, it, vi } from 'vitest';
 // these tests are timed against a half-second announcement, whatever the game's is
 vi.mock('../../../src/data/battle', async (importOriginal) => ({ ...(await importOriginal<object>()), ANNOUNCE_MS: 500 }));
 import { PLAYER, STAGGER } from '../../../src/data/battle';
-import type { PlayerTechnique } from '../../../src/model/battle/duel';
+import { Duel, type PlayerTechnique } from '../../../src/model/battle/duel';
 import type { EnemyAttackDef } from '../../../src/model/battle/types';
 import {
   CHARGE, EVADE, BLOCK, ATTACK, MAGIC, DEATHBLOW, SPRINT, BUFF, LOADOUT,
-  attack, enemy, technique, duelWith, run, pick, press, release, tap, magicAt, kinds, announced, RESTING, POKE_EDGE,
-} from './duelFixtures';
+  attack, enemy, technique, rules, duelWith, run, pick, press, release, tap, magicAt, kinds, announced, RESTING, POKE_EDGE, TEST_PLAYER } from './duelFixtures';
 
 /** A Technique up, as Buff puts one. */
 const BUFFED: PlayerTechnique = { name: 'Buff', stance: 1, slot: 3, effect: { kind: 'damage', multiplier: 1.5 } };
@@ -23,13 +22,13 @@ const flare = (change: (a: EnemyAttackDef) => void = () => {}) => attack('Flare'
 const flaring = () => enemy((def) => (def.behavior.rotation = [{ attack: flare() }]));
 
 describe('stances', () => {
-  it('start an HP bar empty and refill, the active one at its rate, the others twice as fast; full if the player ambushed', () => {
+  it('start an HP bar with the first stance at its opening bars, the others empty, and refill, the active one at its rate, the others twice as fast', () => {
+    const fresh = new Duel(rules(), {}, () => 0);
+    expect(fresh.stances.map((s) => s.atb.value)).toEqual([TEST_PLAYER.atb.opening, 0, 0]);
     const duel = duelWith({ empty: true });
     run(duel, 1400);
-    expect(duel.stances[0].atb.value).toBeCloseTo(1400 / PLAYER.atb.refillMs, 5);
-    expect(duel.stances[1].atb.value).toBeCloseTo((1400 * PLAYER.atb.inactiveRate) / PLAYER.atb.refillMs, 5);
-    const ambush = duelWith({ empty: true, setup: { ambush: 'you' } });
-    expect(ambush.stances.map((s) => s.atb.value)).toEqual([3, 3, 3]);
+    expect(duel.stances[0].atb.value).toBeCloseTo(1400 / TEST_PLAYER.atb.refillMs, 5);
+    expect(duel.stances[1].atb.value).toBeCloseTo((1400 * TEST_PLAYER.atb.inactiveRate) / TEST_PLAYER.atb.refillMs, 5);
   });
 
   it('switch for free, at once; only the active stance is in the hands', () => {
@@ -57,9 +56,9 @@ describe('stances', () => {
       expect(duel.slotView(0, EVADE.slot).ready).toBe(false);
       pick(duel, DEATHBLOW);
       expect(kinds(press(duel, RESTING))).toEqual(['ready']);
-      // back to empty after 0.3 bars' refill, at the inactive rate now
+      // back to empty after 0.8 bars' refill
       duel.switchStance(0);
-      run(duel, 0.31 * PLAYER.atb.refillMs);
+      run(duel, 0.81 * TEST_PLAYER.atb.refillMs);
       expect(duel.stanceView(0).exhausted).toBe(false);
     });
 
@@ -80,13 +79,13 @@ describe('taps and holds', () => {
     expect(kinds(press(duel, 90))).toEqual(['miss']);
   });
 
-  it('Evade inside an arc dodges it, for half a bar; outside one, a miss, paid for too', () => {
+  it('Evade inside an arc dodges it, for a bar; outside one, a miss, paid for too', () => {
     const duel = duelWith();
     run(duel, 1600);
     pick(duel, EVADE);
     expect(kinds(press(duel, 90))).toEqual(['miss']);
     expect(press(duel, POKE_EDGE)[0]).toMatchObject({ kind: 'evade', crit: false });
-    expect(duel.stances[0].atb.value).toBe(2);
+    expect(duel.stances[0].atb.value).toBe(1);
     expect(kinds(run(duel, 1000))).not.toContain('hurt');
   });
 
@@ -150,18 +149,23 @@ describe('taps and holds', () => {
 });
 
 describe('casts', () => {
-  it('channel in their slot, locking the stance (no refill, no other slot), paid as they start', () => {
+  it('channel in their slot, paid as they start, the stance still refilling and its other slots free', () => {
     const duel = duelWith();
+    duel.stances[1].atb.value = 2.5;
     pick(duel, MAGIC);
     expect(kinds(press(duel, RESTING))).toEqual(['cast']);
-    expect(duel.stanceView(1)).toMatchObject({ value: 2, locked: true });
-    expect(duel.slotView(1, DEATHBLOW.slot).locked).toBe(true);
-    expect(duel.pressSlot(DEATHBLOW.slot, RESTING)).toEqual([]);
-    // pressing the channelling slot again does nothing either
+    expect(duel.stanceView(1)).toMatchObject({ value: 1.5, channelling: true });
+    duel.stances[1].atb.value = 1.5;
+    // pressing the channelling slot again does nothing
     expect(press(duel, RESTING)).toEqual([]);
     run(duel, 500);
-    expect(duel.stances[1].atb.value).toBe(2);
+    expect(duel.stances[1].atb.value).toBeGreaterThan(1.5);
     expect(duel.slotView(1, MAGIC.slot).channelling).toBeCloseTo(0.5, 5);
+    duel.stances[1].atb.value = 3;
+    // another slot of the same stance works while it channels
+    pick(duel, BUFF);
+    expect(kinds(press(duel, RESTING))).toEqual(['cast']);
+    expect(duel.casts).toHaveLength(2);
   });
 
   it('Magic waits once cast, and fires where the indicator is on the next tap, freeing the stance', () => {
@@ -171,7 +175,7 @@ describe('casts', () => {
     expect(kinds(run(duel, 1000))).toContain('cast-ready');
     expect(duel.slotView(1, MAGIC.slot).cast).toBe(true);
     expect(press(duel, RESTING)[0]).toMatchObject({ kind: 'magic', damage: 8 });
-    expect(duel.stanceView(1).locked).toBe(false);
+    expect(duel.stanceView(1).channelling).toBe(false);
   });
 
   it('while one stance channels, the others are free to use', () => {
@@ -196,8 +200,7 @@ describe('casts', () => {
     const events = run(duel, 600);
     expect(events.find((e) => e.kind === 'hurt')).toMatchObject({ blocked: true });
     expect(events.filter((e) => e.kind === 'fizzle').map((e) => e.kind === 'fizzle' && e.stance)).toEqual([1, 2]);
-    expect(duel.stances[1].cast).toBeNull();
-    expect(duel.stances[2].cast).toBeNull();
+    expect(duel.casts).toEqual([]);
   });
 
   it('under its threshold a cast holds; an evaded blow counts for nothing', () => {
@@ -205,7 +208,7 @@ describe('casts', () => {
     pick(duel, MAGIC);
     press(duel, RESTING);
     run(duel, 2600);
-    expect(duel.stances[1].cast).toMatchObject({ taken: 10, ready: true });
+    expect(duel.castIn(1, MAGIC.slot)).toMatchObject({ taken: 10, ready: true });
     const evaded = duelWith({ foe: enemy((def) => (def.behavior.rotation = [{ attack: attack('Poke', 12) }])) });
     pick(evaded, MAGIC);
     press(evaded, RESTING);
@@ -221,7 +224,7 @@ describe('casts', () => {
     expect(kinds(press(duel, RESTING))).toEqual(['cast']);
     expect(duel.stances[1].atb.value).toBe(1);
     expect(run(duel, 1050).find((e) => e.kind === 'technique')).toMatchObject({ name: 'Buff', stance: 1, slot: 3 });
-    expect(duel.stanceView(1).locked).toBe(false);
+    expect(duel.stanceView(1).channelling).toBe(false);
     expect(duel.techniques).toHaveLength(1);
     expect(duel.slotView(1, BUFF.slot).up).toBe(1);
     pick(duel, ATTACK);
@@ -348,7 +351,7 @@ describe('the end of an HP bar', () => {
     pick(duel, MAGIC);
     press(duel, RESTING);
     expect(duel.flee()).toEqual([{ kind: 'end', result: 'fled' }]);
-    expect(duel.stances[1].cast).toBeNull();
+    expect(duel.casts).toEqual([]);
     expect(duel.tick(50)).toEqual([]);
   });
 });
@@ -359,6 +362,6 @@ describe('what the view asks', () => {
     duel.stances[1].atb.value = 1.5;
     expect(duel.slotView(1, BUFF.slot)).toMatchObject({ ready: true, cost: 2, short: true });
     expect(duel.slotView(1, MAGIC.slot)).toMatchObject({ ready: true, cost: 1, short: false });
-    expect(duel.stanceView(1)).toEqual({ value: 1.5, bars: 3, exhausted: false, locked: false });
+    expect(duel.stanceView(1)).toEqual({ value: 1.5, bars: 3, exhausted: false, channelling: false });
   });
 });

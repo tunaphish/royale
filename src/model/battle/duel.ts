@@ -3,8 +3,8 @@
  * has three stances of four slots, each stance with its own ATB bar
  * (`atb.ts`); one is active, and its slots are what the player's hands touch.
  * A slot does its action when it's pressed: a tap goes off, a hold runs while
- * it's held, a Deathblow readies and then strikes, a cast channels (locking
- * its stance) and then fires (Magic) or goes up (a Technique). Overspending a
+ * it's held, a Deathblow readies and then strikes, a cast channels in its
+ * slot (the stance's other slots free) and then fires (Magic) or goes up (a Technique). Overspending a
  * stance's bar exhausts it until it refills, and blows that hurt do double
  * while any stance is exhausted.
  *
@@ -29,7 +29,7 @@ const MAGIC_MARK = 16;
 
 export type { IncomingHit } from './enemy';
 
-/** A cast channelling in its slot (locking its stance), or cast and waiting to be fired (Magic). */
+/** A cast channelling in its slot, or cast and waiting to be fired (Magic). Its stance stays free to use. */
 export interface Cast {
   stance: number;
   slot: number;
@@ -43,10 +43,9 @@ export interface Cast {
   threshold: number;
 }
 
-/** A stance: its bar, and the cast it's channelling, if any (which locks it). */
+/** A stance: its bar. */
 export interface Stance {
   atb: Atb;
-  cast: Cast | null;
 }
 
 /** A Technique of the player's, up until enemy Magic disables it. Oldest first. */
@@ -84,8 +83,6 @@ export interface SlotView {
   cost: number;
   /** Its stance's bar doesn't cover it: using it now would overspend. */
   short: boolean;
-  /** Its stance is channelling something else in another slot. */
-  locked: boolean;
   /** Sealed by a curse (the witch's Sealed). */
   sealed: boolean;
 }
@@ -96,8 +93,8 @@ export interface StanceView {
   value: number;
   bars: number;
   exhausted: boolean;
-  /** Channelling a cast. */
-  locked: boolean;
+  /** Channelling a cast in one of its slots. */
+  channelling: boolean;
 }
 
 export type DuelResult = 'won' | 'lost' | 'fled';
@@ -171,7 +168,7 @@ export type DuelEvent =
 export interface DuelSetup {
   /** The player's HP going in; full if left out. */
   health?: number;
-  /** `you`: the player ambushed them (the stances' bars start full). `them`: they attack at once. */
+  /** `them`: they attack at once. (`you` does nothing for now.) */
   ambush?: 'you' | 'them';
   /** The player's Techniques still up from the HP bar before. */
   techniques?: PlayerTechnique[];
@@ -197,6 +194,8 @@ export class Duel {
   hold: Hold | null = null;
   /** A Deathblow readied, if any. */
   readied: { stance: number; slot: number } | null = null;
+  /** Casts under way (channelling, or Magic waiting to be fired), one a slot at most. */
+  casts: Cast[] = [];
   /** The player's Techniques up, oldest first. */
   techniques: PlayerTechnique[];
   /** Holding over thorns, last frame: the event is sent as it comes over them. */
@@ -224,8 +223,12 @@ export class Duel {
   ) {
     const { player } = rules;
     this.health = startingHealth(setup.health, player.health);
-    // empty at the start of an HP bar; full if the player ambushed the enemy
-    this.stances = Array.from({ length: STANCE_COUNT }, () => ({ atb: new Atb(player.atb.bars, player.atb.refillMs, setup.ambush === 'you'), cast: null }));
+    // at the start of every HP bar: the first stance (the active one) with its opening bars, the others empty
+    this.stances = Array.from({ length: STANCE_COUNT }, (_, i) => {
+      const atb = new Atb(player.atb.bars, player.atb.refillMs);
+      atb.value = i === 0 ? Math.min(player.atb.opening, player.atb.bars) : 0;
+      return { atb };
+    });
     this.techniques = [...(setup.techniques ?? [])];
     this.enemy = new Enemy(rules.enemy, rules.zones, rules.enemyTechniques, player.attackCritWidth, random, {
       attacksAtOnce: setup.ambush === 'them',
@@ -297,14 +300,13 @@ export class Duel {
   /** How a slot looks now. */
   slotView(stance: number, slot: number): SlotView {
     const def = this.action(stance, slot);
-    const { atb, cast } = this.stances[stance];
-    const mine = cast?.slot === slot ? cast : null;
+    const { atb } = this.stances[stance];
+    const mine = this.castIn(stance, slot);
     const cost = def?.atb ?? 0;
     const sealed = this.sealed === slotKey(stance, slot);
-    const locked = !!cast && !mine;
     const readied = this.readied?.stance === stance && this.readied.slot === slot;
     return {
-      ready: !!def && !this.result && !sealed && !locked && (mine ? mine.ready : !atb.locked),
+      ready: !!def && !this.result && !sealed && (mine ? mine.ready : !atb.locked),
       channelling: mine && !mine.ready ? Math.min(1, (this.clock - mine.startedAt) / (mine.readyAt - mine.startedAt)) : 0,
       cast: !!mine?.ready,
       readied,
@@ -313,31 +315,36 @@ export class Duel {
       cost,
       // a cast under way is paid for; anything else, including a readied blow, pays when it's used
       short: !mine && !atb.covers(cost),
-      locked,
       sealed,
     };
   }
 
   /** How a stance looks now. */
   stanceView(stance: number): StanceView {
-    const { atb, cast } = this.stances[stance];
-    return { value: atb.value, bars: atb.bars, exhausted: atb.locked, locked: !!cast };
+    const { atb } = this.stances[stance];
+    return { value: atb.value, bars: atb.bars, exhausted: atb.locked, channelling: this.casts.some((c) => c.stance === stance) };
+  }
+
+  /** The cast under way in a slot, if any. */
+  castIn(stance: number, slot: number): Cast | undefined {
+    return this.casts.find((c) => c.stance === stance && c.slot === slot);
   }
 
   // ---- input
 
   /**
    * A slot of the active stance went down, with the indicator at `angle`. A
-   * stance channelling a cast is locked but for firing that cast once it's
-   * Magic and ready; an exhausted stance does nothing.
+   * slot with a cast under way only fires it, once it's Magic and ready; the
+   * stance's other slots work as ever. An exhausted stance does nothing.
    */
   pressSlot(slot: number, angle: number): DuelEvent[] {
     if (this.result) return [];
     const stance = this.active;
     const def = this.action(stance, slot);
     if (!def) return [];
-    const { atb, cast } = this.stances[stance];
-    if (cast) return cast.slot === slot && cast.ready && def.use.kind === 'magic' ? this.fire(cast, angle) : [];
+    const { atb } = this.stances[stance];
+    const cast = this.castIn(stance, slot);
+    if (cast) return cast.ready && def.use.kind === 'magic' ? this.fire(cast, angle) : [];
     if (this.sealed === slotKey(stance, slot)) return [];
     if (atb.locked) return [{ kind: 'locked', stance }];
     const events: DuelEvent[] = [];
@@ -416,30 +423,28 @@ export class Duel {
     return events;
   }
 
-  /** The bars refill: the active stance's at its rate, the others faster; one channelling a cast not at all (and all slower under Leaden). */
+  /** The bars refill: the active stance's at its rate, the others faster (and all slower under Leaden). */
   private refill(ms: number): void {
     const { atb } = this.rules.player;
     this.stances.forEach((stance, i) => {
-      if (stance.cast) return;
       stance.atb.refill(ms * (i === this.active ? 1 : atb.inactiveRate) * this.enemy.refillRate);
     });
   }
 
-  /** Casts whose channel is done: Magic waits to be fired; a Technique goes up, and its stance is free. */
+  /** Casts whose channel is done: Magic waits to be fired; a Technique goes up. */
   private updateCasts(events: DuelEvent[]): void {
-    this.stances.forEach((stance, i) => {
-      const cast = stance.cast;
-      if (!cast || cast.ready || this.clock < cast.readyAt) return;
+    for (const cast of [...this.casts]) {
+      if (cast.ready || this.clock < cast.readyAt) continue;
       const { use } = cast.def;
       if (use.kind === 'technique') {
-        stance.cast = null;
-        this.techniques.push({ name: cast.def.name, stance: i, slot: cast.slot, effect: use.effect });
-        events.push({ kind: 'technique', stance: i, slot: cast.slot, name: cast.def.name });
-        return;
+        this.casts = this.casts.filter((c) => c !== cast);
+        this.techniques.push({ name: cast.def.name, stance: cast.stance, slot: cast.slot, effect: use.effect });
+        events.push({ kind: 'technique', stance: cast.stance, slot: cast.slot, name: cast.def.name });
+        continue;
       }
       cast.ready = true;
-      events.push({ kind: 'cast-ready', stance: i, slot: cast.slot });
-    });
+      events.push({ kind: 'cast-ready', stance: cast.stance, slot: cast.slot });
+    }
   }
 
   /** Turning cuts jump round the ring when their time comes. */
@@ -520,10 +525,10 @@ export class Duel {
     return events;
   }
 
-  /** A cast starts channelling in its slot, locking its stance: paid for now (overspending exhausts it, the cast going on). */
+  /** A cast starts channelling in its slot: paid for now (overspending exhausts its stance, the cast going on). */
   private startCast(stance: number, slot: number, def: PlacedAction, ms: number, threshold?: number): DuelEvent[] {
     const events: DuelEvent[] = [{ kind: 'cast', stance, slot }];
-    this.stances[stance].cast = {
+    this.casts.push({
       stance,
       slot,
       def,
@@ -532,16 +537,15 @@ export class Duel {
       ready: false,
       taken: 0,
       threshold: threshold ?? this.rules.player.castThreshold,
-    };
-    if (this.readied?.stance === stance) this.readied = null;
+    });
     this.pay(stance, def.atb, events);
     return events;
   }
 
-  /** Magic, cast and waiting, fired at `angle`: its stance is free again. */
+  /** Magic, cast and waiting, fired at `angle`: its slot is free again. */
   private fire(cast: Cast, angle: number): DuelEvent[] {
     const events: DuelEvent[] = [];
-    this.stances[cast.stance].cast = null;
+    this.casts = this.casts.filter((c) => c !== cast);
     if (cast.def.use.kind === 'magic') this.magic(angle, cast.def.use.damage, events);
     return events;
   }
@@ -771,12 +775,10 @@ export class Duel {
   /** Damage reached the player: it counts toward every cast's threshold, and those it comes to break. */
   private chipCasts(damage: number, events: DuelEvent[]): void {
     if (damage <= 0) return;
-    for (const stance of this.stances) {
-      const cast = stance.cast;
-      if (!cast) continue;
+    for (const cast of [...this.casts]) {
       cast.taken += damage;
       if (cast.taken < cast.threshold) continue;
-      stance.cast = null;
+      this.casts = this.casts.filter((c) => c !== cast);
       events.push({ kind: 'fizzle', stance: cast.stance, slot: cast.slot });
     }
   }
@@ -814,7 +816,7 @@ export class Duel {
     this.result = result;
     this.hold = null;
     this.readied = null;
-    for (const stance of this.stances) stance.cast = null;
+    this.casts = [];
     this.enemy.stop();
     this.hits = [];
     return [{ kind: 'end', result }];

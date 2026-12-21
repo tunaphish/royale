@@ -11,7 +11,7 @@ import type { EnemyEffectModule } from './types';
  *
  * It's built, so it can be broken and built again: the player's Magic takes
  * it off the zone it hits, and each of the enemy's replating hits (`EnemyAttackDef.replate`)
- * that lands plates one open zone, at random, up to all four.
+ * that lands plates one open zone, at random, up to as many as a set holds.
  */
 export interface PlateEffect {
   kind: 'plate';
@@ -19,6 +19,9 @@ export interface PlateEffect {
   heavyFrom: number;
   takes: number;
 }
+
+/** The most zones it plates: its biggest set. */
+const most = (effect: PlateEffect): number => Math.max(0, ...effect.sets.map((set) => set.length));
 
 export const plate: EnemyEffectModule<PlateEffect> = {
   kind: 'plate',
@@ -36,7 +39,8 @@ export const plate: EnemyEffectModule<PlateEffect> = {
     state.arcs = left;
     return broken;
   },
-  replate: (_effect, { enemy, state }) => {
+  replate: (effect, { enemy, state }) => {
+    if (state.arcs.length >= most(effect)) return null;
     const open = enemy.zones.filter((zone) => !state.arcs.some((arc) => arc.angle === zone.angle));
     if (open.length === 0) return null;
     const zone = open[Math.min(open.length - 1, Math.floor(enemy.random() * open.length))];
@@ -45,6 +49,7 @@ export const plate: EnemyEffectModule<PlateEffect> = {
     return arc;
   },
   plated: (_effect, { state }) => state.arcs.length,
+  room: (effect, { state }) => Math.max(0, most(effect) - state.arcs.length),
   check: (effect, where, c) => {
     if (effect.sets.length === 0) c.fail(`${where}.sets`, 'needs at least one set of zones');
     effect.sets.forEach((set, i) => {

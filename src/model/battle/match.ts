@@ -3,7 +3,8 @@
  * Phaser. Each HP bar is a `Duel` from the enemy's full HP; the player's HP
  * carries across, nothing heals between bars, the stances' bars start over,
  * and the player's Techniques stay up. The player's loadout is set before the
- * fight (three stances of four slots) and doesn't change in it.
+ * fight (three stances of four slots) and doesn't change in it; it starts
+ * with the player's opening Techniques up (`player.techniques`: Buff).
  *
  * Between bars the enemy talks and may add a technique (shown) and drop one
  * (not shown: it just stops using it); it fields everything it owns. Emptying
@@ -65,6 +66,18 @@ export class Match {
     this.health = startingHealth(setup.health, content.player.health);
     this.loadout = fullLoadout(loadout, content.actions);
     this.enemyLoadout = [...enemy.techniques];
+    this.techniques = this.openingTechniques();
+  }
+
+  /** The Techniques up as the fight starts (`player.techniques`), each on the first slot holding it (-1 if none does). */
+  private openingTechniques(): PlayerTechnique[] {
+    return (this.content.player.techniques ?? []).flatMap((id) => {
+      const def = this.content.actions[id];
+      if (def?.use.kind !== 'technique') return [];
+      const stance = this.loadout.stances.findIndex((ids) => ids.includes(id));
+      const slot = stance >= 0 ? this.loadout.stances[stance].indexOf(id) : -1;
+      return [{ name: def.name, stance, slot, effect: def.use.effect }];
+    });
   }
 
   /** The action in a slot, if any. */
@@ -88,7 +101,7 @@ export class Match {
     };
   }
 
-  /** Starts the next HP bar: the player's HP and Techniques carried in, the stances' bars empty. */
+  /** Starts the next HP bar: the player's HP and Techniques carried in, the first stance's bar at its opening, the others empty. */
   startRound(): Duel | null {
     if (this.phase !== 'between') return null;
     this.phase = 'round';
@@ -137,6 +150,8 @@ export class Match {
       const at = this.enemyLoadout.indexOf(set.drop);
       if (at >= 0) this.enemyLoadout.splice(at, 1);
     }
+    // added without being shown
+    for (const also of set?.also ?? []) if (free(also)) this.enemyLoadout.push(also);
     const id = set ? (set.add && free(set.add) ? set.add : null) : this.pickFrom((picks.pool ?? Object.keys(enemyTechniques)).filter(free));
     if (!id) return;
     this.enemyLoadout.push(id);

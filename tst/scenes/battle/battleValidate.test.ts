@@ -68,15 +68,16 @@ describe('checkBattleData', () => {
     const problems = problemsWith((c) => {
       delete c.techniques.sprint.atbPerSecond;
       c.basics.attack.atbPerSecond = 1;
-      c.techniques.deathblow.atb = 4;
+      c.techniques.deathblow.atb = 7;
       c.basics.magic.atb = 0.3;
       c.player.atb.refillMs = 0;
     });
     expect(problems).toEqual([
       'PLAYER.atb.refillMs: must be > 0 (is 0)',
       'BASICS.attack.atbPerSecond: drains while held, but it has no hold',
-      'BASICS.magic.atb: must be whole bars or a half, 0 or more (is 0.3)',
-      'TECHNIQUES.deathblow.atb: 4 is more than the whole bar (3)',
+      'BASICS.magic.atb: must be whole bars, at least 1 (0 only for a hold that drains) (is 0.3)',
+      'TECHNIQUES.deathblow.atb: 7 is more than the whole bar (6)',
+      'TECHNIQUES.sprint.atb: must be whole bars, at least 1 (0 only for a hold that drains) (is 0)',
       'TECHNIQUES.sprint.atbPerSecond: a sprint needs a drain, or it runs forever',
     ]);
   });

@@ -327,6 +327,11 @@ export class Enemy {
     return this.fold(0, (sum, m, effect, ctx) => sum + (m.plated?.(effect, ctx) ?? 0));
   }
 
+  /** How many more zones its plate could cover now. */
+  get plateRoom(): number {
+    return this.fold(0, (sum, m, effect, ctx) => sum + (m.room?.(effect, ctx) ?? 0));
+  }
+
   /** What a technique under way shows at the top of the stage, from `at`. */
   shown(index: number): { at: number } | null {
     return this.modules[index].shown?.(this.loadout[index].effect, this.contexts[index]) ?? null;
@@ -495,6 +500,7 @@ export class Enemy {
     if (when.playerHolding !== undefined && this.sees.holding !== when.playerHolding) return false;
     if (when.playerHpBelow !== undefined && !(this.sees.health < when.playerHpBelow)) return false;
     if (when.platedBelow !== undefined && !(this.plated < when.platedBelow)) return false;
+    if (when.plateOpen !== undefined && (this.plateRoom > 0) !== when.plateOpen) return false;
     if (when.playerTechniques !== undefined && this.sees.techniques !== when.playerTechniques) return false;
     return true;
   }

@@ -178,7 +178,7 @@ const StanceTabs = observer(({ battle }: { battle: Battle }): React.JSX.Element 
       {stances.map((stance, i) => (
         <div
           key={i}
-          className={`${styles.stanceTab} ${i === active ? styles.stanceActive : ''} ${stance.exhausted ? styles.stanceExhausted : ''} ${stance.locked ? styles.stanceLocked : ''}`}
+          className={`${styles.stanceTab} ${i === active ? styles.stanceActive : ''} ${stance.exhausted ? styles.stanceExhausted : ''} ${stance.channelling ? styles.stanceLocked : ''}`}
           onPointerUp={(e) => {
             e.stopPropagation();
             onPointerUp(e, i);
@@ -192,10 +192,10 @@ const StanceTabs = observer(({ battle }: { battle: Battle }): React.JSX.Element 
   );
 });
 
-/** An action's ATB cost: its bars (whole, or Evade's half), drawn like the stances' segments, red while the stance is `short` of them. */
+/** An action's ATB cost: its bars, drawn like the stances' segments, red while the stance is `short` of them. */
 const AtbCost = ({ atb, short = false, className = '' }: { atb: number; short?: boolean; className?: string }): React.JSX.Element => (
   <span className={`${styles.atbCost} ${short ? styles.atbShort : ''} ${className}`} aria-label={`${atb} ATB`}>
-    {Array.from({ length: Math.ceil(atb) }, (_, i) => <span key={i} className={`${styles.atbCostBar} ${atb - i < 1 ? styles.atbCostHalf : ''}`} />)}
+    {Array.from({ length: Math.ceil(atb) }, (_, i) => <span key={i} className={styles.atbCostBar} />)}
   </span>
 );
 
@@ -211,7 +211,7 @@ const SlotButton = observer((props: { battle: Battle; slot: number; fighting: bo
   const { names, active, stances } = battle.store;
   const name = names[active]?.[index] ?? null;
   const slot = battle.store.slots[index];
-  // an exhausted stance's slots are dark, like a channelling stance's
+  // an exhausted stance's slots are dark
   const exhausted = stances[active]?.exhausted ?? false;
   const classes = [
     styles.slot,
@@ -220,7 +220,7 @@ const SlotButton = observer((props: { battle: Battle; slot: number; fighting: bo
     slot.channelling > 0 ? styles.slotCastingOn : '',
     slot.cast ? styles.slotCast : '',
     slot.readied || slot.holding ? styles.slotCommitted : '',
-    slot.locked || exhausted ? styles.slotLocked : '',
+    exhausted ? styles.slotLocked : '',
     slot.sealed ? styles.slotSealed : '',
     slot.up > 0 ? styles.slotUp : '',
   ].join(' ');

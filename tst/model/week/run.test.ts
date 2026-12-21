@@ -281,7 +281,7 @@ describe('a duel week', () => {
 describe('the loadout', () => {
   it('starts on the starting kit, and takes only the basics and the active techniques owned, in any slot, twice if wanted', () => {
     const run = newWeekRun(1, WEEK);
-    expect(run.stances).toEqual([['attack', 'evade', null, null], ['magic', 'block', 'buff', null], [null, null, null, null]]);
+    expect(run.stances).toEqual([['attack', 'evade', 'block', 'magic'], ['attack', 'evade', 'block', 'buff'], [null, null, null, null]]);
     expect(loadoutActions(run, WEEK)).toEqual(['attack', 'evade', 'block', 'magic', 'buff']);
     expect(setLoadoutSlot(run, WEEK, 2, 0, 'evade')).toBe(true);
     expect(setLoadoutSlot(run, WEEK, 2, 1, 'charge')).toBe(false);
@@ -290,6 +290,6 @@ describe('the loadout', () => {
     expect(setLoadoutSlot(run, WEEK, 2, 2, 'iron-skin')).toBe(false);
     expect(setLoadoutSlot(run, WEEK, 0, 0, null)).toBe(true);
     expect(setLoadoutSlot(run, WEEK, 3, 0, 'evade')).toBe(false);
-    expect(run.stances).toEqual([[null, 'evade', null, null], ['magic', 'block', 'buff', null], ['evade', 'charge', null, null]]);
+    expect(run.stances).toEqual([[null, 'evade', 'block', 'magic'], ['attack', 'evade', 'block', 'buff'], ['evade', 'charge', null, null]]);
   });
 });
