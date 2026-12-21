@@ -56,6 +56,7 @@ export const newWeekRun = (seed: number, data: WeekData): WeekRun => {
     maxHp: data.start.hp,
     gold: data.start.gold,
     techniques: [...data.start.techniques],
+    stances: data.start.stances.map((stance) => [...stance]),
     relics: [],
     potions: [],
     potionChance: data.tuning.potionChance.start,
@@ -493,6 +494,25 @@ export const techniqueOffer = (run: WeekRun, data: WeekData): string[] =>
 /** Takes a technique picked from an offer outside the spoils (an event's). */
 export const takeTechnique = (run: WeekRun, data: WeekData, id: string): WeekEvent[] =>
   data.techniques[id] && !run.techniques.includes(id) ? [gainTechnique(run, id)] : [];
+
+/** The actions that can go in the loadout's slots: the basics, and every active technique owned. */
+export const loadoutActions = (run: WeekRun, data: WeekData): string[] => [
+  ...Object.keys(data.basics),
+  ...run.techniques.filter((id) => data.techniques[id] && !data.techniques[id].passive),
+];
+
+/**
+ * Puts an action in a stance's slot, or empties it (`null`), from the menu's
+ * Loadout tab. Only an action the player has (`loadoutActions`), in a slot
+ * that exists. The same action can be in more than one slot.
+ */
+export const setLoadoutSlot = (run: WeekRun, data: WeekData, stance: number, slot: number, id: string | null): boolean => {
+  const slots = run.stances[stance];
+  if (!slots || slot < 0 || slot >= slots.length) return false;
+  if (id !== null && !loadoutActions(run, data).includes(id)) return false;
+  slots[slot] = id;
+  return true;
+};
 
 /** Ink's `add_relic`: a random new one with "", or that one. */
 export const addRelic = (run: WeekRun, data: WeekData, id: string): WeekEvent[] => {

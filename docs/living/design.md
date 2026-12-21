@@ -65,9 +65,9 @@ The numbers and rules are in [004-duel-week.md](../features/004-duel-week.md); t
 
 You build toward beating one opponent:
 
-- **Techniques:** actives and passives, won as rewards and shown as cards. A fight's loadout is fielded from the ones you own.
+- **Techniques:** actions (and passives, off in fights for now), won as rewards and shown as cards. Your loadout (three stances of four slots) is built from the basics and the actions you own, in the menu's Loadout tab, between fights.
 - **Relics:** always on, varied effects.
-- **Potions:** at most 3, used between fights or rounds.
+- **Potions:** at most 3, used between fights.
 - **Health:** carries from fight to fight across the week; what you bring into the duel.
 - **Gold:** won in fights, spent at shops.
 
@@ -75,13 +75,13 @@ You build toward beating one opponent:
 
 Every slot is one activity:
 
-- **Training:** a quick fight against a beast, one round. Gold and a pick of techniques.
-- **Sparring** (an elite): a harder fight against another student, two rounds. As training, plus a relic.
+- **Training:** a quick fight against a beast, one HP bar. Gold and a pick of techniques.
+- **Sparring** (an elite): a harder fight against another student, two HP bars. As training, plus a relic.
 - **Event:** a situation with choices (ink). Anything can come of it.
 - **Treasure:** a relic, midweek, always.
 - **Shop:** spend gold on techniques, relics, potions.
 - **Infirmary:** heal (maybe upgrade a technique instead).
-- **The duel:** three rounds against the opponent.
+- **The duel:** three HP bars against the opponent.
 
 ## The schedule
 

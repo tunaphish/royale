@@ -9,13 +9,13 @@ import { SceneSong } from '../common/sceneSong';
 import ReactOverlay from '../../plugins/ReactOverlay';
 import type { FxSystem } from '../../fx/FxSystem';
 import { Stage } from '../../stage/Stage';
-import { HIT_STOP_MS, MATCH_CONTENT } from '../../data/battle';
+import { HIT_STOP_MS, MATCH_CONTENT, TEST_LOADOUT } from '../../data/battle';
 import { narrowContent, narrowEnemy } from '../../model/battle/narrow';
 import { DRESSED_ROUND_STORY, ENEMIES } from '../../data/enemies';
 import type { Duel, DuelEvent } from '../../model/battle/duel';
 import { Match } from '../../model/battle/match';
-import type { EnemyDef } from '../../model/battle/types';
-import { BattleViewModel, prepareViewOf } from '../../model/battle/view';
+import { SLOT_COUNT, STANCE_COUNT, type EnemyDef } from '../../model/battle/types';
+import { BattleViewModel } from '../../model/battle/view';
 import { LETTER_MS, placeLook } from '../story/StoryPlayer';
 import { characterName } from '../../data/characters';
 import { BattleStore } from './battleStore';
@@ -34,7 +34,7 @@ const sceneConfig: Phaser.Types.Scenes.SettingsConfig = {
 
 /**
  * What a fight starts with. Everything is optional: with nothing set it's the
- * thief at full HP in its own forest, played from the main menu or `?scene=Battle`. URL params
+ * knight at full HP in her own forest, played from the main menu or `?scene=Battle`. URL params
  * come as strings, so numbers and flags are read loosely.
  */
 export type BattleData = {
@@ -56,8 +56,8 @@ export type BattleData = {
   rounds?: number;
   /** The player's max HP, if not `PLAYER.health` (a duel week's run). */
   maxHp?: number;
-  /** The techniques and passives the player owns, to field from, by ID (a duel week's run); every one if left out. */
-  owned?: string[];
+  /** The player's loadout: three stances of four action IDs (a duel week's run); `TEST_LOADOUT` if left out. */
+  stances?: (string | null)[][];
   /** The run's gold, potions and relics for the HUD (a duel week's); the HUD shows only HP and the menu without them. */
   hud?: HudBag;
 };
@@ -70,36 +70,39 @@ const hitStopFor = (event: DuelEvent): number => {
   switch (event.kind) {
     case 'strike':
       return event.charged ? HIT_STOP_MS.charged : event.crit ? HIT_STOP_MS.crit : HIT_STOP_MS.hit;
-    case 'answer':
-      return event.look === 'sweep' ? HIT_STOP_MS.sweep : event.look === 'parry' ? HIT_STOP_MS.parry : HIT_STOP_MS.evade;
+    case 'evade':
+      return HIT_STOP_MS.evade;
     case 'hurt':
       return event.blocked ? HIT_STOP_MS.blocked : HIT_STOP_MS.hurt;
+    case 'daze':
+      return HIT_STOP_MS.daze;
     case 'stagger':
       return HIT_STOP_MS.stagger;
     case 'interrupt':
       return HIT_STOP_MS.interrupt;
+    case 'cast-hit':
+      return HIT_STOP_MS.castHit;
     case 'ward-break':
       return HIT_STOP_MS.wardBreak;
     case 'fizzle':
       return HIT_STOP_MS.fizzle;
-    case 'sunder':
-      return HIT_STOP_MS.sunder;
-    case 'overspent':
-      return HIT_STOP_MS.overspent;
+    case 'magic':
+      return HIT_STOP_MS.magic;
+    case 'exhausted':
+      return HIT_STOP_MS.exhausted;
     default:
       return 0;
   }
 };
 
 /**
- * The escalating duel in rounds (`docs/living/battle.md`), orchestrated. The rules
- * are the match (`model/battle/match.ts`: preparing, the rounds) and each
- * round's duel (`duel.ts`), and how they look is worked out by
- * `BattleViewModel` and `prepareViewOf` (`view.ts`); what's drawn is
- * `BattleStage` (Phaser) and `BattleView` (React), both reading the store.
- * This scene only wires them: it feeds the duel input and time (holding still
- * through hit-stops), hands the stage the duel's moments, copies the state to
- * the store, and moves the fight between preparing and rounds to its end.
+ * The battle (`docs/living/battle.md`), orchestrated. The rules are the match
+ * (`model/battle/match.ts`: the HP bars) and each HP bar's duel (`duel.ts`),
+ * and how they look is worked out by `BattleViewModel` (`view.ts`); what's
+ * drawn is `BattleStage` (Phaser) and `BattleView` (React), both reading the
+ * store. This scene only wires them: it feeds the duel input and time
+ * (holding still through hit-stops), hands the stage the duel's moments,
+ * copies the state to the store, and moves the fight from HP bar to HP bar to its end.
  *
  * Clocks: a hit-stop freezes the duel, so everything drawn from battle time
  * (the ring, its flashes, countdowns, the announcement) holds still. Impact
@@ -120,7 +123,7 @@ export class Battle extends Phaser.Scene {
   /** Leaving for another scene: the one fade everywhere. */
   exit: SceneExit;
   match: Match;
-  /** The round under way, if one is. */
+  /** The HP bar under way, if one is. */
   duel: Duel | null = null;
 
   private battleStage: BattleStage;
@@ -139,7 +142,7 @@ export class Battle extends Phaser.Scene {
   }
 
   init(data: BattleData): void {
-    const enemy = ENEMIES[data.enemy ?? 'thief'];
+    const enemy = ENEMIES[data.enemy ?? 'knight'];
     if (!enemy) throw new Error(`[Battle] no enemy "${data.enemy}" in data/battle.ts`);
     this.enemy = data.dressAs ? { ...enemy, name: characterName(data.dressAs), character: data.dressAs } : enemy;
     this.enemy = narrowEnemy(this.enemy, { rounds: Number(data.rounds) || undefined });
@@ -170,7 +173,7 @@ export class Battle extends Phaser.Scene {
     this.exit.fadeIn();
 
     const hp = Number(this.setup.hp);
-    this.match = new Match(narrowContent(MATCH_CONTENT, this.setup), this.enemy, {
+    this.match = new Match(narrowContent(MATCH_CONTENT, { maxHp: this.setup.maxHp }), this.enemy, { stances: this.setup.stances ?? TEST_LOADOUT.stances }, {
       health: Number.isFinite(hp) && hp > 0 ? hp : undefined,
       ambush: this.setup.ambush,
     });
@@ -186,7 +189,7 @@ export class Battle extends Phaser.Scene {
     // the place's own lights, as the story stage shows them (they stop with the scene)
     for (const id of look?.fx ?? []) this.fx.play(id, { duration: 'infinite' });
     this.syncLoadout();
-    this.syncPrepare();
+    this.store.setHealth(this.match.health, this.match.content.player.health);
 
     // music and the voicebox's blips are the sounds made with sound.add, so they must go when the scene does
     new SceneSong(this, this.enemy.music, { play: true });
@@ -196,6 +199,8 @@ export class Battle extends Phaser.Scene {
     // and without it React keeps the old view, which never hands the new Stage its box
     this.fight += 1;
     this.reactOverlay.create(<BattleView key={this.fight} battle={this} />, this);
+    // the first HP bar starts at once: the loadout was set before the fight
+    this.startRound();
   }
 
   update(_time: number, delta: number): void {
@@ -207,74 +212,38 @@ export class Battle extends Phaser.Scene {
     this.battleStage.update();
   }
 
-  // ---- preparing, from the view
-
-  /** Opens the picker over the stage on a slot; tapping the open one closes it. */
-  openPicker(picking: number): void {
-    if (this.store.menu) return;
-    this.sound.play('choice-select');
-    if (this.store.picking === picking) {
-      this.store.setPicking(null);
-      return;
-    }
-    this.match.select(picking);
-    this.store.setPicking(picking);
-    this.syncPrepare();
-  }
-
-  /** Closes the picker, or an enemy technique opened from its badge. */
-  closePopup(): void {
-    this.store.setPicking(null);
-    this.store.setInspecting(null);
-  }
-
-  /** Opens an enemy technique from its badge, while preparing; tapping the open one closes it. */
-  inspectEnemy(index: number): void {
-    if (this.store.menu) return;
-    this.sound.play('choice-select');
-    this.store.setInspecting(this.store.inspecting === index ? null : index);
-  }
-
-  /** Picks an active for the slot whose picker is open: in, moved, swapped or out. The picker closes. */
-  choose(id: string): void {
-    this.sound.play('choice-select');
-    this.match.choose(id);
-    this.store.setPicking(null);
-    this.syncLoadout();
-    this.syncPrepare();
-  }
-
-  /** Starts the next round. */
-  startRound(): void {
-    if (this.store.menu) return;
-    const before = this.match.health;
+  /** Starts the next HP bar. */
+  private startRound(): void {
     const duel = this.match.startRound();
     if (!duel) return;
     this.sound.play('battle-start');
-    if (this.match.health > before) this.store.healed();
     this.duel = duel;
     this.view = new BattleViewModel(duel, LETTER_MS);
     this.hitStopUntil = 0;
-    this.store.setPrepare(null);
     this.battleStage.roundStarts();
-    this.syncLoadout();
+    this.store.setActive(duel.active);
   }
 
   // ---- input, from the view
 
-  /** The action button went down. `timeStamp` is the pointer event's, to judge where the indicator was. */
-  pressButton(timeStamp: number): void {
-    if (this.duel) this.handle(this.duel.pressButton(this.indicatorAt(this.duel, timeStamp)));
+  /** A slot of the active stance went down. `timeStamp` is the pointer event's, to judge where the indicator was. */
+  pressSlot(slot: number, timeStamp: number): void {
+    if (this.duel) this.handle(this.duel.pressSlot(slot, this.indicatorAt(this.duel, timeStamp)));
   }
 
-  /** The action button was let go: a tap goes off, a guard comes down, a charge goes off. */
-  releaseButton(timeStamp: number): void {
-    if (this.duel) this.handle(this.duel.releaseButton(this.indicatorAt(this.duel, timeStamp)));
+  /** A slot was let go: a hold under way on it ends (a charge goes off). */
+  releaseSlot(slot: number, timeStamp: number): void {
+    if (this.duel) this.handle(this.duel.releaseSlot(slot, this.indicatorAt(this.duel, timeStamp)));
   }
 
-  /** A technique slot was tapped: it goes on the button, or comes off it. */
-  tapSlot(slot: number): void {
-    if (this.duel) this.handle(this.duel.tapSlot(slot));
+  /** Switches to a stance (a tap on its tab). */
+  switchStance(stance: number): void {
+    if (this.duel) this.handle(this.duel.switchStance(stance));
+  }
+
+  /** A swipe across the stances: `1` to the next, `-1` to the one before, going round. */
+  swipeStance(by: 1 | -1): void {
+    if (this.duel) this.switchStance((this.duel.active + by + STANCE_COUNT) % STANCE_COUNT);
   }
 
   /** Runs from the fight, if this one allows it. */
@@ -282,10 +251,6 @@ export class Battle extends Phaser.Scene {
     if (!this.fleeable) return;
     this.sound.play('menu-exit');
     if (this.match.phase === 'round' && this.duel) this.handle(this.duel.flee());
-    else {
-      this.match.flee();
-      this.finish();
-    }
   }
 
   /** Fades out and goes back to the scene that started the fight, with how it went. */
@@ -303,7 +268,7 @@ export class Battle extends Phaser.Scene {
     this.scene.restart();
   }
 
-  /** Opens and closes the menu (settings, the way out), from the HUD's button: never during a round. */
+  /** Opens and closes the menu (settings, the way out), from the HUD's button: only once the fight is over. */
   toggleMenu(): void {
     if (!this.store.menu && !this.store.canMenu) return;
     this.sound.play('choice-select');
@@ -339,8 +304,8 @@ export class Battle extends Phaser.Scene {
 
   /**
    * The duel's events: the hit-stop they call for, the HUD's counters (blows
-   * that hurt), and the moments themselves, to the stage. A round's end moves
-   * the match on: to preparing the next, or to the fight's end.
+   * that hurt), and the moments themselves, to the stage. An HP bar's end
+   * moves the match on: to the next, or to the fight's end.
    */
   private handle(events: DuelEvent[]): void {
     if (events.length === 0) return;
@@ -356,7 +321,7 @@ export class Battle extends Phaser.Scene {
     if (ended) this.roundOver();
   }
 
-  /** The round's duel is over: on to the talk between rounds and preparing the next, or the fight's end. */
+  /** The HP bar's duel is over: on to the talk between bars and the next, or the fight's end. */
   private roundOver(): void {
     this.match.endRound();
     if (this.match.phase === 'over') {
@@ -371,15 +336,14 @@ export class Battle extends Phaser.Scene {
   }
 
   /**
-   * Between rounds, before preparing: the enemy talks (its story's knot for
-   * the round coming, where the player may answer), then shows the technique
-   * it picked (`BattleStage.reveal`: the name, its pose and sound), then
-   * goes back to its plain art for the player to prepare.
+   * Between HP bars: the enemy talks (its story's knot for the bar coming,
+   * where the player may answer), then shows the technique it picked
+   * (`BattleStage.reveal`: the name, its pose and sound), then the next bar starts.
    */
   private async betweenRounds(): Promise<void> {
     const fight = this.fight;
     this.store.setInterlude(true);
-    this.syncPrepare();
+    this.syncPhase();
     const story = this.setup.dressAs ? DRESSED_ROUND_STORY : this.enemy.story;
     await this.player.play(story, { knot: `round_${this.match.round}`, them: this.enemy.character });
     const pick = this.match.enemyPick;
@@ -387,32 +351,30 @@ export class Battle extends Phaser.Scene {
     if (pick) await this.battleStage.reveal(this.match.content.enemyTechniques[pick.id]);
     if (fight !== this.fight || !this.scene.isActive()) return;
     this.store.setInterlude(false);
-    this.syncPrepare();
+    this.startRound();
   }
 
   /** The fight is over: how it ended, told in the box; the way on shows once it's told. */
   private finish(): void {
     const { result } = this.match;
     if (!result) return;
-    this.store.setPrepare(null);
     this.store.setResult(result);
     void this.player.play(RESULT_STORY, { knot: result, them: this.enemy.character });
   }
 
-  /** The player's slots, as the controls show them. */
+  /** What's in the player's slots, by name, as the controls show them. */
   private syncLoadout(): void {
     const { match } = this;
-    this.store.setLoadout(match.loadout.actives.map((id, slot) => ({ slot, name: id ? match.technique(id)!.name : null })));
+    this.store.setNames(match.loadout.stances.map((ids, stance) => ids.map((_, slot) => match.actionIn(stance, slot)?.name ?? null)));
   }
 
-  private syncPrepare(): void {
+  private syncPhase(): void {
     const { match, store } = this;
     store.setPhase(match.phase, match.round, match.enemy.rounds);
     store.setHealth(match.health, match.content.player.health);
-    store.setPrepare(match.phase === 'prepare' && !store.interlude ? prepareViewOf(match) : null);
   }
 
-  /** Copies the round's state, and how it looks (`BattleViewModel`), to the store, for `BattleView` and `BattleStage` to read. */
+  /** Copies the HP bar's state, and how it looks (`BattleViewModel`), to the store, for `BattleView` and `BattleStage` to read. */
   private sync(): void {
     const { duel, store, view } = this;
     store.setPhase(this.match.phase, this.match.round, this.match.enemy.rounds);
@@ -422,11 +384,12 @@ export class Battle extends Phaser.Scene {
     store.setClock(duel.clock);
     store.setHealth(duel.health, player.health);
     store.setEnemy(this.enemy.name, duel.enemy.health);
-    store.setButton(duel.buttonMode, duel.charge ?? 0);
-    for (const technique of duel.loadout) store.setSlot(technique.slot, duel.slotView(technique.slot));
-    store.setAtb(duel.atb.value, duel.atb.bars, duel.atb.locked, duel.leaden, duel.jinxed);
+    store.setActive(duel.active);
+    for (let i = 0; i < STANCE_COUNT; i++) store.setStance(i, duel.stanceView(i));
+    for (let slot = 0; slot < SLOT_COUNT; slot++) store.setSlot(slot, duel.slotView(duel.active, slot));
+    store.setStaggered(duel.enemy.staggered);
     const { name, kind, revealed } = view.announcement;
     store.setAnnouncement(name, kind, revealed);
-    store.setRing(duel.indicator, duel.hits, duel.guarding, duel.charge, view.look);
+    store.setRing(duel.indicator, duel.hits, duel.blocking, duel.charge, view.look);
   }
 }

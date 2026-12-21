@@ -6,7 +6,7 @@ import type { EnemyEffectModule } from './types';
  * Wells (the mage's Gravity Well): `bands` stretches of the ring, placed at
  * random each round, apart (`placeBands`), each `width` degrees (a random
  * amount in the range). While the indicator is inside one it runs at
- * `multiplier` of its speed, whatever that is (a sprint, a charge). Sunder
+ * `multiplier` of its speed, whatever that is (a sprint, a charge). Magic
  * inside one takes that stretch off for the round.
  */
 export interface WellEffect {
@@ -20,6 +20,7 @@ export const well: EnemyEffectModule<WellEffect> = {
   kind: 'well',
   start: (effect, _def, random) => ({ arcs: placeBands(random, effect.bands, effect.width) }),
   slow: (effect, { state }, angle) => (inAnyArc(angle, state.arcs) ? effect.multiplier : 1),
+  built: (_effect, { state }) => state.arcs.length,
   sunder: (_effect, { state }, angle) => {
     const { left, broken } = breakBandsAt(state.arcs, angle);
     state.arcs = left;

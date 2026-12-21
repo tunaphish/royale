@@ -82,7 +82,7 @@ export interface EnemyEffectModule<E extends { kind: string }> {
   slow?(effect: E, ctx: EffectContext, angle: number): number;
   /** How much less a blow at `angle` does (armor). */
   armor?(effect: E, ctx: EffectContext, angle: number): number;
-  /** Sundered at `angle` (the player's spell, wherever it came down): what it had built there comes down. The arcs it took off the ring, or null if it had none there. */
+  /** Broken by Magic at `angle` (the player's spell, wherever it came down): what it had built there comes down. The arcs it took off the ring, or null if it had none there. */
   sunder?(effect: E, ctx: EffectContext, angle: number): Arc[] | null;
   /** A replating hit landed: plate put back on one open zone. The arc it covers, or null if none was open. */
   replate?(effect: E, ctx: EffectContext): Arc | null;
@@ -96,6 +96,8 @@ export interface EnemyEffectModule<E extends { kind: string }> {
   seals?(effect: E, ctx: EffectContext): boolean;
   /** Whether its curses get through blocks. */
   seeps?(effect: E, ctx: EffectContext): boolean;
+  /** How much it has built on the ring now (plate, thorns, armor, a well): Magic breaks it, and with none left the enemy staggers. Its `start` lays it again when the Stagger is over. */
+  built?(effect: E, ctx: EffectContext): number;
   /** How many of the enemy's zones it plates now. */
   plated?(effect: E, ctx: EffectContext): number;
   /** Its name shown at the top while it's under way, from `at`. */

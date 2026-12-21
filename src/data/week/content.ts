@@ -1,4 +1,4 @@
-import { PASSIVES, PLAYER, TECHNIQUES } from '../battle';
+import { BASICS, OPENING_LOADOUT, PASSIVES, PLAYER, TECHNIQUES } from '../battle';
 import type { BoonDef, PotionDef, RelicDef, WeekData } from '../../model/week/types';
 
 /**
@@ -12,6 +12,9 @@ export const WEEK_TECHNIQUES: WeekData['techniques'] = {
   ...Object.fromEntries(Object.entries(TECHNIQUES).map(([id, t]) => [id, { name: t.name, description: t.description, passive: false }])),
   ...Object.fromEntries(Object.entries(PASSIVES).map(([id, p]) => [id, { name: p.name, description: p.description, passive: true }])),
 };
+
+/** The actions every player has, for the loadout: Battle's basics. */
+export const WEEK_BASICS: WeekData['basics'] = Object.fromEntries(Object.entries(BASICS).map(([id, b]) => [id, { name: b.name, description: b.description }]));
 
 /** Always on once picked up. The PoC's work outside fights; relics that change a fight wait for the new combat. */
 export const RELICS: Record<string, RelicDef> = {
@@ -50,6 +53,7 @@ export const DEFAULT_ICONS = { relic: '💠', potion: '🧪' };
 
 export const WEEK_CONTENT: Omit<WeekData, 'tuning'> = {
   techniques: WEEK_TECHNIQUES,
+  basics: WEEK_BASICS,
   relics: RELICS,
   potions: POTIONS,
   boons: BOONS,
@@ -57,15 +61,16 @@ export const WEEK_CONTENT: Omit<WeekData, 'tuning'> = {
   // characters with art, to spar with (never the opponent)
   students: ['mage', 'witch', 'rena', 'knight', 'thief'],
   // only these students have fights of their own; the rest spar as a sparring fight dressed as them
-  fighters: ['knight', 'rena', 'thief'],
+  fighters: ['knight'],
+  // the knight only, for the stances proof of concept (`docs/features/007-stances.md`): the others are reworked later.
+  // Students without a fight of their own spar as her, dressed as them
   enemies: {
-    duel: ['knight', 'rena', 'thief'],
-    // training is against beasts
-    training: ['beast'],
-    sparring: ['knight', 'rena'],
+    duel: ['knight'],
+    training: ['knight'],
+    sparring: ['knight'],
   },
   events: ['week-event-crossroads', 'week-event-letter', 'week-event-cellar', 'week-event-wager'],
-  start: { hp: PLAYER.health, gold: 99, techniques: [] },
+  start: { hp: PLAYER.health, gold: 99, techniques: [], stances: OPENING_LOADOUT.stances },
 };
 
 /** Where each part of the week plays: a place in `data/places.ts`, as `#place` takes it. */

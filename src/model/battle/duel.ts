@@ -1,177 +1,188 @@
 /**
- * One round's rules, without Phaser. The core: one button, which does what
- * the active on it does (its tap and hold: `model/battle/types.ts`); the
- * player's actives, one in each slot, tapped onto the button; one ATB bar
- * (`atb.ts`) that pays for them, always refilling, which locks the player
- * out when it's overspent; and the passives, always on. With nothing on the
- * button, a tap evades (half a bar, dodging or missing) and a hold blocks (every blow blocked whole, the
- * bar draining fast and paying by each blow's damage). The enemy's side is `Enemy` (`enemy.ts`): blows land on its four
- * zones. The fight around the rounds is `Match` (`match.ts`). The scene
- * feeds this input and time and plays the events it returns.
+ * One HP bar's rules, without Phaser (`docs/living/battle.md`). The player
+ * has three stances of four slots, each stance with its own ATB bar
+ * (`atb.ts`); one is active, and its slots are what the player's hands touch.
+ * A slot does its action when it's pressed: a tap goes off, a hold runs while
+ * it's held, a Deathblow readies and then strikes, a cast channels (locking
+ * its stance) and then fires (Magic) or goes up (a Technique). Overspending a
+ * stance's bar exhausts it until it refills, and blows that hurt do double
+ * while any stance is exhausted.
+ *
+ * Casts on both sides break on damage: the player's on every hit that reaches
+ * them (blocked or not), the enemy's on the player's blows on their arcs.
+ * Magic breaks what the enemy built on the ring; breaking the last of it
+ * staggers the enemy. The enemy's Magic disables the player's oldest
+ * Technique. The enemy's side is `Enemy` (`enemy.ts`); the fight around the
+ * HP bars is `Match` (`match.ts`). The scene feeds this input and time and
+ * plays the events it returns.
  */
 import { Atb } from './atb';
 import { Enemy, type EnemyEvent, type EnemySees, type IncomingHit } from './enemy';
 import { critArc, exponential, grownWidth, inArc, strikeAt, wardArc, wrapAngle, type Arc, type Zone } from './ring';
 import { nearestZone } from './zones';
+import { STAGGER } from '../../data/battle';
 import type { CurseKind } from './effects';
-import type { ActionDef, BlowDef, DuelRules, HoldDef, PassiveEffect, PlacedTechnique, TapDef } from './types';
+import { SLOT_COUNT, STANCE_COUNT, type BlowDef, type DuelRules, type HoldDef, type PlacedAction, type PlayerTechniqueEffect } from './types';
 
-/** How wide Sunder's mark is where it lands off every zone and every cast, in degrees: only a look. */
-const SUNDER_MARK = 16;
+/** How wide Magic's mark is where it lands off every zone and every cast, in degrees: only a look. */
+const MAGIC_MARK = 16;
 
 export type { IncomingHit } from './enemy';
 
-/** The action button while it's down. */
-export interface Press {
-  at: number;
-  /** Where the indicator was when it went down. */
-  angle: number;
-  /**
-   * `pending` until it's a tap (on release) or a hold (after `holdMs`);
-   * `hold`: the action's hold (a guard, a charge, a sprint); `held`: a hold that does nothing.
-   */
-  mode: 'pending' | 'hold' | 'held';
-  /** When the hold began, once it has. */
-  holdAt: number;
-}
-
-/** The active on the button. */
-export interface Committed {
+/** A cast channelling in its slot (locking its stance), or cast and waiting to be fired (Magic). */
+export interface Cast {
+  stance: number;
   slot: number;
-  def: PlacedTechnique;
-  /** Taps (or holds) left: 1 for `once`, `count` for `taps`. */
-  usesLeft: number;
-  /** For `zone` uses: the zone its first blow landed on, once it has. */
-  zone: Zone | null;
-  /** Its ATB is paid: on its first use. Used up, it comes off the button. */
-  paid: boolean;
-  /** What this use has cost so far (its `atb` and a hold's drain): what a clean answer gives back a share of. */
-  spent: number;
-}
-
-/**
- * A spell being cast in its slot, or cast and waiting (on the button or not):
- * paid for, and broken if the player loses HP.
- */
-export interface Spell {
-  slot: number;
+  def: PlacedAction;
   startedAt: number;
   readyAt: number;
-  /** Cast: it can go on the button. */
+  /** Cast: Magic waits to be fired. */
   ready: boolean;
+  /** Damage that has reached the player while it's been up. At its threshold it breaks. */
+  taken: number;
+  threshold: number;
 }
 
-/** How a technique slot looks. */
+/** A stance: its bar, and the cast it's channelling, if any (which locks it). */
+export interface Stance {
+  atb: Atb;
+  cast: Cast | null;
+}
+
+/** A Technique of the player's, up until enemy Magic disables it. Oldest first. */
+export interface PlayerTechnique {
+  name: string;
+  stance: number;
+  slot: number;
+  effect: PlayerTechniqueEffect;
+}
+
+/** A slot held down as a hold (Block, a charge, a sprint). */
+export interface Hold {
+  stance: number;
+  slot: number;
+  def: HoldDef;
+  /** When it began. */
+  at: number;
+}
+
+/** How a slot looks. */
 export interface SlotView {
-  /** It can go on the button now (a spell: be cast, or go on once it's cast). */
+  /** It can be used now. */
   ready: boolean;
-  /** A spell casting in it: how far, 0 to 1 (0 when none is). */
-  casting: number;
-  /** A spell cast in it, waiting to be used. */
+  /** A cast channelling in it: how far, 0 to 1 (0 when none is). */
+  channelling: number;
+  /** Magic cast in it, waiting to be fired. */
   cast: boolean;
-  /** On the button. */
-  committed: boolean;
-  /** Taps left on it, for a technique with several. */
-  taps: number;
-  /** What its first use costs, in bars. */
+  /** A Deathblow readied in it. */
+  readied: boolean;
+  /** Held down now. */
+  holding: boolean;
+  /** Techniques up from it. */
+  up: number;
+  /** What it costs, in bars. */
   cost: number;
-  /** The bar doesn't cover it: using it now would overspend. */
+  /** Its stance's bar doesn't cover it: using it now would overspend. */
   short: boolean;
-  /** Sealed by a curse (the witch's Sealed): it can't go on the button until the sigil is lifted. */
+  /** Its stance is channelling something else in another slot. */
+  locked: boolean;
+  /** Sealed by a curse (the witch's Sealed). */
   sealed: boolean;
 }
 
-/** What the button is doing: nothing on it (`idle`), blocking or a technique's guard (`guard`), a technique on it, or its hold under way. Locked: overspent. */
-export type ButtonMode = 'idle' | 'guard' | 'charge' | 'technique' | 'locked';
+/** How a stance looks. */
+export interface StanceView {
+  /** Bars in it (below 0 while exhausted). */
+  value: number;
+  bars: number;
+  exhausted: boolean;
+  /** Channelling a cast. */
+  locked: boolean;
+}
 
 export type DuelResult = 'won' | 'lost' | 'fled';
 
 export type DuelEvent =
   | EnemyEvent
   /**
-   * A blow landed on a zone (`charged`: a charge's), at `arc` (the
-   * zone, or its crit band). `halved`: it went through a super-armored hit's
-   * arc; `armored`: what armor took off.
+   * A blow landed on a zone (`charged`: a charge's), at `arc` (the zone, or
+   * its crit band). `halved`: it went through a super-armored hit's arc;
+   * `armored`: what armor took off. `staggered`: the enemy staggered, it took more.
    */
-  | { kind: 'strike'; crit: boolean; damage: number; arc: Arc; charged: boolean; halved: boolean; armored: number }
-  /** A crit answer on a hit that staggers: the enemy's next action comes `ms` later. */
-  | { kind: 'stagger'; hit: IncomingHit; ms: number }
+  | { kind: 'strike'; crit: boolean; damage: number; arc: Arc; charged: boolean; halved: boolean; armored: number; staggered: boolean }
+  /** A crit evade on a hit that dazes: the enemy's next action comes `ms` later. */
+  | { kind: 'daze'; hit: IncomingHit; ms: number }
   /** A turning cut jumped round the ring, from `from` to where it is now. */
   | { kind: 'turn'; hit: IncomingHit; from: number }
   | { kind: 'miss' }
-  /** An answer: these attacks cancelled. `refund`: its ATB given back. `look` is how it's shown. */
-  | { kind: 'answer'; hits: IncomingHit[]; crit: boolean; refund: boolean; look: 'parry' | 'evade' | 'sweep' }
-  /** A blow came down inside a cast's arc: the cast is interrupted (that hit won't land). */
+  /** An evade inside a hit's arc: it won't land. `crit`: in its crit zone. */
+  | { kind: 'evade'; hit: IncomingHit; crit: boolean }
+  /** Blows on a cast's arc came to its threshold: it's interrupted (it won't land). */
   | { kind: 'interrupt'; hit: IncomingHit }
+  /** A blow on a cast's arc, short of its threshold: `taken` of `threshold` so far. */
+  | { kind: 'cast-hit'; hit: IncomingHit; taken: number; threshold: number }
   /** A blow came down on a warded cast's ward: the ward breaks (`at`: the ward's arc), the cast goes on. */
   | { kind: 'ward-break'; hit: IncomingHit; at: Arc }
-  /** The player started casting the spell in `slot`. */
-  | { kind: 'cast'; slot: number }
-  /** The spell in `slot` is cast: it can go on the button. */
-  | { kind: 'cast-ready'; slot: number }
-  /** The player lost HP: the spell in `slot` (casting, cast or on the button) is broken. */
-  | { kind: 'fizzle'; slot: number }
+  /** The player started channelling the cast in a slot. */
+  | { kind: 'cast'; stance: number; slot: number }
+  /** Magic is cast in a slot: it waits to be fired. */
+  | { kind: 'cast-ready'; stance: number; slot: number }
+  /** A Technique is up. */
+  | { kind: 'technique'; stance: number; slot: number; name: string }
+  /** Damage came to a cast's threshold: it's broken, its bars gone. */
+  | { kind: 'fizzle'; stance: number; slot: number }
+  /** Enemy Magic disabled the player's oldest Technique. */
+  | { kind: 'disable'; name: string; stance: number; slot: number }
   /**
-   * Sunder landed (`at`: the zone it hit, the cast it interrupted, or where it came down): what the enemy had built
-   * there came down, these arcs off the ring (none: nothing was there), and `damage` to its HP.
+   * Magic landed (`at`: the zone it hit, the cast it struck, or where it
+   * came down): what the enemy had built there came down, these arcs off the
+   * ring (none: nothing was there), and `damage` to its HP.
    */
-  | { kind: 'sunder'; arcs: Arc[]; damage: number; at: Arc }
+  | { kind: 'magic'; arcs: Arc[]; damage: number; at: Arc }
+  /** The enemy has nothing built left: it's staggered for `ms`, and takes more. */
+  | { kind: 'stagger'; ms: number }
   /** A replating hit landed: plate on the zone at `arc` (null: every zone was plated). */
   | { kind: 'replate'; hit: IncomingHit; arc: Arc | null }
   /** A cursing hit landed: its curse's sigil is on the ring at `arc` (moved there, if it was up). */
   | { kind: 'curse'; hit: IncomingHit; curse: CurseKind; arc: Arc }
-  /** An enemy heal landed unanswered: it got `heal` HP back. */
+  /** An enemy heal landed unevaded: it got `heal` HP back. */
   | { kind: 'enemy-heal'; hit: IncomingHit; heal: number }
-  /** A blow landed on the player: `damage` taken, after a guard or a block (`blocked`), armor, and doubled while locked out. */
+  /** A blow landed on the player: `damage` taken, after a block (`blocked`), and doubled while exhausted. */
   | { kind: 'hurt'; hit: IncomingHit; damage: number; blocked: boolean }
-  /** A guard raised, or a block (`counter`: it strikes back). */
-  | { kind: 'guard'; counter: boolean }
-  /** A guard held as long as it can be: down. */
-  | { kind: 'guard-end' }
+  /** A hold began: Block, a charge, a sprint. */
+  | { kind: 'block' }
   | { kind: 'charge' }
-  /** A sprint started, and ended by being locked out (not when let go). */
   | { kind: 'sprint' }
-  | { kind: 'sprint-end' }
-  /** The button pressed while locked out. */
-  | { kind: 'locked' }
-  /** The bar went below empty: locked out until it refills to empty. */
-  | { kind: 'overspent' }
-  /** Holding the button, the indicator came over thorns. */
+  /** A hold ended (let go, its stance exhausted, or switched away from). */
+  | { kind: 'hold-end' }
+  /** A Deathblow readied: the indicator slows until it strikes. */
+  | { kind: 'ready'; stance: number; slot: number }
+  /** A slot pressed in an exhausted stance. */
+  | { kind: 'locked'; stance: number }
+  /** A stance's bar went below empty: exhausted until it refills to empty. */
+  | { kind: 'exhausted'; stance: number }
+  /** Holding over thorns, the indicator came over them. */
   | { kind: 'thorns' }
-  /** A technique took over the button. `switchedFrom` is the slot it replaced. */
-  | { kind: 'commit'; slot: number; name: string; switchedFrom: number | null }
-  /** The technique on the button was tapped again: taken off, nothing used. */
-  | { kind: 'uncommit'; slot: number }
-  /** A `zone` technique ended: the indicator left its zone, or the zone closed. */
-  | { kind: 'zone-end'; slot: number }
-  /** The round is over: `won` (the enemy down), `lost` (the player down) or `fled`. */
+  /** The active stance changed. */
+  | { kind: 'switch'; stance: number }
+  /** The HP bar is over: `won` (the enemy's emptied), `lost` (the player down) or `fled`. */
   | { kind: 'end'; result: DuelResult };
 
 export interface DuelSetup {
   /** The player's HP going in; full if left out. */
   health?: number;
-  /** `you`: the player ambushed them (the player's bar starts full). `them`: they attack at once (theirs full). */
+  /** `you`: the player ambushed them (the stances' bars start full). `them`: they attack at once. */
   ambush?: 'you' | 'them';
+  /** The player's Techniques still up from the HP bar before. */
+  techniques?: PlayerTechnique[];
 }
 
-/** The player's HP going into a round or a fight: what they came in with, at most their full HP; full if none was given. */
+/** The player's HP going into an HP bar or a fight: what they came in with, at most their full HP; full if none was given. */
 export const startingHealth = (health: number | undefined, full: number): number =>
   health !== undefined && health > 0 ? Math.min(health, full) : full;
 
-type AnswerTap = Extract<TapDef, { kind: 'answer' }>;
-
-/** The empty button's tap: an answer to the hit it's in, paid for as an evade (`PlayerTuning.evade`), never refunded. */
-const EVADE: AnswerTap = { kind: 'answer', all: false, refund: 'never', look: 'evade' };
-
-/**
- * The button with nothing on it: a tap evades (played by `evade`, not as a
- * technique's tap) and a hold blocks: every blow blocked whole.
- */
-const NEUTRAL: ActionDef = { name: 'Block', tap: EVADE, hold: { kind: 'guard', takes: 0, counter: false } };
-
-/** Every passive effect of a kind, in the loadout. */
-const effectsOf = <K extends PassiveEffect['kind']>(rules: DuelRules, kind: K): Extract<PassiveEffect, { kind: K }>[] =>
-  rules.passives.flatMap((p) => (p.effect.kind === kind ? [p.effect as Extract<PassiveEffect, { kind: K }>] : []));
+/** A slot's key across stances, for the slot a curse seals. */
+const slotKey = (stance: number, slot: number): number => stance * SLOT_COUNT + slot;
 
 export class Duel {
   clock = 0;
@@ -179,16 +190,19 @@ export class Duel {
   indicator = 0;
   /** The player's HP. Down at 0. */
   health: number;
-  /** What pays for every technique. */
-  readonly atb: Atb;
-  press: Press | null = null;
-  /** Holding the button over thorns, last frame: the event is sent as it comes over them. */
+  readonly stances: Stance[];
+  /** The stance whose slots are in the player's hands. */
+  active = 0;
+  /** The hold under way, if any: one at a time. */
+  hold: Hold | null = null;
+  /** A Deathblow readied, if any. */
+  readied: { stance: number; slot: number } | null = null;
+  /** The player's Techniques up, oldest first. */
+  techniques: PlayerTechnique[];
+  /** Holding over thorns, last frame: the event is sent as it comes over them. */
   private inThorns = false;
   /** What the enemy sees of the player, brought up to date each frame. */
-  private readonly sees: EnemySees = { indicator: 0, holding: false, health: 1 };
-  committed: Committed | null = null;
-  /** The spell being cast, or cast and waiting. One at a time. */
-  spell: Spell | null = null;
+  private readonly sees: EnemySees = { indicator: 0, holding: false, health: 1, techniques: false };
 
   readonly enemy: Enemy;
   /** Enemy hits on the ring. */
@@ -198,9 +212,7 @@ export class Duel {
   /** The last blow that hurt the player. */
   lastBlow = 0;
 
-  /** What the passives add up to. */
-  private readonly armor: number;
-  /** The slot last used (paid for on the button; never a spell's): what Sealed seals. */
+  /** The slot last paid for (never a cast's): what Sealed seals. */
   private lastSlot: number | null = null;
   /** The slot Sealed sealed when its sigil last went up: sealed while it's up. */
   private sealedSlot: number | null = null;
@@ -212,63 +224,42 @@ export class Duel {
   ) {
     const { player } = rules;
     this.health = startingHealth(setup.health, player.health);
-    this.armor = effectsOf(rules, 'armor').reduce((sum, e) => sum + e.reduction, 0);
-    const refill = effectsOf(rules, 'refill').reduce((m, e) => m * e.multiplier, 1);
-    // empty at the start of a round; full if the player ambushed the enemy
-    this.atb = new Atb(player.atb.bars, player.atb.refillMs, setup.ambush === 'you', refill);
-    const focus = effectsOf(rules, 'focus').reduce((m, e) => m * e.multiplier, 1);
+    // empty at the start of an HP bar; full if the player ambushed the enemy
+    this.stances = Array.from({ length: STANCE_COUNT }, () => ({ atb: new Atb(player.atb.bars, player.atb.refillMs, setup.ambush === 'you'), cast: null }));
+    this.techniques = [...(setup.techniques ?? [])];
     this.enemy = new Enemy(rules.enemy, rules.zones, rules.enemyTechniques, player.attackCritWidth, random, {
       attacksAtOnce: setup.ambush === 'them',
-      critScale: focus,
+      castThreshold: player.castThreshold,
     }, rules.enemyTechniqueIds);
   }
 
   // ---- what the view asks
 
-  /** The player's actives this round. */
-  get loadout(): PlacedTechnique[] {
-    return this.rules.techniques;
+  /** The action in a slot, if any. */
+  action(stance: number, slot: number): PlacedAction | undefined {
+    return this.rules.actions.find((a) => a.stance === stance && a.slot === slot);
   }
 
-  technique(slot: number): PlacedTechnique | undefined {
-    return this.rules.techniques.find((t) => t.slot === slot);
+  /** Any stance exhausted (overspent): blows that hurt do more. */
+  get exhausted(): boolean {
+    return this.stances.some((s) => s.atb.locked);
   }
 
-  /** What the button does now: the committed technique, or with nothing on it, evade and block. */
-  get action(): ActionDef {
-    return this.committed?.def ?? NEUTRAL;
-  }
-
-  /** Blocking: the button held with nothing on it. */
+  /** Blocking: Block held. */
   get blocking(): boolean {
-    return !this.committed && this.guarding;
-  }
-
-  /** The hold under way (a guard, a charge, a sprint), if the button is held as one. */
-  private get hold(): HoldDef | null {
-    return this.press?.mode === 'hold' ? (this.action.hold ?? null) : null;
-  }
-
-  /** The guard held up, if any. */
-  get guard(): Extract<HoldDef, { kind: 'guard' }> | null {
-    const hold = this.hold;
-    return hold?.kind === 'guard' ? hold : null;
-  }
-
-  get guarding(): boolean {
-    return this.guard !== null;
+    return this.hold?.def.kind === 'block';
   }
 
   /** How far a charge has built, 0 to 1, or null when not charging. */
   get charge(): number | null {
     const hold = this.hold;
-    if (hold?.kind !== 'charge' || !this.press) return null;
-    return Math.min(1, (this.clock - this.press.holdAt) / hold.chargeMs);
+    if (hold?.def.kind !== 'charge') return null;
+    return Math.min(1, (this.clock - hold.at) / hold.def.chargeMs);
   }
 
-  /** Sprinting: the button held with a sprint on it. */
-  get sprinting(): boolean {
-    return this.hold?.kind === 'sprint';
+  /** How much more the player's damage is: every Technique up, multiplied together. */
+  get power(): number {
+    return this.techniques.reduce((m, t) => (t.effect.kind === 'damage' ? m * t.effect.multiplier : m), 1);
   }
 
   /** How fast the indicator goes: its own speed (`ownSpeed`), slowed while it's in one of the enemy's wells. */
@@ -276,24 +267,24 @@ export class Duel {
     return this.ownSpeed * this.enemy.slowAt(this.indicator);
   }
 
-  /** The indicator's own speed: the action's; a charge speeds it up as it builds; a zone slows it; a sprint speeds it up. */
+  /** The indicator's own speed: a sprint speeds it up; a charge as it builds; a readied Deathblow slows it. */
   private get ownSpeed(): number {
     const base = this.rules.player.indicatorSpeed;
-    const uses = this.committed?.def.uses;
-    if (uses?.kind === 'zone' && this.committed?.zone) return uses.indicatorSpeed;
-    const hold = this.hold;
+    const hold = this.hold?.def;
     if (hold?.kind === 'sprint') return hold.indicatorSpeed;
     const charge = this.charge;
     if (hold?.kind === 'charge' && charge !== null) return base + (hold.maxIndicatorSpeed - base) * exponential(charge);
-    return this.action.indicatorSpeed ?? base;
+    const readied = this.readied ? this.action(this.readied.stance, this.readied.slot)?.use : undefined;
+    if (readied?.kind === 'ready') return readied.indicatorSpeed;
+    return base;
   }
 
-  /** The slot a curse seals now (Sealed's sigil up), or null. */
-  get sealed(): number | null {
+  /** The slot a curse seals now (Sealed's sigil up), as a key, or null. */
+  private get sealed(): number | null {
     return this.sealedSlot !== null && this.enemy.seals ? this.sealedSlot : null;
   }
 
-  /** Cursed with Leaden: the bar refills slower. */
+  /** Cursed with Leaden: the bars refill slower. */
   get leaden(): boolean {
     return this.enemy.refillRate < 1;
   }
@@ -303,108 +294,92 @@ export class Duel {
     return this.enemy.blockDrain > 1;
   }
 
-  /** The committed technique is mid-use: a hold under way, or a zone running. It can't be swapped then. */
-  private get midUse(): boolean {
-    return this.press?.mode === 'hold' || !!this.committed?.zone;
-  }
-
-  /** In the loadout, not already on the button, and nothing mid-use. Locked out or not: the button is what's locked. */
-  canCommit(slot: number): boolean {
-    if (this.result || this.midUse || this.committed?.slot === slot || this.sealed === slot) return false;
-    const def = this.technique(slot);
-    if (!def) return false;
-    // a spell goes on the button only once it's cast
-    return !def.cast || (this.spell?.slot === slot && this.spell.ready);
-  }
-
-  /** A spell that can start casting: no spell under way, and not locked out (casting pays). */
-  canCast(slot: number): boolean {
-    return !this.result && !this.spell && !this.atb.locked && this.sealed !== slot && !!this.technique(slot)?.cast;
-  }
-
   /** How a slot looks now. */
-  slotView(slot: number): SlotView {
-    const committed = this.committed?.slot === slot ? this.committed : null;
-    const cost = this.technique(slot)?.atb ?? 0;
-    const spell = this.spell?.slot === slot ? this.spell : null;
+  slotView(stance: number, slot: number): SlotView {
+    const def = this.action(stance, slot);
+    const { atb, cast } = this.stances[stance];
+    const mine = cast?.slot === slot ? cast : null;
+    const cost = def?.atb ?? 0;
+    const sealed = this.sealed === slotKey(stance, slot);
+    const locked = !!cast && !mine;
+    const readied = this.readied?.stance === stance && this.readied.slot === slot;
     return {
-      ready: this.canCommit(slot) || this.canCast(slot),
-      casting: spell && !spell.ready ? Math.min(1, (this.clock - spell.startedAt) / (spell.readyAt - spell.startedAt)) : 0,
-      cast: !!spell?.ready,
-      committed: !!committed,
-      taps: committed && committed.def.uses.kind === 'taps' ? committed.usesLeft : 0,
+      ready: !!def && !this.result && !sealed && !locked && (mine ? mine.ready : !atb.locked),
+      channelling: mine && !mine.ready ? Math.min(1, (this.clock - mine.startedAt) / (mine.readyAt - mine.startedAt)) : 0,
+      cast: !!mine?.ready,
+      readied,
+      holding: this.hold?.stance === stance && this.hold.slot === slot,
+      up: this.techniques.filter((t) => t.stance === stance && t.slot === slot).length,
       cost,
-      // what's on the button and already paid for (a spell once it's started) costs nothing more
-      short: !committed?.paid && !spell && !this.atb.covers(cost),
-      sealed: this.sealed === slot,
+      // a cast under way is paid for; anything else, including a readied blow, pays when it's used
+      short: !mine && !atb.covers(cost),
+      locked,
+      sealed,
     };
   }
 
-  /** What the button is doing now. */
-  get buttonMode(): ButtonMode {
-    if (this.atb.locked && !this.press) return 'locked';
-    if (this.guarding) return 'guard';
-    if (this.charge !== null) return 'charge';
-    return this.committed ? 'technique' : 'idle';
+  /** How a stance looks now. */
+  stanceView(stance: number): StanceView {
+    const { atb, cast } = this.stances[stance];
+    return { value: atb.value, bars: atb.bars, exhausted: atb.locked, locked: !!cast };
   }
 
   // ---- input
 
-  /** The action button went down, with the indicator at `angle`: with nothing on it, a block. Locked out, it does nothing. */
-  pressButton(angle: number): DuelEvent[] {
-    if (this.result || this.press) return [];
-    if (this.atb.locked) return [{ kind: 'locked' }];
-    const action = this.action;
-    this.press = { at: this.clock, angle, mode: 'pending', holdAt: 0 };
-    // an action with only a hold: it starts the moment the button goes down
-    if (action.hold && !action.tap) return this.startHold();
-    return [];
-  }
-
-  /** The action button was let go, with the indicator at `angle`. */
-  releaseButton(angle: number): DuelEvent[] {
-    const press = this.press;
-    if (!press || this.result) return [];
-    if (press.mode === 'pending') {
-      this.press = null;
-      return this.tap(press.angle);
-    }
-    const hold = this.hold;
-    if (hold?.kind === 'charge') return this.releaseCharge(angle);
-    this.press = null;
-    // a guard or a sprint is used up when it's let go
-    if (hold) this.useUp();
-    return [];
-  }
-
   /**
-   * A technique slot was tapped: it goes on the button (switching drops the
-   * one there, unused), or comes off if it's already there. Not while the
-   * one on the button is mid-use.
+   * A slot of the active stance went down, with the indicator at `angle`. A
+   * stance channelling a cast is locked but for firing that cast once it's
+   * Magic and ready; an exhausted stance does nothing.
    */
-  tapSlot(slot: number): DuelEvent[] {
+  pressSlot(slot: number, angle: number): DuelEvent[] {
     if (this.result) return [];
-    if (this.committed?.slot === slot) {
-      if (this.midUse) return [];
-      this.committed = null;
-      return [{ kind: 'uncommit', slot }];
-    }
-    const def = this.technique(slot);
+    const stance = this.active;
+    const def = this.action(stance, slot);
     if (!def) return [];
-    if (this.canCast(slot) && def.cast) return this.startCast(slot, def.atb, def.cast.ms);
-    if (!this.canCommit(slot)) return [];
-    const switchedFrom = this.committed?.slot ?? null;
-    // a spell was paid for when it started casting
-    const paid = !!def.cast;
-    this.committed = { slot, def, usesLeft: def.uses.kind === 'taps' ? def.uses.count : 1, zone: null, paid, spent: paid ? def.atb : 0 };
-    return [{ kind: 'commit', slot, name: def.name, switchedFrom }];
+    const { atb, cast } = this.stances[stance];
+    if (cast) return cast.slot === slot && cast.ready && def.use.kind === 'magic' ? this.fire(cast, angle) : [];
+    if (this.sealed === slotKey(stance, slot)) return [];
+    if (atb.locked) return [{ kind: 'locked', stance }];
+    const events: DuelEvent[] = [];
+    const { use } = def;
+    switch (use.kind) {
+      case 'tap':
+        this.paySlot(stance, slot, def.atb, events);
+        if (use.tap.kind === 'evade') this.evade(angle, events);
+        else this.blow(angle, use.tap.blow, false, events);
+        return events;
+      case 'hold':
+        if (this.hold) return [];
+        return this.startHold(stance, slot, def, use.hold);
+      case 'ready':
+        if (this.readied?.stance === stance && this.readied.slot === slot) {
+          this.readied = null;
+          this.paySlot(stance, slot, def.atb, events);
+          this.blow(angle, use.blow, false, events);
+          return events;
+        }
+        this.readied = { stance, slot };
+        return [{ kind: 'ready', stance, slot }];
+      case 'magic':
+      case 'technique':
+        return this.startCast(stance, slot, def, use.channelMs, use.threshold);
+    }
   }
 
-  /** A spell starts casting in its slot: paid for now (overspending locks the player out, the cast going on). */
-  private startCast(slot: number, atb: number, ms: number): DuelEvent[] {
-    const events: DuelEvent[] = [{ kind: 'cast', slot }];
-    this.spell = { slot, startedAt: this.clock, readyAt: this.clock + ms, ready: false };
-    this.pay(atb, events);
+  /** A slot was let go, with the indicator at `angle`: a hold under way on it ends (a charge goes off). */
+  releaseSlot(slot: number, angle: number): DuelEvent[] {
+    const hold = this.hold;
+    if (!hold || hold.slot !== slot || hold.stance !== this.active || this.result) return [];
+    return this.endHold(angle);
+  }
+
+  /** Swiped to another stance: a hold under way ends (a charge goes off where the indicator is), a readied blow is let go. */
+  switchStance(stance: number): DuelEvent[] {
+    if (this.result || stance === this.active || stance < 0 || stance >= STANCE_COUNT) return [];
+    const events = this.hold ? this.endHold(this.indicator) : [];
+    this.readied = null;
+    this.active = stance;
+    events.push({ kind: 'switch', stance });
     return events;
   }
 
@@ -415,7 +390,7 @@ export class Duel {
 
   // ---- time
 
-  /** Advances the round by `ms` of battle time. */
+  /** Advances the HP bar by `ms` of battle time. */
   tick(ms: number): DuelEvent[] {
     if (this.result) return [];
     const events: DuelEvent[] = [];
@@ -423,15 +398,14 @@ export class Duel {
     this.clock += ms;
     this.indicator = wrapAngle(this.indicator + this.indicatorSpeed * seconds);
 
-    // the bar refills all the time, a technique on the button or not (slower under Leaden)
-    this.atb.refill(ms * this.enemy.refillRate);
-    this.updateSpell(events);
-    this.updateZone(events);
+    this.refill(ms);
+    this.updateCasts(events);
     this.updateTurns(events);
-    this.updatePress(seconds, events);
+    this.updateHold(seconds, events);
     this.sees.indicator = this.indicator;
-    this.sees.holding = this.press?.mode === 'hold';
+    this.sees.holding = this.hold !== null;
     this.sees.health = this.health / this.rules.player.health;
+    this.sees.techniques = this.techniques.length > 0;
     const enemyEvents = this.enemy.update(this.clock, ms, this.hits.length === 0, this.sees);
     for (const event of enemyEvents) if (event.kind === 'hits') this.hits.push(...event.hits);
     events.push(...enemyEvents);
@@ -442,12 +416,30 @@ export class Duel {
     return events;
   }
 
-  /** A spell casting is cast once its time is up. */
-  private updateSpell(events: DuelEvent[]): void {
-    const spell = this.spell;
-    if (!spell || spell.ready || this.clock < spell.readyAt) return;
-    spell.ready = true;
-    events.push({ kind: 'cast-ready', slot: spell.slot });
+  /** The bars refill: the active stance's at its rate, the others faster; one channelling a cast not at all (and all slower under Leaden). */
+  private refill(ms: number): void {
+    const { atb } = this.rules.player;
+    this.stances.forEach((stance, i) => {
+      if (stance.cast) return;
+      stance.atb.refill(ms * (i === this.active ? 1 : atb.inactiveRate) * this.enemy.refillRate);
+    });
+  }
+
+  /** Casts whose channel is done: Magic waits to be fired; a Technique goes up, and its stance is free. */
+  private updateCasts(events: DuelEvent[]): void {
+    this.stances.forEach((stance, i) => {
+      const cast = stance.cast;
+      if (!cast || cast.ready || this.clock < cast.readyAt) return;
+      const { use } = cast.def;
+      if (use.kind === 'technique') {
+        stance.cast = null;
+        this.techniques.push({ name: cast.def.name, stance: i, slot: cast.slot, effect: use.effect });
+        events.push({ kind: 'technique', stance: i, slot: cast.slot, name: cast.def.name });
+        return;
+      }
+      cast.ready = true;
+      events.push({ kind: 'cast-ready', stance: i, slot: cast.slot });
+    });
   }
 
   /** Turning cuts jump round the ring when their time comes. */
@@ -461,179 +453,138 @@ export class Duel {
     }
   }
 
-  /** A zone technique ends when the indicator leaves its zone. */
-  private updateZone(events: DuelEvent[]): void {
-    const committed = this.committed;
-    if (!committed?.zone) return;
-    if (inArc(this.indicator, committed.zone)) return;
-    this.useUp();
-    events.push({ kind: 'zone-end', slot: committed.slot });
-  }
-
-  private updatePress(seconds: number, events: DuelEvent[]): void {
-    const press = this.press;
-    if (!press) return;
-    // held long enough: the action's hold, if it has one
-    if (press.mode === 'pending' && this.clock - press.at >= this.rules.player.holdMs) {
-      if (this.action.hold) events.push(...this.startHold());
-      else press.mode = 'held';
-    }
-    if (press.mode !== 'hold') return;
-    // a hold drains the bar while it's held (a block, fast): overspent, it ends (a charge goes off where it is)
-    const drain = this.committed ? (this.committed.def.atbPerSecond ?? 0) : this.rules.player.block.atbPerSecond * this.enemy.blockDrain;
-    if (this.committed) this.committed.spent += drain * seconds;
-    if (drain > 0 && this.pay(drain * seconds, events)) {
-      events.push(...this.endHold());
+  /** A hold drains its stance's bar while it's held; overspent, it ends. Thorns hurt while it's held over them. */
+  private updateHold(seconds: number, events: DuelEvent[]): void {
+    const hold = this.hold;
+    if (!hold) return;
+    const def = this.action(hold.stance, hold.slot);
+    const drain = (def?.atbPerSecond ?? 0) * (hold.def.kind === 'block' ? this.enemy.blockDrain : 1);
+    if (drain > 0 && this.pay(hold.stance, drain * seconds, events)) {
+      events.push(...this.endHold(this.indicator));
       return;
     }
-    // thorns hurt while the button is held with the indicator over them
     const thorns = this.enemy.thornsAt(this.indicator);
     if (thorns > 0) {
       this.hurt(thorns * seconds, events);
+      this.chipCasts(thorns * seconds, events);
       if (!this.inThorns) events.push({ kind: 'thorns' });
     }
     this.inThorns = thorns > 0;
-    // a guard drops once it's been up as long as it can be
-    const guard = this.guard;
-    if (guard?.maxMs !== undefined && this.clock - press.holdAt >= guard.maxMs) {
-      press.mode = 'held';
-      this.useUp();
-      events.push({ kind: 'guard-end' });
-    }
-  }
-
-  /** A hold cut short by being locked out: a guard drops, a sprint stops, a charge goes off where the indicator is. */
-  private endHold(): DuelEvent[] {
-    const press = this.press;
-    const hold = this.hold;
-    if (!press || !hold) return [];
-    if (hold.kind === 'charge') return this.releaseCharge(this.indicator);
-    press.mode = 'held';
-    this.useUp();
-    return [{ kind: hold.kind === 'guard' ? 'guard-end' : 'sprint-end' }];
-  }
-
-  /** The action's hold begins: a guard, a charge or a sprint. Its first use pays for it, but a charge's (paid on release). */
-  private startHold(): DuelEvent[] {
-    const press = this.press;
-    const hold = this.action.hold;
-    if (!press || !hold) return [];
-    const events: DuelEvent[] = [];
-    press.mode = 'hold';
-    press.holdAt = this.clock;
-    this.inThorns = false;
-    if (hold.kind !== 'charge' && this.payFirstUse(events)) {
-      // overspent on the spot: locked out before the hold begins
-      press.mode = 'held';
-      this.useUp();
-      return events;
-    }
-    events.push(hold.kind === 'guard' ? { kind: 'guard', counter: hold.counter } : { kind: hold.kind });
-    return events;
   }
 
   // ---- paying
 
-  /** Takes `cost` off the bar; returns whether that locked the player out (and reports it). */
-  private pay(cost: number, events: DuelEvent[]): boolean {
-    if (!this.atb.spend(cost)) return false;
-    events.push({ kind: 'overspent' });
+  /** Takes `cost` off a stance's bar; returns whether that exhausted it (and reports it). */
+  private pay(stance: number, cost: number, events: DuelEvent[]): boolean {
+    if (!this.stances[stance].atb.spend(cost)) return false;
+    events.push({ kind: 'exhausted', stance });
     return true;
   }
 
-  /**
-   * The committed technique's first use: its cost, once. With nothing on the
-   * button, nothing (a block pays as it's held, and for each blow it blocks).
-   * Returns whether that locked the player out.
-   */
-  private payFirstUse(events: DuelEvent[]): boolean {
-    const committed = this.committed;
-    if (!committed) return false;
-    if (committed.paid) return false;
-    committed.paid = true;
-    this.lastSlot = committed.slot;
-    committed.spent += committed.def.atb;
-    return this.pay(committed.def.atb, events);
+  /** A slot's action paid for: remembered as the slot last used, for Sealed. */
+  private paySlot(stance: number, slot: number, cost: number, events: DuelEvent[]): boolean {
+    this.lastSlot = slotKey(stance, slot);
+    return this.pay(stance, cost, events);
   }
 
-  // ---- the player's taps and holds
+  // ---- the player's actions
 
-  /**
-   * The committed technique is used up: `refund` (a share) of what it cost
-   * given back, and it comes off the button, back to evade and block.
-   */
-  private useUp(refund = 0): void {
-    const committed = this.committed;
-    if (!committed) return;
-    if (refund > 0) this.atb.refund(committed.spent * refund);
-    this.committed = null;
-    // a spell used is gone
-    if (this.spell?.slot === committed.slot) this.spell = null;
-  }
-
-  /** One use of the committed technique done; it's used up when it has none left (`refund`: a share of its cost back). */
-  private useOne(refund = 0): void {
-    const committed = this.committed;
-    if (!committed) return;
-    committed.usesLeft -= 1;
-    if (committed.usesLeft <= 0) this.useUp(refund);
-  }
-
-  /** A tap: the committed technique's tap at `angle` (its first use pays for it), or with nothing on the button, an evade. */
-  private tap(angle: number): DuelEvent[] {
+  private startHold(stance: number, slot: number, def: PlacedAction, hold: HoldDef): DuelEvent[] {
     const events: DuelEvent[] = [];
-    const committed = this.committed;
-    if (!committed) return this.evade(angle);
-    const tap: TapDef | undefined = this.action.tap;
-    if (!tap) return [];
-    this.payFirstUse(events);
-    // a zone running: taps in it are the same blow again; elsewhere they miss
-    if (committed.zone) {
-      if (tap.kind === 'blow' && inArc(angle, committed.zone)) this.blow(angle, tap.blow, false, events);
-      else events.push({ kind: 'miss' });
-      return events;
-    }
-    if (tap.kind === 'answer') {
-      this.useOne(this.answer(angle, tap, events));
-      return events;
-    }
-    if (tap.kind === 'sunder') {
-      this.useOne();
-      this.sunder(angle, tap, events);
-      return events;
-    }
-    const landed = this.blow(angle, tap.blow, false, events);
-    // a zone technique's first blow must land on a zone: then it runs, there
-    if (committed.def.uses.kind === 'zone') {
-      if (landed) committed.zone = landed;
-      else this.useUp();
-      return events;
-    }
-    this.useOne();
+    // a charge pays when it's let go; the rest as they begin
+    if (hold.kind !== 'charge' && this.paySlot(stance, slot, def.atb, events)) return events;
+    this.hold = { stance, slot, def: hold, at: this.clock };
+    this.inThorns = false;
+    events.push({ kind: hold.kind });
+    return events;
+  }
+
+  /** The hold under way ends: a charge goes off at `angle`, the rest just stop. */
+  private endHold(angle: number): DuelEvent[] {
+    const hold = this.hold;
+    if (!hold) return [];
+    if (hold.def.kind === 'charge') return this.releaseCharge(hold, hold.def, angle);
+    this.hold = null;
+    return [{ kind: 'hold-end' }];
+  }
+
+  private releaseCharge(hold: Hold, charge: Extract<HoldDef, { kind: 'charge' }>, angle: number): DuelEvent[] {
+    const built = this.charge ?? 1;
+    const events: DuelEvent[] = [];
+    this.hold = null;
+    // paid as it goes off (overspent, it still lands, then exhausts the stance)
+    this.paySlot(hold.stance, hold.slot, this.action(hold.stance, hold.slot)?.atb ?? 0, events);
+    // exponential: weak if let go early, steep at the end
+    const damage = Math.round(charge.damage + (charge.maxDamage - charge.damage) * exponential(built));
+    this.blow(angle, { damage, critDamage: damage + charge.critBonus }, true, events, built);
+    return events;
+  }
+
+  /** A cast starts channelling in its slot, locking its stance: paid for now (overspending exhausts it, the cast going on). */
+  private startCast(stance: number, slot: number, def: PlacedAction, ms: number, threshold?: number): DuelEvent[] {
+    const events: DuelEvent[] = [{ kind: 'cast', stance, slot }];
+    this.stances[stance].cast = {
+      stance,
+      slot,
+      def,
+      startedAt: this.clock,
+      readyAt: this.clock + ms,
+      ready: false,
+      taken: 0,
+      threshold: threshold ?? this.rules.player.castThreshold,
+    };
+    if (this.readied?.stance === stance) this.readied = null;
+    this.pay(stance, def.atb, events);
+    return events;
+  }
+
+  /** Magic, cast and waiting, fired at `angle`: its stance is free again. */
+  private fire(cast: Cast, angle: number): DuelEvent[] {
+    const events: DuelEvent[] = [];
+    this.stances[cast.stance].cast = null;
+    if (cast.def.use.kind === 'magic') this.magic(angle, cast.def.use.damage, events);
     return events;
   }
 
   /**
-   * Sunder at `angle`: magic, it never misses and never crits. Inside a
-   * cast's arc it interrupts it, as a blow does. Wherever it came down it
-   * breaks what the enemy built there (plate, thorns, armor), and its damage
-   * goes straight to the enemy's HP, past its defences.
+   * Magic at `angle`: it never misses and never crits. Its damage goes
+   * straight to the enemy's HP, past its defences; on a cast's arc it counts
+   * toward the cast's threshold, as a blow does; and it breaks what the enemy
+   * built there (plate, thorns, armor, a well, a sigil). Breaking the last of
+   * what the enemy built staggers it.
    */
-  private sunder(angle: number, tap: Extract<TapDef, { kind: 'sunder' }>, events: DuelEvent[]): void {
-    const cast = this.interruptAt(angle, events);
+  private magic(angle: number, base: number, events: DuelEvent[]): void {
+    const power = Math.round(base * this.power);
+    const cast = this.castHitAt(angle, power, events);
     const struck = strikeAt(angle, this.enemy.zones);
-    const at = struck ? { angle: struck.zone.angle, width: struck.zone.width } : { angle, width: cast?.width ?? SUNDER_MARK };
-    const damage = Math.min(tap.damage, this.enemy.health);
-    events.push({ kind: 'sunder', arcs: this.enemy.sunder(angle), damage, at });
+    const at = struck ? { angle: struck.zone.angle, width: struck.zone.width } : { angle, width: cast?.width ?? MAGIC_MARK };
+    const arcs = this.enemy.sunder(angle);
+    const damage = Math.min(power * this.staggerTakes, this.enemy.health);
+    events.push({ kind: 'magic', arcs, damage, at });
     this.damageEnemy(damage, events);
+    if (!this.result && arcs.length > 0 && this.enemy.built === 0 && !this.enemy.staggered) this.stagger(events);
+  }
+
+  /** The enemy staggers: it stops, everything it had coming is called off, and it takes more until it's over. */
+  private stagger(events: DuelEvent[]): void {
+    const ms = this.rules.enemy.staggerMs ?? STAGGER.ms;
+    this.enemy.stagger(this.clock, ms);
+    this.hits = [];
+    events.push({ kind: 'stagger', ms });
+  }
+
+  /** What the enemy's HP takes of a blow now: more while it's staggered. */
+  private get staggerTakes(): number {
+    return this.enemy.staggered ? STAGGER.takes : 1;
   }
 
   /**
-   * The cast whose arc `angle` is in, interrupted (it won't land, and counts
-   * as countering the enemy), if there is one. On its ward, still up, the
-   * ward breaks instead and the cast goes on; either way the blow lands.
+   * A blow (or Magic) of `damage` at `angle`, on a cast's arc: it counts
+   * toward the cast's threshold, which interrupts it (it won't land, and
+   * counts as countering the enemy). On its ward, still up, the ward breaks
+   * instead. The cast, if there was one there.
    */
-  private interruptAt(angle: number, events: DuelEvent[]): IncomingHit | null {
+  private castHitAt(angle: number, damage: number, events: DuelEvent[]): IncomingHit | null {
     const cast = this.hitAt(angle, 'cast');
     if (!cast) return null;
     if (cast.ward > 0 && !cast.wardBroken) {
@@ -644,105 +595,73 @@ export class Duel {
         return cast;
       }
     }
+    cast.taken += damage;
+    if (cast.taken < cast.threshold) {
+      events.push({ kind: 'cast-hit', hit: cast, taken: cast.taken, threshold: cast.threshold });
+      return cast;
+    }
     cast.answered = true;
     this.enemy.countered();
     events.push({ kind: 'interrupt', hit: cast });
     return cast;
   }
 
-  /** Damage to the enemy's HP (never below 0); down to 0, the round is won. */
+  /** Damage to the enemy's HP (never below 0); down to 0, the HP bar is won. */
   private damageEnemy(damage: number, events: DuelEvent[]): void {
     this.enemy.health = Math.max(0, this.enemy.health - damage);
     if (this.enemy.health === 0) events.push(...this.end('won'));
   }
 
   /**
-   * A blow at `angle`: it passes through attacks' arcs (a super-armored
-   * one's at the hit's share of its damage) and strikes the zone under it
-   * (a crit-only blow misses off a crit band). Inside a cast's arc it
-   * interrupts the cast and always lands: off every zone, as a plain blow
-   * there (the nearest zone's defences meet it). `built`: how far a charge
-   * built, 0 to 1. Returns the zone it landed on, if any (none for a blow
-   * that landed only by interrupting).
+   * A blow at `angle`, made stronger by the player's Techniques: it passes
+   * through attacks' arcs (a super-armored one's at the hit's share of its
+   * damage) and strikes the zone under it (a crit-only blow misses off a crit
+   * band). On a cast's arc it counts toward the cast's threshold and always
+   * lands: off every zone, as a plain blow there (the nearest zone's defences
+   * meet it). `built`: how far a charge built, 0 to 1.
    */
-  private blow(angle: number, blow: BlowDef, charged: boolean, events: DuelEvent[], built = 0): Zone | null {
-    const cast = this.interruptAt(angle, events);
-    const armored = this.hitAt(angle, 'superArmored');
+  private blow(angle: number, blow: BlowDef, charged: boolean, events: DuelEvent[], built = 0): void {
     const struck = strikeAt(angle, this.enemy.zones);
-    if (!struck || (blow.critOnly && !struck.crit)) {
+    const misses = !struck || (blow.critOnly && !struck.crit);
+    const base = Math.round((struck?.crit ? blow.critDamage : blow.damage) * this.power);
+    const cast = blow.critOnly && misses ? null : this.castHitAt(angle, base, events);
+    const armored = this.hitAt(angle, 'superArmored');
+    const damage = armored ? Math.round(base * armored.superArmor) : base;
+    if (misses) {
       if (!cast) {
         events.push({ kind: 'miss' });
-        return null;
+        return;
       }
-      // interrupting, it lands anyway: shown where it came down, on the cast's arc
-      const damage = armored ? Math.round(blow.damage * armored.superArmor) : blow.damage;
-      const at = { angle, width: cast.width };
+      // on a cast's arc, it lands anyway: shown where it came down, on the cast's arc
       const nearest = nearestZone(angle, this.enemy.zones);
-      if (nearest) this.strikeZone(nearest, angle, damage, false, charged, events, { built, halved: !!armored, at });
-      return null;
+      if (nearest) this.strikeZone(nearest, angle, damage, false, charged, events, { built, halved: !!armored, at: { angle, width: cast.width } });
+      return;
     }
-    const full = struck.crit ? blow.critDamage : blow.damage;
-    const damage = armored ? Math.round(full * armored.superArmor) : full;
-    return this.strikeZone(struck.zone, angle, damage, struck.crit, charged, events, { built, halved: !!armored });
+    this.strikeZone(struck.zone, angle, damage, struck.crit, charged, events, { built, halved: !!armored });
   }
 
-  /**
-   * An evade, on any tap: inside an enemy hit's arc it dodges that hit;
-   * outside one (or with none on the ring), a miss. Either way it costs half
-   * a bar (`PlayerTuning.evade`).
-   */
-  private evade(angle: number): DuelEvent[] {
-    const events: DuelEvent[] = [];
-    this.pay(this.rules.player.evade.atb, events);
-    this.answer(angle, EVADE, events);
-    return events;
-  }
-
-  /** An answer: the attack at `angle` (or every attack) cancelled; casts can't be. Returns the share of its cost that comes back. */
-  private answer(angle: number, tap: AnswerTap, events: DuelEvent[]): number {
-    const at = this.hitAt(angle);
-    const hits = tap.all ? this.hits.filter((hit) => !hit.answered && !hit.landed && !hit.cast) : at ? [at] : [];
-    if (hits.length === 0) {
+  /** An evade: inside an enemy hit's arc (not a cast's) it dodges that hit; outside one, a miss. */
+  private evade(angle: number, events: DuelEvent[]): void {
+    const hit = this.hitAt(angle);
+    if (!hit) {
       events.push({ kind: 'miss' });
-      return 0;
+      return;
     }
-    for (const hit of hits) hit.answered = true;
+    hit.answered = true;
     this.enemy.countered();
-    const crit = !tap.all && !!at && this.inCritZone(angle, at);
-    const refund = tap.refund === 'always' || (tap.refund === 'crit' && crit) ? 1 : tap.refund === 'half' ? 0.5 : 0;
-    events.push({ kind: 'answer', hits, crit, refund: refund > 0, look: tap.look });
-    if (crit && at) this.stagger(at, events);
-    return refund;
-  }
-
-  /** A crit on a hit that staggers: the enemy's next action comes later. */
-  private stagger(hit: IncomingHit, events: DuelEvent[]): void {
-    if (hit.staggerMs <= 0) return;
-    this.enemy.staggerFor(hit.staggerMs);
-    events.push({ kind: 'stagger', hit, ms: hit.staggerMs });
-  }
-
-  private releaseCharge(angle: number): DuelEvent[] {
-    const hold = this.hold;
-    const built = this.charge ?? 1;
-    const events: DuelEvent[] = [];
-    // its cost is paid as it goes off (overspent, it still lands, then locks the player out)
-    this.payFirstUse(events);
-    this.press = null;
-    this.useUp();
-    if (hold?.kind !== 'charge') return events;
-    // exponential: weak if let go early, steep at the end
-    const damage = Math.round(hold.damage + (hold.maxDamage - hold.damage) * exponential(built));
-    this.blow(angle, { damage, critDamage: damage + hold.critBonus }, true, events, built);
-    return events;
+    const crit = inArc(angle, { angle: hit.angle, width: hit.critWidth });
+    events.push({ kind: 'evade', hit, crit });
+    if (crit && hit.dazeMs > 0) {
+      this.enemy.dazeFor(hit.dazeMs);
+      events.push({ kind: 'daze', hit, ms: hit.dazeMs });
+    }
   }
 
   /**
-   * A blow on a zone. While the enemy's stance is up it's parried, and
-   * the enemy strikes back there (one counter on the ring at a time), unless
-   * it's a charge built to the stance's `breakCharge`, which breaks the
-   * stance and lands. Otherwise: its damage less any armor where it came down.
-   * The zone, or null if it was parried.
+   * A blow on a zone. While the enemy's stance is up it's parried, and the
+   * enemy strikes back there (one counter on the ring at a time), unless it's
+   * a charge built to the stance's `breakCharge`. Otherwise: its damage less
+   * any armor where it came down, more while the enemy is staggered.
    */
   private strikeZone(
     zone: Zone,
@@ -752,10 +671,9 @@ export class Duel {
     charged: boolean,
     events: DuelEvent[],
     { built = 0, halved = false, at }: { built?: number; halved?: boolean; at?: Arc } = {},
-  ): Zone | null {
-    // `at`: where it's shown, if not on the zone (an interrupting blow off every zone)
+  ): void {
+    // `at`: where it's shown, if not on the zone (a blow on a cast's arc off every zone)
     const arc = at ?? (crit ? critArc(zone) : zone);
-    // the enemy's defences first: a stance, armor (`effects/`)
     const met = this.enemy.meetBlow({
       arc,
       angle,
@@ -769,21 +687,20 @@ export class Duel {
       events.push(event);
       if (event.kind === 'hits') this.hits.push(...event.hits);
     }
-    if (met.stopped) return null;
-    const armored = met.armored;
-    damage -= armored;
-    events.push({ kind: 'strike', crit, damage, arc: { angle: arc.angle, width: arc.width }, charged, halved, armored });
+    if (met.stopped) return;
+    const staggered = this.enemy.staggered;
+    const dealt = (damage - met.armored) * this.staggerTakes;
+    events.push({ kind: 'strike', crit, damage: dealt, arc: { angle: arc.angle, width: arc.width }, charged, halved, armored: met.armored, staggered });
     events.push(...this.enemy.afterStrike(this.clock));
-    this.damageEnemy(damage, events);
-    return zone;
+    this.damageEnemy(dealt, events);
   }
 
   /**
    * The soonest unanswered hit on the ring (not hidden: a draw's, a
-   * pattern's still to appear) whose arc `angle` is in: one an answer can
-   * cancel (any but a cast), only super-armored ones, or only casts.
+   * pattern's still to appear) whose arc `angle` is in: one an evade can
+   * take (any but a cast), only super-armored ones, or only casts.
    */
-  private hitAt(angle: number, only: 'answerable' | 'superArmored' | 'cast' = 'answerable'): IncomingHit | null {
+  private hitAt(angle: number, only: 'evadable' | 'superArmored' | 'cast' = 'evadable'): IncomingHit | null {
     let target: IncomingHit | null = null;
     for (const hit of this.hits) {
       if (hit.answered || hit.landed || this.clock < hit.revealAt) continue;
@@ -791,17 +708,12 @@ export class Duel {
       if (!inArc(angle, { angle: hit.angle, width: grownWidth(hit.width, hit.revealAt, hit.growMs, this.clock) })) continue;
       // a turning cut can't be touched until it has turned
       if (!hit.turned && hit.turnAt !== Infinity) continue;
-      if (only === 'answerable' && hit.cast) continue;
+      if (only === 'evadable' && hit.cast) continue;
       if (only === 'superArmored' && hit.superArmor <= 0) continue;
       if (only === 'cast' && !hit.cast) continue;
       if (!target || hit.landsAt < target.landsAt) target = hit;
     }
     return target;
-  }
-
-  /** Whether `angle` is in a hit's crit zone, at the centre of its arc. */
-  private inCritZone(angle: number, hit: IncomingHit): boolean {
-    return inArc(angle, { angle: hit.angle, width: hit.critWidth });
   }
 
   // ---- the enemy's blows
@@ -811,97 +723,98 @@ export class Duel {
     for (const hit of this.hits) {
       if (this.result) return;
       if (hit.landed || this.clock < hit.landsAt) continue;
-      // a tap still waiting to be told from a hold goes off before the blow lands
-      if (this.press?.mode === 'pending' && !hit.answered) {
-        const press = this.press;
-        this.press = null;
-        events.push(...this.tap(press.angle));
-        if (this.result) return;
-      }
       hit.landed = true;
       landedAny = true;
       if (!hit.answered) this.takeHit(hit, events);
     }
     if (!landedAny || this.hits.some((hit) => !hit.landed)) return;
-    // a stance's counter isn't one of the round's attacks: the stance paces the round itself
+    // a stance's counter isn't one of the enemy's attacks: the stance paces itself
     const attacked = this.hits.some((hit) => !hit.counter);
     this.hits = [];
     if (attacked) this.enemy.attackOver(this.clock);
   }
 
   /**
-   * A blow lands: its damage, less armor; guarded, only the guard's share of
-   * it (a countering guard strikes back at the nearest zone). Blocked (the
-   * button held with nothing on it), none of it: the block pays bars by its
-   * damage (and drains as it's held).
+   * A blow lands: its damage, doubled while a stance is exhausted. Blocked,
+   * none of it, and Block pays bars by its damage. Every point of it, blocked
+   * or not, counts toward breaking the player's casts. The enemy's Magic (a
+   * cast that hurts) disables the player's oldest Technique.
    */
   private takeHit(hit: IncomingHit, events: DuelEvent[]): void {
-    // a heal: the enemy gets it back, whatever the player's guard
+    // a heal: the enemy gets it back, whatever the player does
     if (hit.heal > 0) {
       const heal = Math.min(hit.heal, this.rules.enemy.health - this.enemy.health);
       this.enemy.health += heal;
       events.push({ kind: 'enemy-heal', hit, heal });
       return;
     }
-    // replating: plate back on one of the enemy's open zones, whatever the player's guard
+    // replating: plate back on one of the enemy's open zones
     if (hit.replate) {
       events.push({ kind: 'replate', hit, arc: this.enemy.replate() });
       return;
     }
-    // a cast goes through guards and blocks
-    const guard = hit.cast ? null : this.guard;
-    const damage = this.hurt(Math.max(0, hit.damage * (guard ? guard.takes : 1) - this.armor), events);
+    // a cast goes through blocks
+    const blocked = this.blocking && !hit.cast;
+    const damage = this.hurt(blocked ? 0 : hit.damage, events);
     if (damage > 0) this.lastBlow = damage;
     this.enemy.hitLanded();
-    events.push({ kind: 'hurt', hit, damage, blocked: !!guard });
+    events.push({ kind: 'hurt', hit, damage, blocked });
+    this.chipCasts(hit.damage, events);
     // a cursing hit puts its curse on: blocked, only if the enemy's curses seep through
-    if (hit.curse && (!guard || this.enemy.seeps)) this.curse(hit, hit.curse, events);
-    // a block pays for every blow it stops, by its damage: overspent, it drops
-    if (guard && this.blocking && this.pay(hit.damage * this.rules.player.block.atbPerDamage, events)) events.push(...this.endHold());
-    const zone = guard?.counter ? nearestZone(hit.angle, this.enemy.zones) : null;
-    if (zone) this.strikeZone(zone, zone.angle, hit.damage, false, false, events);
+    if (hit.curse && (!blocked || this.enemy.seeps)) this.curse(hit, hit.curse, events);
+    // Block pays for every blow it stops, by its damage: overspent, it drops
+    const hold = this.hold;
+    if (blocked && hold && this.pay(hold.stance, hit.damage * this.rules.player.block.atbPerDamage, events)) events.push(...this.endHold(this.indicator));
+    if (hit.cast && hit.damage > 0) this.disable(events);
+  }
+
+  /** Damage reached the player: it counts toward every cast's threshold, and those it comes to break. */
+  private chipCasts(damage: number, events: DuelEvent[]): void {
+    if (damage <= 0) return;
+    for (const stance of this.stances) {
+      const cast = stance.cast;
+      if (!cast) continue;
+      cast.taken += damage;
+      if (cast.taken < cast.threshold) continue;
+      stance.cast = null;
+      events.push({ kind: 'fizzle', stance: cast.stance, slot: cast.slot });
+    }
+  }
+
+  /** Enemy Magic landed: the player's oldest Technique is disabled. */
+  private disable(events: DuelEvent[]): void {
+    const oldest = this.techniques.shift();
+    if (oldest) events.push({ kind: 'disable', name: oldest.name, stance: oldest.stance, slot: oldest.slot });
   }
 
   /**
-   * A curse lands: its sigil goes on the ring where the hit came down. Sealed
-   * seals the slot last used (the first that isn't a spell's, if none has
-   * been), taking it off the button if it's there and not mid-use.
+   * A curse lands: its sigil goes on the ring where the hit came down.
+   * Sealed seals the slot last used (the active stance's first that isn't a
+   * cast's, if none has been).
    */
   private curse(hit: IncomingHit, kind: CurseKind, events: DuelEvent[]): void {
     const arc = this.enemy.sigil(kind, hit.angle);
     if (!arc) return;
     events.push({ kind: 'curse', hit, curse: kind, arc });
     if (kind !== 'sealed') return;
-    this.sealedSlot = this.lastSlot ?? this.loadout.find((t) => !t.cast)?.slot ?? null;
-    if (this.sealedSlot !== null && this.committed?.slot === this.sealedSlot && !this.midUse) {
-      this.committed = null;
-      events.push({ kind: 'uncommit', slot: this.sealedSlot });
-    }
+    const first = this.rules.actions.find((a) => a.stance === this.active && a.use.kind !== 'magic' && a.use.kind !== 'technique');
+    this.sealedSlot = this.lastSlot ?? (first ? slotKey(first.stance, first.slot) : null);
+    if (this.hold && this.sealedSlot === slotKey(this.hold.stance, this.hold.slot)) events.push(...this.endHold(this.indicator));
   }
 
-  /** Damage to the player: doubled while they're locked out; any at all breaks their spell. Returns what it came to. */
-  private hurt(damage: number, events: DuelEvent[]): number {
-    const taken = this.atb.locked ? damage * 2 : damage;
+  /** Damage to the player: more while a stance is exhausted. Returns what it came to. */
+  private hurt(damage: number, _events: DuelEvent[]): number {
+    const taken = this.exhausted ? damage * this.rules.player.exhaustedTakes : damage;
     this.health = Math.max(0, this.health - taken);
-    if (taken > 0) this.fizzle(events);
     return taken;
-  }
-
-  /** The player's spell broken: casting, cast, or on the button, it's gone. */
-  private fizzle(events: DuelEvent[]): void {
-    const spell = this.spell;
-    if (!spell) return;
-    this.spell = null;
-    if (this.committed?.slot === spell.slot) this.committed = null;
-    events.push({ kind: 'fizzle', slot: spell.slot });
   }
 
   private end(result: DuelResult): DuelEvent[] {
     if (this.result) return [];
     this.result = result;
-    this.press = null;
-    this.committed = null;
-    this.spell = null;
+    this.hold = null;
+    this.readied = null;
+    for (const stance of this.stances) stance.cast = null;
     this.enemy.stop();
     this.hits = [];
     return [{ kind: 'end', result }];

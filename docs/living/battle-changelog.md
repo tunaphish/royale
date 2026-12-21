@@ -2,6 +2,37 @@
 
 Patch notes for the battle (`docs/living/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.23.0 (2026-12-21)
+
+Stances: a proof of concept (`docs/features/007-stances.md`). Three stances of four slots instead of the action button, casts with thresholds on both sides, and Stagger. Against the knight only.
+
+**Added**
+- **Stances:** three, four slots each, each with its own ATB bar (3 bars, one every 2.8s). Swipe across the stances' tabs to switch, free and instant. Inactive stances refill twice as fast; a stance channelling a cast doesn't refill and its other slots are locked.
+- **Exhausted:** overspending a stance exhausts it (its slots do nothing until it's back to empty). While any stance is exhausted, blows that hurt do double.
+- **Magic** (a basic; was Sunder): channel 6s (was a 4s cast), then tap to fire: 8 past plate, breaking what the enemy built there.
+- **Buff** (a basic, a Technique): channel 5s, 2 bars: your damage ×1.33 until enemy Magic disables it. Stacks.
+- **Cast thresholds:** every cast, both sides, breaks at 12 damage (or its own `threshold`). Yours count every point that reaches you, blocked too; the enemy's count blows on their arc.
+- **Enemy Magic:** a cast that hurts disables your oldest Technique. It can only be interrupted.
+- **Stagger:** break every Technique the enemy built and it stops for 5s, taking double; then it builds them all again.
+- **Replate** (the knight): a cast, 60° wide, 2s, threshold 8, that plates one broken zone; only while one is open.
+- **The Loadout tab** in the duel week's menu: put any basic or owned action in any slot.
+- **A reach check** at Boot: every attack aimed at the indicator can be got to before it lands.
+
+**Removed**
+- **The action button,** the slots' picker, mana and income, preparing between rounds, and the hidden desktop keys.
+- **Triple Strike** and **Flurry.**
+- **Every enemy but the knight** from fights, for now (the thief, the mage, the witch, Rena and the beast are shelved until they're reworked).
+
+**Changed**
+- **Rounds are HP bars:** between them the enemy talks and its moveset changes, then the next starts by itself. Your HP and Techniques carry across; the stances' bars start over.
+- **Evade and Block** are slots of their own (Evade 0.5 bars; Block free to raise, 1 a second, 1/24 a point of damage). Taps fire on the press.
+- **Deathblow:** tap to ready it (the indicator at 80°/s), tap again to strike; it pays as it strikes.
+- **Charge and Sprint:** held on their slot.
+- **Grip Jab:** 45° behind the indicator → 150° ahead, a very hard evade (the indicator in it for its last 0.08s). Sharpened's: 114° ahead, 0.75s. Trinity Edge's jab: 192° ahead.
+- **Sigil Flare** is the knight's Magic: only while you have a Technique up, weight 2; 28° → 40° wide (Sharpened 18° → 30°; Trinity Edge's 22° → 40°).
+- **Half-Plate's plates are the knight's Techniques:** breaking all four staggers her.
+- **The draw's stagger is a daze** (`staggerMs` → `dazeMs`).
+
 ## 0.22.0 (2026-12-20)
 
 The witch: curses. Light hits, hard to answer, and blocking doesn't keep her curses off.

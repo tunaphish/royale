@@ -1,4 +1,3 @@
-
 /**
  * Every word the battle puts on screen, popups included. Placeholder
  * wording. Views, the scene and the stage don't write English; they come here.
@@ -10,32 +9,18 @@ export const BATTLE_TEXT = {
   menu: { open: 'Open the menu', close: 'Close the menu', quit: 'Quit to the main menu' },
   hud: {
     hp: 'HP',
-    /** Free taps left on a committed technique. */
-    taps: (taps: number) => `(${taps})`,
-    /** The action button while locked out. */
-    locked: 'LOCKED',
+    /** A stance whose bar is overspent. */
+    exhausted: 'EXHAUSTED',
+    /** A stance's tab, by its number. */
+    stance: (stance: number) => `${stance + 1}`,
+    /** Techniques up from a slot, when more than one is. */
+    up: (count: number) => `x${count}`,
   },
 
   flee: { label: 'Flee', note: '(costs gold, HP and ELO)' },
 
-  /** Preparing before a round: the controls, the picker over the stage, the enemy's techniques. */
-  prepare: {
-    /** Above an enemy technique, popped up from its badge. */
-    enemyTab: 'Their technique',
-    /** A technique's mana cost, on the right of its line (its ATB cost follows as bars). */
-    cost: (cost: number) => `${cost} mana`,
-    /** A passive's cost. */
-    passiveCost: (cost: number) => `${cost} mana`,
-    /** Closes the picker or an enemy technique. */
-    close: 'Close',
-    /** The passives' button, and above their picker (passives are off for now: neither is shown). */
-    passives: 'Passives',
-    /** Where the next pick goes. */
-    placing: (slot: number) => `Slot ${slot}:`,
-    /** An empty slot. */
-    empty: '-',
-    fight: 'Fight',
-  },
+  /** At the top of the stage while the enemy is staggered. */
+  staggered: 'Staggered',
 
   /** The fight's outcome, as lines in the message box like the week's results. */
   after: { continue: 'Continue', again: 'Fight again', menu: 'Main menu' },
@@ -49,28 +34,34 @@ export const BATTLE_TEXT = {
     /** A stance broken by a full charge. */
     broken: (name: string) => `${name} broken!`,
     miss: 'miss',
-    /** Overspent the ATB bar: locked out. */
-    overspent: 'LOCKED OUT',
-    sweep: 'SWEEP',
-    parry: (crit: boolean) => `${crit ? 'CRIT ' : ''}PARRY`,
+    /** A stance's bar overspent. */
+    exhausted: 'EXHAUSTED',
     evade: (crit: boolean) => `${crit ? 'CRIT ' : ''}EVADE`,
-    /** A blow guarded: what got through, if anything. */
-    blocked: (damage: number) => (damage > 0 ? `-${Math.round(damage)} blocked` : 'blocked'),
+    /** A blow blocked. */
+    blocked: 'blocked',
     /** A blow that hurt. */
     hurt: (damage: number) => `-${Math.round(damage)}`,
     thorns: 'thorns!',
-    /** A crit on a draw. */
+    /** A crit evade on a draw. */
+    daze: 'DAZED!',
+    /** Everything the enemy built broken. */
     stagger: 'STAGGER!',
-    /** A cast cut off by a blow inside its arc. */
+    /** A cast stopped by blows on its arc. */
     interrupt: 'INTERRUPT',
+    /** A blow on a cast's arc short of its threshold: how much more it takes. */
+    castHit: (left: number) => `${Math.ceil(left)} more`,
     /** A cast's ward broken by a blow: the cast goes on. */
     wardBreak: 'WARD BROKEN',
     /** A rest cut short by a blow. */
     interrupted: (name: string) => `${name} interrupted!`,
-    /** The player's spell broken by losing HP. */
+    /** The player's cast broken by the damage they took. */
     fizzle: 'FIZZLE',
-    /** Sunder: its damage (what it broke where it landed goes with it, if there was any). */
-    sunder: (damage: number) => `SUNDER ${damage}`,
+    /** A Technique of the player's up. */
+    technique: (name: string) => `${name}!`,
+    /** A Technique of the player's disabled by enemy Magic. */
+    disabled: (name: string) => `${name} lost`,
+    /** Magic: its damage. */
+    magic: (damage: number) => `MAGIC ${damage}`,
     /** A curse put on: its name, by curse (its sigil on the ring). */
     curse: { leaden: 'LEADEN', sealed: 'SEALED', jinx: 'JINXED' },
     /** A replating cast landed. */

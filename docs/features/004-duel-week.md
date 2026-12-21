@@ -355,6 +355,12 @@ Earlier findings from play are under Decisions.
   - **The glossary** (main menu): every enemy and technique, all their data (`model/glossary.ts`, `scenes/glossary/`).
   - **Battle 0.7.1:** one announcement time for all (`ANNOUNCE_MS`), a slower thief, no mana captions.
 
+- **2026-12-21, stances (battle 0.23.0, [007-stances.md](007-stances.md)):** fights use the stances proof of concept, which changes the week's side of Battle:
+  - **The loadout is the run's** (`WeekRun.stances`: three stances of four action IDs, the starting kit to begin; save v19 gives old runs it). The menu has a **Loadout** tab (tap a slot, then a basic or an owned action, or empty; `setLoadoutSlot`, `loadoutActions`), with Build and Settings. Battle gets `stances` in place of `owned`; nothing is fielded per round.
+  - **Every fight is the knight** (`enemies.duel`, `training`, `sparring` and `fighters` are all `knight`): the other enemies are shelved until reworked. Students without a fight of their own spar as her, dressed as them.
+  - **Rounds are HP bars:** training is one, sparring two, the duel three, as before. No potions in fights; no mana.
+  - **Triple Strike and Flurry are gone** from the cards (save v19 takes them out of runs). Passives are still dealt as cards, though they do nothing in fights for now.
+
 ## Brain Dump
 - Holy shit. Everybody gets assigned a duel. And the preparation and training. You have a match on the upcoming Friday. And you spend the week finding out what they’re preparing to do. Or helping your friends with their duels. It can be an assigned grudge match. Friendly rivalry. Your ELO ranking can go up or down. Man fuck all this battle royale bullshit. 
 	- You still have all the anime drama. Making bets. Someone asks you to make a bet on who’s going to win between mage and witch. They’re angry at each other. Blah blah blah. 

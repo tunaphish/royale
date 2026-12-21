@@ -5,7 +5,7 @@ import type { EnemyDef } from '../../model/battle/types';
  * one jab from losing) that only a blow inside its arc stops; her plain
  * attacks are a strike check (Arcane Bolt, a cast) and a block check (Frost
  * Needle). Gravity Well slows the indicator on two stretches of the ring, so
- * a cast past one is harder to reach; Sunder takes a well off. Each round
+ * a cast past one is harder to reach; Magic takes a well off. Each round
  * Meteor is harder to stop: Quickcast before round 2 (her casts 25% sooner),
  * Arcane Ward before round 3 (her casts warded over their first three quarters:
  * two blows to stop, or one on the far end).

@@ -21,7 +21,7 @@ export const placeBands = (random: () => number, count: number, width: [number, 
   });
 };
 
-/** Sunder at `angle`: the stretches it's in come down. What's left, and what broke (null: none was there). */
+/** Magic at `angle`: the stretches it's in come down. What's left, and what broke (null: none was there). */
 export const breakBandsAt = (arcs: Arc[], angle: number): { left: Arc[]; broken: Arc[] | null } => {
   const broken = arcs.filter((arc) => inArc(angle, arc));
   return { left: arcs.filter((arc) => !broken.includes(arc)), broken: broken.length > 0 ? broken : null };

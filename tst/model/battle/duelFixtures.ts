@@ -1,28 +1,28 @@
 /**
  * What the duel's and the enemy's tests share: a small enemy, every kind of
- * technique, and helpers to run a round. Each test file mocks `ANNOUNCE_MS`
- * to 500ms, which these timings assume.
+ * action in a loadout over two stances, and helpers to run an HP bar. Each
+ * test file mocks `ANNOUNCE_MS` to 500ms, which these timings assume.
  */
 import { Duel, type DuelEvent, type DuelSetup } from '../../../src/model/battle/duel';
 import { PLAYER, ZONES } from '../../../src/data/battle';
-import type { DuelRules, EnemyAttackDef, EnemyDef, EnemyEffect, EnemyTechniqueDef, PassiveDef, PlacedTechnique } from '../../../src/model/battle/types';
+import type { ActionDef, DuelRules, EnemyAttackDef, EnemyDef, EnemyEffect, EnemyTechniqueDef, PlacedAction } from '../../../src/model/battle/types';
 
-/** Every kind of technique, so the rules are tested beyond the data's. Slots 0–3 for the usual loadout. */
-export const CHARGE: PlacedTechnique = { name: 'Charge', description: '', cost: 0, slot: 0, atb: 1, atbPerSecond: 0.5, uses: { kind: 'once' }, hold: { kind: 'charge', chargeMs: 1200, damage: 12, maxDamage: 30, critBonus: 12, maxIndicatorSpeed: 360 } };
-export const PARRY: PlacedTechnique = { name: 'Parry', description: '', cost: 0, slot: 1, atb: 2, uses: { kind: 'once' }, indicatorSpeed: 280, tap: { kind: 'answer', all: false, refund: 'always', look: 'parry' } };
-export const EVADE: PlacedTechnique = { name: 'Evade', description: '', cost: 0, slot: 2, atb: 1, uses: { kind: 'once' }, indicatorSpeed: 200, tap: { kind: 'answer', all: false, refund: 'crit', look: 'evade' } };
-export const TRIPLE: PlacedTechnique = { name: 'Triple Strike', description: '', cost: 0, slot: 3, atb: 1.5, uses: { kind: 'taps', count: 3 }, tap: { kind: 'blow', blow: { damage: 4, critDamage: 8 } } };
-export const FLURRY: PlacedTechnique = { name: 'Flurry', description: '', cost: 0, slot: 3, atb: 2, uses: { kind: 'zone', indicatorSpeed: 30 }, tap: { kind: 'blow', blow: { damage: 3, critDamage: 6 } } };
-export const DEATHBLOW: PlacedTechnique = { name: 'Deathblow', description: '', cost: 0, slot: 3, atb: 1.5, uses: { kind: 'once' }, indicatorSpeed: 80, tap: { kind: 'blow', blow: { damage: 0, critDamage: 28, critOnly: true } } };
-export const SHIELD: PlacedTechnique = { name: 'Shield', description: '', cost: 0, slot: 1, atb: 1, uses: { kind: 'once' }, hold: { kind: 'guard', takes: 0, maxMs: 2000, counter: false } };
-export const RIPOSTE: PlacedTechnique = { name: 'Riposte', description: '', cost: 0, slot: 3, atb: 1, uses: { kind: 'once' }, hold: { kind: 'guard', takes: 0.5, maxMs: 2000, counter: true } };
-export const SWEEP: PlacedTechnique = { name: 'Sweep', description: '', cost: 0, slot: 2, atb: 3, uses: { kind: 'once' }, tap: { kind: 'answer', all: true, refund: 'never', look: 'sweep' } };
-export const SPRINT: PlacedTechnique = { name: 'Sprint', description: '', cost: 0, slot: 4, atb: 0, atbPerSecond: 1, uses: { kind: 'once' }, hold: { kind: 'sprint', indicatorSpeed: 300 } };
+const place = (def: ActionDef, stance: number, slot: number): PlacedAction => ({ ...def, stance, slot });
 
-/** The loadout most tests use: one of each, a slot each. */
-export const LOADOUT = [CHARGE, PARRY, EVADE, TRIPLE];
+/** Every kind of action, so the rules are tested beyond the data's. Stance 1 (index 0): Charge, Evade, Block, Attack. */
+export const CHARGE = place({ name: 'Charge', description: '', atb: 1, atbPerSecond: 0.5, use: { kind: 'hold', hold: { kind: 'charge', chargeMs: 1200, damage: 12, maxDamage: 30, critBonus: 12, maxIndicatorSpeed: 360 } } }, 0, 0);
+export const EVADE = place({ name: 'Evade', description: '', atb: 0.5, use: { kind: 'tap', tap: { kind: 'evade' } } }, 0, 1);
+export const BLOCK = place({ name: 'Block', description: '', atb: 0, atbPerSecond: 1, use: { kind: 'hold', hold: { kind: 'block' } } }, 0, 2);
+/** A light blow, 4 (8 on a crit), so numbers stay small. */
+export const ATTACK = place({ name: 'Attack', description: '', atb: 1, use: { kind: 'tap', tap: { kind: 'blow', blow: { damage: 4, critDamage: 8 } } } }, 0, 3);
+/** Stance 2 (index 1): Magic (a 1s channel), Deathblow, Sprint, Buff (a 1s channel). */
+export const MAGIC = place({ name: 'Magic', description: '', atb: 1, use: { kind: 'magic', channelMs: 1000, damage: 8 } }, 1, 0);
+export const DEATHBLOW = place({ name: 'Deathblow', description: '', atb: 1, use: { kind: 'ready', indicatorSpeed: 80, blow: { damage: 0, critDamage: 28, critOnly: true } } }, 1, 1);
+export const SPRINT = place({ name: 'Sprint', description: '', atb: 0, atbPerSecond: 1, use: { kind: 'hold', hold: { kind: 'sprint', indicatorSpeed: 300 } } }, 1, 2);
+export const BUFF = place({ name: 'Buff', description: '', atb: 2, use: { kind: 'technique', channelMs: 1000, effect: { kind: 'damage', multiplier: 1.5 } } }, 1, 3);
 
-export const passive = (effect: PassiveDef['effect']): PassiveDef => ({ name: 'Test', description: '', cost: 0, icon: '?', effect });
+/** The loadout most tests use: every action above. */
+export const LOADOUT = [CHARGE, EVADE, BLOCK, ATTACK, MAGIC, DEATHBLOW, SPRINT, BUFF];
 
 /** An attack: one 30° hit, landing 1s after it's on the ring. */
 export const attack = (name: string, damage = 10, change: (attack: EnemyAttackDef) => void = () => {}): EnemyAttackDef => {
@@ -69,25 +69,28 @@ export interface Fixture {
   techniques?: EnemyTechniqueDef[];
   /** Their IDs, for rotation rules by ID. */
   ids?: string[];
-  loadout?: PlacedTechnique[];
-  passives?: PassiveDef[];
+  actions?: PlacedAction[];
   setup?: DuelSetup;
 }
 
-export const rules = ({ foe = enemy(), techniques = [], loadout = LOADOUT, passives = [], ids }: Fixture = {}): DuelRules => ({
+export const rules = ({ foe = enemy(), techniques = [], actions = LOADOUT, ids }: Fixture = {}): DuelRules => ({
   player: PLAYER,
   zones: ZONES,
-  techniques: loadout,
-  passives,
+  actions,
   enemy: foe,
   enemyTechniques: techniques,
   enemyTechniqueIds: ids,
 });
 
-/** A duel with `random` at 0. Its ATB starts the round empty, as in the game; most tests want it full, so it is, unless `empty`. */
+/** Fills every stance's bar. */
+export const fill = (duel: Duel): void => {
+  for (const stance of duel.stances) stance.atb.value = stance.atb.bars;
+};
+
+/** A duel with `random` at 0. Its bars start the HP bar empty, as in the game; most tests want them full, so they are, unless `empty`. */
 export const duelWith = (fixture: Fixture & { empty?: boolean } = {}): Duel => {
   const duel = new Duel(rules(fixture), fixture.setup ?? {}, () => 0);
-  if (!fixture.empty) duel.atb.value = duel.atb.bars;
+  if (!fixture.empty) fill(duel);
   return duel;
 };
 
@@ -98,7 +101,37 @@ export const run = (duel: Duel, ms: number): DuelEvent[] => {
   return events;
 };
 
-export const tap = (duel: Duel, angle: number): DuelEvent[] => [...duel.pressButton(angle), ...duel.releaseButton(angle)];
+/** The slot `tap`, `press` and `release` use, by duel: Evade unless `pick` picked another. */
+const using = new WeakMap<Duel, PlacedAction>();
+
+/** Picks the action `tap`, `press` and `release` use, switching to its stance. */
+export const pick = (duel: Duel, action: PlacedAction): void => {
+  duel.switchStance(action.stance);
+  using.set(duel, action);
+};
+
+const slotOf = (duel: Duel): number => {
+  const action = using.get(duel) ?? EVADE;
+  if (duel.active !== action.stance) duel.switchStance(action.stance);
+  return action.slot;
+};
+
+/** Presses the action in use (Evade unless picked) with the indicator at `angle`. */
+export const press = (duel: Duel, angle: number): DuelEvent[] => duel.pressSlot(slotOf(duel), angle);
+export const release = (duel: Duel, angle: number): DuelEvent[] => duel.releaseSlot(slotOf(duel), angle);
+/** Presses and lets go of the action in use at `angle`. */
+export const tap = (duel: Duel, angle: number): DuelEvent[] => [...press(duel, angle), ...release(duel, angle)];
+
+/** Channels Magic to ready (its 1s) and fires it at `angle`. The events of the firing. */
+export const magicAt = (duel: Duel, angle: number): DuelEvent[] => {
+  pick(duel, MAGIC);
+  duel.stances[MAGIC.stance].atb.value = Math.max(1, duel.stances[MAGIC.stance].atb.value);
+  press(duel, angle);
+  const cast = duel.stances[MAGIC.stance].cast;
+  if (cast) cast.readyAt = duel.clock;
+  duel.tick(0);
+  return press(duel, angle);
+};
 
 export const kinds = (events: DuelEvent[]): string[] => events.map((e) => e.kind);
 

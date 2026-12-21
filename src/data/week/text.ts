@@ -60,9 +60,12 @@ export const WEEK_TEXT = {
   menu: {
     open: 'Open the menu',
     close: 'Close the menu',
-    tabs: { build: 'Build', settings: 'Settings' },
+    tabs: { loadout: 'Loadout', build: 'Build', settings: 'Settings' },
     quit: 'Save and quit',
     techniques: 'Techniques',
+    stance: (n: number) => `Stance ${n + 1}`,
+    empty: 'Empty',
+    clear: 'Leave it empty',
   },
   over: { menu: 'Back to the main menu' },
 };

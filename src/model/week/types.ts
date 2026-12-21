@@ -102,6 +102,8 @@ export type WeekRun = {
   gold: number;
   /** Technique and passive IDs the player owns. */
   techniques: string[];
+  /** The player's loadout: three stances of four slots, action IDs (null: empty), set in the menu's Loadout tab. */
+  stances: (string | null)[][];
   relics: string[];
   /** Potion IDs; at most `potionSlots`. */
   potions: string[];
@@ -125,6 +127,8 @@ export type WeekRun = {
 export type WeekData = {
   tuning: WeekTuning;
   techniques: Record<string, { name: string; description: string; passive: boolean }>;
+  /** The actions every player has (Battle's basics): they can go in any stance's slots without being found. */
+  basics: Record<string, { name: string; description: string }>;
   relics: Record<string, RelicDef>;
   potions: Record<string, PotionDef>;
   boons: Record<string, BoonDef>;
@@ -141,7 +145,7 @@ export type WeekData = {
   fighters: string[];
   /** Event stories. */
   events: string[];
-  start: { hp: number; gold: number; techniques: string[] };
+  start: { hp: number; gold: number; techniques: string[]; stances: (string | null)[][] };
 };
 
 export type WeekTuning = {

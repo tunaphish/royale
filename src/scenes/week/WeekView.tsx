@@ -227,6 +227,7 @@ const Menu = observer(({ week, view }: ViewProps) => {
   return (
     <>
       <MenuTabs tabs={MENU_TABS} names={T.menu.tabs} current={tab} onPick={(id) => week.openMenu(id)} />
+      {tab === 'loadout' && <LoadoutTab week={week} view={view} />}
       {tab === 'build' && (
         <>
           <div className={`${styles.entry} ${styles.dim}`}>{view.opponent}</div>
@@ -238,6 +239,48 @@ const Menu = observer(({ week, view }: ViewProps) => {
       )}
       {tab === 'settings' && (
         <SettingsTab settings={week.session.settings} onChange={(changes) => week.updateSettings(changes)} quit={T.menu.quit} onQuit={() => week.quitToMenu()} />
+      )}
+    </>
+  );
+});
+
+/**
+ * The menu's Loadout tab: each stance's four slots in a row. Tap a slot to
+ * pick it, then what goes in it (the basics and every active technique
+ * owned, or nothing); tap it again to put it back down.
+ */
+const LoadoutTab = observer(({ week, view }: ViewProps) => {
+  const picked = week.store.loadoutSlot;
+  return (
+    <>
+      {view.loadout.stances.map((slots, stance) => (
+        <div key={stance}>
+          <div className={styles.heading}>{T.menu.stance(stance)}</div>
+          <div className={styles.loadoutRow}>
+            {slots.map((action, slot) => {
+              const on = picked?.stance === stance && picked.slot === slot;
+              return (
+                <button
+                  key={slot}
+                  className={`${styles.loadoutSlot} ${action ? '' : styles.loadoutEmpty} ${on ? styles.loadoutPicked : ''}`}
+                  onClick={() => week.pickLoadoutSlot(stance, slot)}
+                >
+                  {action?.name ?? T.menu.empty}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+      {picked && (
+        <ChoiceList>
+          {view.loadout.actions.map(({ id, name, description }) => (
+            <Choice key={id} onPick={() => week.fillLoadoutSlot(id)}>
+              {name} <span className={styles.dim}>{description}</span>
+            </Choice>
+          ))}
+          <Choice onPick={() => week.fillLoadoutSlot(null)}>{T.menu.clear}</Choice>
+        </ChoiceList>
       )}
     </>
   );

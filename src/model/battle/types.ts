@@ -4,45 +4,37 @@
  */
 import type { ActiveKind, CurseKind, EnemyEffect } from './effects';
 
-/** How many slots the player's loadout has: the basics fill them by default. */
+/** How many slots each stance has. */
 export const SLOT_COUNT = 4;
 
-/** Everything about the player's side that isn't a technique. */
+/** How many stances the player has: each with its own slots and its own ATB bar. */
+export const STANCE_COUNT = 3;
+
+/** Everything about the player's side that isn't an action. */
 export interface PlayerTuning {
-  /** HP, carried across every round of a fight. */
+  /** HP, carried across every HP bar of a fight. */
   health: number;
   /** How fast the indicator goes round, degrees per second. */
   indicatorSpeed: number;
-  /** A press held this long is a hold, not a tap. */
-  holdMs: number;
   /** The crit zone at the centre of every enemy hit's arc, in degrees (at most the whole arc). */
   attackCritWidth: number;
   /**
-   * Mana income: what's added to the player's mana before each round, by
-   * round (the first for round 1; the last repeats). Mana fields techniques
-   * for a round (each active's and passive's `cost`), is spent when the round
-   * starts, and what isn't spent carries over.
+   * Each stance's ATB bar: `bars` of it, each refilling in `refillMs`, and
+   * `inactiveRate` times as fast while it isn't the active stance. A stance
+   * channelling a cast doesn't refill. Empty at an HP bar's start (full in an ambush).
    */
-  income: number[];
+  atb: { bars: number; refillMs: number; inactiveRate: number };
+  /** Blows that hurt do this many times their damage while any stance is exhausted (overspent). */
+  exhaustedTakes: number;
   /**
-   * The ATB bar every technique is paid from in a round: `bars` of it, each
-   * refilling in `refillMs`. Empty at a round's start (full in an ambush).
-   * It refills all the time.
+   * Block, as Block's hold does it: every blow that lands while it's held is
+   * blocked whole (no damage), for `atbPerDamage` bars a point of its damage;
+   * it drains its action's `atbPerSecond` while it's held. Blocked damage
+   * still counts toward breaking the player's casts.
    */
-  atb: { bars: number; refillMs: number };
-  /**
-   * Evade: the button tapped with nothing on it. Inside an enemy hit's arc it
-   * dodges that hit; outside one (or with none on the ring), it misses.
-   * Either way it costs `atb` bars.
-   */
-  evade: { atb: number };
-  /**
-   * Block: the button held with nothing on it. Every blow that lands is
-   * blocked whole (no damage), for `atbPerDamage` bars a point of its
-   * damage; raising it is free, and it drains `atbPerSecond` while it's
-   * held. Overspent, it drops and the player is locked out.
-   */
-  block: { atbPerDamage: number; atbPerSecond: number };
+  block: { atbPerDamage: number };
+  /** A cast's threshold if it doesn't set its own: the damage that breaks it. The enemy's too. */
+  castThreshold: number;
 }
 
 /** A blow: on a hit zone, it deals damage. It passes through attacks' arcs, to the zones under them. */
@@ -56,32 +48,13 @@ export interface BlowDef {
 /** What a tap does. */
 export type TapDef =
   | { kind: 'blow'; blow: BlowDef }
-  /**
-   * An answer: tapped inside an attack's arc, it cancels that attack (`all`:
-   * every attack on the ring), however hard it hits, dealing nothing. What
-   * this use cost (its `atb`, and a hold's drain) comes back when it lands:
-   * all of it `always`, all of it on a `crit` (in the attack's crit zone),
-   * `half` of it, or `never`. `look` is only how it's shown.
-   */
-  | { kind: 'answer'; all: boolean; refund: 'always' | 'crit' | 'half' | 'never'; look: 'parry' | 'evade' | 'sweep' }
-  /**
-   * Sunder: magic, it never misses and never crits. Wherever it's tapped it
-   * deals `damage` straight to the enemy's HP, past its defences, and breaks
-   * what the enemy built there (plate on a zone, a stretch of thorns or
-   * armor). Inside a cast's arc it interrupts it, as a blow does. A spell's
-   * tap (`TechniqueDef.cast`).
-   */
-  | { kind: 'sunder'; damage: number };
+  /** Evade: inside an enemy hit's arc it dodges that hit (not a cast); outside one, a miss. */
+  | { kind: 'evade' };
 
 /** What a hold does, for as long as it's held. */
 export type HoldDef =
-  /**
-   * A guard: blows that land do `takes` of their damage (0: none, 0.5: half).
-   * It's up for at most `maxMs` (without it, for as long as it's held and the
-   * bar pays for it), then it drops as if let go. `counter`: every blow
-   * blocked strikes back at the open zone nearest it, for its damage.
-   */
-  | { kind: 'guard'; takes: number; maxMs?: number; counter: boolean }
+  /** Block: every blow that lands is blocked whole, paid for by its damage (`PlayerTuning.block`). */
+  | { kind: 'block' }
   /**
    * A charge: let go, a blow where the indicator is, from `damage` to
    * `maxDamage`, building exponentially over `chargeMs`; the indicator speeds
@@ -91,92 +64,71 @@ export type HoldDef =
   /** A sprint: the indicator goes at `indicatorSpeed` while it's held. */
   | { kind: 'sprint'; indicatorSpeed: number };
 
+/** What a player Technique does while it's up. */
+export type PlayerTechniqueEffect =
+  /** The player's damage (blows and Magic) is this many times as much: each one up multiplies. */
+  { kind: 'damage'; multiplier: number };
+
 /**
- * What the button does with a technique on it: a tap, a hold, or both. With
- * only a hold, it starts the moment the button goes down; with a tap, a press
- * held `holdMs` is a hold (and does nothing if there's none).
+ * How an action is used, from its slot:
+ * - `tap`: it goes off as the slot goes down (Attack, Evade).
+ * - `hold`: it runs while the slot is held (Block, Charge, Sprint).
+ * - `ready`: the first tap readies it (the indicator at `indicatorSpeed`), the next strikes (Deathblow).
+ * - `magic`: tapped, it channels for `channelMs`, locking its stance; cast, a tap of its slot fires it where the indicator is.
+ * - `technique`: tapped, it channels for `channelMs`, locking its stance; cast, it's up until enemy Magic disables it.
+ *
+ * A cast (`magic`, `technique`) breaks once the damage that reaches the
+ * player while it channels (or waits to be fired) comes to its `threshold`
+ * (`PlayerTuning.castThreshold` if left out), blocked damage included.
+ */
+export type ActionUse =
+  | { kind: 'tap'; tap: TapDef }
+  | { kind: 'hold'; hold: HoldDef }
+  | { kind: 'ready'; blow: BlowDef; indicatorSpeed: number }
+  | { kind: 'magic'; channelMs: number; damage: number; threshold?: number }
+  | { kind: 'technique'; channelMs: number; effect: PlayerTechniqueEffect; threshold?: number };
+
+/**
+ * An action: anything the player can put in a slot. It's paid for from its
+ * stance's ATB bar when it's used: `atb` bars (a charge when it's let go, a
+ * cast when it starts channelling), and a hold `atbPerSecond` more while it's held.
  */
 export interface ActionDef {
   name: string;
-  tap?: TapDef;
-  hold?: HoldDef;
-  /** The indicator's speed while it's on the button, degrees a second (the player's if left out). */
-  indicatorSpeed?: number;
-}
-
-/** How long a committed technique lasts on the button. */
-export type UsesDef =
-  /** One tap, or one hold (until let go). */
-  | { kind: 'once' }
-  /** This many taps. */
-  | { kind: 'taps'; count: number }
-  /**
-   * Its first blow must land on an open zone; then every tap while the
-   * indicator is still in that zone is the same blow again, at
-   * `indicatorSpeed`. It ends when the indicator leaves (or the zone closes).
-   */
-  | { kind: 'zone'; indicatorSpeed: number };
-
-/**
- * A player active. Tapping its slot puts it on the button (its tap and hold
- * are what the button does) for its `uses`. It's paid for from the ATB bar
- * when it's first used: `atb` bars, and a hold `atbPerSecond` more while it's held.
- */
-export interface TechniqueDef extends ActionDef {
-  /** What it does, for the player picking it: a line, in plain words. */
+  /** What it does, for the player putting it in a slot: a line, in plain words. */
   description: string;
-  /** Mana to field it for a round (0 for the basics). */
-  cost: number;
-  /** Bars of ATB its first use takes (its first tap, or the start of its hold). */
+  /** Bars of ATB it takes. */
   atb: number;
   /** A hold's drain: bars of ATB a second while it's held. */
   atbPerSecond?: number;
-  uses: UsesDef;
-  /**
-   * A spell: tapping its slot starts casting it, paying its `atb` then, and
-   * its slot fills for `ms` while the button stays Evade and Block. Cast, a
-   * tap of its slot puts it on the button like any technique. Losing HP while
-   * it's casting, ready or on the button breaks it, paid for and gone. One
-   * spell at a time.
-   */
-  cast?: { ms: number };
+  use: ActionUse;
 }
 
-/** An active in the slot the player put it in, as a round plays it. */
-export interface PlacedTechnique extends TechniqueDef {
-  /** Its slot: 0 to `SLOT_COUNT` - 1. */
+/** An action in the slot the player put it in. */
+export interface PlacedAction extends ActionDef {
+  stance: number;
+  /** Its slot in the stance: 0 to `SLOT_COUNT` - 1. */
   slot: number;
 }
 
-/** What a player passive does, for as long as it's in the loadout. */
+/** What a player passive does. Passives are off in fights; the duel week still deals them as cards. */
 export type PassiveEffect =
-  /** Enemy blows that hurt (a guard's share too) do `reduction` less, never below 0. */
   | { kind: 'armor'; reduction: number }
-  /** The ATB bar refills this many times as fast. */
   | { kind: 'refill'; multiplier: number }
-  /** Crit bands (the enemy's zones' and its hits' crit zones) are this many times as wide, at most their arc. */
   | { kind: 'focus'; multiplier: number }
-  /** Heals `heal` HP at the start of every round after the first. */
   | { kind: 'second-wind'; heal: number };
 
-/** A player passive: always on while it's in the loadout, shown as its icon beside the action button. */
+/** A player passive (off in fights for now). */
 export interface PassiveDef {
   name: string;
-  /** What it does, for the player picking it: a line, in plain words. */
   description: string;
   icon: string;
-  /** Mana to field it for a round. */
-  cost: number;
   effect: PassiveEffect;
 }
 
-/**
- * The player's techniques, by ID: the active in each slot (`SLOT_COUNT` of
- * them, null for an empty one), and any number of passives.
- */
+/** The player's actions, by ID: `STANCE_COUNT` stances of `SLOT_COUNT` slots each, null for an empty slot. */
 export interface Loadout {
-  actives: (string | null)[];
-  passives: string[];
+  stances: (string | null)[][];
 }
 
 /**
@@ -209,6 +161,8 @@ export interface HitDef {
   ward?: number;
   /** A curse it carries (`effects/curse.ts`, put there by the curse's technique): landing, it puts the curse's sigil on the ring. */
   curse?: CurseKind;
+  /** A cast's threshold: the damage on its arc that interrupts it (`PlayerTuning.castThreshold` if left out). */
+  threshold?: number;
 }
 
 /**
@@ -236,17 +190,19 @@ export interface EnemyAttackDef {
   heal?: number;
   /** A draw: its hits stay hidden until this long before they land (no arc, no countdown). */
   hiddenMs?: number;
-  /** A crit answer on it staggers the enemy: its next action comes this much later. */
-  staggerMs?: number;
+  /** A crit answer on it dazes the enemy: its next action comes this much later. */
+  dazeMs?: number;
   /**
    * A turning cut: `afterMs` after its hits are on the ring they jump `by`
    * degrees round it. Until then they can't be answered; after, as usual.
    */
   turn?: { afterMs: number; by: number };
   /**
-   * A cast (magic, channelled): it can't be evaded, parried, swept or
-   * blocked. A player's blow that comes down inside one of its arcs before it
-   * lands interrupts it (cancels that hit) and goes on to the zone under it.
+   * A cast (channelled): it can't be evaded or blocked. The player's blows
+   * that come down inside one of its arcs before it lands count toward its
+   * threshold (`HitDef.threshold`) and go on to the zone under it; at the
+   * threshold it's interrupted. One that does damage is the enemy's Magic:
+   * landing, it disables the player's oldest Technique.
    */
   cast?: boolean;
   /**
@@ -328,6 +284,8 @@ export interface MoveCondition {
   playerHpBelow?: number;
   /** Fewer than this many of its zones are plated. */
   platedBelow?: number;
+  /** The player has (or hasn't) a Technique up: Magic is for a player with one. */
+  playerTechniques?: boolean;
 }
 
 /**
@@ -362,11 +320,13 @@ export interface EnemyDef {
   character: string;
   /** Background key, as `#bg` takes it. */
   background: string;
-  /** HP in each round: every round starts it full. */
+  /** HP in each HP bar: every bar starts it full. */
   health: number;
-  /** Rounds to beat it in: the fight is won when the last is. */
+  /** HP bars to beat it in ("rounds" in code): the fight is won when the last is emptied. */
   rounds: number;
-  /** What it opens the fight with: IDs in `ENEMY_TECHNIQUES`. It fields everything it owns, every round: enemies have no mana. */
+  /** How long a Stagger lasts (`STAGGER.ms` if left out). */
+  staggerMs?: number;
+  /** What it opens the fight with: IDs in `ENEMY_TECHNIQUES`. It fields everything it owns, every HP bar. */
   techniques: string[];
   /**
    * What it says between rounds: a story (`battle-<enemy>.ink`) with a knot
@@ -384,17 +344,15 @@ export interface EnemyDef {
   music: string;
 }
 
-/** Everything one round's duel reads. */
+/** Everything one HP bar's duel reads. */
 export interface DuelRules {
   player: PlayerTuning;
   /** The enemy's hit zones (`ZONES`). */
   zones: ZoneDef[];
-  /** The player's actives this round, each in its slot; slots without one are empty. */
-  techniques: PlacedTechnique[];
-  /** The player's passives this round. */
-  passives: PassiveDef[];
+  /** The player's actions, each in its stance and slot; slots without one are empty. */
+  actions: PlacedAction[];
   enemy: EnemyDef;
-  /** The enemy's techniques this round. */
+  /** The enemy's techniques this HP bar. */
   enemyTechniques: EnemyTechniqueDef[];
   /** Their IDs, in order, for the enemy's rotation rules (which match by kind alone without them). */
   enemyTechniqueIds?: string[];

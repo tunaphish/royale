@@ -1,5 +1,5 @@
 import { WEEK_TEXT as T } from '../../data/week/text';
-import { canBuy, canClaim, choices, endOf, nextSlot, nothingToJoin, sessionOf } from './run';
+import { canBuy, canClaim, choices, endOf, loadoutActions, nextSlot, nothingToJoin, sessionOf } from './run';
 import type { Session, WeekData, WeekRun } from './types';
 
 /**
@@ -56,6 +56,17 @@ export type WeekViewModel = {
   shop: { title: string; items: { index: number; label: string; note: string; disabled: boolean }[] } | null;
   /** The menu's Build tab. */
   techniques: { name: string; description: string; kind: string }[];
+  /** The menu's Loadout tab: each stance's slots (the action's name, or null), and what can go in them. */
+  loadout: {
+    stances: ({ id: string; name: string } | null)[][];
+    actions: { id: string; name: string; description: string }[];
+  };
+};
+
+/** An action by ID, a basic or a technique: its name and description. */
+const actionOf = (data: WeekData, id: string): { name: string; description: string } => {
+  const def = data.basics[id] ?? data.techniques[id];
+  return { name: def?.name ?? id, description: def?.description ?? '' };
 };
 
 /** "Monday Morning" for a slot of the week; Saturday's are after it. */
@@ -185,5 +196,9 @@ export const weekView = (run: WeekRun, data: WeekData, { picked, cards = [], ico
       description: data.techniques[id]?.description ?? '',
       kind: data.techniques[id]?.passive ? T.reward.passive : T.reward.active,
     })),
+    loadout: {
+      stances: run.stances.map((slots) => slots.map((id) => (id === null ? null : { id, name: actionOf(data, id).name }))),
+      actions: loadoutActions(run, data).map((id) => ({ id, ...actionOf(data, id) })),
+    },
   };
 };

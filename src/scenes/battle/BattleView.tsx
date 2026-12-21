@@ -9,7 +9,6 @@ import { StageView, StoryBox } from '../story/StoryViews';
 import type { Battle } from './Battle';
 import { SLOT_COUNT } from '../../model/battle/types';
 import { Choice, ChoiceList } from '../ui/Choices';
-import type { PrepareView } from './battleStore';
 import { SettingsTab } from '../ui/GameMenu';
 import { Hud } from '../ui/Hud';
 import { BATTLE_TEXT } from '../../data/battleText';
@@ -19,23 +18,16 @@ import { BATTLE_TEXT } from '../../data/battleText';
  * over it, in the same places through the whole fight (`docs/living/design.md`, "Presentation"):
  *
  * - **Top of the stage:** the enemy's name and health (`BattleStage`), its attack announced under them.
- * - **The stage:** the enemy and the ring, up the whole fight: moving in a
- *   round (its open zones on it), still while preparing, with the enemy's
- *   techniques in a row under its name (tap one to read it), only while
- *   preparing. Hits' countdowns sit inside the ring.
- * - **Bottom:** the player's hands: four square slots on the left, and one
- *   plain button whose background is the ATB bar; the same while preparing
- *   (tap a slot to pick for it; the button is Fight) and fighting; the mana
- *   while preparing; the run's HUD under them.
- * - **The message box** only for words: the enemy's talk between rounds, the
+ * - **The stage:** the enemy and the ring, moving through each HP bar.
+ *   Hits' countdowns are on their arcs.
+ * - **Bottom:** the player's hands: the stances' tabs, each with its ATB bar
+ *   (swipe across them, or tap one, to switch), and the active stance's four
+ *   slots under them; the run's HUD under those.
+ * - **The message box** only for words: the enemy's talk between HP bars, the
  *   fight's end, and the menu. It sits over the controls, which dim under it.
- *
- * The picker and an enemy technique pop up over the stage, above the controls,
- * with the stage still there behind them.
  */
 export const BattleView = observer(({ battle }: { battle: Battle }): React.JSX.Element => {
   const { result, interlude, menu } = battle.store;
-  useKeyboard(battle);
   const talking = (interlude || result !== null) && battle.player.playing;
   const boxOpen = menu || talking || result !== null;
 
@@ -63,18 +55,13 @@ export const BattleView = observer(({ battle }: { battle: Battle }): React.JSX.E
   );
 });
 
-/**
- * What's drawn over the stage: the enemy's attack, flee (the hits'
- * countdowns are on their arcs, drawn by the ring); while preparing, the enemy's techniques in a row, and the picker or
- * an enemy technique popped up over it. (Popups of damage are drawn in Phaser, by `BattleStage`.)
- */
+/** What's drawn over the stage: the enemy's attack, flee. (Popups of damage are drawn in Phaser, by `BattleStage`.) */
 const StageOverlay = observer(({ battle }: { battle: Battle }): React.JSX.Element => {
-  const { enemyAction, enemyActionKind, announceStyle, announceRevealed, prepare, picking, inspecting, phase, menu } = battle.store;
+  const { enemyAction, enemyActionKind, announceStyle, announceRevealed, phase } = battle.store;
   const announceClass =
     enemyActionKind === 'stance' ? styles.announceStance
     : announceStyle === 'ink' ? styles.announceInk
     : '';
-  const popup = prepare && !menu && (picking !== null || inspecting !== null);
   return (
     <>
       <div className={styles.announce}>
@@ -95,25 +82,7 @@ const StageOverlay = observer(({ battle }: { battle: Battle }): React.JSX.Elemen
           )}
         </AnimatePresence>
       </div>
-      {/* a tap anywhere else on the stage closes what's popped up */}
-      {popup && <div className={styles.popupScrim} onClick={() => battle.closePopup()} />}
-      {prepare && !menu && (
-        <div className={styles.badgeRow}>
-          {prepare.enemy.map((technique, i) => (
-            <button
-              key={technique.name}
-              className={`${styles.badge} ${styles.badgeTap} ${inspecting === i ? styles.badgeOpen : ''}`}
-              onClick={() => battle.inspectEnemy(i)}
-              aria-label={technique.name}
-            >
-              {technique.icon}
-            </button>
-          ))}
-        </div>
-      )}
-      {prepare && !menu && typeof picking === 'number' && <Picker battle={battle} prepare={prepare} slot={picking} />}
-      {prepare && !menu && inspecting !== null && prepare.enemy[inspecting] && <EnemyCard prepare={prepare} index={inspecting} onClose={() => battle.closePopup()} />}
-      {battle.fleeable && (phase === 'round' || (prepare && !menu)) && (
+      {battle.fleeable && phase === 'round' && (
         <button className={styles.flee} onClick={() => battle.flee()}>
           {BATTLE_TEXT.flee.label} <span className={styles.fleeNote}>{BATTLE_TEXT.flee.note}</span>
         </button>
@@ -125,17 +94,17 @@ const StageOverlay = observer(({ battle }: { battle: Battle }): React.JSX.Elemen
 /**
  * The run's HUD (`ui/Hud`), as on every screen of the week: the player's HP
  * (shaking on a hurt, glowing on a heal), the run's relics, gold and potions if a run
- * started the fight (potions can't be drunk in it yet), and the menu button, dimmed during a round or the enemy's talk.
+ * started the fight (potions can't be drunk in it yet), and the menu button, dimmed until the fight is over.
  */
 const BattleHud = observer(({ battle }: { battle: Battle }): React.JSX.Element => {
-  const { health, maxHealth, hurtCount, healCount, menu, canMenu } = battle.store;
+  const { health, maxHealth, hurtCount, menu, canMenu } = battle.store;
   const { hud } = battle;
   return (
     <Hud
       hp={{ label: BATTLE_TEXT.hud.hp, value: Math.ceil(health), max: maxHealth }}
-      // a new key on each hurt or heal replays its animation
-      hpKey={`${hurtCount}-${healCount}`}
-      hpClassName={healCount > 0 && hurtCount === 0 ? styles.healBar : hurtCount > 0 ? styles.hurtBar : undefined}
+      // a new key on each hurt replays its animation
+      hpKey={String(hurtCount)}
+      hpClassName={hurtCount > 0 ? styles.hurtBar : undefined}
       bag={hud}
       menu={{ open: menu, onToggle: () => battle.toggleMenu(), labels: BATTLE_TEXT.menu, disabled: !menu && !canMenu }}
     />
@@ -149,206 +118,146 @@ const BattleMenu = observer(({ battle }: { battle: Battle }) => (
   </div>
 ));
 
+/** How far a swipe across the stances' tabs has to go to switch, in pixels. */
+const SWIPE_PX = 36;
+
 /**
- * The player's hands, the same while preparing and fighting: four square
- * slots, two rows of two, on the left (a name, its cost under it), and the
- * one button on the right.
- * Preparing, the mana is above them, a slot opens its picker, and the button
- * is Fight; in a round, a slot puts its active on the button, and the button
- * with nothing on it evades (tapped) or blocks (held). Between rounds and after the fight they're shown, dimmed.
+ * The player's hands: the stances' tabs, each with its ATB bar (swipe
+ * across them, or tap one, to switch stance), and the active stance's four
+ * slots in a row under them. Between HP bars and after the fight they're shown, dimmed.
  */
 const Controls = observer(({ battle }: { battle: Battle }): React.JSX.Element => {
-  const { prepare, phase, menu } = battle.store;
-  const preparing = prepare !== null && !menu;
-  const fighting = phase === 'round';
+  const fighting = battle.store.phase === 'round';
   return (
     <>
-      {preparing ? <ManaLine prepare={prepare} /> : <div className={styles.manaSpace} />}
-      <div className={styles.handsRow}>
-        <div className={styles.slots}>
-          {Array.from({ length: SLOT_COUNT }, (_, slot) => (
-            <div key={slot} className={styles.slotCell}>
-              {preparing ? <PrepareSlot battle={battle} prepare={prepare} slot={slot} />
-                : fighting ? <SlotButton battle={battle} slot={slot} />
-                : <IdleSlot battle={battle} slot={slot} />}
-            </div>
-          ))}
-        </div>
-        <div className={styles.buttonRow}>
-          {preparing ? (
-            <button className={styles.fight} onClick={() => battle.startRound()} disabled={!prepare.canStart}>
-              {BATTLE_TEXT.prepare.fight}
-            </button>
-          ) : fighting ? <ActionButton battle={battle} /> : <div className={`${styles.activate} ${styles['mode-idle']}`} />}
-        </div>
+      <StanceTabs battle={battle} />
+      <div className={styles.slotRow}>
+        {Array.from({ length: SLOT_COUNT }, (_, slot) => (
+          <div key={slot} className={styles.slotCell}>
+            <SlotButton battle={battle} slot={slot} fighting={fighting} />
+          </div>
+        ))}
       </div>
     </>
   );
 });
 
 /**
- * The mana while preparing: a pip for each point, lit for what the loadout
- * spends, hollow for what carries over, red for what it costs too much. No words: the pips say it.
+ * The stances, as tabs in a strip: each its number and its ATB bar (a
+ * segment a bar, red while it's exhausted; violet while it channels). The
+ * active one is lit. A swipe across the strip switches to the next or the one
+ * before; a tap on a tab switches to it.
  */
-const ManaLine = ({ prepare }: { prepare: PrepareView }): React.JSX.Element => {
-  const { mana, cost } = prepare.mana;
-  const pips = Array.from({ length: Math.max(mana, cost) }, (_, i) => (i >= mana ? styles.pipOver : i < cost ? styles.pipSpent : styles.pipCarry));
+const StanceTabs = observer(({ battle }: { battle: Battle }): React.JSX.Element => {
+  const { stances, active } = battle.store;
+  const swipe = React.useRef<{ x: number; id: number; swiped: boolean } | null>(null);
+  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    swipe.current = { x: e.clientX, id: e.pointerId, swiped: false };
+  };
+  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const start = swipe.current;
+    if (!start || start.id !== e.pointerId || start.swiped) return;
+    const dx = e.clientX - start.x;
+    if (Math.abs(dx) < SWIPE_PX) return;
+    start.swiped = true;
+    battle.swipeStance(dx < 0 ? 1 : -1);
+  };
+  const onPointerUp = (e: React.PointerEvent<HTMLDivElement>, stance: number | null) => {
+    const start = swipe.current;
+    swipe.current = null;
+    if (start && start.id === e.pointerId && !start.swiped && stance !== null) battle.switchStance(stance);
+  };
   return (
-    <div className={styles.mana}>
-      <div className={styles.pips} aria-hidden>
-        {pips.map((kind, i) => <span key={i} className={`${styles.pip} ${kind}`} />)}
-      </div>
+    <div
+      className={styles.stanceStrip}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={(e) => onPointerUp(e, null)}
+      onPointerCancel={() => (swipe.current = null)}
+    >
+      {stances.map((stance, i) => (
+        <div
+          key={i}
+          className={`${styles.stanceTab} ${i === active ? styles.stanceActive : ''} ${stance.exhausted ? styles.stanceExhausted : ''} ${stance.locked ? styles.stanceLocked : ''}`}
+          onPointerUp={(e) => {
+            e.stopPropagation();
+            onPointerUp(e, i);
+          }}
+        >
+          <AtbBar value={stance.value} bars={stance.bars} locked={stance.exhausted} />
+          <span className={stance.exhausted ? styles.lockedText : styles.stanceNumber}>{stance.exhausted ? BATTLE_TEXT.hud.exhausted : BATTLE_TEXT.hud.stance(i)}</span>
+        </div>
+      ))}
     </div>
   );
-};
+});
 
-/** A technique's ATB cost: its bars (always whole), drawn like the button's segments, red while the button is `short` of them. */
+/** An action's ATB cost: its bars (whole, or Evade's half), drawn like the stances' segments, red while the stance is `short` of them. */
 const AtbCost = ({ atb, short = false, className = '' }: { atb: number; short?: boolean; className?: string }): React.JSX.Element => (
   <span className={`${styles.atbCost} ${short ? styles.atbShort : ''} ${className}`} aria-label={`${atb} ATB`}>
-    {Array.from({ length: atb }, (_, i) => <span key={i} className={styles.atbCostBar} />)}
+    {Array.from({ length: Math.ceil(atb) }, (_, i) => <span key={i} className={`${styles.atbCostBar} ${atb - i < 1 ? styles.atbCostHalf : ''}`} />)}
   </span>
 );
 
-/** A slot while preparing: what's in it; tap to open its picker (gold while open). */
-const PrepareSlot = observer(({ battle, prepare, slot }: { battle: Battle; prepare: PrepareView; slot: number }): React.JSX.Element => {
-  const { name } = prepare.slots[slot];
-  const open = battle.store.picking === slot;
-  return (
-    <button className={`${styles.slot} ${name ? styles.slotFull : styles.slotBasic} ${open ? styles.slotCommitted : ''}`} onClick={() => battle.openPicker(slot)}>
-      {name && <span className={styles.slotFill} />}
-      <span className={styles.slotName}>{name ?? BATTLE_TEXT.prepare.empty}</span>
-    </button>
-  );
-});
-
-/** A slot between rounds or after the fight: its loadout, not tappable. */
-const IdleSlot = observer(({ battle, slot }: { battle: Battle; slot: number }): React.JSX.Element => {
-  const name = battle.store.loadout[slot]?.name;
-  return (
-    <div className={`${styles.slot} ${name ? styles.slotFull : ''}`}>
-      {name && <span className={styles.slotFill} />}
-      <span className={styles.slotName}>{name}</span>
-    </div>
-  );
-});
-
 /**
- * The picker, popped up over the stage from a slot: every active the player
- * owns, then the basics, each with its mana and ATB costs and what it does
- * (in this slot highlighted, in another numbered). Picking one puts it here
- * (or takes it out) and closes it.
+ * A slot of the active stance: its action's name and ATB cost. Pressed, it
+ * does its action: a tap goes off, a hold runs while it's held, a cast starts
+ * channelling (its slot filling violet, the rest of the stance dark), and a
+ * cast that's ready glows and fires on the next tap. A readied Deathblow
+ * glows gold; a Technique up from it shows its count.
  */
-const Picker = observer(({ battle, prepare, slot }: { battle: Battle; prepare: PrepareView; slot: number }): React.JSX.Element => {
-  const T = BATTLE_TEXT.prepare;
-  return (
-    <div className={styles.popup}>
-      <div className={styles.popupHead}>
-        <span>{T.placing(prepare.placing)}</span>
-        <button className={styles.popupClose} onClick={() => battle.closePopup()}>{T.close}</button>
-      </div>
-      <ChoiceList>
-        {prepare.choices.map((choice) => (
-          <Choice
-            key={choice.id}
-            highlight={choice.slot === slot + 1}
-            disabled={choice.disabled}
-            onPick={() => battle.choose(choice.id)}
-            note={choice.slot !== null && choice.slot !== slot + 1 ? `(${choice.slot})` : undefined}
-            aside={<span className={styles.pickCost}>{T.cost(choice.cost)}<AtbCost atb={choice.atb} /></span>}
-          >
-            {choice.name}
-            <span className={styles.description}>{choice.description}</span>
-          </Choice>
-        ))}
-      </ChoiceList>
-    </div>
-  );
-});
-
-/** An enemy technique, popped up over the stage from its badge: what it does. */
-const EnemyCard = ({ prepare, index, onClose }: { prepare: PrepareView; index: number; onClose: () => void }): React.JSX.Element => {
-  const T = BATTLE_TEXT.prepare;
-  const technique = prepare.enemy[index];
-  return (
-    <div className={styles.popup}>
-      <div className={styles.popupHead}>
-        <span className={styles.popupMuted}>{T.enemyTab}</span>
-        <button className={styles.popupClose} onClick={onClose}>{T.close}</button>
-      </div>
-      <p className={styles.popupLine}>
-        <span className={styles.enemyName}>{technique.icon} {technique.name}</span>
-        <span className={styles.description}>{technique.description}</span>
-      </p>
-    </div>
-  );
-};
-
-/**
- * A slot in a round: its active's name and its ATB cost. Lit while it can go
- * on the button: tap it to put it there (tap again to take it off). Its cost
- * shows red while the bar doesn't cover it: using it then would lock you out.
- * A spell's slot fills violet while it's casting, and glows violet once it's cast.
- */
-const SlotButton = observer((props: { battle: Battle; slot: number }): React.JSX.Element => {
-  const { battle, slot: index } = props;
-  const name = battle.store.loadout[index]?.name ?? null;
-  const slot = battle.store.slot(index);
+const SlotButton = observer((props: { battle: Battle; slot: number; fighting: boolean }): React.JSX.Element => {
+  const { battle, slot: index, fighting } = props;
+  const { names, active, stances } = battle.store;
+  const name = names[active]?.[index] ?? null;
+  const slot = battle.store.slots[index];
+  // an exhausted stance's slots are dark, like a channelling stance's
+  const exhausted = stances[active]?.exhausted ?? false;
   const classes = [
     styles.slot,
     name ? styles.slotFull : '',
-    slot.ready ? styles.slotReady : '',
-    slot.casting > 0 ? styles.slotCastingOn : '',
+    fighting && slot.ready ? styles.slotReady : '',
+    slot.channelling > 0 ? styles.slotCastingOn : '',
     slot.cast ? styles.slotCast : '',
-    slot.committed ? styles.slotCommitted : '',
+    slot.readied || slot.holding ? styles.slotCommitted : '',
+    slot.locked || exhausted ? styles.slotLocked : '',
     slot.sealed ? styles.slotSealed : '',
+    slot.up > 0 ? styles.slotUp : '',
   ].join(' ');
 
+  const onPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (!fighting) return;
+    // keep getting this pointer's events even if the thumb slides off, so a hold always ends
+    e.currentTarget.setPointerCapture(e.pointerId);
+    battle.pressSlot(index, e.timeStamp);
+  };
+  const onRelease = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (fighting) battle.releaseSlot(index, e.timeStamp);
+  };
+
   return (
-    <button className={classes} onPointerDown={() => battle.tapSlot(index)} onContextMenu={(e) => e.preventDefault()} disabled={!name}>
+    <button
+      className={classes}
+      onPointerDown={onPointerDown}
+      onPointerUp={onRelease}
+      onPointerCancel={onRelease}
+      onContextMenu={(e) => e.preventDefault()}
+      disabled={!name}
+    >
       {name && <span className={styles.slotFill} />}
-      {slot.casting > 0 && <span className={styles.slotCasting} style={{ transform: `scaleX(${slot.casting})` }} />}
+      {slot.channelling > 0 && <span className={styles.slotCasting} style={{ transform: `scaleX(${slot.channelling})` }} />}
       <span className={styles.slotName}>{name}</span>
-      {/* free taps left on it, while it's committed */}
-      {slot.taps > 0 && <span className={styles.slotTaps}>{BATTLE_TEXT.hud.taps(slot.taps)}</span>}
+      {slot.up > 1 && <span className={styles.slotTaps}>{BATTLE_TEXT.hud.up(slot.up)}</span>}
       {name && <AtbCost atb={slot.cost} short={slot.short} className={styles.slotCost} />}
     </button>
   );
 });
 
-/**
- * The one action button: plain and wide, its background the ATB bar, a
- * segment a bar, filling as it refills (red while overspent and locked out).
- * Its border says what it does: dim with nothing on it (held, it blocks),
- * gold with a technique on it, blue guarding or blocking.
- */
-const ActionButton = observer(({ battle }: { battle: Battle }): React.JSX.Element => {
-  const { button, atb } = battle.store;
-
-  const onPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
-    // keep getting this pointer's events even if the thumb slides off, so a guard always ends
-    e.currentTarget.setPointerCapture(e.pointerId);
-    battle.pressButton(e.timeStamp);
-  };
-
-  return (
-    <button
-      className={`${styles.activate} ${styles[`mode-${button}`] ?? ''} ${atb.jinxed ? styles.jinxed : ''} ${atb.leaden ? styles.leaden : ''}`}
-      onPointerDown={onPointerDown}
-      onPointerUp={(e) => battle.releaseButton(e.timeStamp)}
-      onPointerCancel={(e) => battle.releaseButton(e.timeStamp)}
-      onContextMenu={(e) => e.preventDefault()}
-    >
-      <AtbBar value={atb.value} bars={atb.bars} locked={atb.locked} />
-      {atb.locked && <span className={styles.lockedText}>{BATTLE_TEXT.hud.locked}</span>}
-    </button>
-  );
-});
-
-/** The ATB bar, as the button's background: a segment a bar; overspent, red filling back up to empty. */
+/** A stance's ATB bar: a segment a bar; exhausted, red filling back up to empty. */
 const AtbBar = ({ value, bars, locked }: { value: number; bars: number; locked: boolean }): React.JSX.Element => (
   <span className={styles.atb} aria-hidden>
     {Array.from({ length: bars }, (_, i) => {
-      // locked: the first segment shows how far below empty it is, draining as it refills
+      // exhausted: the first segment shows how far below empty it is, draining as it refills
       const fill = locked ? (i === 0 ? Math.min(1, -value) : 0) : Math.min(1, Math.max(0, value - i));
       return (
         <span key={i} className={styles.atbSegment}>
@@ -374,27 +283,3 @@ const ResultView = observer(({ battle }: { battle: Battle }): React.JSX.Element 
     </ChoiceList>
   </div>
 ));
-
-/** Desktop testing: space is the action button, 1–4 the technique slots, in order. */
-const useKeyboard = (battle: Battle): void => {
-  React.useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.repeat) return;
-      const slot = Number(e.key) - 1;
-      if (Number.isInteger(slot) && slot >= 0 && slot < SLOT_COUNT) battle.tapSlot(slot);
-      if (e.code === 'Space') {
-        e.preventDefault();
-        battle.pressButton(e.timeStamp);
-      }
-    };
-    const onKeyUp = (e: KeyboardEvent) => {
-      if (e.code === 'Space') battle.releaseButton(e.timeStamp);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('keyup', onKeyUp);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('keyup', onKeyUp);
-    };
-  }, [battle]);
-};

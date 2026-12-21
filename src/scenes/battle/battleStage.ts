@@ -119,7 +119,7 @@ export class BattleStage {
   update(): void {
     const { store } = this;
     const round = store.phase === 'round';
-    this.ring.setVisible(round || store.prepare !== null, round);
+    this.ring.setVisible(round, round);
     // the part of the stage in view, above the controls
     this.ring.layout(this.stage.width, this.stage.viewHeight);
     this.ring.setLook(store.look);
@@ -244,10 +244,20 @@ export class BattleStage {
         this.scene.sound.play(SOUNDS.enemyBroken);
         this.popup(BATTLE_TEXT.popup.broken(event.name), 'broken');
         return;
-      case 'stagger':
+      case 'daze':
         this.juice(STAGGER_JUICE, this.ring.placeAt(event.hit.angle, 0));
         this.shakeFor(STAGGER_JUICE);
-        this.popup(BATTLE_TEXT.popup.stagger, 'broken');
+        this.popup(BATTLE_TEXT.popup.daze, 'broken');
+        return;
+      case 'stagger':
+        // the announcement says it while it lasts
+        this.juice(STAGGER_JUICE, this.ringCentre());
+        this.shakeFor(STAGGER_JUICE);
+        this.scene.sound.play(SOUNDS.enemyBroken);
+        this.popup(BATTLE_TEXT.popup.stagger, 'broken', this.ringCentre());
+        return;
+      case 'stagger-end':
+        this.scene.sound.play(SOUNDS.replate);
         return;
       case 'rest':
         this.scene.sound.play(SOUNDS.rest);
@@ -268,8 +278,21 @@ export class BattleStage {
         this.scene.sound.play(SOUNDS.wardBreak);
         this.popup(BATTLE_TEXT.popup.wardBreak, 'broken', this.ring.placeAt(event.at.angle, -POPUP_INSET));
         return;
+      case 'cast-hit':
+        this.ring.flash(event.hit.angle, event.hit.width, FLASH.ward, clock);
+        this.popup(BATTLE_TEXT.popup.castHit(event.threshold - event.taken), 'block', this.ring.placeAt(event.hit.angle, -POPUP_INSET));
+        return;
       case 'cast':
         this.scene.sound.play(SOUNDS.cast);
+        return;
+      case 'technique':
+        // the slot shows it's up
+        this.scene.sound.play(SOUNDS.castReady);
+        this.popup(BATTLE_TEXT.popup.technique(event.name), 'parry');
+        return;
+      case 'disable':
+        this.scene.sound.play(SOUNDS.fizzle);
+        this.popup(BATTLE_TEXT.popup.disabled(event.name), 'broken');
         return;
       case 'cast-ready':
         // the slot shows it, glowing
@@ -279,10 +302,10 @@ export class BattleStage {
         this.scene.sound.play(SOUNDS.fizzle);
         this.popup(BATTLE_TEXT.popup.fizzle, 'broken');
         return;
-      case 'sunder':
+      case 'magic':
         for (const arc of event.arcs) this.ring.flash(arc.angle, arc.width, FLASH.plate, clock);
         this.blowLands(event.at, SUNDER_JUICE, FLASH.interrupt);
-        this.popup(BATTLE_TEXT.popup.sunder(event.damage), 'crit', this.ring.placeAt(event.at.angle, -POPUP_INSET));
+        this.popup(BATTLE_TEXT.popup.magic(event.damage), 'crit', this.ring.placeAt(event.at.angle, -POPUP_INSET));
         return;
       case 'replate':
         if (!event.arc) return;
@@ -310,26 +333,13 @@ export class BattleStage {
         this.popup(BATTLE_TEXT.popup.miss, 'miss');
         this.scene.sound.play(SOUNDS.miss);
         return;
-      case 'answer': {
-        // how an answer looks is its `look`: a parry, an evade, a sweep of the whole ring
-        if (event.look === 'sweep') {
-          for (const hit of event.hits) this.ring.flash(hit.angle, hit.width, FLASH.parry, clock);
-          this.juice(DEFEND_JUICE.sweep, this.ringCentre());
-          this.popup(BATTLE_TEXT.popup.sweep, 'parry');
-          return;
-        }
-        if (event.look === 'parry') this.answer(event.hits[0], DEFEND_JUICE.parry, event.crit ? FLASH.crit : FLASH.parry, BATTLE_TEXT.popup.parry(event.crit), 'parry');
-        else this.answer(event.hits[0], DEFEND_JUICE.evade, event.crit ? FLASH.crit : FLASH.evade, BATTLE_TEXT.popup.evade(event.crit), 'avoid');
+      case 'evade':
+        this.answer(event.hit, DEFEND_JUICE.evade, event.crit ? FLASH.crit : FLASH.evade, BATTLE_TEXT.popup.evade(event.crit), 'avoid');
         return;
-      }
       case 'hurt':
-        // guarded, it took the guard's share (none for a block)
-        this.takeHit(event.hit, event.blocked, event.blocked ? BATTLE_TEXT.popup.blocked(event.damage) : BATTLE_TEXT.popup.hurt(event.damage));
+        this.takeHit(event.hit, event.blocked, event.blocked ? BATTLE_TEXT.popup.blocked : BATTLE_TEXT.popup.hurt(event.damage));
         return;
-      case 'guard-end':
-        this.scene.sound.play(SOUNDS.uncommit);
-        return;
-      case 'guard':
+      case 'block':
         this.scene.sound.play(SOUNDS.guard);
         return;
       case 'charge':
@@ -338,27 +348,25 @@ export class BattleStage {
       case 'sprint':
         this.scene.sound.play(SOUNDS.sprint);
         return;
-      case 'sprint-end':
-        this.scene.sound.play(SOUNDS.sprintEnd);
+      case 'hold-end':
+        this.scene.sound.play(SOUNDS.uncommit);
+        return;
+      case 'ready':
+        this.scene.sound.play(SOUNDS.commit);
+        return;
+      case 'switch':
+        this.scene.sound.play(SOUNDS.uncommit);
         return;
       case 'thorns':
         this.scene.sound.play(SOUNDS.thorns);
         this.popup(BATTLE_TEXT.popup.thorns, 'hurt');
         return;
-      case 'overspent':
+      case 'exhausted':
         this.scene.sound.play(SOUNDS.overspent);
-        this.popup(BATTLE_TEXT.popup.overspent, 'hurt');
+        this.popup(BATTLE_TEXT.popup.exhausted, 'hurt');
         return;
       case 'locked':
         this.scene.sound.play(SOUNDS.overspent);
-        return;
-      case 'commit':
-        // the slot shows it (it pops, gold); no popup over the ring
-        this.scene.sound.play(SOUNDS.commit);
-        return;
-      case 'uncommit':
-      case 'zone-end':
-        this.scene.sound.play(SOUNDS.uncommit);
         return;
       case 'end':
         return;

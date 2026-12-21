@@ -14,7 +14,7 @@ import type { WeekViewModel } from '../../model/week/view';
  */
 export type Screen = 'busy' | 'story' | 'boon' | 'pick' | 'reward' | 'cards' | 'shop' | 'over';
 
-export const MENU_TABS = ['build', 'settings'] as const;
+export const MENU_TABS = ['loadout', 'build', 'settings'] as const;
 export type MenuTab = (typeof MENU_TABS)[number];
 
 /**
@@ -30,7 +30,9 @@ export type Popup = { id: number; text: string; kind: 'hurt' | 'heal' };
 export class WeekStore {
   screen: Screen = 'busy';
   menu: MenuTab | null = null;
-  lastTab: MenuTab = 'build';
+  lastTab: MenuTab = 'loadout';
+  /** The Loadout tab's slot picked to fill, by stance and slot. */
+  loadoutSlot: { stance: number; slot: number } | null = null;
   /** The session picked on the schedule, before joining. */
   picked: string | null = null;
   /** The schedule opened from the corner, outside `pick` (to look, not join). */
@@ -70,6 +72,11 @@ export class WeekStore {
   setMenu(tab: MenuTab | null): void {
     this.menu = tab;
     if (tab) this.lastTab = tab;
+    this.loadoutSlot = null;
+  }
+
+  setLoadoutSlot(picked: { stance: number; slot: number } | null): void {
+    this.loadoutSlot = picked;
   }
 
   setCards(cards: CardPrompt | null): void {

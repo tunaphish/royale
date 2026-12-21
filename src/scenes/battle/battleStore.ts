@@ -1,28 +1,12 @@
 import { makeAutoObservable } from 'mobx';
-import type { ButtonMode, SlotView } from '../../model/battle/duel';
+import type { SlotView, StanceView } from '../../model/battle/duel';
 import type { MatchPhase } from '../../model/battle/match';
-import type { AnnounceKind, PrepareView, RingLook } from '../../model/battle/view';
+import { SLOT_COUNT, STANCE_COUNT } from '../../model/battle/types';
+import type { AnnounceKind, RingLook } from '../../model/battle/view';
 import type { RingHit } from './Ring';
 
-export type { ButtonMode, SlotView } from '../../model/battle/duel';
-export type { AnnounceKind, PrepareView } from '../../model/battle/view';
-
-/** A slot of the player's loadout, as the controls show it: its active, if any. */
-export interface LoadoutSlot {
-  slot: number;
-  name: string | null;
-}
-
-/** The ATB bar, as the action button's background shows it. */
-export interface AtbView {
-  /** Bars in it, rounded (below 0 while overspent). */
-  value: number;
-  bars: number;
-  locked: boolean;
-  /** Cursed (the witch's): Leaden, refilling slower; Jinx, blocking draining faster. */
-  leaden: boolean;
-  jinxed: boolean;
-}
+export type { SlotView, StanceView } from '../../model/battle/duel';
+export type { AnnounceKind } from '../../model/battle/view';
 
 export type BattleResult = 'won' | 'lost' | 'fled' | null;
 
@@ -31,24 +15,27 @@ const step = (fraction: number): number => Math.round(Math.min(1, Math.max(0, fr
 /** ATB shown to a fiftieth of a bar: smooth to the eye, few re-renders. */
 const stepAtb = (value: number): number => Math.round(value * 50) / 50;
 
-const emptySlot = (): SlotView => ({ ready: false, casting: 0, cast: false, committed: false, taps: 0, cost: 0, short: false, sealed: false });
+const emptySlot = (): SlotView => ({ ready: false, channelling: 0, cast: false, readied: false, holding: false, up: 0, cost: 0, short: false, locked: false, sealed: false });
+const emptyStance = (): StanceView => ({ value: 0, bars: 3, exhausted: false, locked: false });
 
 const sameSlot = (a: SlotView, b: SlotView): boolean =>
-  a.ready === b.ready && a.casting === b.casting && a.cast === b.cast && a.committed === b.committed && a.taps === b.taps && a.cost === b.cost && a.short === b.short && a.sealed === b.sealed;
+  a.ready === b.ready && a.channelling === b.channelling && a.cast === b.cast && a.readied === b.readied && a.holding === b.holding && a.up === b.up && a.cost === b.cost && a.short === b.short && a.locked === b.locked && a.sealed === b.sealed;
+
+const sameStance = (a: StanceView, b: StanceView): boolean => a.value === b.value && a.bars === b.bars && a.exhausted === b.exhausted && a.locked === b.locked;
 
 /**
  * The battle's state, and only state: the scene writes it every frame from
  * the match and its duel (`model/battle/match.ts`, `duel.ts`); `BattleView`
- * (React) and `BattleStage` (Phaser) read it, dumbly. Moments (a crit, a parry) aren't stored:
- * the scene hands them to `BattleStage` as the duel's events.
+ * (React) and `BattleStage` (Phaser) read it, dumbly. Moments (a crit, a
+ * fizzle) aren't stored: the scene hands them to `BattleStage` as the duel's events.
  *
  * What React shows is observable, rounded so it re-renders only on change.
  * What only the stage draws each frame (the indicator, the hits on the ring,
- * the guard, the ring's look) is plain, read in the stage's update.
+ * the block, the ring's look) is plain, read in the stage's update.
  *
- * One exception to "state only": `hurtCount` and `healCount` count moments,
- * so the HP bar can replay its shake or glow by keying on them (React has no
- * other way to restart a CSS animation).
+ * One exception to "state only": `hurtCount` counts moments, so the HP bar
+ * can replay its shake by keying on it (React has no other way to restart a
+ * CSS animation).
  */
 export class BattleStore {
   /**
@@ -61,26 +48,21 @@ export class BattleStore {
   enemyHealth = 0;
   enemyMaxHealth = 0;
   enemyName = '';
-  /** Preparing before a round, fighting one, or over. */
-  phase: MatchPhase = 'prepare';
-  /** The round under way (or next), and how many there are. */
+  /** Between HP bars, fighting one, or over. */
+  phase: MatchPhase = 'between';
+  /** The HP bar under way (or next), and how many there are. */
   round = 1;
   rounds = 1;
-  /** What the preparation shows, while preparing. */
-  prepare: PrepareView | null = null;
-  /** Preparing: the slot whose picker is open over the stage, if any. */
-  picking: number | null = null;
-  /** Preparing: the enemy technique opened from its badge (an index into `prepare.enemy`), if any. */
-  inspecting: number | null = null;
-  button: ButtonMode = 'idle';
-  /** How far a charge has built, 0 to 1. */
-  charge = 0;
-  /** The ATB bar. */
-  atb: AtbView = { value: 0, bars: 3, locked: false, leaden: false, jinxed: false };
-  /** The player's slots, in order (the keys 1–4); set each round. */
-  loadout: LoadoutSlot[] = [];
-  /** The technique slots, by slot. */
-  slots: Partial<Record<number, SlotView>> = {};
+  /** The stance whose slots are in the player's hands. */
+  active = 0;
+  /** Each stance's bar. */
+  stances: StanceView[] = Array.from({ length: STANCE_COUNT }, emptyStance);
+  /** What's in every slot, by stance, by name (null: empty); set once a fight. */
+  names: (string | null)[][] = [];
+  /** The active stance's slots, as they look now. */
+  slots: SlotView[] = Array.from({ length: SLOT_COUNT }, emptySlot);
+  /** The enemy is staggered. */
+  staggered = false;
   /** The enemy's attack being announced at the top of the stage until its hits appear, or its stance (or rest) while it's up. */
   enemyAction: string | null = null;
   enemyActionKind: AnnounceKind = 'attack';
@@ -91,12 +73,10 @@ export class BattleStore {
   result: BattleResult = null;
   /** The menu (settings, the way out) is open in the box, from the HUD's button. */
   menu = false;
-  /** Between rounds, before preparing: the enemy's talk in the box, then the technique it picked shown. */
+  /** Between HP bars: the enemy's talk in the box, then the technique it picked shown. */
   interlude = false;
   /** Blows that have hurt the player so far, so the HP bar can replay its shake on each. */
   hurtCount = 0;
-  /** Heals so far (shatters, a second wind), so the HP bar can replay its glow. */
-  healCount = 0;
 
   // ---- drawn by the stage every frame: plain, not observed
 
@@ -104,7 +84,7 @@ export class BattleStore {
   indicator = 0;
   /** The hits on the ring. */
   ringHits: readonly RingHit[] = [];
-  /** A guard is up. */
+  /** Block is up. */
   guarding = false;
   /** How far a charge has built, unrounded, or null when not charging. */
   charging: number | null = null;
@@ -131,9 +111,9 @@ export class BattleStore {
     this.enemyMaxHealth = max;
   }
 
-  /** The menu can open while preparing or once it's over, never during a round or the enemy's talk. */
+  /** The menu can open once the fight is over, never during it or the enemy's talk. */
   get canMenu(): boolean {
-    return this.phase !== 'round' && !this.interlude && (this.prepare !== null || this.result !== null);
+    return this.phase === 'over' && this.result !== null;
   }
 
   setMenu(open: boolean): void {
@@ -146,60 +126,38 @@ export class BattleStore {
     this.rounds = rounds;
   }
 
-  /** Opens the picker on a slot (closing what's open), or closes it. */
-  setPicking(picking: number | null): void {
-    this.picking = picking;
-    if (picking !== null) this.inspecting = null;
+  setNames(names: (string | null)[][]): void {
+    this.names = names;
   }
 
-  /** Opens an enemy technique from its badge (closing the picker), or closes it. */
-  setInspecting(index: number | null): void {
-    this.inspecting = index;
-    if (index !== null) this.picking = null;
+  setActive(active: number): void {
+    this.active = active;
   }
 
-  setPrepare(prepare: PrepareView | null): void {
-    this.prepare = prepare;
-    if (!prepare) {
-      this.picking = null;
-      this.inspecting = null;
-    }
+  /** A stance's bar, rounded; only when something shown changed. */
+  setStance(index: number, view: StanceView): void {
+    const rounded = { ...view, value: stepAtb(view.value) };
+    if (sameStance(this.stances[index], rounded)) return;
+    this.stances[index] = rounded;
   }
 
-  setButton(button: ButtonMode, charge: number): void {
-    this.button = button;
-    this.charge = step(charge);
+  /** A slot of the active stance; only when something shown changed. */
+  setSlot(index: number, view: SlotView): void {
+    // a cast's channelling shown in steps, so the slot re-renders only as its fill moves
+    const stepped = view.channelling > 0 ? { ...view, channelling: step(view.channelling) } : view;
+    if (sameSlot(this.slots[index], stepped)) return;
+    this.slots[index] = { ...stepped };
   }
 
-  /** The ATB bar, rounded; only when something shown changed. */
-  setAtb(value: number, bars: number, locked: boolean, leaden = false, jinxed = false): void {
-    const rounded = stepAtb(value);
-    const { atb } = this;
-    if (atb.value !== rounded || atb.bars !== bars || atb.locked !== locked || atb.leaden !== leaden || atb.jinxed !== jinxed) this.atb = { value: rounded, bars, locked, leaden, jinxed };
+  setStaggered(staggered: boolean): void {
+    this.staggered = staggered;
   }
 
-  /** Sets a slot; only when something shown changed. */
-  setSlot(key: number, view: SlotView): void {
-    const current = this.slots[key];
-    // a spell's casting shown in steps, so the slot re-renders only as its fill moves
-    const stepped = view.casting > 0 ? { ...view, casting: step(view.casting) } : view;
-    if (current && sameSlot(current, stepped)) return;
-    this.slots[key] = { ...stepped };
-  }
-
-  slot(key: number): SlotView {
-    return this.slots[key] ?? emptySlot();
-  }
-
-  setLoadout(loadout: LoadoutSlot[]): void {
-    this.loadout = loadout;
-  }
-
-  /** The announcement at the top, and how much of it has typed out; only what changed. */
   setAnnounceStyle(style: 'plain' | 'ink'): void {
     this.announceStyle = style;
   }
 
+  /** The announcement at the top, and how much of it has typed out; only what changed. */
   setAnnouncement(name: string | null, kind: AnnounceKind, revealed: number): void {
     if (this.enemyAction !== name) this.enemyAction = name;
     if (this.enemyActionKind !== kind) this.enemyActionKind = kind;
@@ -227,40 +185,32 @@ export class BattleStore {
     this.hurtCount += 1;
   }
 
-  healed(): void {
-    this.healCount += 1;
-  }
-
-  /** A round is over: nothing of it stays on the ring or the slots, and the enemy's HP is full again for the next. */
+  /** An HP bar is over: nothing of it stays on the ring or the slots, and the enemy's HP is full again for the next. */
   clearRound(): void {
-    this.button = 'idle';
-    this.charge = 0;
-    this.slots = {};
-    this.atb = { value: 0, bars: this.atb.bars, locked: false, leaden: false, jinxed: false };
+    this.slots = Array.from({ length: SLOT_COUNT }, emptySlot);
+    this.stances = this.stances.map((s) => ({ ...emptyStance(), bars: s.bars }));
+    this.staggered = false;
     this.enemyAction = null;
     this.announceRevealed = 0;
     this.enemyHealth = this.enemyMaxHealth;
     this.ringHits = [];
     this.guarding = false;
     this.charging = null;
-    // zones, armor and thorns are the round's: none show until the next starts
+    // zones, armor and thorns are the HP bar's: none show until the next starts
     this.look = null;
   }
 
   reset(): void {
     this.menu = false;
     this.clock = 0;
-    this.phase = 'prepare';
+    this.phase = 'between';
     this.round = 1;
     this.rounds = 1;
-    this.prepare = null;
-    this.picking = null;
-    this.inspecting = null;
-    this.button = 'idle';
-    this.charge = 0;
-    this.atb = { value: 0, bars: 3, locked: false, leaden: false, jinxed: false };
-    this.slots = {};
-    this.loadout = [];
+    this.active = 0;
+    this.stances = Array.from({ length: STANCE_COUNT }, emptyStance);
+    this.names = [];
+    this.slots = Array.from({ length: SLOT_COUNT }, emptySlot);
+    this.staggered = false;
     this.enemyAction = null;
     this.enemyActionKind = 'attack';
     this.announceStyle = 'plain';
@@ -268,7 +218,6 @@ export class BattleStore {
     this.result = null;
     this.interlude = false;
     this.hurtCount = 0;
-    this.healCount = 0;
     this.indicator = 0;
     this.ringHits = [];
     this.guarding = false;

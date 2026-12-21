@@ -6,7 +6,7 @@ import type { EnemyEffectModule } from './types';
  * `share` of its arc, the part the indicator gets to first (`wardArc`). A
  * blow there breaks the ward and lands, but doesn't interrupt the cast; once
  * the ward is broken, any blow in the arc interrupts it. A blow in the open
- * part interrupts it at once. Sunder is a blow here: a layer at a time.
+ * part interrupts it at once. Magic is a blow here: a layer at a time.
  */
 export interface WardEffect {
   kind: 'ward';

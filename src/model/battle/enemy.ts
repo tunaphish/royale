@@ -69,8 +69,8 @@ export interface IncomingHit {
   heal: number;
   /** When it shows on the ring: `shownAt`, or later for a draw (hidden until the last `hiddenMs`) or a pattern's later hits. */
   revealAt: number;
-  /** A crit answer on it staggers the enemy this long (0: it doesn't). */
-  staggerMs: number;
+  /** A crit evade on it dazes the enemy this long (0: it doesn't). */
+  dazeMs: number;
   /** A turning cut: when it jumps (Infinity: never), and how far. Untouchable until it has. */
   turnAt: number;
   turnBy: number;
@@ -79,8 +79,11 @@ export interface IncomingHit {
   pattern: Pattern | null;
   /** How long its arc takes to grow out from its centre once it shows (a pattern's), 0 if it shows whole. */
   growMs: number;
-  /** A cast: answers and guards don't touch it; a blow inside its arc interrupts it. */
+  /** A cast: evades and blocks don't touch it; blows on its arc count toward its `threshold`, which interrupts it. */
   cast: boolean;
+  /** A cast's threshold, and the damage on its arc so far. */
+  threshold: number;
+  taken: number;
   /** Replating: landing uninterrupted, it plates one of the enemy's open zones instead of hurting. */
   replate: boolean;
   /** Its shadow's (an echo): drawn dark. Only a look. */
@@ -115,6 +118,8 @@ export type EnemyEvent =
   | { kind: 'stance-end'; name: string; broken: boolean }
   /** The enemy rests: announced now, resting (and healing) from `from` until `until`. */
   | { kind: 'rest'; name: string; from: number; until: number }
+  /** A Stagger is over: what it built is back on the ring, and it acts again. */
+  | { kind: 'stagger-end' }
   /** The rest is over: its time ran out, or a blow `interrupted` it. `healed`: HP it got back. */
   | { kind: 'rest-end'; name: string; interrupted: boolean; healed: number }
   /** A blow on a zone while the enemy's stance is up: parried, nothing (its counter comes in a `hits` event). */
@@ -128,14 +133,18 @@ export interface EnemySees {
   holding: boolean;
   /** The player's HP, as a share of their full HP (0 to 1). */
   health: number;
+  /** The player has a Technique up. */
+  techniques: boolean;
 }
 
 /** How a round starts for the enemy. */
 export interface EnemyStart {
   /** Ambushing the player: it acts at once. */
   attacksAtOnce?: boolean;
-  /** Crit zones on its hits and zones are this many times as wide, at most their arc (the player's focus). */
+  /** Crit zones on its hits and zones are this many times as wide, at most their arc. */
   critScale?: number;
+  /** A cast's threshold when its hit doesn't set one. */
+  castThreshold?: number;
 }
 
 /** What a player's blow came to, once the enemy's defences met it. */
@@ -171,7 +180,9 @@ export class Enemy {
   /** Where the player last struck (the zone's centre), for attacks aimed at it. */
   lastStruck: number | null = null;
   /** What it sees of the player, as of the last update. */
-  sees: EnemySees = { indicator: 0, holding: false, health: 1 };
+  sees: EnemySees = { indicator: 0, holding: false, health: 1, techniques: false };
+  /** Staggered until then (battle time), or null: it does nothing, and takes more. */
+  staggeredUntil: number | null = null;
   /** Goes up whenever what its techniques have on the ring changes mid-round (plate broken or put back), so the ring redraws. */
   lookVersion = 0;
   /** When it next acts, in battle time. */
@@ -180,10 +191,11 @@ export class Enemy {
   private actionsLeft: number;
   /** Battle time, as of the last update. */
   clock = 0;
-  /** Stagger owed: added to the gap before its next action. */
-  private stagger = 0;
+  /** Daze owed: added to the gap before its next action. */
+  private daze = 0;
   private nextHitId = 0;
   private readonly critScale: number;
+  private readonly castThreshold: number;
   /** Each technique's module and what its hooks are handed, made once. */
   private readonly modules: Module[];
   private readonly contexts: EffectContext[];
@@ -205,6 +217,7 @@ export class Enemy {
   ) {
     this.health = def.health;
     this.critScale = start.critScale ?? 1;
+    this.castThreshold = start.castThreshold ?? 1;
     this.zones = placeZones(zones, 0, this.critScale);
     this.modules = loadout.map((technique) => effectModule(technique.effect));
     this.techniques = loadout.map((technique, i) => ({ arcs: this.modules[i].start?.(technique.effect, technique, random, this.zones).arcs ?? [] }));
@@ -297,6 +310,16 @@ export class Enemy {
   /** Whether its curses get through the player's blocks (Hexed Touch). */
   get seeps(): boolean {
     return this.fold(false, (any, m, effect, ctx) => any || (m.seeps?.(effect, ctx) ?? false));
+  }
+
+  /** How much it has built on the ring now (plate, thorns, armor, wells): what Magic breaks, and stripping it all staggers it. */
+  get built(): number {
+    return this.fold(0, (sum, m, effect, ctx) => sum + (m.built?.(effect, ctx) ?? 0));
+  }
+
+  /** Staggered: it does nothing until its Stagger is over. */
+  get staggered(): boolean {
+    return this.staggeredUntil !== null;
   }
 
   /** How many of its zones are plated now. */
@@ -393,9 +416,24 @@ export class Enemy {
     return null;
   }
 
-  /** Staggered: its next action comes `ms` later. */
-  staggerFor(ms: number): void {
-    this.stagger += ms;
+  /** Dazed: its next action comes `ms` later. */
+  dazeFor(ms: number): void {
+    this.daze += ms;
+  }
+
+  /** Staggered at `clock` for `ms`: whatever it had announced or under way is called off. */
+  stagger(clock: number, ms: number): void {
+    this.staggeredUntil = clock + ms;
+    this.stop();
+  }
+
+  /** Its Stagger is over: everything that builds on the ring lays its arcs again, as at the HP bar's start. */
+  private rebuild(): void {
+    this.each((m, effect, ctx) => {
+      if (!m.built || !m.start) return;
+      ctx.state.arcs = m.start(effect, ctx.def, this.random, this.zones).arcs ?? [];
+    });
+    this.lookVersion += 1;
   }
 
   // ---- time
@@ -409,6 +447,14 @@ export class Enemy {
   update(clock: number, ms: number, ringClear: boolean, sees?: EnemySees): EnemyEvent[] {
     this.clock = clock;
     if (sees) this.sees = sees;
+    if (this.staggeredUntil !== null) {
+      if (clock < this.staggeredUntil) return [];
+      this.staggeredUntil = null;
+      this.rebuild();
+      this.actionsLeft = randomCount(this.random, this.def.behavior.pacing.actions);
+      this.nextActionAt = clock + randomBetween(this.random, this.def.behavior.openingMs);
+      return [{ kind: 'stagger-end' }];
+    }
     for (let i = 0; i < this.loadout.length; i++) {
       const held = this.modules[i].hold?.(this.loadout[i].effect, this.contexts[i], clock, ms);
       if (held) return held;
@@ -449,6 +495,7 @@ export class Enemy {
     if (when.playerHolding !== undefined && this.sees.holding !== when.playerHolding) return false;
     if (when.playerHpBelow !== undefined && !(this.sees.health < when.playerHpBelow)) return false;
     if (when.platedBelow !== undefined && !(this.plated < when.platedBelow)) return false;
+    if (when.playerTechniques !== undefined && this.sees.techniques !== when.playerTechniques) return false;
     return true;
   }
 
@@ -495,13 +542,15 @@ export class Enemy {
         counter,
         heal: attack.heal ?? 0,
         revealAt: attack.hiddenMs ? Math.max(appearsAt, landsAt - attack.hiddenMs) : appearsAt,
-        staggerMs: attack.staggerMs ?? 0,
+        dazeMs: attack.dazeMs ?? 0,
         turnAt: attack.turn ? this.clock + attack.turn.afterMs * haste : Infinity,
         turnBy: attack.turn?.by ?? 0,
         turned: false,
         pattern,
         growMs: pattern ? ARC_GROW_MS : 0,
         cast: hit.cast ?? attack.cast ?? false,
+        threshold: hit.threshold ?? this.castThreshold,
+        taken: 0,
         replate: attack.replate ?? false,
         shadow: hit.shadow ?? false,
         ward: hit.ward ?? 0,
@@ -513,11 +562,11 @@ export class Enemy {
 
   /**
    * An action (an attack, a stance, a rest) is over: a short gap before the
-   * burst's next, or a rest once the burst is done; plus any stagger owed.
+   * burst's next, or a rest once the burst is done; plus any daze owed.
    */
   attackOver(clock: number): void {
-    const stagger = this.stagger;
-    this.stagger = 0;
+    const stagger = this.daze;
+    this.daze = 0;
     const { pacing } = this.def.behavior;
     this.actionsLeft -= 1;
     if (this.actionsLeft > 0) {

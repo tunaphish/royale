@@ -28,7 +28,7 @@ describe('save migrations', () => {
 
     const state = new SaveManager(storage).load('main');
 
-    expect(SAVE_VERSION).toBe(18);
+    expect(SAVE_VERSION).toBe(19);
     expect(state).toEqual({ gold: 12, stats: { nerve: 2 }, flags: { met_witch: true }, week: null });
   });
 
@@ -67,9 +67,20 @@ describe('save migrations', () => {
     const session = { id: 'session-0', start: 0, activities: ['training', 'event'], instructor: 'kass', students: ['mage', 'witch'] };
     const week = { phase: 'week', schedule: { sessions: [session] } };
     storage.set('royale:save:main', JSON.stringify({ version: 16, savedAt: 0, state: { gold: 3, stats: {}, flags: {}, week } }));
-    expect(new SaveManager(storage).load('main')?.week).toEqual({
+    expect(new SaveManager(storage).load('main')?.week).toMatchObject({
       phase: 'week',
       schedule: { sessions: [{ id: 'session-0', start: 0, activities: ['training', 'event'] }] },
+    });
+  });
+
+  it("gives a v18 week the starting stances, and takes out the actions stances removed", () => {
+    const storage = memoryStorage();
+    const week = { phase: 'week', techniques: ['charge', 'flurry', 'triple-strike', 'iron-skin'] };
+    storage.set('royale:save:main', JSON.stringify({ version: 18, savedAt: 0, state: { gold: 3, stats: {}, flags: {}, week } }));
+    expect(new SaveManager(storage).load('main')?.week).toEqual({
+      phase: 'week',
+      techniques: ['charge', 'iron-skin'],
+      stances: [['attack', 'evade', null, null], ['magic', 'block', 'buff', null], [null, null, null, null]],
     });
   });
 

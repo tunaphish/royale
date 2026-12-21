@@ -46,33 +46,6 @@
   100% { transform: translateX(0); background: transparent; }
 }
 
-/* a shatter healing: the HP bar glows */
-.healBar {
-  animation: healGlow 0.6s ease-out;
-}
-
-@keyframes healGlow {
-  0% { background: rgba(127, 211, 138, 0.6); transform: scale(1.03); }
-  100% { background: transparent; transform: scale(1); }
-}
-
-/* an enemy technique, as its icon, in a row under its name while preparing */
-.badge {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  border: 2px solid #c58cff;
-  border-radius: 50%;
-  background: rgba(40, 10, 60, 0.85);
-  box-shadow: 0 0 8px rgba(197, 140, 255, 0.8);
-  font-size: 16px;
-  line-height: 1;
-  pointer-events: none;
-}
-
 /* the enemy's stance, up: steel blue, steady, shown for as long as it holds */
 .announceStance {
   font-size: 22px;
@@ -109,7 +82,7 @@
   pointer-events: none;
 }
 
-/* an active on it: lit purple */
+/* an action in it: lit purple */
 .slotFill { background: #6f5ce0; }
 
 /* its ATB cost, under its name: red while the bar doesn't cover it */
@@ -118,14 +91,7 @@
   pointer-events: none;
 }
 
-/* a technique's costs in the picker: its mana, then its bars */
-.pickCost {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-/* a technique's ATB cost: its bars, drawn like the button's segments, red while the button is short of them */
+/* an action's ATB cost: its bars, drawn like the stances' segments, red while the stance is short of them */
 .atbCost {
   display: inline-flex;
   gap: 2px;
@@ -140,12 +106,15 @@
   outline: 1px solid #1c1c1c;
 }
 
+/* half a bar: half as wide */
+.atbCostHalf { width: 5px; }
+
 .atbShort { color: #ff6b6b; }
 
 .slot:disabled { cursor: default; }
 .slotFull { color: var(--paper-offwhite); border-color: #8f7bff; }
 
-/* a technique whose active is ready to commit glows */
+/* an action that can be used now glows */
 .slotReady {
   box-shadow: 0 0 8px rgba(255, 210, 94, 0.8);
   border-color: #ffd25e;
@@ -157,7 +126,7 @@
   animation: slotPop 0.18s ease-out;
 }
 
-/* tapped onto the button: pressed in, then back with a flash of gold */
+/* held, or a Deathblow readied: pressed in, then back with a flash of gold */
 @keyframes slotPop {
   0% { transform: scale(0.86); box-shadow: 0 0 0 rgba(255, 210, 94, 0); }
   60% { transform: scale(1.06); box-shadow: 0 0 16px rgba(255, 210, 94, 1); }
@@ -166,7 +135,7 @@
 
 .slotCommitted .slotFill { background: #ffd25e; }
 
-/* a spell casting: its slot goes dark and fills violet, the enemy's casts' color, from the left */
+/* a cast channelling: its slot goes dark and fills violet, the enemy's casts' color, from the left */
 .slotCastingOn { border-color: #c9a8ff; }
 .slotCastingOn .slotFill { background: #2c2550; }
 .slotCasting {
@@ -174,7 +143,7 @@
   box-shadow: inset -2px 0 0 #f1e8ff;
 }
 
-/* a spell cast, waiting: it glows violet (gold again once it's on the button) */
+/* Magic cast, waiting to be fired: it glows violet */
 .slotCast:not(.slotCommitted) {
   border-color: #c9a8ff;
   box-shadow: 0 0 10px rgba(201, 168, 255, 0.95);
@@ -196,10 +165,6 @@
 }
 .slotSealed .slotFill { background: #1e1418; }
 
-/* preparing: an empty slot, plain (gold when it's the one picked) */
-.slotBasic { color: var(--paper-offwhite); }
-.slotBasic.slotCommitted { background: #ffd25e; color: var(--ink-black); }
-
 .slotTaps {
   position: relative;
   margin-left: 8px;
@@ -210,39 +175,18 @@
   position: relative;
 }
 
-/* nothing on the button: dim */
-.mode-idle { border-color: #555; }
-/* overspent: locked out, red */
-.mode-locked { border-color: #e8505b; box-shadow: 0 0 10px rgba(232, 80, 91, 0.7); }
-/* guarding: blue */
-.mode-guard { border-color: #4ea8de; box-shadow: 0 0 10px rgba(78, 168, 222, 0.8); }
-.mode-charge { border-color: #ffd25e; }
-.mode-technique { border-color: #ffd25e; box-shadow: 0 0 10px rgba(255, 210, 94, 0.8); }
-
-/* the enemy's techniques, in their tab while preparing */
-.enemyList {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+/* the rest of a stance channelling a cast: dark, until the cast is done */
+.slotLocked {
+  color: #6a6a6a;
+  border-color: #333;
+  box-shadow: none;
 }
+.slotLocked .slotFill { background: #1e1e24; }
 
-.enemyName {
-  color: var(--paper-offwhite);
-}
-
-/* the mana line, when the loadout costs more than there is */
-.overBudget {
-  color: #ff6b6b;
-}
-
-/* an active's description, under its name in the pick */
-.description {
-  display: block;
-  font-size: 14px;
-  color: var(--dust-gray);
+/* a Technique up from it: a steady green edge */
+.slotUp {
+  border-color: #7fd38a;
+  box-shadow: inset 0 0 0 1px #7fd38a, 0 0 8px rgba(127, 211, 138, 0.6);
 }
 
 
@@ -309,19 +253,55 @@
   padding: 0 10px 10px;
 }
 
-/* the player's hands: the slots on the left, the one button on the right */
-.handsRow {
+/* the stances' tabs, in a strip: swipe across it, or tap a tab, to switch */
+.stanceStrip {
   display: flex;
   gap: 6px;
   flex-shrink: 0;
+  touch-action: none;
 }
 
-/* the four slots, two rows of two squares */
-.slots {
+/* a stance: its number, its ATB bar behind it */
+.stanceTab {
+  position: relative;
+  flex: 1;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: #1c1c1c;
+  border: 2px solid #444;
+  cursor: pointer;
+}
+
+.stanceActive {
+  height: 34px;
+  border-color: var(--paper-offwhite);
+  box-shadow: 0 0 8px rgba(247, 246, 242, 0.5);
+}
+
+/* channelling a cast: violet */
+.stanceLocked { border-color: #c9a8ff; }
+
+/* overspent: exhausted, red */
+.stanceExhausted { border-color: #e8505b; box-shadow: 0 0 10px rgba(232, 80, 91, 0.7); }
+
+.stanceNumber {
+  position: relative;
+  z-index: 1;
+  font-size: 14px;
+  color: var(--paper-offwhite);
+  text-shadow: 0 1px 2px #000;
+  pointer-events: none;
+}
+
+/* the active stance's four slots, in a row */
+.slotRow {
   display: grid;
-  grid-template-columns: repeat(2, 72px);
-  grid-template-rows: repeat(2, 72px);
+  grid-template-columns: repeat(4, 1fr);
   gap: 6px;
+  height: 72px;
   flex-shrink: 0;
 }
 
@@ -343,26 +323,6 @@
   padding: 4px;
   font-size: 13px;
   line-height: 1.1;
-}
-
-/* beside the slots: the one button, as tall as they are */
-.buttonRow {
-  display: flex;
-  flex: 1;
-  min-width: 0;
-}
-
-/* the action button: plain and wide, the ATB bar its background; its border says what it does */
-.activate {
-  position: relative;
-  flex: 1;
-  overflow: hidden;
-  padding: 0;
-  font-family: inherit;
-  background: #1c1c1c;
-  border: 3px solid var(--paper-offwhite);
-  cursor: pointer;
-  touch-action: none;
 }
 
 /* the ATB bar: a segment a bar */
@@ -392,171 +352,16 @@
 /* a whole bar, ready to spend */
 .atbFull { background: #4ea8de; }
 
-/* cursed with Leaden: the bar fills lead grey */
-.leaden .atbFill { background: #4b5878; }
-.leaden .atbFull { background: #8ea4d2; }
-/* cursed with Jinx: the button's border sour green, as it is when blocking drains faster */
-.jinxed:not(.mode-locked) { border-color: #b8c43a; box-shadow: 0 0 10px rgba(184, 196, 58, 0.7); }
-
-/* overspent: red, draining back to empty */
+/* exhausted: red, draining back to empty */
 .atbLocked { background: #e8505b; }
 
 .lockedText {
   position: relative;
-  font-size: 16px;
+  z-index: 1;
+  text-shadow: 0 1px 2px #000;
+  font-size: 12px;
   color: var(--paper-offwhite);
   letter-spacing: 2px;
-  pointer-events: none;
-}
-
-/* preparing: the button is Fight */
-.fight {
-  flex: 1;
-  font-family: inherit;
-  font-size: 22px;
-  color: var(--paper-offwhite);
-  background: #1c1c1c;
-  border: 3px solid #ffd25e;
-  box-shadow: 0 0 10px rgba(255, 210, 94, 0.5);
-  cursor: pointer;
-}
-
-.fight:disabled {
-  border-color: #555;
-  box-shadow: none;
-  color: #777;
-  cursor: default;
-}
-
-/* the mana while preparing: pips, then the line; the same height kept free in a round so nothing jumps */
-.mana {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-}
-
-.manaSpace {
-  height: 0;
-}
-
-.pips {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 3px;
-}
-
-.pip {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  border: 1.5px solid #4ea8de;
-}
-
-/* spent on the loadout */
-.pipSpent { background: #4ea8de; }
-/* carried over: hollow */
-.pipCarry { background: transparent; }
-/* what the loadout costs too much */
-.pipOver { border-color: #ff6b6b; background: #ff6b6b; }
-
-.manaText {
-  margin: 0;
-  font-size: 14px;
-  color: var(--dust-gray);
-}
-
-/* popped up over the stage, above the controls: the picker, an enemy technique */
-.popup {
-  position: absolute;
-  left: 8px;
-  right: 8px;
-  bottom: 8px;
-  max-height: 72%;
-  overflow-y: auto;
-  z-index: 5;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 8px 10px;
-  font-size: 18px;
-  background: rgba(20, 20, 22, 0.94);
-  border: 1px solid #555;
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-/* a tap on the stage outside the pop-up closes it */
-.popupScrim {
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-}
-
-.popupHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.popupClose {
-  flex-shrink: 0;
-  padding: 2px 10px;
-  font-family: inherit;
-  font-size: 14px;
-  color: var(--paper-offwhite);
-  background: transparent;
-  border: 1px solid #555;
-  cursor: pointer;
-}
-
-.popupLine {
-  margin: 0;
-}
-
-.popupMuted {
-  font-size: 14px;
-  color: var(--dust-gray);
-}
-
-/* preparing: the enemy's techniques, in a row under its name (over the scrim, so another can be opened straight away) */
-.badgeRow {
-  position: absolute;
-  top: 84px;
-  left: 0;
-  right: 0;
-  z-index: 4;
-  display: flex;
-  justify-content: center;
-  gap: 8px;
-  pointer-events: none;
-}
-
-.badgeTap {
-  padding: 0;
-  font-family: inherit;
-  color: inherit;
-  pointer-events: auto;
-  cursor: pointer;
-}
-
-.badgeOpen {
-  border-color: #ffd25e;
-  box-shadow: 0 0 10px rgba(255, 210, 94, 0.9);
-}
-
-/* before the first round: how mana works, along the bottom of the stage */
-.caption {
-  position: absolute;
-  left: 16px;
-  right: 16px;
-  bottom: 6px;
-  margin: 0;
-  font-size: 14px;
-  text-align: center;
-  color: var(--dust-gray);
   pointer-events: none;
 }
 

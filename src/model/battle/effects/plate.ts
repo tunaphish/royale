@@ -9,7 +9,7 @@ import type { EnemyEffectModule } from './types';
  * its damage (rounded); a heavy one goes through whole. Open zones take
  * everything. Drawn as armor.
  *
- * It's built, so it can be broken and built again: the player's Sunder takes
+ * It's built, so it can be broken and built again: the player's Magic takes
  * it off the zone it hits, and each of the enemy's replating hits (`EnemyAttackDef.replate`)
  * that lands plates one open zone, at random, up to all four.
  */
@@ -30,6 +30,7 @@ export const plate: EnemyEffectModule<PlateEffect> = {
     if (blow.damage >= effect.heavyFrom || !inAnyArc(blow.angle, state.arcs)) return null;
     return { armored: blow.damage - Math.round(blow.damage * effect.takes) };
   },
+  built: (_effect, { state }) => state.arcs.length,
   sunder: (_effect, { state }, angle) => {
     const { left, broken } = breakBandsAt(state.arcs, angle);
     state.arcs = left;

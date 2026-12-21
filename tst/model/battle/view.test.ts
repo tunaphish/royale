@@ -36,7 +36,7 @@ const TECHNIQUES: EnemyTechniqueDef[] = [
   { name: 'Thorns', description: '', icon: '🌿', effect: { kind: 'thorns', damagePerSecond: 1, bands: 1, width: [30, 30] } },
 ];
 
-const rules = (): DuelRules => ({ player: PLAYER, zones: ZONES, techniques: [], passives: [], enemy: enemy(), enemyTechniques: TECHNIQUES });
+const rules = (): DuelRules => ({ player: PLAYER, zones: ZONES, actions: [], enemy: enemy(), enemyTechniques: TECHNIQUES });
 const duel = (): Duel => new Duel(rules(), {}, () => 0);
 
 /** Runs the duel `ms` forward, a frame at a time. */

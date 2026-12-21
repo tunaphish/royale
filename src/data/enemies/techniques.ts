@@ -16,10 +16,10 @@ import type { EnemyTechniqueDef } from '../../model/battle/types';
 export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
   // ---- signature attacks: in the rotation, with the enemy's plain attacks
   'trinity-edge': {
-    // the knight's, added before round 3: her three answers in one pattern, in the order they land. A jab just behind
-    // the indicator, out of reach (block it, 1.24s after the arcs start out); a cut ahead that the indicator reaches
-    // just after (evade it, 1.41–1.59s in, before it lands at 1.75s); a sigil the indicator passes through last
-    // (strike it, 2.13–2.27s in, before it lands at 2.5s). Times at 160°/s, from when the arcs start out
+    // the knight's, added for her third HP bar: her three answers in one pattern, in the order they land. A jab ahead
+    // that the indicator only reaches at the very end (a very hard evade, or block it; 1.24s after the arcs start out);
+    // a cut further on that it reaches just after (evade it, 1.41–1.59s in, before it lands at 1.75s); a sigil it passes
+    // through last (strike it twice, 2.07–2.33s in, before it lands at 2.5s). Times at 160°/s, from when the arcs start out
     name: 'Trinity Edge', icon: '🔺',
     description: 'A jab, a cut and a sigil, one after another: block, evade, strike.',
     effect: {
@@ -28,9 +28,9 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
         name: 'Trinity Edge',
         aim: 'indicator',
         hits: [
-          { offset: -45, width: 14, windupMs: 750, damage: 6 },
+          { offset: 192, width: 14, windupMs: 750, damage: 6 },
           { offset: 240, width: 28, windupMs: 1260, damage: 12 },
-          { offset: 352, width: 22, windupMs: 2010, damage: 12, cast: true },
+          { offset: 352, width: 40, windupMs: 2010, damage: 12, cast: true },
         ],
       },
     },
@@ -68,7 +68,6 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
     // a big one: 30 in one arc
     name: 'Crescent Cleave', icon: '🌙',
     description: 'One huge, slow blow.',
-    counters: ['flurry', 'triple-strike'],
     effect: {
       kind: 'attack',
       attack: { name: 'Crescent Cleave', hits: [{ offset: 0, width: 40, windupMs: 2250, damage: 45 }] },
@@ -79,7 +78,7 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
     // and it still lands: evade it or block it
     name: 'Oathblade', icon: '⚔️',
     description: 'A heavy blow with super armor: light blows and charges go through at half damage and it still lands. Evade or block it.',
-    counters: ['charge', 'triple-strike', 'flurry'],
+    counters: ['charge'],
     effect: {
       kind: 'attack',
       attack: { name: 'Oathblade', superArmor: 0.5, hits: [{ offset: 0, width: 36, windupMs: 2100, damage: 36 }] },
@@ -102,14 +101,13 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
     description: 'A draw hidden until its last moments. Its crit zone is wide: a crit evade cuts it off and staggers her.',
     effect: {
       kind: 'attack',
-      attack: { name: 'Severing Draw', hiddenMs: 1725, staggerMs: 2500, hits: [{ offset: 0, width: 30, windupMs: 2250, damage: 42, critWidth: 9 }] },
+      attack: { name: 'Severing Draw', hiddenMs: 1725, dazeMs: 2500, hits: [{ offset: 0, width: 30, windupMs: 2250, damage: 42, critWidth: 9 }] },
     },
   },
   maul: {
     // the beast's: one wide, heavy swipe
     name: 'Maul', icon: '🐾',
     description: 'One wide, heavy swipe.',
-    counters: ['flurry', 'triple-strike'],
     effect: {
       kind: 'attack',
       attack: { name: 'Maul', hits: [{ offset: 0, width: 44, windupMs: 2400, damage: 27 }] },
@@ -122,13 +120,11 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
     // it out, or break it with a full Charge
     name: 'Vigil', icon: '👁️',
     description: 'A stance: for a while, every blow on her is parried and struck back at. Wait it out, or break it with a full Charge.',
-    counters: ['flurry', 'triple-strike'],
     effect: {
       kind: 'stance',
       durationMs: 3000,
       breakCharge: 1,
       counter: { name: 'Riposte', hits: [{ offset: 0, width: 28, windupMs: 675, damage: 18 }] },
-     
     },
   },
   'tea-time': {
@@ -140,7 +136,6 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
     effect: { kind: 'attack', attack: { name: 'Tea Time', heal: 14, aim: 'away', hits: [{ offset: -120, width: 30, windupMs: 2250, damage: 0 }] } },
   },
 
-
   // ---- passives: always on
   'razor-wire': {
     // the thief's (the beast can pick it too): thorns on two 45° stretches of the ring, apart. Holding the button
@@ -151,30 +146,32 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
     effect: { kind: 'thorns', damagePerSecond: 36, bands: 2, width: [45, 45] },
   },
   'half-plate': {
-    // the knight's: all four of her zones plated as each round starts. Light blows (under 20) do half; heavy ones (a
-    // near-full charge, Deathblow) go through whole. Sunder breaks it for the rest of the round
+    // the knight's: all four of her zones plated as each HP bar starts, and again when a Stagger is over. Light blows
+    // (under 20) do half; heavy ones (a near-full charge, Deathblow) go through whole. Each plate is one of her
+    // Techniques: Magic breaks it, and with all four broken she staggers
     name: 'Half-Plate', icon: '🛡️',
-    description: 'Her zones start plated: light blows there do half, heavy blows go through.',
+    description: 'Her zones start plated: light blows there do half, heavy blows go through. Break all four to stagger her.',
     effect: { kind: 'plate', sets: [[0, 1, 2, 3]], heavyFrom: 20, takes: 0.5 },
   },
   sharpened: {
-    // the knight's, added before round 2: each of her plain attacks harder in its own way. Grip Jab lands sooner
-    // (0.975s → 0.75s); Longsword Cut becomes two cuts on a 0.45s beat, each placed like the baseline (the indicator
-    // gets into each in its last 0.15s, 1.72s and 2.17s after the arcs start out): two late evades in rhythm, or a
-    // block through both; Sigil Flare's arc narrows (28° → 18°: a shorter window to strike it)
+    // the knight's, added for her second HP bar: each of her plain attacks harder in its own way. Grip Jab lands
+    // sooner (0.975s → 0.75s, placed so the indicator still gets into it at the very end); Longsword Cut becomes two
+    // cuts on a 0.45s beat, each placed like the baseline (the indicator gets into each in its last 0.15s, 1.72s and
+    // 2.17s after the arcs start out): two late evades in rhythm, or a block through both; Sigil Flare's arc narrows
+    // (40° → 30°: a shorter window to strike it twice)
     name: 'Sharpened', icon: '🗡️',
     description: 'Her jab lands sooner, her cut comes twice, her sigil narrows.',
     effect: {
       kind: 'hone',
       attacks: {
-        'Grip Jab': { windupMs: 750 },
+        'Grip Jab': { offset: 114, windupMs: 750 },
         'Longsword Cut': {
           hits: [
             { offset: 289, width: 28, windupMs: 1500, damage: 12 },
             { offset: 1, width: 28, windupMs: 1950, damage: 12 },
           ],
         },
-        'Sigil Flare': { width: 18 },
+        'Sigil Flare': { width: 30 },
       },
     },
   },
@@ -222,7 +219,7 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
   },
   'gravity-well': {
     // the mage's: two 40° stretches of the ring, apart, where the indicator runs at half its speed (a sprint's too),
-    // so a cast just past one is harder to reach. Sunder inside one takes it off for the round
+    // so a cast just past one is harder to reach. Magic inside one takes it off for the round
     name: 'Gravity Well', icon: '🌀',
     description: 'Two stretches of the ring where your indicator slows to half speed.',
     counters: ['sprint'],
@@ -238,10 +235,9 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
   'arcane-ward': {
     // the mage's, added before round 3: every cast of hers warded over the first three quarters of its arc (the part
     // the indicator gets to first). A blow there breaks the ward, and a second interrupts; a blow in the last quarter
-    // interrupts it at once. Sunder breaks one layer, like any blow
+    // interrupts it at once. Magic breaks one layer, like any blow
     name: 'Arcane Ward', icon: '🔮',
     description: 'Her casts are warded: a blow breaks the ward, a second stops the cast. Strike the far end to stop it in one.',
-    counters: ['triple-strike', 'flurry'],
     effect: { kind: 'ward', share: 0.75 },
   },
   'hexed-touch': {
@@ -254,20 +250,20 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
   leaden: {
     // the witch's, from the start: Pinprick curses. Its sigil up, the bar refills at 70% (a bar every 4s, not 2.8s)
     name: 'Leaden', icon: '⚓',
-    description: 'Pinprick curses you: your ATB refills 30% slower until Sunder lifts its sigil.',
+    description: 'Pinprick curses you: your ATB refills 30% slower until Magic lifts its sigil.',
     counters: ['quick-hands'],
     effect: { kind: 'curse', curse: { kind: 'leaden', refill: 0.7 }, attacks: ['Pinprick'], width: 30 },
   },
   sealed: {
     // the witch's, added before round 2: Evil Eye curses. Its sigil up, the slot last used (never a spell's) is sealed
     name: 'Sealed', icon: '⛓️',
-    description: 'Evil Eye curses you: the slot you used last is sealed until Sunder lifts its sigil.',
+    description: 'Evil Eye curses you: the slot you used last is sealed until Magic lifts its sigil.',
     effect: { kind: 'curse', curse: { kind: 'sealed' }, attacks: ['Evil Eye'], width: 30 },
   },
   jinx: {
     // the witch's, added before round 3: Wisp curses. Its sigil up, blocking drains 2 bars a second (1)
     name: 'Jinx', icon: '🐈‍⬛',
-    description: 'Wisp curses you: blocking drains twice as fast until Sunder lifts its sigil.',
+    description: 'Wisp curses you: blocking drains twice as fast until Magic lifts its sigil.',
     counters: ['charge'],
     effect: { kind: 'curse', curse: { kind: 'jinx', blockDrain: 2 }, attacks: ['Wisp'], width: 30 },
   },
@@ -288,7 +284,6 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
     // the thief's: every hit of hers 40% narrower, so there's less room to answer it (guards don't care)
     name: 'Razor Edge', icon: '🔪',
     description: 'Her blows are much narrower on the ring: harder to evade.',
-    counters: ['triple-strike'],
     effect: { kind: 'narrow', multiplier: 0.6 },
   },
   bristle: {

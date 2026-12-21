@@ -1,18 +1,18 @@
-/** The enemy's side of a round (`enemy.ts`), played through a duel: its zones, attacks, pacing, rotation, aim and techniques. */
+/** The enemy's side of an HP bar (`enemy.ts`), played through a duel: its zones, attacks, pacing, rotation, aim and techniques. */
 import { describe, expect, it, vi } from 'vitest';
 
 // these tests are timed against a half-second announcement, whatever the game's is
 vi.mock('../../../src/data/battle', async (importOriginal) => ({ ...(await importOriginal<object>()), ANNOUNCE_MS: 500 }));
 import { Duel } from '../../../src/model/battle/duel';
 import { PLAYER } from '../../../src/data/battle';
-import type { EnemyAttackDef, EnemyEffect, PlacedTechnique, RotationEntry } from '../../../src/model/battle/types';
-import { CHARGE, PARRY, EVADE, SPRINT, TRIPLE, SWEEP, LOADOUT, passive, attack, enemy, technique, bigSwing, rules, duelWith, run, tap, kinds, announced, announcedAt, RESTING, OPENING, POKE_EDGE, POKE_CRIT } from './duelFixtures';
+import type { EnemyAttackDef, EnemyEffect, RotationEntry } from '../../../src/model/battle/types';
+import { CHARGE, EVADE, BLOCK, ATTACK, MAGIC, SPRINT, attack, enemy, technique, bigSwing, rules, duelWith, fill, run, pick, press, release, tap, magicAt, kinds, announced, announcedAt, RESTING, OPENING, POKE_EDGE, POKE_CRIT } from './duelFixtures';
 
 describe("the enemy's zones", () => {
   it('are four, at the diagonals, the same all round: a blow there lands, anywhere else misses', () => {
     const duel = duelWith();
     expect(duel.enemy.zones.map((zone) => zone.angle)).toEqual([45, 135, 225, 315]);
-    duel.tapSlot(3);
+    pick(duel, ATTACK);
     expect(tap(duel, RESTING)[0]).toMatchObject({ kind: 'strike', damage: 4, crit: false });
     expect(kinds(tap(duel, 90))).toEqual(['miss']);
     expect(duel.enemy.health).toBe(96);
@@ -21,14 +21,11 @@ describe("the enemy's zones", () => {
     expect(tap(duel, OPENING)[0]).toMatchObject({ kind: 'strike', damage: 4 });
   });
 
-  it('crit in the band at their centre, wider with focus', () => {
+  it('crit in the band at their centre', () => {
     const duel = duelWith();
-    duel.tapSlot(3);
+    pick(duel, ATTACK);
     expect(tap(duel, 135)[0]).toMatchObject({ kind: 'strike', crit: true, damage: 8 });
     expect(tap(duel, 137)[0]).toMatchObject({ crit: false });
-    const focused = duelWith({ passives: [passive({ kind: 'focus', multiplier: 2 })] });
-    focused.tapSlot(3);
-    expect(tap(focused, 137)[0]).toMatchObject({ crit: true });
   });
 });
 
@@ -39,19 +36,12 @@ describe('enemy attacks', () => {
     expect(duel.health).toBe(PLAYER.health - 10);
   });
 
-  it('do less with an armor passive', () => {
-    const duel = duelWith({ passives: [passive({ kind: 'armor', reduction: 2 })] });
-    expect(run(duel, 2600).find((e) => e.kind === 'hurt')).toMatchObject({ damage: 8 });
-  });
-
-  it('let a tap still waiting to be told from a hold go off before the blow lands', () => {
+  it('can be evaded up to the moment they land', () => {
     const duel = duelWith();
-    duel.tapSlot(2);
     run(duel, 2450);
-    duel.pressButton(POKE_EDGE);
-    const events = run(duel, 100);
-    expect(kinds(events)).toContain('answer');
-    expect(kinds(events)).not.toContain('hurt');
+    pick(duel, EVADE);
+    expect(kinds(press(duel, POKE_EDGE))).toEqual(['evade']);
+    expect(kinds(run(duel, 100))).not.toContain('hurt');
   });
 
   describe('with several hits: a pattern', () => {
@@ -75,12 +65,12 @@ describe('enemy attacks', () => {
     it("can't answer a hit before it shows, nor past how far its arc has grown", () => {
       const duel = duelWith({ foe: twoBeat() });
       run(duel, 1600);
-      duel.tapSlot(2);
+      pick(duel, EVADE);
       expect(kinds(tap(duel, 90))).toEqual(['miss']);
       run(duel, 50);
       // 30ms into growing: under a third of its 30°
       expect(kinds(tap(duel, 102))).toEqual(['miss']);
-      expect(tap(duel, 90)[0]).toMatchObject({ kind: 'answer' });
+      expect(tap(duel, 90)[0]).toMatchObject({ kind: 'evade' });
     });
 
     it('lands its hits on their beat, whatever how quickly they showed', () => {
@@ -146,11 +136,11 @@ describe("the enemy's pacing", () => {
       expect(first([{ use: 'vigil', when: { hpBelow: 0 } }, { use: 'vigil' }])).toEqual(['Vigil']);
     });
 
-    it('sees the player holding the button', () => {
+    it('sees the player holding a slot', () => {
       const holding = first([{ use: 'vigil', when: { playerHolding: true } }], 0, (d) => {
-        d.atb.value = 3;
-        d.tapSlot(0);
-        d.pressButton(0);
+        fill(d);
+        pick(d, CHARGE);
+        press(d, 0);
       });
       expect(holding).toEqual(['Vigil']);
       expect(first([{ use: 'vigil', when: { playerHolding: true } }])).toEqual(['Big Swing']);
@@ -177,7 +167,7 @@ describe("the enemy's pacing", () => {
       expect(aimed('away')).toBeCloseTo((duel.indicator + 180) % 360, 5);
       expect(aimed('random')).toBe(0);
       expect(aimed('last', (d) => {
-        d.tapSlot(3);
+        pick(d, ATTACK);
         tap(d, RESTING);
       })).toBe(135);
     });
@@ -185,7 +175,7 @@ describe("the enemy's pacing", () => {
 });
 
 describe("the enemy's techniques", () => {
-  it('thorns lie on stretches of the ring placed each round', () => {
+  it('thorns lie on stretches of the ring placed each HP bar', () => {
     const duel = duelWith({ techniques: [technique({ kind: 'thorns', damagePerSecond: 5, bands: 2, width: [30, 30] })] });
     const { arcs } = duel.enemy.techniques[0];
     expect(arcs).toHaveLength(2);
@@ -195,14 +185,14 @@ describe("the enemy's techniques", () => {
     expect(duel.enemy.thornsAt(90)).toBe(0);
   });
 
-  it('thorns hurt only while the button is held over them', () => {
+  it('thorns hurt only while a slot is held over them', () => {
     const duel = duelWith({ techniques: [technique({ kind: 'thorns', damagePerSecond: 5, bands: 1, width: [1, 1] })] });
     duel.enemy.techniques[0].arcs = [{ angle: 0, width: 360 }];
-    duel.tapSlot(0);
-    expect(kinds(duel.pressButton(0))).toEqual(['charge']);
+    pick(duel, CHARGE);
+    expect(kinds(press(duel, 0))).toEqual(['charge']);
     expect(kinds(run(duel, 1000))).toContain('thorns');
     expect(duel.health).toBeCloseTo(PLAYER.health - 5);
-    duel.releaseButton(RESTING);
+    release(duel, RESTING);
     run(duel, 500);
     expect(duel.health).toBeCloseTo(PLAYER.health - 5);
   });
@@ -210,7 +200,7 @@ describe("the enemy's techniques", () => {
   it('armor takes its reduction off a blow that comes down inside one of its bands', () => {
     const duel = duelWith({ techniques: [technique({ kind: 'armor', reduction: 3, bands: 1, width: [20, 20] })] });
     duel.enemy.techniques[0].arcs = [{ angle: 130, width: 20 }];
-    duel.tapSlot(3);
+    pick(duel, ATTACK);
     expect(tap(duel, 127)[0]).toMatchObject({ kind: 'strike', damage: 1, armored: 3 });
     expect(tap(duel, 143)[0]).toMatchObject({ kind: 'strike', damage: 4, armored: 0 });
   });
@@ -218,7 +208,7 @@ describe("the enemy's techniques", () => {
   it('plate covers one of its sets of zones, and halves light blows there', () => {
     const duel = duelWith({ techniques: [technique({ kind: 'plate', sets: [[0, 2]], heavyFrom: 20, takes: 0.5 })] });
     expect(duel.enemy.techniques[0].arcs).toEqual([{ angle: 45, width: 22 }, { angle: 225, width: 22 }]);
-    duel.tapSlot(3);
+    pick(duel, ATTACK);
     // a plated zone, off its crit band: half
     expect(tap(duel, 50)[0]).toMatchObject({ kind: 'strike', damage: 2, armored: 2 });
     // an open zone: whole
@@ -227,7 +217,7 @@ describe("the enemy's techniques", () => {
 
   it('plate lets a heavy blow through whole', () => {
     const duel = duelWith({ techniques: [technique({ kind: 'plate', sets: [[0, 2]], heavyFrom: 4, takes: 0.5 })] });
-    duel.tapSlot(3);
+    pick(duel, ATTACK);
     expect(tap(duel, 50)[0]).toMatchObject({ kind: 'strike', damage: 4, armored: 0 });
   });
 
@@ -314,7 +304,7 @@ describe("the enemy's techniques", () => {
       a.hits[0].offset = 45;
     })] });
     run(duel, 1600);
-    duel.tapSlot(3);
+    pick(duel, ATTACK);
     const events = tap(duel, 50);
     expect(kinds(events)).toEqual(['strike']);
     expect(events[0]).toMatchObject({ damage: 2, halved: true });
@@ -324,18 +314,19 @@ describe("the enemy's techniques", () => {
   it('a super-armored attack can still be answered', () => {
     const duel = duelWith({ techniques: [bigSwing((a) => (a.superArmor = 0.5))] });
     run(duel, 1600);
-    duel.tapSlot(2);
-    expect(kinds(tap(duel, 5))).toEqual(['answer']);
+    pick(duel, EVADE);
+    expect(kinds(tap(duel, 5))).toEqual(['evade']);
     expect(kinds(run(duel, 1000))).not.toContain('hurt');
   });
 
   describe('a cast', () => {
-    const castDuel = (offset = 0, loadout = LOADOUT) =>
+    const castDuel = (offset = 0) =>
       duelWith({
-        loadout,
+        // one light blow (4) is enough to interrupt it
         techniques: [bigSwing((a) => {
           a.cast = true;
           a.hits[0].offset = offset;
+          a.hits[0].threshold = 4;
         })],
       });
 
@@ -346,37 +337,35 @@ describe("the enemy's techniques", () => {
       expect(run(duel, 1000).find((e) => e.kind === 'hurt')).toMatchObject({ damage: 30 });
     });
 
-    it("can't be parried or swept", () => {
-      const parried = castDuel();
-      run(parried, 1600);
-      parried.tapSlot(1);
-      expect(kinds(tap(parried, POKE_EDGE))).toEqual(['miss']);
-      expect(run(parried, 1000).find((e) => e.kind === 'hurt')).toMatchObject({ damage: 30 });
-
-      const swept = castDuel(0, [CHARGE, PARRY, SWEEP, TRIPLE]);
-      run(swept, 1600);
-      swept.tapSlot(2);
-      expect(kinds(tap(swept, 90))).toEqual(['miss']);
-      expect(run(swept, 1000).find((e) => e.kind === 'hurt')).toMatchObject({ damage: 30 });
+    it('takes blows toward its threshold, and is interrupted once they reach it', () => {
+      const duel = duelWith({ techniques: [bigSwing((a) => (a.cast = true))] });
+      run(duel, 1600);
+      pick(duel, ATTACK);
+      // the player's threshold (12): three light blows
+      expect(tap(duel, POKE_EDGE)[0]).toMatchObject({ kind: 'cast-hit', taken: 4, threshold: 12 });
+      expect(tap(duel, POKE_EDGE)[0]).toMatchObject({ kind: 'cast-hit', taken: 8 });
+      expect(kinds(tap(duel, POKE_EDGE))).toEqual(['interrupt', 'strike']);
+      expect(kinds(run(duel, 1000))).not.toContain('hurt');
     });
 
     it("goes through a block whole, and the block doesn't pay for it", () => {
       const duel = castDuel();
       run(duel, 1600);
-      duel.pressButton(90);
+      pick(duel, BLOCK);
+      press(duel, 90);
       run(duel, 300);
-      expect(duel.guarding).toBe(true);
-      const before = duel.atb.value;
+      expect(duel.blocking).toBe(true);
+      const before = duel.stances[0].atb.value;
       expect(run(duel, 800).find((e) => e.kind === 'hurt')).toMatchObject({ damage: 30, blocked: false });
       // only the block's drain (less the refill) came off the bar, not the blow's cost
-      expect(before - duel.atb.value).toBeLessThan(1);
+      expect(before - duel.stances[0].atb.value).toBeLessThan(1);
     });
 
     it('a blow inside its arc interrupts it and goes on to the zone under it', () => {
       // over the zone at 45°
       const duel = castDuel(45);
       run(duel, 1600);
-      duel.tapSlot(3);
+      pick(duel, ATTACK);
       const events = tap(duel, 50);
       expect(kinds(events)).toEqual(['interrupt', 'strike']);
       expect(events[1]).toMatchObject({ damage: 4 });
@@ -386,7 +375,7 @@ describe("the enemy's techniques", () => {
     it('a blow inside its arc off every zone interrupts it and still lands, plain, where it came down', () => {
       const duel = castDuel();
       run(duel, 1600);
-      duel.tapSlot(3);
+      pick(duel, ATTACK);
       const events = tap(duel, POKE_EDGE);
       expect(kinds(events)).toEqual(['interrupt', 'strike']);
       expect(events[1]).toMatchObject({ damage: 4, crit: false, arc: { angle: POKE_EDGE, width: 30 } });
@@ -398,8 +387,10 @@ describe("the enemy's techniques", () => {
   describe('a warded cast (Arcane Ward)', () => {
     // a 30° cast centred at 0°: the ward covers its first 22.5° (-15° to 7.5°), the indicator's way; open from 7.5° to 15°
     const WARD = technique({ kind: 'ward', share: 0.75 });
-    const SUNDER: PlacedTechnique = { name: 'Sunder', description: '', cost: 0, slot: 3, atb: 1, cast: { ms: 1000 }, uses: { kind: 'once' }, tap: { kind: 'sunder', damage: 8 } };
-    const wardDuel = (loadout = LOADOUT) => duelWith({ loadout, techniques: [bigSwing((a) => (a.cast = true)), WARD] });
+    const wardDuel = () => duelWith({ techniques: [bigSwing((a) => {
+      a.cast = true;
+      a.hits[0].threshold = 4;
+    }), WARD] });
 
     it('is warded over the part of its arc the indicator gets to first', () => {
       const duel = wardDuel();
@@ -410,7 +401,7 @@ describe("the enemy's techniques", () => {
     it('a blow on the ward breaks it and lands, but the cast goes on; a second blow interrupts it', () => {
       const duel = wardDuel();
       run(duel, 1600);
-      duel.tapSlot(3);
+      pick(duel, ATTACK);
       const first = tap(duel, -5);
       expect(kinds(first)).toEqual(['ward-break', 'strike']);
       expect(first[0]).toMatchObject({ at: { angle: 356.25, width: 22.5 } });
@@ -423,7 +414,7 @@ describe("the enemy's techniques", () => {
     it('a blow on the open part interrupts it at once', () => {
       const duel = wardDuel();
       run(duel, 1600);
-      duel.tapSlot(3);
+      pick(duel, ATTACK);
       expect(kinds(tap(duel, POKE_EDGE))).toEqual(['interrupt', 'strike']);
       expect(kinds(run(duel, 1000))).not.toContain('hurt');
     });
@@ -433,12 +424,10 @@ describe("the enemy's techniques", () => {
       expect(run(duel, 2600).find((e) => e.kind === 'hurt')).toMatchObject({ damage: 30 });
     });
 
-    it('Sunder breaks one layer, like any blow', () => {
-      const duel = wardDuel([CHARGE, PARRY, EVADE, SUNDER]);
-      duel.tapSlot(3);
+    it('Magic breaks one layer, like any blow', () => {
+      const duel = wardDuel();
       run(duel, 1600);
-      duel.tapSlot(3);
-      expect(kinds(tap(duel, -5))).toEqual(['ward-break', 'sunder']);
+      expect(kinds(magicAt(duel, -5))).toEqual(['ward-break', 'magic']);
       expect(duel.hits[0]).toMatchObject({ wardBroken: true, answered: false });
     });
 
@@ -452,7 +441,7 @@ describe("the enemy's techniques", () => {
   describe('wells (Gravity Well)', () => {
     const WELL = technique({ kind: 'well', multiplier: 0.5, bands: 2, width: [40, 40] });
 
-    it('lie on stretches of the ring placed each round, and slow the indicator inside them', () => {
+    it('lie on stretches of the ring placed each HP bar, and slow the indicator inside them', () => {
       const duel = duelWith({ techniques: [WELL] });
       expect(duel.enemy.techniques[0].arcs).toEqual([{ angle: 0, width: 40 }, { angle: 180, width: 40 }]);
       duel.indicator = 10;
@@ -462,16 +451,16 @@ describe("the enemy's techniques", () => {
     });
 
     it('slow a sprint too', () => {
-      const duel = duelWith({ loadout: [CHARGE, PARRY, EVADE, { ...SPRINT, slot: 3 }], techniques: [WELL] });
+      const duel = duelWith({ techniques: [WELL] });
       duel.indicator = 10;
-      duel.tapSlot(3);
-      duel.pressButton(10);
+      pick(duel, SPRINT);
+      press(duel, 10);
       run(duel, 50);
-      expect(duel.sprinting).toBe(true);
+      expect(duel.hold?.def.kind).toBe('sprint');
       expect(duel.indicatorSpeed).toBe(150);
     });
 
-    it('Sunder inside one takes it off for the round', () => {
+    it('Magic inside one takes it off for the HP bar', () => {
       const duel = duelWith({ techniques: [WELL] });
       expect(duel.enemy.sunder(10)).toEqual([{ angle: 0, width: 40 }]);
       duel.indicator = 10;
@@ -501,7 +490,9 @@ describe("the enemy's techniques", () => {
     it('a blow inside a replating cast stops it', () => {
       const duel = duelWith({ foe: enemy((def) => (def.behavior.rotation = [{ attack: SIGIL }])), techniques: [technique(PLATE)] });
       run(duel, 1600);
-      duel.tapSlot(3);
+      pick(duel, ATTACK);
+      // its threshold is the player's, 12: three light blows
+      for (let i = 0; i < 2; i++) tap(duel, 100);
       expect(kinds(tap(duel, 100))).toContain('interrupt');
       expect(kinds(run(duel, 1000))).not.toContain('replate');
       expect(duel.enemy.plated).toBe(2);
@@ -523,7 +514,7 @@ describe("the enemy's techniques", () => {
     const duel = stanceDuel();
     const events = run(duel, 1600);
     expect(events.find((e) => e.kind === 'stance')).toMatchObject({ name: 'Test', from: 1500, until: 4500 });
-    duel.tapSlot(3);
+    pick(duel, ATTACK);
     expect(kinds(tap(duel, 40))).toEqual(['parried', 'hits']);
     expect(duel.enemy.health).toBe(100);
     // clear of the counter's arc: parried, but no second counter while the first is on the ring
@@ -535,25 +526,25 @@ describe("the enemy's techniques", () => {
   it('blows before the stance is up land as usual', () => {
     const duel = stanceDuel();
     run(duel, 1100);
-    duel.tapSlot(3);
+    pick(duel, ATTACK);
     expect(kinds(tap(duel, 40))).toEqual(['strike']);
   });
 
   it('a full charge breaks the stance and lands; a lesser one is parried', () => {
     const duel = stanceDuel();
     run(duel, 1600);
-    duel.tapSlot(0);
-    duel.pressButton(40);
+    pick(duel, CHARGE);
+    press(duel, 40);
     run(duel, 1300);
-    const events = duel.releaseButton(40);
+    const events = release(duel, 40);
     expect(kinds(events)).toEqual(['stance-end', 'strike']);
     expect(duel.enemy.stance).toBeNull();
     const short = stanceDuel();
     run(short, 1600);
-    short.tapSlot(0);
-    short.pressButton(40);
+    pick(short, CHARGE);
+    press(short, 40);
     run(short, 400);
-    expect(kinds(short.releaseButton(40))).toEqual(['parried', 'hits']);
+    expect(kinds(release(short, 40))).toEqual(['parried', 'hits']);
   });
 
   it('a heal lands unless it is answered: the enemy gets HP back, the player takes nothing', () => {
@@ -570,7 +561,7 @@ describe("the enemy's techniques", () => {
     expect(drunk.duel.health).toBe(PLAYER.health);
     const evaded = tea((d) => {
       run(d, 1600);
-      d.tapSlot(2);
+      pick(d, EVADE);
       tap(d, POKE_EDGE);
     });
     expect(evaded.events.some((e) => e.kind === 'enemy-heal')).toBe(false);
@@ -585,8 +576,8 @@ describe("the enemy's techniques", () => {
     expect(duel.enemy.haste).toBeCloseTo(0.9);
     expect(announced(run(duel, 4500))).toEqual(['Poke']);
     run(duel, 500);
-    duel.tapSlot(2);
-    expect(tap(duel, duel.hits[0].angle + 5)[0]).toMatchObject({ kind: 'answer' });
+    pick(duel, EVADE);
+    expect(tap(duel, duel.hits[0].angle + 5)[0]).toMatchObject({ kind: 'evade' });
     expect(duel.enemy.momentum).toBe(0);
   });
 
@@ -602,7 +593,7 @@ describe("the enemy's techniques", () => {
     const [hit] = narrowed.hits;
     expect(hit.width).toBeCloseTo(18);
     expect(hit.critWidth).toBeLessThanOrEqual(hit.width);
-    narrowed.tapSlot(2);
+    pick(narrowed, EVADE);
     expect(kinds(tap(narrowed, POKE_EDGE))).toEqual(['miss']);
   });
 
@@ -618,17 +609,17 @@ describe("the enemy's techniques", () => {
     expect(hit.critWidth).toBe(9);
   });
 
-  it('a crit answer on a hit that staggers puts off the next action', () => {
+  it('a crit evade on a hit that dazes puts off the next action', () => {
     const duel = duelWith({ techniques: [bigSwing((a) => {
-      a.staggerMs = 2000;
+      a.dazeMs = 2000;
       a.hits[0].critWidth = 9;
     })] });
     run(duel, 1600);
-    duel.tapSlot(2);
+    pick(duel, EVADE);
     const events = tap(duel, 3);
-    expect(events.find((e) => e.kind === 'answer')).toMatchObject({ crit: true });
-    expect(events.find((e) => e.kind === 'stagger')).toMatchObject({ ms: 2000 });
-    // it would have come at 7.5s (5s after the swing lands at 2.5s): staggered, at 9.5s
+    expect(events.find((e) => e.kind === 'evade')).toMatchObject({ crit: true });
+    expect(events.find((e) => e.kind === 'daze')).toMatchObject({ ms: 2000 });
+    // it would have come at 7.5s (5s after the swing lands at 2.5s): dazed, at 9.5s
     expect(announcedAt(duel, 9000)[0]).toBe(9500);
   });
 
@@ -648,7 +639,7 @@ describe("the enemy's techniques", () => {
   it('a blow that lands interrupts the rest, and flusters the enemy', () => {
     const duel = restDuel();
     run(duel, 2000);
-    duel.tapSlot(3);
+    pick(duel, ATTACK);
     const events = tap(duel, RESTING);
     expect(kinds(events)).toEqual(['strike', 'rest-end']);
     expect(events[1]).toMatchObject({ interrupted: true });
@@ -668,12 +659,12 @@ describe("the enemy's techniques", () => {
     run(duel, 1600);
     const [hit] = duel.hits;
     expect(hit.angle).toBe(45);
-    duel.tapSlot(2);
+    pick(duel, EVADE);
     // before it turns, an answer in its arc misses
     expect(kinds(tap(duel, 50))).toEqual(['miss']);
     expect(run(duel, 450).find((e) => e.kind === 'turn')).toMatchObject({ from: 45 });
     expect(hit.angle).toBe(225);
-    expect(kinds(tap(duel, 230))).toContain('answer');
+    expect(kinds(tap(duel, 230))).toContain('evade');
   });
 });
 
@@ -683,14 +674,14 @@ describe('curses (the witch)', () => {
   const JINX = technique({ kind: 'curse', curse: { kind: 'jinx', blockDrain: 2 }, attacks: ['Poke'], width: 30 });
   const SEALED = technique({ kind: 'curse', curse: { kind: 'sealed' }, attacks: ['Poke'], width: 30 });
   const SEEP = technique({ kind: 'seep' });
-  const SUNDER: PlacedTechnique = { name: 'Sunder', description: '', cost: 0, slot: 1, atb: 1, cast: { ms: 1000 }, uses: { kind: 'once' }, tap: { kind: 'sunder', damage: 8 } };
 
-  /** Holds the button (blocking, with nothing on it) through Poke landing. */
+  /** Holds Block through Poke landing. */
   const blockPoke = (duel: Duel) => {
     run(duel, 2000);
-    duel.pressButton(200);
+    pick(duel, BLOCK);
+    press(duel, 200);
     const events = run(duel, 600);
-    duel.releaseButton(200);
+    release(duel, 200);
     return events;
   };
 
@@ -712,7 +703,8 @@ describe('curses (the witch)', () => {
   it('evaded, it puts nothing on', () => {
     const duel = duelWith({ techniques: [LEADEN, SEEP] });
     run(duel, 1600);
-    expect(kinds(tap(duel, POKE_EDGE))).toContain('answer');
+    pick(duel, EVADE);
+    expect(kinds(tap(duel, POKE_EDGE))).toContain('evade');
     expect(kinds(run(duel, 1000))).not.toContain('curse');
     expect(duel.leaden).toBe(false);
   });
@@ -738,58 +730,55 @@ describe('curses (the witch)', () => {
     const duel = duelWith({ techniques: [LEADEN] });
     run(duel, 2600);
     expect(duel.leaden).toBe(true);
-    duel.atb.value = 0;
+    duel.stances[0].atb.value = 0;
     run(duel, 1000);
-    expect(duel.atb.value).toBeCloseTo((1000 * 0.7) / PLAYER.atb.refillMs, 5);
+    expect(duel.stances[0].atb.value).toBeCloseTo((1000 * 0.7) / PLAYER.atb.refillMs, 5);
   });
 
   it('Jinx: blocking drains twice as fast while its sigil is up', () => {
     const plain = duelWith();
     run(plain, 2600);
-    plain.pressButton(200);
+    pick(plain, BLOCK);
+    press(plain, 200);
     run(plain, 1000);
     const jinxed = duelWith({ techniques: [JINX] });
     run(jinxed, 2600);
     expect(jinxed.jinxed).toBe(true);
-    jinxed.pressButton(200);
+    pick(jinxed, BLOCK);
+    press(jinxed, 200);
     run(jinxed, 1000);
-    // the same hold, a bar more drained (both held 0.9s: the press is a hold from its third frame)
-    expect(plain.atb.value - jinxed.atb.value).toBeCloseTo(0.9, 5);
+    // the same hold, held 1s: a bar more drained
+    expect(plain.stances[0].atb.value - jinxed.stances[0].atb.value).toBeCloseTo(1, 5);
   });
 
-  it('Sealed: the slot used last is sealed, taken off the button, until the sigil is lifted', () => {
+  it('Sealed: the slot used last is sealed until the sigil is lifted', () => {
     const duel = duelWith({ techniques: [SEALED] });
     run(duel, 1600);
-    duel.tapSlot(3);
+    pick(duel, ATTACK);
     tap(duel, RESTING);
-    expect(duel.committed?.slot).toBe(3);
-    const events = run(duel, 1000);
-    expect(events.find((e) => e.kind === 'uncommit')).toMatchObject({ slot: 3 });
-    expect(duel.sealed).toBe(3);
-    expect(duel.committed).toBeNull();
-    expect(duel.canCommit(3)).toBe(false);
-    expect(duel.slotView(3).sealed).toBe(true);
-    expect(kinds(duel.tapSlot(3))).toEqual([]);
-    expect(duel.canCommit(0)).toBe(true);
+    run(duel, 1000);
+    expect(duel.slotView(0, ATTACK.slot).sealed).toBe(true);
+    expect(duel.slotView(0, ATTACK.slot).ready).toBe(false);
+    expect(tap(duel, RESTING)).toEqual([]);
+    expect(duel.slotView(0, EVADE.slot).sealed).toBe(false);
   });
 
-  it('Sealed with no slot used yet seals the first that isnt a spell', () => {
-    const duel = duelWith({ techniques: [SEALED], loadout: [{ ...SUNDER, slot: 0 }, { ...PARRY, slot: 1 }, EVADE] });
+  it('Sealed with no slot used yet seals the active stance\'s first that isnt a cast', () => {
+    const duel = duelWith({ techniques: [SEALED], actions: [{ ...MAGIC, stance: 0, slot: 0 }, { ...BLOCK, slot: 1 }, { ...EVADE, slot: 2 }] });
     run(duel, 2600);
-    expect(duel.sealed).toBe(1);
+    expect(duel.slotView(0, 1).sealed).toBe(true);
   });
 
-  it('Sunder on the sigil lifts its curse; a slot sealed is free again', () => {
-    const duel = duelWith({ techniques: [SEALED], loadout: [CHARGE, SUNDER, EVADE, TRIPLE] });
-    run(duel, 2600);
-    expect(duel.sealed).toBe(0);
-    duel.tapSlot(1);
-    run(duel, 1050);
-    duel.tapSlot(1);
-    const events = tap(duel, 0);
-    expect(events.find((e) => e.kind === 'sunder')).toMatchObject({ arcs: [{ angle: 0, width: 30 }] });
-    expect(duel.sealed).toBeNull();
-    expect(duel.canCommit(0)).toBe(true);
+  it('Magic on the sigil lifts its curse; a slot sealed is free again', () => {
+    const duel = duelWith({ techniques: [SEALED] });
+    run(duel, 1600);
+    pick(duel, ATTACK);
+    tap(duel, RESTING);
+    run(duel, 1000);
+    expect(duel.slotView(0, ATTACK.slot).sealed).toBe(true);
+    const events = magicAt(duel, 0);
+    expect(events.find((e) => e.kind === 'magic')).toMatchObject({ arcs: [{ angle: 0, width: 30 }] });
+    expect(duel.slotView(0, ATTACK.slot).sealed).toBe(false);
   });
 
   it('one sigil a curse: a new hit moves it', () => {

@@ -23,7 +23,7 @@ export const localStorageStorage: SaveStorage = {
 };
 
 /** Bump this whenever GameStateData changes shape, and add a migration below. */
-export const SAVE_VERSION = 18;
+export const SAVE_VERSION = 19;
 
 /**
  * Upgrades a save from version N to N + 1. To change the save format:
@@ -113,6 +113,14 @@ const MIGRATIONS: Record<number, (state: any) => any> = {
   },
   // v18 took Triple Strike and Flurry out of runs (battle 0.9.0); they're back in 0.9.1, so nothing changes now
   17: (state) => state,
+  // v19 gave runs a loadout of three stances (battle 0.23.0), starting on the starting kit; Triple Strike and Flurry are gone
+  18: (state) => {
+    const week = state.week as { techniques?: string[] } | null | undefined;
+    if (!week) return state;
+    const stances = [['attack', 'evade', null, null], ['magic', 'block', 'buff', null], [null, null, null, null]];
+    const techniques = (week.techniques ?? []).filter((id) => id !== 'triple-strike' && id !== 'flurry');
+    return { ...state, week: { ...week, techniques, stances } };
+  },
 };
 
 export type SaveFile = { version: number; savedAt: number; state: GameStateData };

@@ -309,15 +309,16 @@ choice, the outcome is a smaller line below it, in game terms.
 
 - **`battle-result`** tells how any fight ended, a knot each: `won`, `lost`,
   `fled`; `them` is the enemy.
-- **`battle-<enemy>`** (`battle-thief`, `battle-knight`, `battle-rena`,
-  `battle-beast`) is what an enemy says between rounds: a knot for each round
-  after the first (`round_2`, `round_3`), played before the player prepares.
+- **`battle-<enemy>`** (`battle-knight`; the shelved enemies keep theirs) is
+  what an enemy says between its HP bars ("rounds" in the files): a knot for
+  each HP bar after the first (`round_2`, `round_3`), played before the next
+  starts.
   The enemy talks trash and the player may answer (choices). When the knot
   ends, Battle shows the technique it took up (its name, its pose, a sound),
   so end on a line that leads into it; any pageantry before that is tags in
   the knot (`#light`, `#fx`, `#sfx`). `battle-rounds` is the same for an enemy
   dressed as one of the duel week's cast: narration about `them`. Boot checks
-  every enemy's story has a knot for each of its rounds.
+  every fought enemy's story has a knot for each of its HP bars.
 
 ## Example
 

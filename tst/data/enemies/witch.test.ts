@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PLAYER } from '../../../src/data/battle';
-import { ENEMIES } from '../../../src/data/enemies';
+import { SHELVED_ENEMIES as ENEMIES } from '../../../src/data/enemies';
 import { ENEMY_TECHNIQUES } from '../../../src/data/enemies/techniques';
 import type { EnemyAttackDef } from '../../../src/model/battle/types';
 

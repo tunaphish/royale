@@ -1,9 +1,8 @@
-import { ANNOUNCE_MS } from '../../data/battle';
+import { ANNOUNCE_MS, STAGGER } from '../../data/battle';
+import { BATTLE_TEXT } from '../../data/battleText';
 import type { Duel } from './duel';
 import type { CurseKind } from './effects';
-import type { Match } from './match';
 import type { Arc, Zone } from './ring';
-import { SLOT_COUNT } from './types';
 
 /**
  * How the duel looks, worked out from it: where the ring sits, which
@@ -44,7 +43,7 @@ export const ringPlace = (angle: number, beyond: number, width: number, height: 
   return { x: (ring.x + Math.cos(a) * r) / width, y: (ring.y + Math.sin(a) * r) / height };
 };
 
-/** A curse's sigil on the ring: Sunder on it lifts the curse. */
+/** A curse's sigil on the ring: Magic on it lifts the curse. */
 export interface Sigil extends Arc {
   curse: CurseKind;
 }
@@ -94,7 +93,13 @@ export function announcementOf(duel: Duel, letterMs: number, into: Announcement)
   const { loadout } = enemy;
   let at = 0;
   const ms = ANNOUNCE_MS;
-  if (enemy.announced) {
+  // staggered: said at the top for as long as it lasts
+  if (enemy.staggeredUntil !== null) {
+    into.name = BATTLE_TEXT.staggered;
+    into.kind = 'stance';
+    at = enemy.staggeredUntil - (duel.rules.enemy.staggerMs ?? STAGGER.ms);
+  }
+  if (enemy.announced && !into.name) {
     into.name = enemy.announced.attack.name;
     at = enemy.announced.at;
   }
@@ -194,109 +199,4 @@ export class BattleViewModel {
     look.stance = stance;
     if (changed) look.version += 1;
   }
-}
-
-/** An active as the preparation lists it: every one the player owns, and the basics, to field. */
-export interface PrepareChoice {
-  id: string;
-  name: string;
-  /** What it does, in plain words. */
-  description: string;
-  /** Mana to field it. */
-  cost: number;
-  /** ATB its first use takes, in bars. */
-  atb: number;
-  /** The slot it's in (1 to `SLOT_COUNT`), if it's in the loadout. */
-  slot: number | null;
-  /** Can't be picked now: the mana doesn't cover it in the picked slot. */
-  disabled: boolean;
-}
-
-/** A passive as the preparation lists it. */
-export interface PreparePassive {
-  id: string;
-  name: string;
-  icon: string;
-  description: string;
-  cost: number;
-  /** In the loadout. */
-  on: boolean;
-  /** Can't be put on now: the mana doesn't cover it. */
-  disabled: boolean;
-}
-
-/** An enemy technique as the preparation lists it: the enemy's techniques show only while preparing. */
-export interface PrepareEnemyTechnique {
-  name: string;
-  icon: string;
-  description: string;
-}
-
-/** A slot as the preparation shows it: what's in it, and whether the next pick goes there. */
-export interface PrepareSlot {
-  slot: number;
-  /** What's in it, by name; null if it's empty. */
-  name: string | null;
-  placing: boolean;
-}
-
-/** Mana as the preparation shows it: what there is, what the loadout costs, and what's left to carry over. */
-export interface PrepareMana {
-  mana: number;
-  cost: number;
-  /** Carried into the next round (negative: the loadout costs too much). */
-  left: number;
-}
-
-/** What the preparation before a round shows. */
-export interface PrepareView {
-  /** Before the first round. */
-  opening: boolean;
-  /** The player's mana. */
-  mana: PrepareMana;
-  /** The enemy's techniques (it fields them all): what each does. */
-  enemy: PrepareEnemyTechnique[];
-  /** The slots, in order. */
-  slots: PrepareSlot[];
-  /** The slot the next pick goes in, counted from 1. */
-  placing: number;
-  /** Every active the player owns, then the basics, to put in the picked slot. */
-  choices: PrepareChoice[];
-  /** Every passive the player owns, on or off. */
-  passives: PreparePassive[];
-  /** The icons of the passives on. */
-  passivesOn: string[];
-  canStart: boolean;
-}
-
-/** The preparation as it looks, worked out from the match. */
-export function prepareViewOf(match: Match): PrepareView {
-  const { content } = match;
-  const choice = (id: string): PrepareChoice => {
-    const def = match.technique(id)!;
-    const slot = match.slotOf(id);
-    return { id, name: def.name, description: def.description, cost: def.cost, atb: def.atb, slot: slot === undefined ? null : slot + 1, disabled: !match.canPlace(id) };
-  };
-  const passive = (id: string): PreparePassive => {
-    const def = content.passives[id];
-    return { id, name: def.name, icon: def.icon, description: def.description, cost: def.cost, on: match.hasPassive(id), disabled: !match.canPickPassive(id) };
-  };
-  const enemy = match.enemyLoadout.map((id) => {
-    const def = content.enemyTechniques[id];
-    return { name: def.name, icon: def.icon, description: def.description };
-  });
-  return {
-    opening: match.opening,
-    mana: { mana: match.mana, cost: match.cost, left: match.left },
-    enemy,
-    slots: Array.from({ length: SLOT_COUNT }, (_, slot) => {
-      const id = match.activeIn(slot);
-      return { slot, name: id ? match.technique(id)!.name : null, placing: match.placing === slot };
-    }),
-    placing: match.placing + 1,
-    choices: [...Object.keys(content.techniques), ...Object.keys(content.basics)].map(choice),
-    passives: Object.keys(content.passives).map(passive),
-    passivesOn: match.loadout.passives.map((id) => content.passives[id].icon),
-    canStart: match.canStart,
-  };
 }

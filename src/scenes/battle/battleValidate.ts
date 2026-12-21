@@ -1,9 +1,11 @@
 import * as battle from '../../data/battle';
 import * as enemies from '../../data/enemies';
 import * as look from '../../data/battleLook';
-import type { ActionDef, EnemyAttackDef, EnemyDef, EnemyTechniqueDef, Loadout, PassiveDef, PlayerTuning, TechniqueDef, ZoneDef } from '../../model/battle/types';
+import type { ActionDef, EnemyAttackDef, EnemyDef, EnemyTechniqueDef, Loadout, PassiveDef, PlayerTuning, ZoneDef } from '../../model/battle/types';
 import { ACTIVE_EFFECTS, effectModule, type Checks } from '../../model/battle/effects';
-import { SLOT_COUNT } from '../../model/battle/types';
+import { honed } from '../../model/battle/effects/hone';
+import { evadeWindows } from '../../model/battle/reach';
+import { SLOT_COUNT, STANCE_COUNT } from '../../model/battle/types';
 
 /** What battle data can point at, by key. */
 export interface BattleAssets {
@@ -23,12 +25,13 @@ export interface BattleContent {
   player: PlayerTuning;
   /** The enemy's hit zones. */
   zones: ZoneDef[];
-  /** Every player active, by ID. */
-  techniques: Record<string, TechniqueDef>;
+  /** The actions the player finds, by ID. */
+  techniques: Record<string, ActionDef>;
   /** The basics, by ID. */
-  basics: Record<string, TechniqueDef>;
+  basics: Record<string, ActionDef>;
   passives: Record<string, PassiveDef>;
-  opening: Loadout;
+  /** The loadouts the data starts fights on. */
+  loadouts: Record<string, Loadout>;
   enemyTechniques: Record<string, EnemyTechniqueDef>;
   enemies: Record<string, EnemyDef>;
   /** What an enemy dressed as someone else says between rounds. */
@@ -47,7 +50,7 @@ export const BATTLE_CONTENT: BattleContent = {
   techniques: battle.TECHNIQUES,
   basics: battle.BASICS,
   passives: battle.PASSIVES,
-  opening: battle.OPENING_LOADOUT,
+  loadouts: { OPENING_LOADOUT: battle.OPENING_LOADOUT, TEST_LOADOUT: battle.TEST_LOADOUT },
   enemyTechniques: enemies.ENEMY_TECHNIQUES,
   enemies: enemies.ENEMIES,
   dressedStory: enemies.DRESSED_ROUND_STORY,
@@ -64,7 +67,7 @@ export const BATTLE_CONTENT: BattleContent = {
 
 /**
  * Checks what TypeScript can't in `data/battle.ts`: FX, sounds, music and art
- * exist, numbers (the player's costs, ATB and income too) are in range, zones fit the ring, loadouts name
+ * exist, numbers (actions, ATB, thresholds, Stagger too) are in range, zones fit the ring, loadouts name
  * real techniques, rotations name real actives. Boot calls it, so bad battle data
  * fails at startup instead of halfway through a fight. Returns the problems, one line each.
  */
@@ -97,111 +100,93 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
       if (!(zone.critWidth >= 0 && zone.critWidth <= zone.width)) fail(`${z}.critWidth`, `must be 0 to its width ${zone.width} (is ${zone.critWidth})`);
     });
   };
-  /** An action's tap and hold: in range, and at least one of them. */
-  const action = (where: string, def: ActionDef) => {
-    if (!def.tap && !def.hold) fail(where, 'does nothing: it needs a tap, a hold, or both');
-    if (def.indicatorSpeed !== undefined) positive(`${where}.indicatorSpeed`, def.indicatorSpeed);
-    if (def.tap?.kind === 'blow') {
-      const { blow } = def.tap;
-      notNegative(`${where}.tap.blow.damage`, blow.damage);
-      notNegative(`${where}.tap.blow.critDamage`, blow.critDamage);
-    }
-    if (def.hold?.kind === 'guard') {
-      if (!(def.hold.takes >= 0 && def.hold.takes <= 1)) fail(`${where}.hold.takes`, `must be 0 to 1 (is ${def.hold.takes})`);
-      if (def.hold.maxMs !== undefined) positive(`${where}.hold.maxMs`, def.hold.maxMs);
-    }
-    if (def.hold?.kind === 'charge') {
-      const charge = def.hold;
-      positive(`${where}.hold.chargeMs`, charge.chargeMs);
-      notNegative(`${where}.hold.damage`, charge.damage);
-      if (charge.maxDamage < charge.damage) fail(`${where}.hold.maxDamage`, `${charge.maxDamage} is less than damage ${charge.damage}`);
-      notNegative(`${where}.hold.critBonus`, charge.critBonus);
-      positive(`${where}.hold.maxIndicatorSpeed`, charge.maxIndicatorSpeed);
-    }
-  };
-
   // the player
   const { player } = content;
   positive('PLAYER.health', player.health);
   positive('PLAYER.indicatorSpeed', player.indicatorSpeed);
-  positive('PLAYER.holdMs', player.holdMs);
   notNegative('PLAYER.attackCritWidth', player.attackCritWidth);
-  /** A mana income: at least one round's, whole numbers, none negative. */
-  const income = (where: string, list: number[]) => {
-    if (list.length === 0) fail(where, 'needs at least one round\'s income');
-    list.forEach((n, i) => {
-      if (!(Number.isInteger(n) && n >= 0)) fail(`${where}[${i}]`, `must be a whole number, at least 0 (is ${n})`);
-    });
-  };
-  /** What fielding something costs: a whole number, at least 0. */
-  const cost = (where: string, n: number) => {
-    if (!(Number.isInteger(n) && n >= 0)) fail(where, `must be a whole number, at least 0 (is ${n})`);
-  };
-  income('PLAYER.income', player.income);
   if (!(Number.isInteger(player.atb.bars) && player.atb.bars >= 1)) fail('PLAYER.atb.bars', `must be a whole number, at least 1 (is ${player.atb.bars})`);
   positive('PLAYER.atb.refillMs', player.atb.refillMs);
-  notNegative('PLAYER.evade.atb', player.evade.atb);
+  positive('PLAYER.atb.inactiveRate', player.atb.inactiveRate);
+  positive('PLAYER.exhaustedTakes', player.exhaustedTakes);
   notNegative('PLAYER.block.atbPerDamage', player.block.atbPerDamage);
-  positive('PLAYER.block.atbPerSecond', player.block.atbPerSecond);
+  positive('PLAYER.castThreshold', player.castThreshold);
+  positive('STAGGER.ms', battle.STAGGER.ms);
+  positive('STAGGER.takes', battle.STAGGER.takes);
   zones('ZONES', content.zones);
   if (content.zones.length === 0) fail('ZONES', 'needs at least one: there would be nothing to hit');
 
-  // the player's techniques: every active and basic, every passive
-  const technique = (where: string, def: TechniqueDef) => {
-    if (!def.description.trim()) fail(`${where}.description`, 'needs a description: the pick shows it');
-    cost(`${where}.cost`, def.cost);
-    if (!Number.isInteger(def.atb) || def.atb < 0) fail(`${where}.atb`, `must be a whole number of bars, 0 or more (is ${def.atb})`);
+  /** A blow's damage: none negative. */
+  const blow = (where: string, def: { damage: number; critDamage: number }) => {
+    notNegative(`${where}.damage`, def.damage);
+    notNegative(`${where}.critDamage`, def.critDamage);
+  };
+  /** An action: its costs in whole bars, and what it does in range. */
+  const action = (where: string, def: ActionDef) => {
+    if (!def.description.trim()) fail(`${where}.description`, 'needs a description: the loadout shows it');
+    // whole bars; a half only for the cheapest (Evade's)
+    if (!Number.isInteger(def.atb * 2) || def.atb < 0) fail(`${where}.atb`, `must be whole bars or a half, 0 or more (is ${def.atb})`);
     if (def.atb > player.atb.bars) fail(`${where}.atb`, `${def.atb} is more than the whole bar (${player.atb.bars})`);
+    const { use } = def;
     if (def.atbPerSecond !== undefined) {
       positive(`${where}.atbPerSecond`, def.atbPerSecond);
-      if (!def.hold) fail(`${where}.atbPerSecond`, 'drains while held, but it has no hold');
+      if (use.kind !== 'hold') fail(`${where}.atbPerSecond`, 'drains while held, but it has no hold');
     }
-    action(where, def);
-    const { uses } = def;
-    if (uses.kind === 'taps' && !(Number.isInteger(uses.count) && uses.count >= 1)) fail(`${where}.uses.count`, `must be a whole number, at least 1 (is ${uses.count})`);
-    if (uses.kind === 'zone') {
-      positive(`${where}.uses.indicatorSpeed`, uses.indicatorSpeed);
-      if (def.tap?.kind !== 'blow') fail(`${where}.uses`, 'a zone needs a blow to tap');
-    }
-    if (uses.kind !== 'once' && !def.tap) fail(`${where}.uses`, `"${uses.kind}" counts taps, but it has no tap`);
-    if (def.hold?.kind === 'sprint') {
-      positive(`${where}.hold.indicatorSpeed`, def.hold.indicatorSpeed);
-      if (!(def.atbPerSecond! > 0)) fail(`${where}.atbPerSecond`, 'a sprint needs a drain, or it runs forever');
-    }
-    // a spell: cast over a while; Sunder is magic, so only a spell has it
-    if (def.cast) positive(`${where}.cast.ms`, def.cast.ms);
-    if (def.tap?.kind === 'sunder') {
-      notNegative(`${where}.tap.damage`, def.tap.damage);
-      if (!def.cast) fail(`${where}.tap`, 'Sunder is magic: it needs a cast');
+    switch (use.kind) {
+      case 'tap':
+        if (use.tap.kind === 'blow') blow(`${where}.use.tap.blow`, use.tap.blow);
+        return;
+      case 'hold':
+        if (use.hold.kind === 'charge') {
+          const charge = use.hold;
+          positive(`${where}.use.hold.chargeMs`, charge.chargeMs);
+          notNegative(`${where}.use.hold.damage`, charge.damage);
+          if (charge.maxDamage < charge.damage) fail(`${where}.use.hold.maxDamage`, `${charge.maxDamage} is less than damage ${charge.damage}`);
+          notNegative(`${where}.use.hold.critBonus`, charge.critBonus);
+          positive(`${where}.use.hold.maxIndicatorSpeed`, charge.maxIndicatorSpeed);
+        }
+        if (use.hold.kind === 'sprint') {
+          positive(`${where}.use.hold.indicatorSpeed`, use.hold.indicatorSpeed);
+          if (!(def.atbPerSecond! > 0)) fail(`${where}.atbPerSecond`, 'a sprint needs a drain, or it runs forever');
+        }
+        if (use.hold.kind === 'block' && !(def.atbPerSecond! > 0)) fail(`${where}.atbPerSecond`, 'Block needs a drain, or it holds forever');
+        return;
+      case 'ready':
+        blow(`${where}.use.blow`, use.blow);
+        positive(`${where}.use.indicatorSpeed`, use.indicatorSpeed);
+        return;
+      case 'magic':
+        positive(`${where}.use.channelMs`, use.channelMs);
+        notNegative(`${where}.use.damage`, use.damage);
+        if (use.threshold !== undefined) positive(`${where}.use.threshold`, use.threshold);
+        return;
+      case 'technique':
+        positive(`${where}.use.channelMs`, use.channelMs);
+        positive(`${where}.use.effect.multiplier`, use.effect.multiplier);
+        if (use.threshold !== undefined) positive(`${where}.use.threshold`, use.threshold);
+        return;
     }
   };
   for (const [id, def] of Object.entries(content.basics)) {
-    technique(`BASICS.${id}`, def);
-    if (def.cost !== 0) fail(`BASICS.${id}.cost`, `basics are free (is ${def.cost})`);
+    action(`BASICS.${id}`, def);
     if (id in content.techniques) fail(`BASICS.${id}`, 'is in TECHNIQUES too');
   }
-  for (const [id, def] of Object.entries(content.techniques)) technique(`TECHNIQUES.${id}`, def);
+  for (const [id, def] of Object.entries(content.techniques)) action(`TECHNIQUES.${id}`, def);
   for (const [id, def] of Object.entries(content.passives)) {
     const where = `PASSIVES.${id}`;
     if (!def.icon) fail(`${where}.icon`, 'needs an icon');
     if (!def.description.trim()) fail(`${where}.description`, 'needs a description: the pick shows it');
-    cost(`${where}.cost`, def.cost);
-    const { effect } = def;
-    if (effect.kind === 'armor') positive(`${where}.reduction`, effect.reduction);
-    if (effect.kind === 'refill' || effect.kind === 'focus') positive(`${where}.multiplier`, effect.multiplier);
-    if (effect.kind === 'second-wind') positive(`${where}.heal`, effect.heal);
   }
-  // the opening: a slot each, real actives or basics, none twice; real passives
-  const { opening } = content;
-  if (opening.actives.length !== SLOT_COUNT) fail('OPENING_LOADOUT.actives', `needs ${SLOT_COUNT} slots, null for an empty one (has ${opening.actives.length})`);
-  const openingIds = new Set<string>();
-  opening.actives.forEach((id, slot) => {
-    if (id === null) return;
-    if (!content.techniques[id] && !content.basics[id]) fail(`OPENING_LOADOUT.actives[${slot}]`, `no active "${id}" in TECHNIQUES or BASICS`);
-    if (openingIds.has(id)) fail(`OPENING_LOADOUT.actives[${slot}]`, `"${id}" is in two slots`);
-    openingIds.add(id);
-  });
-  for (const id of opening.passives) if (!content.passives[id]) fail('OPENING_LOADOUT.passives', `no passive "${id}" in PASSIVES`);
+  // the loadouts: three stances of four slots, real actions
+  for (const [name, loadout] of Object.entries(content.loadouts)) {
+    if (loadout.stances.length !== STANCE_COUNT) fail(`${name}.stances`, `needs ${STANCE_COUNT} stances (has ${loadout.stances.length})`);
+    loadout.stances.forEach((slots, stance) => {
+      if (slots.length !== SLOT_COUNT) fail(`${name}.stances[${stance}]`, `needs ${SLOT_COUNT} slots, null for an empty one (has ${slots.length})`);
+      slots.forEach((id, slot) => {
+        if (id !== null && !content.techniques[id] && !content.basics[id]) fail(`${name}.stances[${stance}][${slot}]`, `no action "${id}" in TECHNIQUES or BASICS`);
+      });
+    });
+  }
 
   // juice
   for (const [name, juice] of Object.entries(content.juice)) {
@@ -224,7 +209,7 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
       notNegative(`${h}.damage`, hit.damage);
     });
     if (def.superArmor !== undefined && !(def.superArmor >= 0 && def.superArmor <= 1)) fail(`${where}.superArmor`, `must be 0 to 1 (is ${def.superArmor})`);
-    if (def.staggerMs !== undefined) notNegative(`${where}.staggerMs`, def.staggerMs);
+    if (def.dazeMs !== undefined) notNegative(`${where}.dazeMs`, def.dazeMs);
     if (def.heal !== undefined) positive(`${where}.heal`, def.heal);
     if (def.replate && def.heal !== undefined) fail(`${where}.replate`, 'a hit can replate or heal, not both');
     if (def.hiddenMs !== undefined) {
@@ -245,6 +230,29 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
     }
     for (const [i, hit] of def.hits.entries()) {
       if (hit.critWidth !== undefined && !(hit.critWidth >= 0 && hit.critWidth <= hit.width)) fail(`${where} hit ${i + 1}.critWidth`, `must be 0 to its width ${hit.width} (is ${hit.critWidth})`);
+      if (hit.threshold !== undefined) positive(`${where} hit ${i + 1}.threshold`, hit.threshold);
+    }
+  };
+  /**
+   * Every attack an enemy can make, aimed at the indicator, can be evaded
+   * (or struck, a cast): honed by every hone it can have, the indicator at
+   * its own speed gets into each hit's arc before it lands.
+   */
+  const reachable = (where: string, enemy: EnemyDef) => {
+    const ids = [...enemy.techniques, ...Object.values(enemy.behavior.picks.rounds ?? {}).flatMap((set) => (set.add ? [set.add] : []))];
+    const defs = ids.flatMap((id) => (content.enemyTechniques[id] ? [content.enemyTechniques[id]] : []));
+    const attacks = [
+      ...enemy.behavior.rotation.flatMap((entry) => ('attack' in entry ? [entry.attack] : [])),
+      ...defs.flatMap((def) => (def.effect.kind === 'attack' ? [def.effect.attack] : [])),
+    ];
+    for (const plain of attacks) {
+      if ((plain.aim ?? enemy.behavior.aim ?? 'random') !== 'indicator') continue;
+      const forms = [plain, ...defs.flatMap((def) => (def.effect.kind === 'hone' && def.effect.attacks[plain.name] ? [honed(def.effect, plain)] : []))];
+      for (const attack of forms) {
+        evadeWindows(attack, player.indicatorSpeed).forEach((window, i) => {
+          if (window <= 0) fail(`${where} "${attack.name}" hit ${i + 1}`, `can't be reached in time: the indicator gets to it ${Math.round(-window)}ms after it lands`);
+        });
+      }
     }
   };
   /** What an enemy effect's module checks its numbers with. */
@@ -300,6 +308,8 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
       }
       if (rule.when?.platedBelow !== undefined) checks.whole(`${m}.when.platedBelow`, rule.when.platedBelow, 1, Infinity);
     });
+    reachable(where, enemy);
+    if (enemy.staggerMs !== undefined) positive(`${where}.staggerMs`, enemy.staggerMs);
     // its picks: real techniques, weights over 0, set picks for rounds it has
     const { picks } = behavior;
     for (const id of picks.pool ?? []) if (!content.enemyTechniques[id]) fail(`${where}.behavior.picks.pool`, `no technique "${id}" in ENEMY_TECHNIQUES`);

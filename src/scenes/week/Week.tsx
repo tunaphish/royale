@@ -15,6 +15,7 @@ import { characterName } from '../../data/characters';
 import {
   addHp, addMaxHp, addPotion, addRelic, addRunGold, addTechnique, buy, choices, claimReward, drink, enter, finishStory, isOver, join,
   leaveRewards, leaveShop, newWeekRun, nextSlot, nextStep, pickBoon, resolveFight, restSaturday, startDuel, takeTechnique, techniqueOffer,
+  setLoadoutSlot,
 } from '../../model/week/run';
 import { newSeed } from '../../data/new-game';
 import type { WeekEvent, WeekFightOutcome, WeekRun } from '../../model/week/types';
@@ -144,6 +145,24 @@ export class Week extends Phaser.Scene {
     if (!this.store.canPick || tab === this.store.menu) return;
     this.sound.play(tab ? 'choice-select' : 'menu-exit');
     this.store.setMenu(tab);
+  }
+
+  /** The Loadout tab: picks a slot to fill (tap it again to put it back down). */
+  pickLoadoutSlot(stance: number, slot: number): void {
+    const picked = this.store.loadoutSlot;
+    const again = picked?.stance === stance && picked.slot === slot;
+    this.sound.play(again ? 'menu-exit' : 'choice-select');
+    this.store.setLoadoutSlot(again ? null : { stance, slot });
+  }
+
+  /** The Loadout tab: puts an action (or nothing) in the slot picked, and saves. */
+  fillLoadoutSlot(id: string | null): void {
+    const picked = this.store.loadoutSlot;
+    if (!picked || !setLoadoutSlot(this.run, WEEK, picked.stance, picked.slot, id)) return;
+    this.sound.play('choice-select');
+    this.store.setLoadoutSlot(null);
+    this.session.save();
+    this.sync();
   }
 
   /** The corner's calendar: opens the schedule to look at (it's open by itself while picking a session). */
@@ -431,7 +450,7 @@ export class Week extends Phaser.Scene {
       hp: this.run.hp,
       maxHp: this.run.maxHp,
       rounds: fight.rounds,
-      owned: [...this.run.techniques],
+      stances: this.run.stances.map((slots) => [...slots]),
       place: WEEK_PLACES[fight.stakes],
       returnTo: 'Week',
       // the run's HUD stays on screen through the fight

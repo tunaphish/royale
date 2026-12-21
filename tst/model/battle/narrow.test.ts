@@ -1,27 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { Match } from '../../../src/model/battle/match';
 import { narrowContent, narrowEnemy } from '../../../src/model/battle/narrow';
-import { prepareViewOf } from '../../../src/model/battle/view';
-import { BASICS, MATCH_CONTENT } from '../../../src/data/battle';
+import { MATCH_CONTENT, OPENING_LOADOUT } from '../../../src/data/battle';
 import { ENEMIES } from '../../../src/data/enemies';
 
-/** A duel week's training: its owned techniques, its max HP, one round. */
-const narrowing = { owned: ['charge', 'sprint', 'iron-skin'], maxHp: 70, rounds: 1 };
+/** A duel week's training: its max HP, one HP bar. */
+const narrowing = { maxHp: 70, rounds: 1 };
 
 describe('a narrowed fight', () => {
-  it('lists only what the player owns, with their max HP', () => {
+  it("plays to the player's max HP", () => {
     const content = narrowContent(MATCH_CONTENT, narrowing);
-    const match = new Match(content, narrowEnemy(ENEMIES.thief, narrowing), { health: 40 }, () => 0);
-    const view = prepareViewOf(match);
-    // the basics are always offered
-    expect(view.choices.map((c) => c.id)).toEqual(['charge', 'sprint', ...Object.keys(BASICS)]);
-    expect(view.passives.map((p) => p.id)).toEqual(['iron-skin']);
+    const match = new Match(content, narrowEnemy(ENEMIES.knight, narrowing), OPENING_LOADOUT, { health: 40 }, () => 0);
     expect(match.health).toBe(40);
     expect(match.content.player.health).toBe(70);
   });
 
-  it('ends after the rounds asked for', () => {
-    const match = new Match(narrowContent(MATCH_CONTENT, narrowing), narrowEnemy(ENEMIES.knight, narrowing), {}, () => 0);
+  it('ends after the HP bars asked for', () => {
+    const match = new Match(narrowContent(MATCH_CONTENT, narrowing), narrowEnemy(ENEMIES.knight, narrowing), OPENING_LOADOUT, {}, () => 0);
     const duel = match.startRound()!;
     duel.enemy.health = 0;
     duel.result = 'won';

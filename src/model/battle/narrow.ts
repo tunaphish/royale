@@ -3,30 +3,20 @@ import type { EnemyDef } from './types';
 
 /**
  * A fight narrowed to what a run has (the duel week, `docs/features/004-duel-week.md`):
- * the player's own techniques and passives, their max HP, and fewer rounds. Battle reads it from its optional inputs;
+ * the player's max HP, and fewer HP bars. Battle reads it from its optional inputs;
  * with none set, a fight is as it always was.
  */
 export type Narrowing = {
-  /** Technique and passive IDs the player can pick from; every one if left out. */
-  owned?: readonly string[];
   /** The player's max HP, if not the content's. */
   maxHp?: number;
-  /** At most this many rounds, if fewer than the enemy's own. */
+  /** At most this many HP bars, if fewer than the enemy's own. */
   rounds?: number;
 };
 
-/** The fight's content, narrowed: only owned techniques and passives listed, and the run's max HP. */
-export const narrowContent = (content: MatchContent, { owned, maxHp }: Narrowing): MatchContent => {
-  const keep = <T>(all: Record<string, T>): Record<string, T> =>
-    owned ? Object.fromEntries(Object.entries(all).filter(([id]) => owned.includes(id))) : all;
-  return {
-    ...content,
-    player: maxHp && maxHp > 0 ? { ...content.player, health: maxHp } : content.player,
-    techniques: keep(content.techniques),
-    passives: keep(content.passives),
-  };
-};
+/** The fight's content, narrowed: the run's max HP. */
+export const narrowContent = (content: MatchContent, { maxHp }: Narrowing): MatchContent =>
+  maxHp && maxHp > 0 ? { ...content, player: { ...content.player, health: maxHp } } : content;
 
-/** The enemy, fought for fewer rounds than its own if asked. */
+/** The enemy, fought over fewer HP bars than its own if asked. */
 export const narrowEnemy = (enemy: EnemyDef, { rounds }: Narrowing): EnemyDef =>
   rounds && rounds > 0 && rounds < enemy.rounds ? { ...enemy, rounds } : enemy;

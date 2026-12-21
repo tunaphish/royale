@@ -47,7 +47,7 @@ export const rest: EnemyEffectModule<RestEffect> = {
     const taken = mine(ctx);
     if (!taken || clock < taken.from) return [];
     ctx.enemy.rest = null;
-    ctx.enemy.staggerFor(effect.flusterMs);
+    ctx.enemy.dazeFor(effect.flusterMs);
     ctx.enemy.attackOver(clock);
     return [{ kind: 'rest-end', name: ctx.def.name, interrupted: true, healed: taken.healed }];
   },

@@ -20,7 +20,7 @@ export type CurseKind = Curse['kind'];
  * A curse (the witch's): the enemy's `attacks`, by name, carry it. One of
  * their hits that lands and hurts (or is blocked, with `seep`) puts a sigil
  * on the ring where it landed, `width` wide, and the curse is on the player
- * while it's up. One sigil a curse: a new one moves it. The player's Sunder
+ * while it's up. One sigil a curse: a new one moves it. The player's Magic
  * on the sigil lifts it, for the round (until another hit puts it back).
  */
 export interface CurseEffect {
