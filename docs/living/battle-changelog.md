@@ -2,6 +2,63 @@
 
 Patch notes for the battle (`docs/living/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.29.0 (2026-12-22)
+
+The witch is back, reworked for stances: a test of playing while weakened.
+
+**Added**
+- **The witch** is in the Battle list. The duel week stays the knight's.
+- **Muddle** (witch, from her second HP bar): a curse; your casts take 50% longer (Magic 12s, Buff and Haste 7.5s).
+- **Rehex** (witch): a cast that puts back the curse that's been lifted longest. One Attack stops it.
+
+**Changed**
+- **Curses are her Techniques:** put on by her hits → up from the start, each a sigil on the ring. Magic lifts one, lifting them all staggers her, and they come back after. Two in her first HP bar (Leaden, Jinx), three from her second.
+- **Jinx:** blocking drains twice as fast → Block takes off half as much (3, not 6).
+- **Hexed Touch:** her curses got through blocks → for her third HP bar, Evil Eye getting through also puts a curse back. Blocked whole, it doesn't.
+- **Wisp:** 6 damage → 10.
+- **Evil Eye:** 6 damage → 10; 20° wide → 40°; lands in 1.5s (was 1.2s); two Attacks stop it.
+- **Her strings:** pinprick, wisp; wisp, pinprick; pinprick, pinprick, wisp (weight 1 each). Pinprick, Evil Eye (2) while you have a Technique up. Rehex, wisp (4), once she's done one full string since a curse was lifted. Rests 4.5–5.5s (were 3.5–4.5s).
+- **The HUD shows curses:** Leaden greys the ATB bars; Jinx hatches Block, and Muddle the casts, in their sigil's color.
+- **Replating puts back what's been down longest** when an enemy has several Techniques.
+
+**Removed**
+- **Sealed** (witch).
+
+## 0.28.0 (2026-12-22)
+
+The mage is back, reworked for stances: a test of interrupting.
+
+**Added**
+- **The mage** is in the Battle list. The duel week stays the knight's.
+- **Reweave** (mage): a cast that puts back a well Magic broke, as Replate does. One Attack stops it.
+- **Twincast** (mage, second HP bar): Arcane Bolt twice, 100° apart, the second landing 0.75s after the first.
+- **Gravity Field** (mage, from her second HP bar, in place of Gravity Well): three wells of 30°.
+
+**Changed**
+- **Meteor:** 54 damage → 30; three Attacks to stop. Still lands in 4s.
+- **Arcane Bolt:** one Attack stops it (was three), and it's nearer (110° ahead, was 150°) and wider (40°, was 28°), so wells can't put it out of reach.
+- **Frost Needle:** out of reach (it could only be blocked) → a very hard evade or a cheap block (148° ahead, 16° wide).
+- **Arcane Ward** comes in her third HP bar in place of Twincast.
+- **Her strings:** needle, bolt; bolt, needle; needle, needle, bolt (weight 1 each). Bolt, bolt (2) while you have a Technique up. Meteor (3), never first, at least two other strings apart. Reweave, bolt (4), once she's done one full string since a well broke. Rests 4.5–5.5s (were 4–5s).
+
+**Removed**
+- **Quickcast** (mage).
+
+## 0.27.0 (2026-12-22)
+
+Enemies fight in written strings, so their rhythm can be learned.
+
+**Changed**
+- **How an enemy chooses:** each move at random by weight, some with waits and cooldowns in seconds → a **string** at a time: moves always in the same order, then a rest. It picks at random by weight among the strings whose conditions are met. It can do the same one again. Conditions are checked only as it picks, so it finishes a string before it reacts.
+- **Knight:** three normal strings: jab, jab, cut; cut, jab, cut; jab, cut, jab.
+  - **Replate**, then a jab and a cut: weight 4, once she's done one full string since a plate broke (was 12s).
+  - Jab, cut, **Sigil Flare**: weight 2, while you have a Technique up.
+  - **Trinity Edge** on its own: weight 3, in her third HP bar, at least two other strings apart (was about a third of all she did).
+  - Her normal strings weigh 1 each.
+- **Thief:** jab, cuts; cuts, jab; jab, jab, cuts.
+  - **Restring**, then her cuts: weight 4, once she's done one full string since wire broke.
+  - Jab, **Smoke Hex**: weight 2, while you have a Technique up.
+
 ## 0.26.0 (2026-12-21)
 
 The thief is back, made for stances: many blows, a test of your ATB.

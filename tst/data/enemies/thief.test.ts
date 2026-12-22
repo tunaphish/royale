@@ -22,7 +22,7 @@ const evadeWindows = (attack: EnemyAttackDef): number[] => {
   });
 };
 
-const needleJab = ENEMIES.thief.behavior.rotation.flatMap((rule) => ('attack' in rule && rule.attack.name === 'Needle Jab' ? [rule.attack] : []))[0];
+const needleJab = ENEMIES.thief.behavior.strings.flatMap(({ moves }) => moves.flatMap((move) => ('name' in move && move.name === 'Needle Jab' ? [move] : [])))[0];
 
 describe("the thief's Needle Jab", () => {
   it('is a hard evade: the indicator gets into it only in its last 0.1s', () => {
@@ -38,7 +38,7 @@ describe("the thief's Needle Jab", () => {
 });
 
 const attackNamed = (name: string): EnemyAttackDef => {
-  for (const rule of ENEMIES.thief.behavior.rotation) if ('attack' in rule && rule.attack.name === name) return rule.attack;
+  for (const { moves } of ENEMIES.thief.behavior.strings) for (const move of moves) if ('name' in move && move.name === name) return move;
   const signature = ENEMY_TECHNIQUES['hundred-cuts'].effect;
   if (signature.kind === 'attack' && signature.attack.name === name) return signature.attack;
   throw new Error(`no attack ${name}`);

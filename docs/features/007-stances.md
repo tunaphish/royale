@@ -258,6 +258,9 @@ Dated, newest last. The owner plays; `/feature-5-playtest` logs it and iterates.
   - Round 3: pitched, waiting for the owner; Trinity Edge stays until then.
 - **Then (battle 0.25.1):** after several pitches, the owner kept Trinity Edge, reordered: Sigil Flare, Longsword Cut, Grip Jab, every time.
 - **Then (battle 0.26.0):** the thief is back, reworked for stances, as pitched and approved: her wire as her Techniques, Restring, Smoke Hex with the knight's limits, steadier cuts, strings of two. The owner kept Shadow Partner as it was (half damage) and turned down Pickpocket (her Magic giving her the Technique it takes). She's in the Battle list; the duel week stays the knight's.
+- **Then (battle 0.27.0):** before the mage, the owner reviewed how enemies choose. Picked move by move at random, limits in seconds were only the soonest a move could come. Now enemies fight in authored strings with conditions, counted in strings, and pick by weight among those whose conditions are met. (A strict priority was built first: with a plate broken and a Buff up, the normal strings never came.)
+- **Then (battle 0.28.0):** the mage is back, reworked as pitched and approved: a test of interrupting, her wells as her Techniques, Reweave, Twincast in place of Quickcast. She casts even with no Technique up, since Magic is all she has. The third well made all three narrower (30°), so Meteor can always be reached twice.
+- **Then (battle 0.29.0):** the witch is back, reworked as pitched and approved: her curses are her Techniques, up from the start, so Magic isn't both cure and weapon. Muddle in place of Sealed (which could lock the player's only Magic), Jinx on Block's reduction, Rehex, and a Hexed Touch that respects Block.
 
 ## Decisions
 

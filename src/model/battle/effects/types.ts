@@ -7,7 +7,6 @@
 import type { Enemy, EnemyEvent, EnemyTechniqueState } from '../enemy';
 import type { Arc, Zone } from '../ring';
 import type { EnemyAttackDef, EnemyTechniqueDef } from '../types';
-import type { CurseKind } from './curse';
 
 /** One of the enemy's techniques, as its effect's hooks see it. */
 export interface EffectContext {
@@ -54,12 +53,12 @@ export interface Checks {
 export interface EnemyEffectModule<E extends { kind: string }> {
   kind: E['kind'];
   /**
-   * An active: taken in its rotation, in place of a plain attack (an
+   * An active: taken in its strings, in place of a plain attack (an
    * announcement, a stance going up).
    */
   take?(effect: E, ctx: EffectContext, clock: number): EnemyEvent[];
-  /** A round starts: the arcs it lays on the ring (armor's bands, thorns, plate on its `zones`), placed at random. */
-  start?(effect: E, def: EnemyTechniqueDef, random: () => number, zones: readonly Zone[]): { arcs?: Arc[] };
+  /** A round starts: the arcs it lays on the ring (armor's bands, thorns, plate on its `zones`), placed at random. `others`: what the techniques before it laid. */
+  start?(effect: E, def: EnemyTechniqueDef, random: () => number, zones: readonly Zone[], others: readonly Arc[]): { arcs?: Arc[] };
   /** Each frame: while it holds the enemy (a stance up, a rest), its events (none, often), and nothing else happens; else null. */
   hold?(effect: E, ctx: EffectContext, clock: number, ms: number): EnemyEvent[] | null;
   /** A player's blow is about to land on an open zone (run in `BLOW_ORDER`). */
@@ -88,16 +87,14 @@ export interface EnemyEffectModule<E extends { kind: string }> {
   room?(effect: E, ctx: EffectContext): number;
   /** A replating hit landed: one plate, or one stretch of thorns, put back. The arc it covers, or null if none was down. */
   replate?(effect: E, ctx: EffectContext): Arc | null;
-  /** A cursing hit landed at `angle`: its sigil goes there, if this is that curse. The sigil's arc, or null. */
-  sigil?(effect: E, ctx: EffectContext, kind: CurseKind, angle: number): Arc | null;
   /** How fast the player's ATB bar refills, as a multiple (a curse: under 1 is slower). */
   refill?(effect: E, ctx: EffectContext): number;
-  /** How fast the player's block drains the bar, as a multiple (a curse: over 1 is faster). */
-  blockDrain?(effect: E, ctx: EffectContext): number;
-  /** Whether a slot of the player's is sealed now (a curse). */
-  seals?(effect: E, ctx: EffectContext): boolean;
-  /** Whether its curses get through blocks. */
-  seeps?(effect: E, ctx: EffectContext): boolean;
+  /** How much of its reduction the player's Block still takes off, as a multiple (a curse: under 1 is less). */
+  blockTakes?(effect: E, ctx: EffectContext): number;
+  /** How long the player's casts take to channel, as a multiple (a curse: over 1 is longer). */
+  channel?(effect: E, ctx: EffectContext): number;
+  /** Whether its Magic, getting through, puts back something Magic broke. */
+  hexes?(effect: E, ctx: EffectContext): boolean;
   /** How much it has built on the ring now (plate, thorns, armor, a well): Magic breaks it, and with none left the enemy staggers. Its `start` lays it again when the Stagger is over. */
   built?(effect: E, ctx: EffectContext): number;
   /** How many of the enemy's zones it plates now. */

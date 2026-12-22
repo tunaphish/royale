@@ -160,14 +160,21 @@
   50% { box-shadow: 0 0 20px 3px rgba(201, 168, 255, 1); }
 }
 
-/* sealed by a curse (the witch's Sealed): dark, crossed in its crimson, until the sigil is lifted */
-.slotSealed {
-  border-color: #d0417e;
-  box-shadow: none;
-  color: #8a6a78;
-  background: repeating-linear-gradient(45deg, transparent 0 7px, rgba(208, 65, 126, 0.35) 7px 9px);
+/* a curse on what it does (the witch's Jinx on Block, Muddle on casts): edged and hatched in the curse's color */
+.slotCursed {
+  border-color: var(--curse);
 }
-.slotSealed .slotFill { background: #1e1418; }
+.slotCursed::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.35;
+  background: repeating-linear-gradient(45deg, transparent 0 8px, var(--curse) 8px 10px);
+}
+
+/* Leaden: the bars drained of most of their color, until its sigil is lifted */
+.stanceLeaden .atb { filter: grayscale(0.8); }
 
 .slotName {
   position: relative;

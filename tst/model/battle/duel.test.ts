@@ -19,7 +19,7 @@ const flare = (change: (a: EnemyAttackDef) => void = () => {}) => attack('Flare'
   a.cast = true;
   change(a);
 });
-const flaring = () => enemy((def) => (def.behavior.rotation = [{ attack: flare() }]));
+const flaring = () => enemy((def) => (def.behavior.strings = [{ moves: [flare()] }]));
 
 describe('stances', () => {
   it('start an HP bar with the first stance at its opening bars, the others empty, and refill, the active one at its rate, the others twice as fast', () => {
@@ -91,7 +91,7 @@ describe('taps and holds', () => {
 
   it('Block is free to raise, takes a flat amount off every blow while held (all of a light one), and drains', () => {
     const through = (damage: number) => {
-      const duel = duelWith({ foe: enemy((def) => (def.behavior.rotation = [{ attack: attack('Poke', damage) }])) });
+      const duel = duelWith({ foe: enemy((def) => (def.behavior.strings = [{ moves: [attack('Poke', damage)] }])) });
       run(duel, 2000);
       pick(duel, BLOCK);
       expect(kinds(press(duel, RESTING))).toEqual(['block']);
@@ -217,7 +217,7 @@ describe('casts', () => {
 
   it('what gets through to the player counts toward every cast; at the threshold they break, their bars gone', () => {
     const casting = (damage: number, block: boolean) => {
-      const foe = enemy((def) => (def.behavior.rotation = [{ attack: attack('Poke', damage) }]));
+      const foe = enemy((def) => (def.behavior.strings = [{ moves: [attack('Poke', damage)] }]));
       const duel = duelWith({ foe, actions: [MAGIC, BUFF, { ...BLOCK, stance: 1, slot: 2 }] });
       duel.switchStance(1);
       run(duel, 2000);
@@ -250,7 +250,7 @@ describe('casts', () => {
     press(duel, RESTING);
     run(duel, 2600);
     expect(duel.castIn(1, MAGIC.slot)).toMatchObject({ taken: 10, ready: true });
-    const evaded = duelWith({ foe: enemy((def) => (def.behavior.rotation = [{ attack: attack('Poke', 12) }])) });
+    const evaded = duelWith({ foe: enemy((def) => (def.behavior.strings = [{ moves: [attack('Poke', 12)] }])) });
     pick(evaded, MAGIC);
     press(evaded, RESTING);
     run(evaded, 1600);
@@ -305,7 +305,7 @@ describe("the enemy's Magic", () => {
   });
 
   it('blocked whole, it disables nothing', () => {
-    const foe = enemy((def) => (def.behavior.rotation = [{ attack: flare((a) => (a.hits[0].damage = PLAYER.block.reduction)) }]));
+    const foe = enemy((def) => (def.behavior.strings = [{ moves: [flare((a) => (a.hits[0].damage = PLAYER.block.reduction))] }]));
     const duel = duelWith({ foe, setup: { techniques: [BUFFED] } });
     run(duel, 1600);
     pick(duel, BLOCK);
@@ -328,7 +328,7 @@ describe("the enemy's Magic", () => {
   });
 
   it('is cast only while the player has a Technique up', () => {
-    const foe = () => enemy((def) => (def.behavior.rotation = [{ attack: flare(), when: { playerTechniques: true } }, { attack: attack('Poke') }]));
+    const foe = () => enemy((def) => (def.behavior.strings = [{ moves: [flare()], when: { playerTechniques: true } }, { moves: [attack('Poke')] }]));
     expect(announced(run(duelWith({ foe: foe() }), 1100))).toEqual(['Poke']);
     expect(announced(run(duelWith({ foe: foe(), setup: { techniques: [BUFFED] } }), 1100))).toEqual(['Flare']);
   });
@@ -431,6 +431,6 @@ describe('what the view asks', () => {
     duel.stances[1].atb.value = 1.5;
     expect(duel.slotView(1, BUFF.slot)).toMatchObject({ ready: true, cost: 2, short: true });
     expect(duel.slotView(1, MAGIC.slot)).toMatchObject({ ready: true, cost: 1, short: false });
-    expect(duel.stanceView(1)).toEqual({ value: 1.5, bars: 3, exhausted: false, channelling: false });
+    expect(duel.stanceView(1)).toEqual({ value: 1.5, bars: 3, exhausted: false, channelling: false, leaden: false });
   });
 });

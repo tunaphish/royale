@@ -14,7 +14,7 @@ import { momentum, type MomentumEffect } from './momentum';
 import { narrow, type NarrowEffect } from './narrow';
 import { plate, type PlateEffect } from './plate';
 import { rest, type RestEffect } from './rest';
-import { seep, type SeepEffect } from './seep';
+import { hex, type HexEffect } from './hex';
 import { stance, type StanceEffect } from './stance';
 import { thorns, type ThornsEffect } from './thorns';
 import { ward, type WardEffect } from './ward';
@@ -22,11 +22,11 @@ import { well, type WellEffect } from './well';
 import type { EnemyEffectModule } from './types';
 
 export type { Curse, CurseKind } from './curse';
-export type { ArmorEffect, AttackEffect, CurseEffect, SeepEffect, EchoEffect, HasteEffect, HoneEffect, MomentumEffect, NarrowEffect, PlateEffect, RestEffect, StanceEffect, ThornsEffect, WardEffect, WellEffect };
+export type { ArmorEffect, AttackEffect, CurseEffect, HexEffect, EchoEffect, HasteEffect, HoneEffect, MomentumEffect, NarrowEffect, PlateEffect, RestEffect, StanceEffect, ThornsEffect, WardEffect, WellEffect };
 export type { Blow, BlowOutcome, Checks, EffectContext, EnemyEffectModule } from './types';
 
 /** What an enemy technique does: one of the effect modules' shapes. */
-export type EnemyEffect = ThornsEffect | AttackEffect | HasteEffect | ArmorEffect | StanceEffect | MomentumEffect | NarrowEffect | RestEffect | PlateEffect | HoneEffect | EchoEffect | WellEffect | WardEffect | CurseEffect | SeepEffect;
+export type EnemyEffect = ThornsEffect | AttackEffect | HasteEffect | ArmorEffect | StanceEffect | MomentumEffect | NarrowEffect | RestEffect | PlateEffect | HoneEffect | EchoEffect | WellEffect | WardEffect | CurseEffect | HexEffect;
 
 export const ENEMY_EFFECTS: { [K in EnemyEffect['kind']]: EnemyEffectModule<Extract<EnemyEffect, { kind: K }>> } = {
   thorns,
@@ -43,13 +43,13 @@ export const ENEMY_EFFECTS: { [K in EnemyEffect['kind']]: EnemyEffectModule<Extr
   well,
   ward,
   curse,
-  seep,
+  hex,
 };
 
 /** An effect's module. */
 export const effectModule = (effect: EnemyEffect): EnemyEffectModule<EnemyEffect> => ENEMY_EFFECTS[effect.kind] as EnemyEffectModule<EnemyEffect>;
 
-/** Effects that act (the enemy spends its bar on them, in its rotation): the rest are passives, always on. */
+/** Effects that act (the enemy spends its bar on them, in its strings): the rest are passives, always on. */
 export const ACTIVE_EFFECTS = ['attack', 'stance', 'rest'] as const satisfies readonly EnemyEffect['kind'][];
 
 export type ActiveKind = (typeof ACTIVE_EFFECTS)[number];

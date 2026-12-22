@@ -2,7 +2,7 @@
  * The shapes of battle data (`data/battle.ts`) and of a fight in progress.
  * Angles are degrees clockwise from the top of the ring; times are ms.
  */
-import type { ActiveKind, CurseKind, EnemyEffect } from './effects';
+import type { ActiveKind, EnemyEffect } from './effects';
 
 /** How many slots each stance has. */
 export const SLOT_COUNT = 4;
@@ -162,8 +162,6 @@ export interface HitDef {
   shadow?: boolean;
   /** A cast's ward (`effects/ward.ts`): this share of its arc, the part the indicator gets to first, takes a blow to break before the cast can be interrupted there. */
   ward?: number;
-  /** A curse it carries (`effects/curse.ts`, put there by the curse's technique): landing, it puts the curse's sigil on the ring. */
-  curse?: CurseKind;
   /** A cast's threshold: the damage on its arc that interrupts it (`PlayerTuning.castThreshold` if left out). */
   threshold?: number;
 }
@@ -221,7 +219,7 @@ export type { ActiveKind, EnemyEffect };
 
 /**
  * An enemy technique: an active (its effect acts when the enemy takes it
- * in its rotation: a signature attack, a stance, a rest) or a passive (always on).
+ * in its strings: a signature attack, a stance, a rest) or a passive (always on).
  */
 export interface EnemyTechniqueDef {
   name: string;
@@ -234,46 +232,47 @@ export interface EnemyTechniqueDef {
   counters?: string[];
 }
 
-/** When an enemy may take an entry of its rotation, and how much it favours it. */
-export interface MoveRule {
+/** One move of a string: a plain attack, or one of the enemy's actives (by technique ID, or an active kind for the first of it). */
+export type EnemyMove = EnemyAttackDef | { use: string };
+
+/**
+ * A string: moves an enemy does one after another, always in this order,
+ * before it rests. A string is the only thing it picks, so everything
+ * here is checked as it picks one, never partway through.
+ */
+export interface StringDef {
+  /** What it does, in order. A string using an active it doesn't own (not added yet, or dropped) is left out. */
+  moves: EnemyMove[];
   /** Allowed only while this holds; always if left out. */
   when?: MoveCondition;
-  /** How long `when` must have held before it's allowed: a wait before it reacts. None if left out. */
-  delayMs?: number;
-  /** How long after it's taken before it can be again. None if left out. */
-  cooldownMs?: number;
-  /** How much it favours it: 1 if left out. */
+  /** How many full strings it does, once `when` holds, before this one is allowed. None if left out. */
+  waits?: number;
+  /** How many other strings come between this one and its next. None if left out. */
+  apart?: number;
+  /** How likely it is to be picked, against the others allowed then: 2 is twice as likely as 1. 1 if left out. */
   weight?: number;
 }
 
-/**
- * One entry of an enemy's rotation: a plain attack, or a rule for one of its
- * actives (by technique ID, or an active kind for every one of it). Actives
- * it owns that no entry names are in its rotation at weight 1.
- */
-export type RotationEntry = MoveRule & ({ attack: EnemyAttackDef } | { use: string });
-
-/** An enemy's cadence: bursts of `actions` actions, `gapMs` apart, and a rest of `restMs` after each burst. */
+/** An enemy's cadence: the moves of a string `gapMs` apart, and a rest of `restMs` after each string. */
 export interface PacingDef {
-  actions: [number, number];
   gapMs: [number, number];
   restMs: [number, number];
 }
 
 /**
  * How an enemy fights, never shown to the player: its cadence, its
- * rotation, where it aims, and what it picks between rounds.
+ * strings, where it aims, and what it picks between rounds.
  */
 export interface EnemyBehavior {
   /** How long into a round before its first action. */
   openingMs: [number, number];
-  /** Its bursts and rests. Haste shortens them. */
+  /** Its gaps and rests. Haste shortens them. */
   pacing: PacingDef;
   /**
-   * What it does: when it's due to act, it takes one of the entries whose
-   * `when` holds (for its `delayMs`, and past its `cooldownMs`), at random by weight.
+   * What it does: once rested, it picks a string at random by weight among
+   * those allowed. An active it owns that no string uses is one of its own.
    */
-  rotation: RotationEntry[];
+  strings: StringDef[];
   /** Where its attacks aim, unless an attack says otherwise: `random` if left out. */
   aim?: Aim;
   /** How it picks a technique between rounds. */
@@ -365,6 +364,6 @@ export interface DuelRules {
   enemy: EnemyDef;
   /** The enemy's techniques this HP bar. */
   enemyTechniques: EnemyTechniqueDef[];
-  /** Their IDs, in order, for the enemy's rotation rules (which match by kind alone without them). */
+  /** Their IDs, in order, for the enemy's strings (which match by kind alone without them). */
   enemyTechniqueIds?: string[];
 }

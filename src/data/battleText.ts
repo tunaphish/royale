@@ -60,8 +60,8 @@ export const BATTLE_TEXT = {
     disabled: (name: string) => `${name} lost`,
     /** Magic: its damage. */
     magic: (damage: number) => `MAGIC ${damage}`,
-    /** A curse put on: its name, by curse (its sigil on the ring). */
-    curse: { leaden: 'LEADEN', sealed: 'SEALED', jinx: 'JINXED' },
+    /** A curse put back on: its name, by curse (its sigil on the ring). */
+    curse: { leaden: 'LEADEN', jinx: 'JINXED', muddle: 'MUDDLED' },
     /** A replating cast landed. */
     replate: 'rebuilt',
     /** HP the enemy got back resting, shown when the rest is over. */

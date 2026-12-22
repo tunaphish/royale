@@ -1,16 +1,30 @@
-import type { EnemyDef } from '../../model/battle/types';
+import type { EnemyAttackDef, EnemyDef } from '../../model/battle/types';
+
+// a late, very hard evade: narrow, just ahead of the indicator's reach; it gets in only in the hit's last 0.1s
+// (0.8–0.9s, at 160°/s). A block stops all of it; under Jinx, 2 gets through
+const PINPRICK: EnemyAttackDef = { name: 'Pinprick', aim: 'indicator', hits: [{ offset: 136, width: 16, windupMs: 900, damage: 5 }] };
+
+// an early evade: the indicator passes through it 0.5–0.625s in and is gone a lap before it lands at 1.6s, so a missed
+// pass leaves only blocking, with about a second to do it
+const WISP: EnemyAttackDef = { name: 'Wisp', aim: 'indicator', hits: [{ offset: 90, width: 20, windupMs: 1600, damage: 10 }] };
+
+// her Magic, the knight's Sigil Flare a little lighter: the indicator passes through it 0.69–0.94s in; it lands at
+// 1.5s. Two Attacks (or a crit) stop it
+const EVIL_EYE: EnemyAttackDef = { name: 'Evil Eye', aim: 'indicator', cast: true, hits: [{ offset: 130, width: 40, windupMs: 1500, damage: 10, threshold: 8 }] };
+
+// puts back the curse that's been lifted longest, as the knight's Replate: one Attack stops it, the indicator in it
+// 0.53–0.91s in
+const REHEX: EnemyAttackDef = { name: 'Rehex', aim: 'indicator', cast: true, replate: true, hits: [{ offset: 115, width: 60, windupMs: 2000, damage: 0, threshold: 4 }] };
 
 /**
- * The witch: curses. Her hits are light but hard to answer: two evade checks
- * that want opposite timing (Pinprick caught late, as the indicator gets
- * there; Wisp caught early, on its one pass) and a small cast (Evil Eye,
- * struck in a short window). An attack that carries a curse puts its sigil on
- * the ring where it lands, and the curse is on the player until Sunder lifts
- * it. **Hexed Touch** is her passive: blocking doesn't keep a curse off, only
- * evading does. Each round one more attack
- * curses: Pinprick from the start (Leaden: the bar refills slower), Evil Eye
- * before round 2 (Sealed: the slot used last can't go on the button), Wisp
- * before round 3 (Jinx: blocking drains twice as fast).
+ * The witch: curses, a test of playing while weakened. Her curses are her
+ * Techniques: on the player from the start, each a sigil on the ring. Magic
+ * lifts one, which frees the player of it and brings her Stagger closer, so
+ * the choice is which first. Leaden (ATB refills slower) and Jinx (Block takes
+ * off less) from the start; Muddle (casts take longer) from her second HP bar;
+ * for her third, Hexed Touch (her Magic getting through puts one back). Her
+ * attacks want opposite timing: Pinprick caught late, Wisp caught early; Evil
+ * Eye is her Magic, and Rehex puts a curse back.
  */
 export const WITCH: EnemyDef = {
   name: 'Witch',
@@ -21,22 +35,21 @@ export const WITCH: EnemyDef = {
   rounds: 3,
   pose: 'witch-2',
   music: 'knight',
-  techniques: ['hexed-touch', 'leaden'],
+  techniques: ['leaden', 'jinx'],
   behavior: {
     openingMs: [2000, 3000],
-    // her hits are light, so she's busy: two actions a burst, a short breath between bursts
-    pacing: { actions: [2, 2], gapMs: [1000, 1400], restMs: [3500, 4500] },
-    rotation: [
-      // a late evade: narrow, just ahead of the indicator's reach; it gets in only in the hit's last 0.1s (0.8–0.9s,
-      // at 160°/s). Blocking it is a fifth of a bar: cheap, but Hexed Touch curses through it
-      { attack: { name: 'Pinprick', aim: 'indicator', hits: [{ offset: 136, width: 16, windupMs: 900, damage: 5 }] } },
-      // an early evade: the indicator passes through it 0.5–0.625s in and is gone a lap before it lands at 1.6s,
-      // so a missed pass leaves only blocking
-      { attack: { name: 'Wisp', aim: 'indicator', hits: [{ offset: 90, width: 20, windupMs: 1600, damage: 6 }] } },
-      // a strike check, small: the indicator passes through it 0.8–0.925s in; it lands at 1.2s
-      { attack: { name: 'Evil Eye', aim: 'indicator', cast: true, hits: [{ offset: 138, width: 20, windupMs: 1200, damage: 6 }] } },
+    // a short breath between a string's moves, then a pause to strike back in
+    pacing: { gapMs: [400, 700], restMs: [4500, 5500] },
+    strings: [
+      // a curse lifted: one full string to lift the rest in, then she's likely to put it back
+      { moves: [REHEX, WISP], when: { plateOpen: true }, waits: 1, weight: 4 },
+      // only while the player has a Technique up to take
+      { moves: [PINPRICK, EVIL_EYE], when: { playerTechniques: true }, weight: 2 },
+      { moves: [PINPRICK, WISP] },
+      { moves: [WISP, PINPRICK] },
+      { moves: [PINPRICK, PINPRICK, WISP] },
     ],
-    // a set progression: one more attack curses each round
-    picks: { pool: [], rounds: { 2: { add: 'sealed' }, 3: { add: 'jinx' } } },
+    // a set progression: a third curse for her second HP bar; Hexed Touch for her third
+    picks: { pool: [], rounds: { 2: { add: 'muddle' }, 3: { add: 'hexed-touch' } } },
   },
 };

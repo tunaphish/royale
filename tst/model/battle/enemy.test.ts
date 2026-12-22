@@ -1,11 +1,11 @@
-/** The enemy's side of an HP bar (`enemy.ts`), played through a duel: its zones, attacks, pacing, rotation, aim and techniques. */
+/** The enemy's side of an HP bar (`enemy.ts`), played through a duel: its zones, attacks, pacing, strings, aim and techniques. */
 import { describe, expect, it, vi } from 'vitest';
 
 // these tests are timed against a half-second announcement, whatever the game's is
 vi.mock('../../../src/data/battle', async (importOriginal) => ({ ...(await importOriginal<object>()), ANNOUNCE_MS: 500 }));
 import { Duel } from '../../../src/model/battle/duel';
-import { PLAYER } from '../../../src/data/battle';
-import type { EnemyAttackDef, EnemyEffect, EnemyTechniqueDef, RotationEntry } from '../../../src/model/battle/types';
+import { PLAYER, STAGGER } from '../../../src/data/battle';
+import type { EnemyAttackDef, EnemyEffect, EnemyTechniqueDef, EnemyMove, StringDef } from '../../../src/model/battle/types';
 import { CHARGE, EVADE, BLOCK, ATTACK, MAGIC, SPRINT, attack, enemy, technique, bigSwing, rules, duelWith, fill, run, pick, press, release, tap, magicAt, kinds, announced, announcedAt, RESTING, OPENING, POKE_EDGE, POKE_CRIT, TEST_PLAYER } from './duelFixtures';
 
 describe("the enemy's zones", () => {
@@ -51,7 +51,7 @@ describe('enemy attacks', () => {
      * the last out at 1.87s; a second's countdown, then they land at 2.87s and 3.37s.
      */
     const twoBeat = () => enemy((def) => {
-      def.behavior.rotation = [{ attack: attack('Poke', 10, (a) => a.hits.push({ offset: 90, width: 30, windupMs: 1500, damage: 10 })) }];
+      def.behavior.strings = [{ moves: [attack('Poke', 10, (a) => a.hits.push({ offset: 90, width: 30, windupMs: 1500, damage: 10 }))] }];
     });
 
     it('shows its hits quickly one after another, and counts down once the last is out', () => {
@@ -88,12 +88,12 @@ describe("the enemy's pacing", () => {
     expect(announcedAt(duelWith(), 3000)[0]).toBe(1000);
   });
 
-  it('rests after the last action of a burst', () => {
+  it('rests after a string', () => {
     expect(announcedAt(duelWith(), 10000)).toEqual([1000, 7500]);
   });
 
-  it('acts in bursts: a gap between its actions, a rest after the last', () => {
-    const foe = enemy((def) => (def.behavior.pacing.actions = [2, 2]));
+  it("leaves a gap between a string's moves, and rests after the last", () => {
+    const foe = enemy((def) => (def.behavior.strings = [{ moves: [attack('Poke'), attack('Poke')] }]));
     // Poke lands at 2.5s; 2s later the next, landing at 6s; then a 5s rest
     expect(announcedAt(duelWith({ foe }), 12000)).toEqual([1000, 4500, 11000]);
   });
@@ -103,74 +103,86 @@ describe("the enemy's pacing", () => {
     expect(announced(run(duel, 100))).toEqual(['Poke']);
   });
 
-  it('takes its actives in its rotation, with its plain attacks', () => {
-    const duel = duelWith({ techniques: [bigSwing()] });
-    // the roll (0) takes the first: its actives come before its plain attacks
-    expect(announced(run(duel, 1100))).toEqual(['Big Swing']);
-  });
-
-  describe('its rotation', () => {
+  describe('its strings', () => {
     const VIGIL: EnemyEffect = { kind: 'stance', durationMs: 3000, breakCharge: 1, counter: { name: 'Riposte', hits: [{ offset: 0, width: 28, windupMs: 900, damage: 12 }] } };
+    const A = attack('A', 0);
+    const B = attack('B', 0);
+    const C = attack('C', 0);
 
-    /** What it does first at 1s, with Vigil and Big Swing besides Poke, `random` rolling `roll`. */
-    const first = (rotation: RotationEntry[], roll = 0, change: (duel: Duel) => void = () => {}): string[] => {
-      const foe = enemy((def) => def.behavior.rotation.push(...rotation));
-      const duel = new Duel(rules({ foe, techniques: [technique(VIGIL, 'Vigil'), bigSwing()], ids: ['vigil', 'big-swing'] }), {}, () => roll);
-      change(duel);
-      return announced(run(duel, 1100));
-    };
-
-    it('picks by weight, its actives at 1 unless named', () => {
-      // equal weights: the roll decides, in order (actives, then plain attacks)
-      expect(first([], 0)).toEqual(['Vigil']);
-      expect(first([], 0.5)).toEqual(['Big Swing']);
-      expect(first([], 0.9)).toEqual(['Poke']);
-      expect(first([{ use: 'big-swing', weight: 10 }], 0.2)).toEqual(['Big Swing']);
-    });
-
-    it('waits `delayMs` once an entry\'s condition holds, and `cooldownMs` after taking it', () => {
-      const rule = { attack: attack('Slow', 0), when: { hpBelow: 0.5 }, delayMs: 3000, cooldownMs: 6000, weight: 1e9 };
+    /** A duel against these strings, with no gaps or rests to speak of. */
+    const against = (strings: StringDef[], roll: number | (() => number) = 0, techniques: EnemyTechniqueDef[] = [], ids: string[] = []) => {
       const foe = enemy((def) => {
-        def.behavior.rotation = [{ attack: attack('Poke', 0) }, rule];
-        def.behavior.pacing = { actions: [1, 1], gapMs: [0, 0], restMs: [0, 0] };
+        def.behavior.strings = strings;
+        def.behavior.pacing = { gapMs: [0, 0], restMs: [500, 500] };
       });
-      const duel = new Duel(rules({ foe }), {}, () => 0.5);
-      const names = () => announced(run(duel, 2900));
-      expect(names()).not.toContain('Slow');
-      duel.enemy.health = 40;
-      expect(names()).not.toContain('Slow');
-      const after = announced(run(duel, 5900));
-      expect(after.filter((name) => name === 'Slow')).toHaveLength(1);
-      expect(after.length).toBeGreaterThan(1);
-      expect(announced(run(duel, 6000))).toContain('Slow');
+      return new Duel(rules({ foe, techniques, ids }), {}, typeof roll === 'number' ? () => roll : roll);
+    };
+    /** The next `count` things it does. */
+    const next = (duel: Duel, count: number): string[] => {
+      const names: string[] = [];
+      for (let t = 0; names.length < count && t < 120000; t += 50) names.push(...announced(duel.tick(50)));
+      return names;
+    };
+    const single = (move: EnemyMove, rules: Omit<StringDef, 'moves'> = {}): StringDef => ({ moves: [move], ...rules });
+
+    it("does a string's moves in order, then another string", () => {
+      expect(next(against([{ moves: [A, A, B], apart: 1 }, { moves: [C, B] }]), 8)).toEqual(['A', 'A', 'B', 'C', 'B', 'A', 'A', 'B']);
     });
 
-    it('takes an entry only while its condition holds, by ID or by kind', () => {
-      expect(first([{ use: 'stance', when: { hpBelow: 0.5 } }])).toEqual(['Big Swing']);
-      expect(first([{ use: 'vigil', when: { hpBelow: 0.5 } }], 0, (d) => (d.enemy.health = 40))).toEqual(['Vigil']);
-      expect(first([{ use: 'vigil', when: { playerHpBelow: 0.5 } }])).toEqual(['Big Swing']);
-      // a later rule naming it is its fallback
-      expect(first([{ use: 'vigil', when: { hpBelow: 0 } }, { use: 'vigil' }])).toEqual(['Vigil']);
+    it('can do the same string again', () => {
+      expect(next(against([single(A), single(B)]), 3)).toEqual(['A', 'A', 'A']);
+    });
+
+    it("does an active it owns that no string uses as a string of its own; leaves out a string whose active it doesn't own", () => {
+      expect(next(against([single(A)], 0, [bigSwing()], ['big-swing']), 1)).toEqual(['Big Swing']);
+      expect(next(against([single(A)], 0.9, [bigSwing()], ['big-swing']), 1)).toEqual(['A']);
+      expect(next(against([{ moves: [A, { use: 'big-swing' }] }], 0, [bigSwing()], ['big-swing']), 4)).toEqual(['A', 'Big Swing', 'A', 'Big Swing']);
+      expect(next(against([{ moves: [B, { use: 'meteor' }] }, single(A)]), 2)).toEqual(['A', 'A']);
+      // by kind, too
+      expect(next(against([{ moves: [A, { use: 'stance' }] }], 0, [technique(VIGIL, 'Vigil')], ['vigil']), 2)).toEqual(['A', 'Vigil']);
+    });
+
+    it('picks a string only while its condition holds, checked as it picks', () => {
+      const duel = against([single(C, { when: { hpBelow: 0.5 } }), { moves: [A, B] }]);
+      expect(next(duel, 1)).toEqual(['A']);
+      // partway through a string: it finishes that first
+      duel.enemy.health = 40;
+      expect(next(duel, 2)).toEqual(['B', 'C']);
+      duel.enemy.health = 100;
+      expect(next(duel, 3)).toEqual(['A', 'B', 'A']);
     });
 
     it('sees the player holding a slot', () => {
-      const holding = first([{ use: 'vigil', when: { playerHolding: true } }], 0, (d) => {
-        fill(d);
-        pick(d, CHARGE);
-        press(d, 0);
-      });
-      expect(holding).toEqual(['Vigil']);
-      expect(first([{ use: 'vigil', when: { playerHolding: true } }])).toEqual(['Big Swing']);
+      const duel = against([single(B, { when: { playerHolding: true } }), single(A)]);
+      fill(duel);
+      pick(duel, CHARGE);
+      press(duel, 0);
+      expect(next(duel, 1)).toEqual(['B']);
     });
 
-    it('falls back on its plain attacks when no active is allowed', () => {
-      expect(first([{ use: 'stance', when: { hpBelow: 0.1 } }, { use: 'attack', when: { hpBelow: 0.1 } }])).toEqual(['Poke']);
+    it('waits so many full strings once a condition holds', () => {
+      const duel = against([single(C, { when: { hpBelow: 0.5 }, waits: 1 }), { moves: [A, B] }]);
+      expect(next(duel, 1)).toEqual(['A']);
+      // this string is already under way, so it doesn't count: one more, whole
+      duel.enemy.health = 40;
+      expect(next(duel, 4)).toEqual(['B', 'A', 'B', 'C']);
+    });
+
+    it('leaves so many other strings between a string and its next', () => {
+      expect(next(against([single(C, { apart: 2 }), single(A), single(B)]), 7)).toEqual(['C', 'A', 'A', 'C', 'A', 'A', 'C']);
+    });
+
+    it('picks by weight, only among the strings allowed', () => {
+      // C can't be picked, so its weight counts for nothing: A is 1 in 4 of what's left, B 3 in 4
+      const strings = [single(C, { when: { hpBelow: 0.5 }, weight: 100 }), single(A), single(B, { weight: 3 })];
+      expect(next(against(strings, 0.24), 1)).toEqual(['A']);
+      expect(next(against(strings, 0.26), 1)).toEqual(['B']);
     });
   });
 
   describe('its aim', () => {
     const aimed = (aim: EnemyAttackDef['aim'], change: (duel: Duel) => void = () => {}): number => {
-      const duel = duelWith({ foe: enemy((def) => (def.behavior.rotation = [{ attack: attack('Poke', 10, (a) => (a.aim = aim)) }])) });
+      const duel = duelWith({ foe: enemy((def) => (def.behavior.strings = [{ moves: [attack('Poke', 10, (a) => (a.aim = aim))] }])) });
       change(duel);
       const hits = run(duel, 1600).find((e) => e.kind === 'hits');
       return hits?.kind === 'hits' ? hits.hits[0].angle : NaN;
@@ -207,7 +219,7 @@ describe("the enemy's techniques", () => {
       a.cast = true;
       a.replate = true;
     });
-    const foe = enemy((def) => (def.behavior.rotation = [{ attack: restring, when: { plateOpen: true } }, { attack: attack('Poke') }]));
+    const foe = enemy((def) => (def.behavior.strings = [{ moves: [restring], when: { plateOpen: true } }, { moves: [attack('Poke')] }]));
     const duel = duelWith({ foe, techniques: [technique({ kind: 'thorns', damagePerSecond: 5, bands: 3, width: [45, 45] })] });
     expect(announced(run(duel, 1100))).toEqual(['Poke']);
     duel.enemy.sunder(duel.enemy.techniques[0].arcs[0].angle);
@@ -329,7 +341,7 @@ describe("the enemy's techniques", () => {
 
   it('a hit of a pattern can be a cast on its own', () => {
     const duel = duelWith({
-      foe: enemy((def) => (def.behavior.rotation = [{ attack: attack('Poke', 10, (a) => a.hits.push({ offset: 90, width: 30, windupMs: 1500, damage: 10, cast: true })) }])),
+      foe: enemy((def) => (def.behavior.strings = [{ moves: [attack('Poke', 10, (a) => a.hits.push({ offset: 90, width: 30, windupMs: 1500, damage: 10, cast: true }))] }])),
     });
     run(duel, 1550);
     expect(duel.hits.map((hit) => hit.cast)).toEqual([false, true]);
@@ -516,7 +528,7 @@ describe("the enemy's techniques", () => {
     });
 
     it('a replating cast that lands plates an open zone, and hurts no one', () => {
-      const duel = duelWith({ foe: enemy((def) => (def.behavior.rotation = [{ attack: SIGIL }])), techniques: [technique(PLATE)] });
+      const duel = duelWith({ foe: enemy((def) => (def.behavior.strings = [{ moves: [SIGIL] }])), techniques: [technique(PLATE)] });
       duel.enemy.sunder(45);
       const version = duel.enemy.lookVersion;
       const events = run(duel, 2600);
@@ -527,7 +539,7 @@ describe("the enemy's techniques", () => {
     });
 
     it('plates no more zones than its set holds', () => {
-      const duel = duelWith({ foe: enemy((def) => (def.behavior.rotation = [{ attack: SIGIL }])), techniques: [technique(PLATE)] });
+      const duel = duelWith({ foe: enemy((def) => (def.behavior.strings = [{ moves: [SIGIL] }])), techniques: [technique(PLATE)] });
       const events = run(duel, 2600);
       expect(events.find((e) => e.kind === 'replate')).toMatchObject({ arc: null });
       expect(duel.enemy.plated).toBe(2);
@@ -535,7 +547,7 @@ describe("the enemy's techniques", () => {
     });
 
     it('an enemy can wait to replate until one of its plates is down', () => {
-      const foe = enemy((def) => (def.behavior.rotation = [{ attack: SIGIL, when: { plateOpen: true } }, { attack: attack('Poke') }]));
+      const foe = enemy((def) => (def.behavior.strings = [{ moves: [SIGIL], when: { plateOpen: true } }, { moves: [attack('Poke')] }]));
       const duel = duelWith({ foe, techniques: [technique(PLATE)] });
       expect(announced(run(duel, 1100))).toEqual(['Poke']);
       duel.enemy.sunder(45);
@@ -544,7 +556,7 @@ describe("the enemy's techniques", () => {
     });
 
     it('a blow inside a replating cast stops it', () => {
-      const duel = duelWith({ foe: enemy((def) => (def.behavior.rotation = [{ attack: SIGIL }])), techniques: [technique(PLATE)] });
+      const duel = duelWith({ foe: enemy((def) => (def.behavior.strings = [{ moves: [SIGIL] }])), techniques: [technique(PLATE)] });
       run(duel, 1600);
       pick(duel, ATTACK);
       // its threshold is the player's, 12: three light blows
@@ -555,7 +567,7 @@ describe("the enemy's techniques", () => {
     });
 
     it('an enemy can wait to replate until it has fewer plates than it wants', () => {
-      const foe = enemy((def) => (def.behavior.rotation = [{ attack: SIGIL, when: { platedBelow: 2 } }, { attack: attack('Poke') }]));
+      const foe = enemy((def) => (def.behavior.strings = [{ moves: [SIGIL], when: { platedBelow: 2 } }, { moves: [attack('Poke')] }]));
       const duel = duelWith({ foe, techniques: [technique(PLATE)] });
       expect(announced(run(duel, 1100))).toEqual(['Poke']);
       duel.enemy.sunder(45);
@@ -605,7 +617,7 @@ describe("the enemy's techniques", () => {
 
   it('a heal lands unless it is answered: the enemy gets HP back, the player takes nothing', () => {
     const tea = (change: (duel: Duel) => void = () => {}) => {
-      const foe = enemy((def) => (def.behavior.rotation = [{ attack: attack('Tea', 0, (a) => (a.heal = 14)) }]));
+      const foe = enemy((def) => (def.behavior.strings = [{ moves: [attack('Tea', 0, (a) => (a.heal = 14))] }]));
       const duel = duelWith({ foe });
       duel.enemy.health = 50;
       change(duel);
@@ -725,125 +737,108 @@ describe("the enemy's techniques", () => {
 });
 
 describe('curses (the witch)', () => {
-  // Poke (10, 30° wide) is on the ring at 1.5s, at 0°, and lands at 2.5s; the next is announced at 7.5s
-  const LEADEN = technique({ kind: 'curse', curse: { kind: 'leaden', refill: 0.7 }, attacks: ['Poke'], width: 30 });
-  const JINX = technique({ kind: 'curse', curse: { kind: 'jinx', blockDrain: 2 }, attacks: ['Poke'], width: 30 });
-  const SEALED = technique({ kind: 'curse', curse: { kind: 'sealed' }, attacks: ['Poke'], width: 30 });
-  const SEEP = technique({ kind: 'seep' });
+  const LEADEN = technique({ kind: 'curse', curse: { kind: 'leaden', refill: 0.7 }, width: 30 });
+  const JINX = technique({ kind: 'curse', curse: { kind: 'jinx', blockTakes: 0.5 }, width: 30 });
+  const MUDDLE = technique({ kind: 'curse', curse: { kind: 'muddle', channel: 1.5 }, width: 30 });
+  const HEX = technique({ kind: 'hex' });
+  const lift = (duel: Duel, index: number) => magicAt(duel, duel.enemy.techniques[index].arcs[0].angle);
+  /** An enemy whose Poke (10) is Magic. */
+  const caster = () => enemy((def) => (def.behavior.strings = [{ moves: [attack('Poke', 10, (a) => (a.cast = true))] }]));
 
-  /** Holds Block through Poke landing. */
-  const blockPoke = (duel: Duel) => {
-    run(duel, 2000);
-    pick(duel, BLOCK);
-    press(duel, 200);
-    const events = run(duel, 600);
-    release(duel, 200);
-    return events;
-  };
-
-  it('a cursing hit that hurts puts its sigil on the ring where it landed', () => {
-    const duel = duelWith({ techniques: [LEADEN] });
-    const version = duel.enemy.lookVersion;
-    const events = run(duel, 2600);
-    expect(kinds(events)).toEqual(expect.arrayContaining(['hurt', 'curse']));
-    expect(events.find((e) => e.kind === 'curse')).toMatchObject({ curse: 'leaden', arc: { angle: 0, width: 30 } });
-    expect(duel.enemy.techniques[0].arcs).toEqual([{ angle: 0, width: 30 }]);
-    expect(duel.enemy.lookVersion).toBe(version + 1);
+  it('are up from the start, their sigils clear of each other', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      let n = seed;
+      const duel = new Duel(rules({ techniques: [LEADEN, JINX, MUDDLE] }), {}, () => (n = (n * 16807) % 2147483647) / 2147483647);
+      const arcs = duel.enemy.techniques.map((t) => t.arcs[0]);
+      expect(duel.enemy.built).toBe(3);
+      arcs.forEach((a, i) => arcs.slice(i + 1).forEach((b) => {
+        const d = Math.abs(a.angle - b.angle);
+        expect(Math.min(d, 360 - d)).toBeGreaterThanOrEqual(45);
+      }));
+    }
   });
 
-  it("an attack it doesn't name doesn't curse", () => {
-    const duel = duelWith({ techniques: [technique({ kind: 'curse', curse: { kind: 'sealed' }, attacks: ['Jab'], width: 30 })] });
-    expect(kinds(run(duel, 2600))).not.toContain('curse');
-  });
-
-  it('evaded, it puts nothing on', () => {
-    const duel = duelWith({ techniques: [LEADEN, SEEP] });
-    run(duel, 1600);
-    pick(duel, EVADE);
-    expect(kinds(tap(duel, POKE_EDGE))).toContain('evade');
-    expect(kinds(run(duel, 1000))).not.toContain('curse');
+  it('Magic on a sigil lifts its curse alone; lifting the last staggers her, and they all come back after', () => {
+    const duel = duelWith({ techniques: [LEADEN, JINX] });
+    expect(kinds(lift(duel, 0))).not.toContain('stagger');
     expect(duel.leaden).toBe(false);
-  });
-
-  it('blocked, it puts nothing on; with Hexed Touch (seep) it does', () => {
-    const plain = duelWith({ techniques: [LEADEN] });
-    const blocked = blockPoke(plain);
-    expect(blocked.find((e) => e.kind === 'hurt')).toMatchObject({ blocked: true });
-    expect(kinds(blocked)).not.toContain('curse');
-
-    const seeped = duelWith({ techniques: [LEADEN, SEEP] });
-    const events = blockPoke(seeped);
-    expect(events.find((e) => e.kind === 'hurt')).toMatchObject({ blocked: true });
-    expect(kinds(events)).toContain('curse');
-  });
-
-  it("a cast's curse is kept off by a block too, unless it seeps", () => {
-    const casting = (techniques: EnemyTechniqueDef[]) => duelWith({ foe: enemy((def) => (def.behavior.rotation = [{ attack: attack('Poke', 10, (a) => (a.cast = true)) }])), techniques });
-    expect(kinds(blockPoke(casting([LEADEN])))).not.toContain('curse');
-    expect(kinds(blockPoke(casting([LEADEN, SEEP])))).toContain('curse');
-  });
-
-  it('Leaden: the bar refills at its share of the speed while its sigil is up', () => {
-    const duel = duelWith({ techniques: [LEADEN] });
-    run(duel, 2600);
+    expect(duel.enemy.blockTakes).toBe(0.5);
+    expect(kinds(lift(duel, 1))).toContain('stagger');
+    run(duel, STAGGER.ms + 50);
+    expect(duel.enemy.built).toBe(2);
     expect(duel.leaden).toBe(true);
+  });
+
+  it('Leaden: the bars refill at its share of the speed', () => {
+    const duel = duelWith({ techniques: [LEADEN] });
     duel.stances[0].atb.value = 0;
     run(duel, 1000);
     expect(duel.stances[0].atb.value).toBeCloseTo((1000 * 0.7) / TEST_PLAYER.atb.refillMs, 5);
+    expect(duel.stanceView(0).leaden).toBe(true);
   });
 
-  it('Jinx: blocking drains twice as fast while its sigil is up', () => {
-    const plain = duelWith();
-    run(plain, 2600);
-    pick(plain, BLOCK);
-    press(plain, 200);
-    run(plain, 1000);
-    const jinxed = duelWith({ techniques: [JINX] });
-    run(jinxed, 2600);
-    expect(jinxed.jinxed).toBe(true);
-    pick(jinxed, BLOCK);
-    press(jinxed, 200);
-    run(jinxed, 1000);
-    // the same hold, held 1s: a bar more drained
-    expect(plain.stances[0].atb.value - jinxed.stances[0].atb.value).toBeCloseTo(1, 5);
+  it('Jinx: Block takes off half as much', () => {
+    const blocked = (techniques: EnemyTechniqueDef[]) => {
+      const duel = duelWith({ techniques });
+      run(duel, 2000);
+      pick(duel, BLOCK);
+      press(duel, 200);
+      const hurt = run(duel, 600).find((e) => e.kind === 'hurt');
+      return hurt?.kind === 'hurt' ? hurt.damage : NaN;
+    };
+    const { reduction } = TEST_PLAYER.block;
+    expect(blocked([])).toBe(Math.max(0, 10 - reduction));
+    expect(blocked([JINX])).toBe(Math.max(0, 10 - reduction / 2));
+    expect(duelWith({ techniques: [JINX] }).slotView(BLOCK.stance, BLOCK.slot).curse).toBe('jinx');
   });
 
-  it('Sealed: the slot used last is sealed until the sigil is lifted', () => {
-    const duel = duelWith({ techniques: [SEALED] });
-    run(duel, 1600);
-    pick(duel, ATTACK);
-    tap(duel, RESTING);
-    run(duel, 1000);
-    expect(duel.slotView(0, ATTACK.slot).sealed).toBe(true);
-    expect(duel.slotView(0, ATTACK.slot).ready).toBe(false);
-    expect(tap(duel, RESTING)).toEqual([]);
-    expect(duel.slotView(0, EVADE.slot).sealed).toBe(false);
+  it('Muddle: a cast takes half as long again, only while its sigil is up', () => {
+    const channel = MAGIC.use.kind === 'magic' ? MAGIC.use.channelMs : NaN;
+    const cast = (duel: Duel) => {
+      fill(duel);
+      duel.switchStance(MAGIC.stance);
+      duel.pressSlot(MAGIC.slot, 0);
+      duel.enemy.nextActionAt = Infinity;
+    };
+    const slot = (duel: Duel) => duel.slotView(MAGIC.stance, MAGIC.slot);
+    const muddled = duelWith({ techniques: [MUDDLE] });
+    cast(muddled);
+    expect(slot(muddled).curse).toBe('muddle');
+    run(muddled, channel * 0.75);
+    expect(slot(muddled).channelling).toBeCloseTo(0.5, 1);
+    // lifted halfway: the rest at its usual speed
+    muddled.enemy.sunder(muddled.enemy.techniques[0].arcs[0].angle);
+    run(muddled, channel * 0.5 - 100);
+    expect(slot(muddled).cast).toBe(false);
+    run(muddled, 200);
+    expect(slot(muddled).cast).toBe(true);
   });
 
-  it('Sealed with no slot used yet seals the active stance\'s first that isnt a cast', () => {
-    const duel = duelWith({ techniques: [SEALED], actions: [{ ...MAGIC, stance: 0, slot: 0 }, { ...BLOCK, slot: 1 }, { ...EVADE, slot: 2 }] });
-    run(duel, 2600);
-    expect(duel.slotView(0, 1).sealed).toBe(true);
+  it('a replating hit puts back the one lifted longest', () => {
+    const duel = duelWith({ techniques: [LEADEN, JINX, MUDDLE] });
+    lift(duel, 2);
+    lift(duel, 0);
+    expect(duel.enemy.replate()).toMatchObject({ curse: 'muddle' });
+    expect(duel.enemy.replate()).toMatchObject({ curse: 'leaden' });
+    expect(duel.enemy.replate()).toBeNull();
   });
 
-  it('Magic on the sigil lifts its curse; a slot sealed is free again', () => {
-    const duel = duelWith({ techniques: [SEALED] });
-    run(duel, 1600);
-    pick(duel, ATTACK);
-    tap(duel, RESTING);
-    run(duel, 1000);
-    expect(duel.slotView(0, ATTACK.slot).sealed).toBe(true);
-    const events = magicAt(duel, 0);
-    expect(events.find((e) => e.kind === 'magic')).toMatchObject({ arcs: [{ angle: 0, width: 30 }] });
-    expect(duel.slotView(0, ATTACK.slot).sealed).toBe(false);
-  });
-
-  it('one sigil a curse: a new hit moves it', () => {
-    const duel = duelWith({ foe: enemy((def) => (def.behavior.aim = 'indicator')), techniques: [LEADEN] });
-    run(duel, 2600);
-    const first = duel.enemy.techniques[0].arcs[0].angle;
-    run(duel, 7000);
-    expect(duel.enemy.techniques[0].arcs).toHaveLength(1);
-    expect(duel.enemy.techniques[0].arcs[0].angle).not.toBeCloseTo(first, 0);
+  it('Hexed Touch: her Magic getting through puts one back; not without it, nor blocked whole', () => {
+    const lands = (techniques: EnemyTechniqueDef[], foe = caster(), block = false) => {
+      const duel = duelWith({ foe, techniques });
+      lift(duel, 0);
+      run(duel, 2000);
+      if (block) {
+        pick(duel, BLOCK);
+        press(duel, 200);
+      }
+      return kinds(run(duel, 600));
+    };
+    expect(lands([LEADEN, JINX, HEX])).toContain('replate');
+    expect(lands([LEADEN, JINX])).not.toContain('replate');
+    // Poke as a plain attack
+    expect(lands([LEADEN, JINX, HEX], enemy())).not.toContain('replate');
+    const weak = enemy((def) => (def.behavior.strings = [{ moves: [attack('Poke', 1, (a) => (a.cast = true))] }]));
+    expect(lands([LEADEN, MUDDLE, HEX], weak, true)).not.toContain('replate');
   });
 });

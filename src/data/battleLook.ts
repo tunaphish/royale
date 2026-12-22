@@ -83,7 +83,7 @@ export const SOUNDS = {
   fizzle: 'vow-broken',
   /** The enemy's plate put back by a replating cast. */
   replate: 'block',
-  /** A curse put on the player (the witch's): its sigil going up. */
+  /** A curse put back on the player (the witch's): its sigil going up. */
   curse: 'restriction-violated',
 };
 
@@ -110,10 +110,10 @@ export const WELL_COLOR = 0x3aa6a0;
 
 /**
  * The witch's curses, by curse: their sigils on the ring, the flash as one
- * goes up, and the HUD they mark (Leaden the ATB bar, Jinx the button's
- * border, Sealed the slot). Lead grey, a sealing crimson, a sour green.
+ * goes back up, and the slots they mark (Jinx Block's, Muddle the casts';
+ * Leaden greys the ATB bars). Lead grey, a sour green, a crimson.
  */
-export const CURSE_COLORS = { leaden: 0x8ea4d2, sealed: 0xd0417e, jinx: 0xb8c43a } as const;
+export const CURSE_COLORS = { leaden: 0x8ea4d2, jinx: 0xb8c43a, muddle: 0xd0417e } as const;
 
 /** Ring flash colors: a blow landing, a crit, a hurt, a guard, an evade, a parry. */
 export const FLASH = {

@@ -113,8 +113,8 @@ describe('checkBattleData', () => {
 
   it("catches an attack aimed at the indicator that it can't reach before it lands", () => {
     const problems = problemsWith((c) => {
-      const jab = c.enemies.knight.behavior.rotation[0];
-      if ('attack' in jab) jab.attack.hits[0].offset = 200;
+      const jab = c.enemies.knight.behavior.strings.flatMap(({ moves }) => moves).find((move) => 'name' in move && move.name === 'Grip Jab')!;
+      if ('name' in jab) jab.hits[0].offset = 200;
     });
     expect(problems).toEqual([expect.stringMatching(/^ENEMIES\.knight "Grip Jab" hit 1: can't be reached in time/)]);
   });
@@ -161,17 +161,19 @@ describe('checkBattleData', () => {
     ]);
   });
 
-  it('catches rotations and picks that name nothing, and numbers out of range', () => {
+  it('catches strings and picks that name nothing, and numbers out of range', () => {
     const problems = problemsWith((c) => {
       const { behavior } = c.enemies.knight;
-      behavior.rotation.push({ use: 'nope' }, { use: 'stance', weight: 0, when: { hpBelow: 2 } });
+      behavior.strings.push({ moves: [{ use: 'nope' }] }, { moves: [{ use: 'stance' }], waits: 0, apart: 1.5, when: { hpBelow: 2 } }, { moves: [] });
       behavior.picks = { pool: ['nope'], weights: { quickstep: 0 }, rounds: { 1: { add: 'quickstep' }, 3: { add: 'nope' }, 2: {} } };
       byId(c, 'quickstep').counters = ['nope'];
     });
     expect(problems).toEqual([
-      'ENEMIES.knight.behavior.rotation[4].use: "nope" is neither a technique in ENEMY_TECHNIQUES nor an active kind (attack, stance, rest)',
-      'ENEMIES.knight.behavior.rotation[5].weight: must be > 0 (is 0)',
-      'ENEMIES.knight.behavior.rotation[5].when.hpBelow: must be 0 to 1 (is 2)',
+      'ENEMIES.knight.behavior.strings[6].moves[0].use: "nope" is neither a technique in ENEMY_TECHNIQUES nor an active kind (attack, stance, rest)',
+      expect.stringContaining('ENEMIES.knight.behavior.strings[7].waits: must be a whole number'),
+      expect.stringContaining('ENEMIES.knight.behavior.strings[7].apart: must be a whole number'),
+      'ENEMIES.knight.behavior.strings[7].when.hpBelow: must be 0 to 1 (is 2)',
+      'ENEMIES.knight.behavior.strings[8].moves: needs at least one move',
       'ENEMIES.knight.behavior.picks.pool: no technique "nope" in ENEMY_TECHNIQUES',
       'ENEMIES.knight.behavior.picks.weights.quickstep: must be > 0 (is 0)',
       'ENEMIES.knight.behavior.picks.rounds.1: picks come before rounds 2 to 3',
@@ -181,24 +183,18 @@ describe('checkBattleData', () => {
     ]);
   });
 
-  it("catches an enemy's pacing out of range: no actions, a backwards gap, and no plain attack", () => {
-    const problems = problemsWith((c) => {
-      c.enemies.knight.behavior.pacing.actions = [0, 2];
-      c.enemies.knight.behavior.pacing.gapMs = [800, 500];
-    });
-    expect(problems).toEqual([
-      expect.stringContaining('ENEMIES.knight.behavior.pacing.actions'),
-      expect.stringContaining('ENEMIES.knight.behavior.pacing.gapMs'),
-    ]);
-    expect(problemsWith((c) => (c.enemies.knight.behavior.rotation = [{ use: 'sharpened' }]))).toEqual(
-      expect.arrayContaining(['ENEMIES.knight.behavior.rotation: needs at least one plain attack']),
-    );
+  it("catches an enemy's gaps back to front, and strings it could be without", () => {
+    expect(problemsWith((c) => (c.enemies.knight.behavior.pacing.gapMs = [800, 500]))).toEqual([expect.stringContaining('ENEMIES.knight.behavior.pacing.gapMs')]);
+    const without = expect.arrayContaining([expect.stringContaining('ENEMIES.knight.behavior.strings: needs at least one it can always do')]);
+    // Trinity Edge comes only with her third HP bar; the others here have conditions
+    expect(problemsWith((c) => (c.enemies.knight.behavior.strings = c.enemies.knight.behavior.strings.slice(0, 3)))).toEqual(without);
+    expect(problemsWith((c) => (c.enemies.knight.behavior.strings = [{ moves: [{ use: 'trinity-edge' }] }]))).toEqual(without);
   });
 
   it('catches an attack with no hits', () => {
     expect(problemsWith((c) => {
-      const jab = c.enemies.knight.behavior.rotation[0];
-      if ('attack' in jab) jab.attack.hits = [];
+      const jab = c.enemies.knight.behavior.strings.flatMap(({ moves }) => moves).find((move) => 'name' in move && move.name === 'Grip Jab')!;
+      if ('name' in jab) jab.hits = [];
     })).toEqual([expect.stringContaining('needs at least one hit')]);
   });
   it("catches the knight's techniques out of range", () => {

@@ -19,14 +19,15 @@ export const RENA: EnemyDef = {
   techniques: ['swallow-return', 'tea-time'],
   behavior: {
     openingMs: [5000, 6000],
-    pacing: { actions: [1, 2], gapMs: [900, 1400], restMs: [5500, 7000] },
-    rotation: [
+    pacing: { gapMs: [900, 1400], restMs: [5500, 7000] },
+    // one move a string, for now: her strings are written when she comes back
+    strings: [
       // the draw meets you where you are
-      { attack: { name: 'Draw Cut', aim: 'indicator', hits: [{ offset: -120, width: 26, windupMs: 1200, damage: 12 }] } },
+      { moves: [{ name: 'Draw Cut', aim: 'indicator', hits: [{ offset: -120, width: 26, windupMs: 1200, damage: 12 }] }] },
       // two cuts on the same arc, half a second apart: answer twice
-      { attack: { name: 'Kesa Slash', hits: [{ offset: 0, width: 28, windupMs: 1500, damage: 11 }, { offset: 0, width: 28, windupMs: 1875, damage: 11 }] } },
+      { moves: [{ name: 'Kesa Slash', hits: [{ offset: 0, width: 28, windupMs: 1500, damage: 11 }, { offset: 0, width: 28, windupMs: 1875, damage: 11 }] }] },
       // tea once she's been hurt
-      { use: 'tea-time', when: { hpBelow: 0.75 } },
+      { moves: [{ use: 'tea-time' }], when: { hpBelow: 0.75 } },
     ],
     // the draw, always before the last round; otherwise what answers you
     picks: { pool: ['iai', 'quickstep', 'vigil'], style: 'counter', rounds: { 3: { add: 'iai' } } },

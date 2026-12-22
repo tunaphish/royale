@@ -22,7 +22,7 @@ import { critArc, exponential, grownWidth, inArc, strikeAt, wardArc, wrapAngle, 
 import { nearestZone } from './zones';
 import { STAGGER } from '../../data/battle';
 import type { CurseKind } from './effects';
-import { SLOT_COUNT, STANCE_COUNT, type ActionDef, type BlowDef, type DuelRules, type HoldDef, type PlacedAction, type PlayerTechniqueEffect } from './types';
+import { STANCE_COUNT, type ActionDef, type BlowDef, type DuelRules, type HoldDef, type PlacedAction, type PlayerTechniqueEffect } from './types';
 
 /** How wide Magic's mark is where it lands off every zone and every cast, in degrees: only a look. */
 const MAGIC_MARK = 16;
@@ -97,8 +97,8 @@ export interface SlotView {
   cost: number;
   /** Its stance's bar doesn't cover it: using it now would overspend. */
   short: boolean;
-  /** Sealed by a curse (the witch's Sealed). */
-  sealed: boolean;
+  /** A curse on what it does: Jinx on Block, Muddle on a cast. */
+  curse: CurseKind | null;
 }
 
 /** How a stance looks. */
@@ -109,6 +109,8 @@ export interface StanceView {
   exhausted: boolean;
   /** Channelling a cast in one of its slots. */
   channelling: boolean;
+  /** Cursed with Leaden: it refills slower. */
+  leaden: boolean;
 }
 
 export type DuelResult = 'won' | 'lost' | 'fled';
@@ -153,9 +155,7 @@ export type DuelEvent =
   /** The enemy has nothing built left: it's staggered for `ms`, and takes more. */
   | { kind: 'stagger'; ms: number }
   /** A replating hit landed: plate on the zone at `arc` (null: every zone was plated). */
-  | { kind: 'replate'; hit: IncomingHit; arc: Arc | null }
-  /** A cursing hit landed: its curse's sigil is on the ring at `arc` (moved there, if it was up). */
-  | { kind: 'curse'; hit: IncomingHit; curse: CurseKind; arc: Arc }
+  | { kind: 'replate'; hit: IncomingHit; arc: Arc | null; curse: CurseKind | null }
   /** An enemy heal landed unevaded: it got `heal` HP back. */
   | { kind: 'enemy-heal'; hit: IncomingHit; heal: number }
   /** A blow landed on the player: `damage` taken, after a block (`blocked`), and doubled while exhausted. */
@@ -192,8 +192,6 @@ export interface DuelSetup {
 export const startingHealth = (health: number | undefined, full: number): number =>
   health !== undefined && health > 0 ? Math.min(health, full) : full;
 
-/** A slot's key across stances, for the slot a curse seals. */
-const slotKey = (stance: number, slot: number): number => stance * SLOT_COUNT + slot;
 
 export class Duel {
   clock = 0;
@@ -226,11 +224,6 @@ export class Duel {
   result: DuelResult | null = null;
   /** The last blow that hurt the player. */
   lastBlow = 0;
-
-  /** The slot last paid for (never a cast's): what Sealed seals. */
-  private lastSlot: number | null = null;
-  /** The slot Sealed sealed when its sigil last went up: sealed while it's up. */
-  private sealedSlot: number | null = null;
 
   constructor(
     readonly rules: DuelRules,
@@ -303,19 +296,17 @@ export class Duel {
     return base;
   }
 
-  /** The slot a curse seals now (Sealed's sigil up), as a key, or null. */
-  private get sealed(): number | null {
-    return this.sealedSlot !== null && this.enemy.seals ? this.sealedSlot : null;
-  }
-
   /** Cursed with Leaden: the bars refill slower. */
   get leaden(): boolean {
     return this.enemy.refillRate < 1;
   }
 
-  /** Cursed with Jinx: blocking drains faster. */
-  get jinxed(): boolean {
-    return this.enemy.blockDrain > 1;
+  /** The curse on an action, if one is: Jinx weakens Block, Muddle slows a cast. */
+  private curseOn(def: PlacedAction): CurseKind | null {
+    const { use } = def;
+    if (use.kind === 'hold' && use.hold.kind === 'block' && this.enemy.blockTakes < 1) return 'jinx';
+    if ((use.kind === 'magic' || use.kind === 'technique') && this.enemy.channel > 1) return 'muddle';
+    return null;
   }
 
   /** How a slot looks now. */
@@ -324,11 +315,10 @@ export class Duel {
     const { atb } = this.stances[stance];
     const mine = this.castIn(stance, slot);
     const cost = def?.atb ?? 0;
-    const sealed = this.sealed === slotKey(stance, slot);
     const readied = this.readied?.stance === stance && this.readied.slot === slot;
     return {
       kind: def ? kindOf(def) : null,
-      ready: !!def && !this.result && !sealed && !this.taken(def) && (mine ? mine.ready : !atb.locked),
+      ready: !!def && !this.result && !this.taken(def) && (mine ? mine.ready : !atb.locked),
       channelling: mine && !mine.ready ? Math.min(1, (this.clock - mine.startedAt) / (mine.readyAt - mine.startedAt)) : 0,
       cast: !!mine?.ready,
       readied,
@@ -337,14 +327,14 @@ export class Duel {
       cost,
       // a cast under way is paid for; anything else, including a readied blow, pays when it's used
       short: !mine && !atb.covers(cost),
-      sealed,
+      curse: def ? this.curseOn(def) : null,
     };
   }
 
   /** How a stance looks now. */
   stanceView(stance: number): StanceView {
     const { atb } = this.stances[stance];
-    return { value: atb.value, bars: atb.bars, exhausted: atb.locked, channelling: this.casts.some((c) => c.stance === stance) };
+    return { value: atb.value, bars: atb.bars, exhausted: atb.locked, channelling: this.casts.some((c) => c.stance === stance), leaden: this.leaden };
   }
 
   /** An action's Technique is up. */
@@ -377,13 +367,13 @@ export class Duel {
     const { atb } = this.stances[stance];
     const cast = this.castIn(stance, slot);
     if (cast) return cast.ready && def.use.kind === 'magic' ? this.fire(cast, angle) : [];
-    if (this.sealed === slotKey(stance, slot) || this.taken(def)) return [];
+    if (this.taken(def)) return [];
     if (atb.locked) return [{ kind: 'locked', stance }];
     const events: DuelEvent[] = [];
     const { use } = def;
     switch (use.kind) {
       case 'tap':
-        this.paySlot(stance, slot, def.atb, events);
+        this.pay(stance, def.atb, events);
         if (use.tap.kind === 'evade') this.evade(angle, events);
         else this.blow(angle, use.tap.blow, false, events);
         return events;
@@ -393,7 +383,7 @@ export class Duel {
       case 'ready':
         if (this.readied?.stance === stance && this.readied.slot === slot) {
           this.readied = null;
-          this.paySlot(stance, slot, def.atb, events);
+          this.pay(stance, def.atb, events);
           this.blow(angle, use.blow, false, events);
           return events;
         }
@@ -446,7 +436,7 @@ export class Duel {
     this.indicator = wrapAngle(this.indicator + this.indicatorSpeed * seconds);
 
     this.refill(ms);
-    this.updateCasts(events);
+    this.updateCasts(ms, events);
     this.updateTurns(events);
     this.updateHold(seconds, events);
     this.sees.indicator = this.indicator;
@@ -471,9 +461,15 @@ export class Duel {
     });
   }
 
-  /** Casts whose channel is done: Magic waits to be fired; a Technique goes up. */
-  private updateCasts(events: DuelEvent[]): void {
+  /** Casts channel (slower under Muddle). Those done: Magic waits to be fired; a Technique goes up. */
+  private updateCasts(ms: number, events: DuelEvent[]): void {
+    // slowed, a cast only gets a share of the time that passes: the rest puts it back
+    const lost = ms * (1 - 1 / this.enemy.channel);
     for (const cast of [...this.casts]) {
+      if (lost > 0 && !cast.ready) {
+        cast.startedAt += lost;
+        cast.readyAt += lost;
+      }
       if (cast.ready || this.clock < cast.readyAt) continue;
       const { use } = cast.def;
       if (use.kind === 'technique') {
@@ -503,7 +499,7 @@ export class Duel {
     const hold = this.hold;
     if (!hold) return;
     const def = this.action(hold.stance, hold.slot);
-    const drain = (def?.atbPerSecond ?? 0) * (hold.def.kind === 'block' ? this.enemy.blockDrain : 1);
+    const drain = def?.atbPerSecond ?? 0;
     if (drain > 0 && this.pay(hold.stance, drain * seconds, events)) {
       events.push(...this.endHold(this.indicator));
       return;
@@ -526,18 +522,12 @@ export class Duel {
     return true;
   }
 
-  /** A slot's action paid for: remembered as the slot last used, for Sealed. */
-  private paySlot(stance: number, slot: number, cost: number, events: DuelEvent[]): boolean {
-    this.lastSlot = slotKey(stance, slot);
-    return this.pay(stance, cost, events);
-  }
-
   // ---- the player's actions
 
   private startHold(stance: number, slot: number, def: PlacedAction, hold: HoldDef): DuelEvent[] {
     const events: DuelEvent[] = [];
     // a charge pays when it's let go; the rest as they begin
-    if (hold.kind !== 'charge' && this.paySlot(stance, slot, def.atb, events)) return events;
+    if (hold.kind !== 'charge' && this.pay(stance, def.atb, events)) return events;
     this.hold = { stance, slot, def: hold, at: this.clock };
     this.inThorns = false;
     events.push({ kind: hold.kind });
@@ -558,7 +548,7 @@ export class Duel {
     const events: DuelEvent[] = [];
     this.hold = null;
     // paid as it goes off (overspent, it still lands, then exhausts the stance)
-    this.paySlot(hold.stance, hold.slot, this.action(hold.stance, hold.slot)?.atb ?? 0, events);
+    this.pay(hold.stance, this.action(hold.stance, hold.slot)?.atb ?? 0, events);
     // exponential: weak if let go early, steep at the end
     const damage = Math.round(charge.damage + (charge.maxDamage - charge.damage) * exponential(built));
     this.blow(angle, { damage, critDamage: damage + charge.critBonus }, true, events, built);
@@ -794,19 +784,21 @@ export class Duel {
     }
     // replating: plate back on one of the enemy's open zones
     if (hit.replate) {
-      events.push({ kind: 'replate', hit, arc: this.enemy.replate() });
+      this.replate(hit, events);
       return;
     }
     const blocked = this.blocking;
-    const through = blocked ? Math.max(0, hit.damage - this.rules.player.block.reduction) : hit.damage;
+    const through = blocked ? Math.max(0, hit.damage - this.rules.player.block.reduction * this.enemy.blockTakes) : hit.damage;
     const damage = this.hurt(through, events);
     if (damage > 0) this.lastBlow = damage;
     this.enemy.hitLanded();
     events.push({ kind: 'hurt', hit, damage, blocked });
     this.chipCasts(through, events);
-    // a cursing hit puts its curse on: blocked, only if the enemy's curses seep through
-    if (hit.curse && (!blocked || this.enemy.seeps)) this.curse(hit, hit.curse, events);
-    if (hit.cast && through > 0) this.disable(events);
+    if (hit.cast && through > 0) {
+      this.disable(events);
+      // Hexed Touch: it puts back something of the enemy's too
+      if (this.enemy.hexes && this.enemy.plateRoom > 0) this.replate(hit, events);
+    }
   }
 
   /** Damage reached the player: it counts toward every cast's threshold, and those it comes to break. */
@@ -826,19 +818,10 @@ export class Duel {
     if (oldest) events.push({ kind: 'disable', name: oldest.name, stance: oldest.stance, slot: oldest.slot });
   }
 
-  /**
-   * A curse lands: its sigil goes on the ring where the hit came down.
-   * Sealed seals the slot last used (the active stance's first that isn't a
-   * cast's, if none has been).
-   */
-  private curse(hit: IncomingHit, kind: CurseKind, events: DuelEvent[]): void {
-    const arc = this.enemy.sigil(kind, hit.angle);
-    if (!arc) return;
-    events.push({ kind: 'curse', hit, curse: kind, arc });
-    if (kind !== 'sealed') return;
-    const first = this.rules.actions.find((a) => a.stance === this.active && a.use.kind !== 'magic' && a.use.kind !== 'technique');
-    this.sealedSlot = this.lastSlot ?? (first ? slotKey(first.stance, first.slot) : null);
-    if (this.hold && this.sealedSlot === slotKey(this.hold.stance, this.hold.slot)) events.push(...this.endHold(this.indicator));
+  /** One thing Magic broke goes back on the ring (none: nothing was down). */
+  private replate(hit: IncomingHit, events: DuelEvent[]): void {
+    const back = this.enemy.replate();
+    events.push({ kind: 'replate', hit, arc: back?.arc ?? null, curse: back?.curse ?? null });
   }
 
   /** Damage to the player: more while a stance is exhausted. Returns what it came to. */

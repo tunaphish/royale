@@ -1,8 +1,7 @@
 /**
- * The enemy's side of one round, played by its `behavior`: its cadence
- * (bursts of actions and rests between them); its rotation, what it does
- * (plain attacks and its actives, at random by weight among what's allowed,
- * past their waits and cooldowns); its four hit zones; and its techniques, all on from the start. What each
+ * The enemy's side of one round, played by its `behavior`: its strings (moves
+ * in a set order, picked by weight among those its conditions allow, a rest after each); its
+ * four hit zones; and its techniques, all on from the start. What each
  * technique does is its effect's module (`effects/`): this runs their hooks.
  * The duel keeps the hits on the ring and lands them, and tells the enemy
  * what happened.
@@ -10,9 +9,9 @@
 import { BLOW_ORDER, effectModule, isActiveEffect, type Blow, type CurseKind, type EffectContext, type EnemyEffect, type EnemyEffectModule } from './effects';
 import { ANNOUNCE_MS, ARC_APPEAR_MS, ARC_GROW_MS } from '../../data/battle';
 import { wrapAngle, type Arc, type Zone } from './ring';
-import { pickWeighted, randomBetween, randomCount } from './random';
+import { pickWeighted, randomBetween } from './random';
 import { placeZones } from './zones';
-import type { Aim, EnemyAttackDef, EnemyDef, EnemyTechniqueDef, MoveCondition, MoveRule, ZoneDef } from './types';
+import type { Aim, EnemyAttackDef, EnemyDef, EnemyTechniqueDef, MoveCondition, StringDef, ZoneDef } from './types';
 
 /**
  * A pattern: the hits of an attack with several, shown in the rhythm they
@@ -91,8 +90,6 @@ export interface IncomingHit {
   /** A warded cast: this share of its arc (`wardArc`) is warded until a blow breaks it (0: no ward). */
   ward: number;
   wardBroken: boolean;
-  /** A curse it carries: landing (hurting, or blocked through a seep), its sigil goes on the ring (null: none). */
-  curse: CurseKind | null;
 }
 
 export interface EnemyTechniqueState {
@@ -156,14 +153,18 @@ export interface BlowResult {
   armored: number;
 }
 
-/** Something in its rotation: a plain attack, or one of its actives (by its place in the loadout). */
-type Option = {
-  rules: MoveRule[];
-  /** Since when each rule's `when` has held, in battle time (null: it doesn't now). */
-  since: (number | null)[];
-  /** When it was last taken. */
-  takenAt: number;
-} & ({ attack: EnemyAttackDef; index?: undefined } | { index: number; attack?: undefined });
+/** A move of a string: a plain attack, or one of its actives (by its place in the loadout). */
+type Move = { attack: EnemyAttackDef; index?: undefined } | { index: number; attack?: undefined };
+
+/** One of its strings. Its counts are of strings begun (`stringsBegun`). */
+interface OwnString {
+  def: Omit<StringDef, 'moves'>;
+  moves: Move[];
+  /** How many had begun when its `when` came to hold (null: it doesn't now). */
+  heldFrom: number | null;
+  /** How many had begun, itself included, when it was last picked. */
+  pickedAt: number;
+}
 
 type Module = EnemyEffectModule<EnemyEffect>;
 
@@ -191,20 +192,23 @@ export class Enemy {
   lookVersion = 0;
   /** When it next acts, in battle time. */
   nextActionAt: number;
-  /** Actions left in its burst before it rests. */
-  private actionsLeft: number;
+  /** The moves left in its string before it rests: none, and it picks a string next. */
+  private movesLeft: Move[] = [];
+  private stringsBegun = 0;
   /** Battle time, as of the last update. */
   clock = 0;
   /** Daze owed: added to the gap before its next action. */
   private daze = 0;
   private nextHitId = 0;
+  /** The techniques Magic has broken something of, by index, a place for each time, oldest first. */
+  private readonly down: number[] = [];
   private readonly critScale: number;
   private readonly castThreshold: number;
   /** Each technique's module and what its hooks are handed, made once. */
   private readonly modules: Module[];
   private readonly contexts: EffectContext[];
-  /** Everything in its rotation, made once. */
-  private readonly options: Option[];
+  /** Every string it can do this HP bar, made once. */
+  private readonly strings: OwnString[];
 
   constructor(
     readonly def: EnemyDef,
@@ -216,7 +220,7 @@ export class Enemy {
     private readonly critWidth: number,
     readonly random: () => number,
     start: EnemyStart = {},
-    /** Its techniques' IDs, in order, for its rotation's rules (which then match by kind alone without them). */
+    /** Its techniques' IDs, in order, for its strings (which then match by kind alone without them). */
     private readonly ids: readonly string[] = [],
   ) {
     this.health = def.health;
@@ -224,30 +228,33 @@ export class Enemy {
     this.castThreshold = start.castThreshold ?? 1;
     this.zones = placeZones(zones, 0, this.critScale);
     this.modules = loadout.map((technique) => effectModule(technique.effect));
-    this.techniques = loadout.map((technique, i) => ({ arcs: this.modules[i].start?.(technique.effect, technique, random, this.zones).arcs ?? [] }));
+    this.techniques = loadout.map(() => ({ arcs: [] }));
     this.contexts = loadout.map((def, index) => ({ enemy: this, index, def, state: this.techniques[index] }));
-    this.options = this.rotationOf(def);
-    this.actionsLeft = randomCount(random, def.behavior.pacing.actions);
+    this.each((m, effect, ctx) => this.lay(m, effect, ctx));
+    this.strings = this.stringsOf(def);
     this.nextActionAt = start.attacksAtOnce ? 0 : randomBetween(random, def.behavior.openingMs);
   }
 
   /**
-   * What it can do: every active it owns, with the rules naming it (by ID,
-   * else by its kind), then its rotation's plain attacks. An entry for an
-   * active it doesn't own (dropped, or not picked yet) is left out.
+   * What it can do: every active it owns that no string uses, a string of its
+   * own, then its strings. One using an active it doesn't own (dropped, or
+   * not picked yet) is left out.
    */
-  private rotationOf(def: EnemyDef): Option[] {
-    const options: Option[] = [];
-    const fresh = (rules: MoveRule[]) => ({ rules, since: rules.map(() => null), takenAt: -Infinity });
-    this.loadout.forEach((technique, index) => {
-      if (!isActiveEffect(technique.effect)) return;
-      const id = this.ids[index];
-      const byId = def.behavior.rotation.filter((entry) => 'use' in entry && entry.use === id);
-      const rules = byId.length > 0 ? byId : def.behavior.rotation.filter((entry) => 'use' in entry && entry.use === technique.effect.kind);
-      options.push({ index, ...fresh(rules) });
+  private stringsOf(def: EnemyDef): OwnString[] {
+    const fresh = (moves: Move[], rules: OwnString['def'] = {}): OwnString => ({ def: rules, moves, heldFrom: null, pickedAt: -Infinity });
+    /** The active a move uses: by technique ID, else the first of its kind; -1 if it owns none. */
+    const owned = (use: string): number => {
+      const byId = this.ids.indexOf(use);
+      return byId >= 0 ? byId : this.loadout.findIndex((technique) => isActiveEffect(technique.effect) && technique.effect.kind === use);
+    };
+    const { strings } = def.behavior;
+    const used = new Set(strings.flatMap(({ moves }) => moves.map((move) => ('use' in move ? owned(move.use) : -1))));
+    const own = this.loadout.flatMap((technique, index) => (isActiveEffect(technique.effect) && !used.has(index) ? [fresh([{ index }])] : []));
+    const written = strings.flatMap((string) => {
+      const moves = string.moves.map((move): Move => ('use' in move ? { index: owned(move.use) } : { attack: move }));
+      return moves.some((move) => move.index === -1) ? [] : [fresh(moves, string)];
     });
-    for (const entry of def.behavior.rotation) if ('attack' in entry) options.push({ attack: entry.attack, ...fresh([entry]) });
-    return options;
+    return [...own, ...written];
   }
 
   // ---- what its techniques add up to
@@ -302,22 +309,22 @@ export class Enemy {
     return this.fold(1, (multiple, m, effect, ctx) => multiple * (m.refill?.(effect, ctx) ?? 1));
   }
 
-  /** How fast the player's block drains, as a multiple: every curse on them (Jinx) multiplied together. */
-  get blockDrain(): number {
-    return this.fold(1, (multiple, m, effect, ctx) => multiple * (m.blockDrain?.(effect, ctx) ?? 1));
+  /** How much of its reduction the player's Block still takes off, as a multiple: every curse on them (Jinx) multiplied together. */
+  get blockTakes(): number {
+    return this.fold(1, (multiple, m, effect, ctx) => multiple * (m.blockTakes?.(effect, ctx) ?? 1));
   }
 
-  /** Whether a curse seals one of the player's slots now (Sealed). */
-  get seals(): boolean {
-    return this.fold(false, (any, m, effect, ctx) => any || (m.seals?.(effect, ctx) ?? false));
+  /** How long the player's casts take, as a multiple: every curse on them (Muddle) multiplied together. */
+  get channel(): number {
+    return this.fold(1, (multiple, m, effect, ctx) => multiple * (m.channel?.(effect, ctx) ?? 1));
   }
 
-  /** Whether its curses get through the player's blocks (Hexed Touch). */
-  get seeps(): boolean {
-    return this.fold(false, (any, m, effect, ctx) => any || (m.seeps?.(effect, ctx) ?? false));
+  /** Whether its Magic, getting through, puts back something Magic broke (Hexed Touch). */
+  get hexes(): boolean {
+    return this.fold(false, (any, m, effect, ctx) => any || (m.hexes?.(effect, ctx) ?? false));
   }
 
-  /** How much it has built on the ring now (plate, thorns, armor, wells): what Magic breaks, and stripping it all staggers it. */
+  /** How much it has built on the ring now (plate, thorns, armor, wells, curses): what Magic breaks, and stripping it all staggers it. */
   get built(): number {
     return this.fold(0, (sum, m, effect, ctx) => sum + (m.built?.(effect, ctx) ?? 0));
   }
@@ -396,32 +403,31 @@ export class Enemy {
 
   /** Sundered at `angle`: what it has built there (plate, thorns, armor) comes down. The arcs taken off the ring (none: it had nothing there). */
   sunder(angle: number): Arc[] {
-    const broken = this.fold<Arc[]>([], (arcs, m, effect, ctx) => {
-      arcs.push(...(m.sunder?.(effect, ctx, angle) ?? []));
-      return arcs;
+    const broken: Arc[] = [];
+    this.each((m, effect, ctx) => {
+      const arcs = m.sunder?.(effect, ctx, angle);
+      if (!arcs) return;
+      broken.push(...arcs);
+      this.down.push(ctx.index);
     });
     if (broken.length > 0) this.lookVersion += 1;
     return broken;
   }
 
-  /** A replating hit landed: the first of its techniques with something down puts one back. Its arc, or null. */
-  replate(): Arc | null {
-    for (let i = 0; i < this.loadout.length; i++) {
-      const arc = this.modules[i].replate?.(this.loadout[i].effect, this.contexts[i]);
+  /**
+   * A replating hit landed (or a hexing one): one thing Magic broke goes back,
+   * of the technique that's had something down longest. Its arc, and the
+   * curse it is if it's one; null if nothing was down.
+   */
+  replate(): { arc: Arc; curse: CurseKind | null } | null {
+    for (const index of new Set([...this.down, ...this.loadout.keys()])) {
+      const { effect } = this.loadout[index];
+      const arc = this.modules[index].replate?.(effect, this.contexts[index]);
       if (!arc) continue;
+      const first = this.down.indexOf(index);
+      if (first >= 0) this.down.splice(first, 1);
       this.lookVersion += 1;
-      return arc;
-    }
-    return null;
-  }
-
-  /** A cursing hit landed at `angle`: the curse's sigil goes there (moved, if it was up). The sigil's arc, or null if it owns no such curse. */
-  sigil(kind: CurseKind, angle: number): Arc | null {
-    for (let i = 0; i < this.loadout.length; i++) {
-      const arc = this.modules[i].sigil?.(this.loadout[i].effect, this.contexts[i], kind, angle);
-      if (!arc) continue;
-      this.lookVersion += 1;
-      return arc;
+      return { arc, curse: effect.kind === 'curse' ? effect.curse.kind : null };
     }
     return null;
   }
@@ -437,11 +443,21 @@ export class Enemy {
     this.stop();
   }
 
+  /** A technique lays its arcs, clear of those already laid if it minds. */
+  private lay(module: Module, effect: EnemyEffect, ctx: EffectContext): void {
+    if (!module.start) return;
+    const others = this.techniques.flatMap((technique) => technique.arcs);
+    ctx.state.arcs = module.start(effect, ctx.def, this.random, this.zones, others).arcs ?? [];
+  }
+
   /** Its Stagger is over: everything that builds on the ring lays its arcs again, as at the HP bar's start. */
   private rebuild(): void {
+    this.down.length = 0;
+    this.each((m, _effect, ctx) => {
+      if (m.built && m.start) ctx.state.arcs = [];
+    });
     this.each((m, effect, ctx) => {
-      if (!m.built || !m.start) return;
-      ctx.state.arcs = m.start(effect, ctx.def, this.random, this.zones).arcs ?? [];
+      if (m.built) this.lay(m, effect, ctx);
     });
     this.lookVersion += 1;
   }
@@ -451,8 +467,8 @@ export class Enemy {
   /**
    * Time passes: announced hits appear, whatever holds it (a stance, a rest)
    * runs its course. With the ring clear (`ringClear`) and its time come, it
-   * acts: something in its rotation, at random by weight. New hits come back
-   * in a `hits` event.
+   * acts: its string's next move, or the first of a new one. New hits come
+   * back in a `hits` event.
    */
   update(clock: number, ms: number, ringClear: boolean, sees?: EnemySees): EnemyEvent[] {
     this.clock = clock;
@@ -461,13 +477,11 @@ export class Enemy {
       if (clock < this.staggeredUntil) return [];
       this.staggeredUntil = null;
       this.rebuild();
-      this.actionsLeft = randomCount(this.random, this.def.behavior.pacing.actions);
+      this.movesLeft = [];
       this.nextActionAt = clock + randomBetween(this.random, this.def.behavior.openingMs);
       return [{ kind: 'stagger-end' }];
     }
-    for (const option of this.options) {
-      option.rules.forEach((rule, i) => (option.since[i] = !rule.when || this.holds(rule.when) ? option.since[i] ?? clock : null));
-    }
+    for (const string of this.strings) string.heldFrom = !string.def.when || this.holds(string.def.when) ? string.heldFrom ?? this.stringsBegun : null;
     for (let i = 0; i < this.loadout.length; i++) {
       const held = this.modules[i].hold?.(this.loadout[i].effect, this.contexts[i], clock, ms);
       if (held) return held;
@@ -481,30 +495,30 @@ export class Enemy {
       return [{ kind: 'hits', hits }];
     }
     if (!ringClear || clock < this.nextActionAt) return [];
-    const option = this.choose();
-    if (!option) return [];
-    option.takenAt = clock;
-    if (option.attack) return this.announce(option.attack, clock);
-    const { effect } = this.loadout[option.index];
-    return this.modules[option.index].take?.(effect, this.contexts[option.index], clock) ?? [];
+    if (this.movesLeft.length === 0) this.beginString();
+    const move = this.movesLeft.shift();
+    if (!move) return [];
+    if (move.attack) return this.announce(move.attack, clock);
+    const { effect } = this.loadout[move.index];
+    return this.modules[move.index].take?.(effect, this.contexts[move.index], clock) ?? [];
   }
 
-  /** What it does now: of what's allowed, one at random by weight. */
-  private choose(): Option | null {
-    return pickWeighted(this.random, this.options, (option) => this.weightOf(option));
+  /** It picks its next string: at random by weight among those allowed. */
+  private beginString(): void {
+    const allowed = this.strings.filter((string) => this.allows(string));
+    const string = pickWeighted(this.random, allowed, ({ def }) => def.weight ?? 1);
+    if (!string) return;
+    this.stringsBegun += 1;
+    string.pickedAt = this.stringsBegun;
+    this.movesLeft = [...string.moves];
   }
 
-  /** How much it favours an option now: its first rule that allows it says how much; none, not now. */
-  private weightOf(option: Option): number {
-    if (option.rules.length === 0) return 1;
-    const allowed = option.rules.find((rule, i) => {
-      const since = option.since[i];
-      return since !== null && this.clock - since >= (rule.delayMs ?? 0) && this.clock - option.takenAt >= (rule.cooldownMs ?? 0);
-    });
-    return allowed ? allowed.weight ?? 1 : 0;
+  /** Whether it may pick a string now: its `when` has held for its `waits`, and it was last done long enough ago (`apart`). */
+  private allows({ def, heldFrom, pickedAt }: OwnString): boolean {
+    return heldFrom !== null && this.stringsBegun - heldFrom >= (def.waits ?? 0) && this.stringsBegun - pickedAt >= (def.apart ?? 0);
   }
 
-  /** Whether a rule's condition holds now. */
+  /** Whether a string's condition holds now. */
   private holds(when: MoveCondition): boolean {
     const share = this.health / this.def.health;
     if (when.hpBelow !== undefined && !(share < when.hpBelow)) return false;
@@ -573,25 +587,22 @@ export class Enemy {
         shadow: hit.shadow ?? false,
         ward: hit.ward ?? 0,
         wardBroken: false,
-        curse: hit.curse ?? null,
       };
     });
   }
 
   /**
    * An action (an attack, a stance, a rest) is over: a short gap before the
-   * burst's next, or a rest once the burst is done; plus any daze owed.
+   * string's next move, or a rest once the string is done; plus any daze owed.
    */
   attackOver(clock: number): void {
     const stagger = this.daze;
     this.daze = 0;
     const { pacing } = this.def.behavior;
-    this.actionsLeft -= 1;
-    if (this.actionsLeft > 0) {
+    if (this.movesLeft.length > 0) {
       this.nextActionAt = clock + randomBetween(this.random, pacing.gapMs) * this.haste + stagger;
       return;
     }
-    this.actionsLeft = randomCount(this.random, pacing.actions);
     this.nextActionAt = clock + randomBetween(this.random, pacing.restMs) * this.haste + stagger;
   }
 

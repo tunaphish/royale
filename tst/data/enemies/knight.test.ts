@@ -1,12 +1,14 @@
 /** The knight's data (`data/enemies/knight.ts`): her cut leaves time to block after a missed evade, sharpened or not; Trinity Edge's order and windows. */
 import { describe, expect, it } from 'vitest';
-import { PLAYER } from '../../../src/data/battle';
+import { MATCH_CONTENT, OPENING_LOADOUT, PLAYER } from '../../../src/data/battle';
 import { KNIGHT } from '../../../src/data/enemies/knight';
 import { ENEMY_TECHNIQUES } from '../../../src/data/enemies/techniques';
+import type { Duel } from '../../../src/model/battle/duel';
+import { Match } from '../../../src/model/battle/match';
 import { patternTimes } from '../../../src/model/battle/enemy';
 import type { EnemyAttackDef } from '../../../src/model/battle/types';
 
-const cut = KNIGHT.behavior.rotation.flatMap((rule) => ('attack' in rule && rule.attack.name === 'Longsword Cut' ? [rule.attack] : []))[0];
+const cut = KNIGHT.behavior.strings.flatMap(({ moves }) => moves.flatMap((move) => ('name' in move && move.name === 'Longsword Cut' ? [move] : [])))[0];
 const sharpened = ENEMY_TECHNIQUES.sharpened.effect;
 
 /** For each hit: ms from the indicator leaving its arc to it landing. */
@@ -57,5 +59,41 @@ describe("the knight's Trinity Edge", () => {
     expect(jab.from).toBeGreaterThan(lands[1]);
     expect(lands[2] - jab.from).toBeGreaterThan(50);
     expect(lands[2] - jab.from).toBeLessThan(100);
+  });
+});
+
+describe("the knight's strings", () => {
+  /** The names of what she does in an HP bar, `changes` made as she announces things. */
+  const plays = (bar: number, count: number, change: (duel: Duel, names: string[]) => void = () => {}): string[] => {
+    const match = new Match(MATCH_CONTENT, KNIGHT, OPENING_LOADOUT, {}, () => 0);
+    let duel = match.startRound()!;
+    for (let b = 1; b < bar; b++) {
+      duel.result = 'won';
+      match.endRound();
+      duel = match.startRound()!;
+    }
+    const names: string[] = [];
+    while (names.length < count) {
+      duel.health = PLAYER.health;
+      for (const e of duel.tick(50)) {
+        if (e.kind !== 'announce') continue;
+        names.push(e.attack.name);
+        change(duel, names);
+      }
+    }
+    return names;
+  };
+
+  it('replates one full string after a plate breaks, at the soonest', () => {
+    // broken on the first move of her first string
+    const names = plays(1, 7, (duel, done) => {
+      if (done.length === 1) duel.enemy.sunder(duel.enemy.techniques[0].arcs[0].angle);
+    });
+    expect(names.indexOf('Replate')).toBe(6);
+  });
+
+  it('does two other strings between Trinity Edges, at the least', () => {
+    const names = plays(3, 15);
+    expect(names.flatMap((name, i) => (name === 'Trinity Edge' ? [i] : []))).toEqual([0, 7, 14]);
   });
 });

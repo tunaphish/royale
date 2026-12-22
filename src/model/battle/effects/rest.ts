@@ -2,7 +2,7 @@ import { ANNOUNCE_MS } from '../../../data/battle';
 import type { EffectContext, EnemyEffectModule } from './types';
 
 /**
- * A rest, taken in its rotation in place of an attack: announced, then for
+ * A rest, taken in its strings in place of an attack: announced, then for
  * `durationMs` the enemy doesn't attack and heals `healPerSecond`, up to
  * `maxHeal` a rest. A blow that lands ends it: the enemy is flustered, its
  * next action `flusterMs` later.

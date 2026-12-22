@@ -39,7 +39,7 @@ export const attack = (name: string, damage = 10, change: (attack: EnemyAttackDe
 
 /**
  * A small enemy, on the real player tuning and the four zones at the
- * diagonals. It acts once, then rests 5s (2s between actions in a burst of
+ * diagonals. It acts once, then rests 5s (2s between actions in a string of
  * more). With `random` at 0 it aims at 0°: Poke is announced at 1s, on the
  * ring at 1.5s, and lands at 2.5s; the next is announced at 7.5s.
  */
@@ -55,8 +55,8 @@ export const enemy = (change: (def: EnemyDef) => void = () => {}): EnemyDef => {
     techniques: [],
     behavior: {
       openingMs: [1000, 1000],
-      pacing: { actions: [1, 1], gapMs: [2000, 2000], restMs: [5000, 5000] },
-      rotation: [{ attack: attack('Poke') }],
+      pacing: { gapMs: [2000, 2000], restMs: [5000, 5000] },
+      strings: [{ moves: [attack('Poke')] }],
       picks: {},
     },
   };
@@ -73,7 +73,7 @@ export const bigSwing = (change: (attack: EnemyAttackDef) => void = () => {}): E
 export interface Fixture {
   foe?: EnemyDef;
   techniques?: EnemyTechniqueDef[];
-  /** Their IDs, for rotation rules by ID. */
+  /** Their IDs, for strings by ID. */
   ids?: string[];
   actions?: PlacedAction[];
   setup?: DuelSetup;

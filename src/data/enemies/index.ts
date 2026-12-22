@@ -18,6 +18,8 @@ export { ENEMY_TECHNIQUES } from './techniques';
 export const ENEMIES: Record<string, EnemyDef> = {
   knight: KNIGHT,
   thief: THIEF,
+  mage: MAGE,
+  witch: WITCH,
 };
 
 /**
@@ -28,8 +30,6 @@ export const ENEMIES: Record<string, EnemyDef> = {
 export const SHELVED_ENEMIES: Record<string, EnemyDef> = {
   rena: RENA,
   beast: BEAST,
-  mage: MAGE,
-  witch: WITCH,
 };
 
 /** What an enemy dressed as someone else (a duel week's cast) says between HP bars, in place of its own `story`: narration about `them`. */

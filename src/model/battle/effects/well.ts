@@ -1,5 +1,5 @@
 import { inAnyArc } from '../zones';
-import { breakBandsAt, checkBands, placeBands } from './bands';
+import { breakBandsAt, checkBands, placeBand, placeBands } from './bands';
 import type { EnemyEffectModule } from './types';
 
 /**
@@ -7,7 +7,9 @@ import type { EnemyEffectModule } from './types';
  * random each round, apart (`placeBands`), each `width` degrees (a random
  * amount in the range). While the indicator is inside one it runs at
  * `multiplier` of its speed, whatever that is (a sprint, a charge). Magic
- * inside one takes that stretch off for the round.
+ * inside one takes that stretch off; a replating hit
+ * (`EnemyAttackDef.replate`) lays one again, somewhere clear of the rest, up
+ * to `bands`.
  */
 export interface WellEffect {
   kind: 'well';
@@ -26,6 +28,13 @@ export const well: EnemyEffectModule<WellEffect> = {
     state.arcs = left;
     return broken;
   },
+  replate: (effect, { enemy, state }) => {
+    if (state.arcs.length >= effect.bands) return null;
+    const arc = placeBand(enemy.random, state.arcs, effect.width);
+    if (arc) state.arcs = [...state.arcs, arc];
+    return arc;
+  },
+  room: (effect, { state }) => Math.max(0, effect.bands - state.arcs.length),
   check: (effect, where, c) => {
     if (!(effect.multiplier > 0 && effect.multiplier < 1)) c.fail(`${where}.multiplier`, `must be over 0, under 1 (is ${effect.multiplier})`);
     checkBands(where, effect.bands, effect.width, c);

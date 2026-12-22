@@ -1,4 +1,21 @@
-import type { EnemyDef } from '../../model/battle/types';
+import type { EnemyAttackDef, EnemyDef } from '../../model/battle/types';
+
+// weak and quick, 150° ahead: at 160°/s the indicator gets into it only in its last 0.08s. A very hard evade, or a
+// block, which stops all of it
+const GRIP_JAB: EnemyAttackDef = { name: 'Grip Jab', aim: 'indicator', hits: [{ offset: 150, width: 14, windupMs: 975, damage: 6 }] };
+
+// the baseline attack, what the others are measured against: one 12-damage cut, 28° wide, landing 2s after it shows.
+// Evade, with block to fall back on: at 160°/s the indicator is in it 1.25–1.43s in, so a missed evade leaves over
+// half a second to raise a block (which lets half of it through)
+const LONGSWORD_CUT: EnemyAttackDef = { name: 'Longsword Cut', aim: 'indicator', hits: [{ offset: 214, width: 28, windupMs: 2000, damage: 12 }] };
+
+// her Magic: it can't be evaded, and if any of it gets past a block it disables the player's oldest Technique. Two
+// Attacks on its arc (or a crit) stop it: 40° wide, the indicator is in it for a quarter of a second, 0.69–0.94s in
+const SIGIL_FLARE: EnemyAttackDef = { name: 'Sigil Flare', aim: 'indicator', cast: true, hits: [{ offset: 130, width: 40, windupMs: 1500, damage: 12, threshold: 8 }] };
+
+// building back what Magic broke: a cast that plates one open zone if it lands. One Attack on its wide arc stops it;
+// the indicator is in it 0.56–0.94s in
+const REPLATE: EnemyAttackDef = { name: 'Replate', aim: 'indicator', cast: true, replate: true, hits: [{ offset: 115, width: 60, windupMs: 2000, damage: 0, threshold: 4 }] };
 
 /**
  * The knight: the baseline, the shoto, a jack of all trades, and the one
@@ -13,8 +30,9 @@ import type { EnemyDef } from '../../model/battle/types';
  * broken she staggers, and when it's over they're back. Between Staggers she
  * casts Replate to get one back. From her second HP bar she's Sharpened (the
  * three, tighter); from her third she adds Trinity Edge (all three answers in
- * one pattern). Her cadence is a quick string of three actions, then a long
- * pause to strike back in.
+ * one pattern). She does a quick string of moves, then a long pause to strike
+ * back in: three normal strings, and Replate, Sigil Flare and Trinity Edge each
+ * in one of their own.
  */
 export const KNIGHT: EnemyDef = {
   name: 'Knight',
@@ -28,25 +46,18 @@ export const KNIGHT: EnemyDef = {
   techniques: ['half-plate'],
   behavior: {
     openingMs: [1500, 2500],
-    // a quick string of three back to back (each announced as the last lands), then a long pause to strike back in
-    pacing: { actions: [3, 3], gapMs: [100, 250], restMs: [4500, 5500] },
-    rotation: [
-      // weak and quick, 150° ahead: at 160°/s the indicator gets into it only in its last 0.08s. A very hard evade, or
-      // a block, which stops all of it
-      { attack: { name: 'Grip Jab', aim: 'indicator', hits: [{ offset: 150, width: 14, windupMs: 975, damage: 6 }] } },
-      // the baseline attack, what the others are measured against: one 12-damage cut, 28° wide, landing 2s after it shows.
-      // Evade, with block to fall back on: at 160°/s the indicator is in it 1.25–1.43s in, so a missed evade leaves over
-      // half a second to raise a block (which lets half of it through)
-      { attack: { name: 'Longsword Cut', aim: 'indicator', hits: [{ offset: 214, width: 28, windupMs: 2000, damage: 12 }] } },
-      // her Magic: the baseline's damage and timing, but it can't be evaded, and if any of it gets past a
-      // block it disables the player's oldest Technique. Two Attacks on its arc (or a crit) stop it: 40° wide, the
-      // indicator is in it for a quarter of a second, 0.69–0.94s in. Only once the player has had a Technique up for 8s,
-      // and at most every 15s
-      { attack: { name: 'Sigil Flare', aim: 'indicator', cast: true, hits: [{ offset: 130, width: 40, windupMs: 1500, damage: 12, threshold: 8 }] }, when: { playerTechniques: true }, delayMs: 8000, cooldownMs: 15000 },
-      // building back what Magic broke: a cast that plates one open zone if it lands. One Attack on its wide arc stops
-      // it; the indicator is in it 0.56–0.94s in. Only once a zone has been open for 12s (time to break
-      // the rest and stagger her), and at most every 15s
-      { attack: { name: 'Replate', aim: 'indicator', cast: true, replate: true, hits: [{ offset: 115, width: 60, windupMs: 2000, damage: 0, threshold: 4 }] }, when: { plateOpen: true }, delayMs: 12000, cooldownMs: 15000 },
+    // a string's moves come back to back (each announced as the last lands), then a long pause to strike back in
+    pacing: { gapMs: [100, 250], restMs: [4500, 5500] },
+    strings: [
+      // once she has it (her third HP bar): her signature, on its own, at least two strings apart
+      { moves: [{ use: 'trinity-edge' }], apart: 2, weight: 3 },
+      // a plate broken: one full string to break the rest in, then she's likely to put it back
+      { moves: [REPLATE, GRIP_JAB, LONGSWORD_CUT], when: { plateOpen: true }, waits: 1, weight: 4 },
+      // only while the player has a Technique up to take
+      { moves: [GRIP_JAB, LONGSWORD_CUT, SIGIL_FLARE], when: { playerTechniques: true }, weight: 2 },
+      { moves: [GRIP_JAB, GRIP_JAB, LONGSWORD_CUT] },
+      { moves: [LONGSWORD_CUT, GRIP_JAB, LONGSWORD_CUT] },
+      { moves: [GRIP_JAB, LONGSWORD_CUT, GRIP_JAB] },
     ],
     // a set progression: Sharpened (her three attacks, tighter) and three plates for her second HP bar; Trinity Edge
     // (all three in one pattern) for her third, still three plates

@@ -4,7 +4,7 @@ import type { EnemyAttackDef } from '../types';
 import type { EffectContext, EnemyEffectModule } from './types';
 
 /**
- * A counter stance, taken in its rotation in place of an attack: announced,
+ * A counter stance, taken in its strings in place of an attack: announced,
  * then held for `durationMs`. Every blow that would land on a zone meanwhile is
  * parried, no damage, and the enemy strikes back with `counter` where it
  * landed (its hits' offsets are from there; one counter on the ring at a

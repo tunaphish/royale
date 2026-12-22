@@ -15,13 +15,13 @@ const step = (fraction: number): number => Math.round(Math.min(1, Math.max(0, fr
 /** ATB shown to a fiftieth of a bar: smooth to the eye, few re-renders. */
 const stepAtb = (value: number): number => Math.round(value * 50) / 50;
 
-const emptySlot = (): SlotView => ({ kind: null, ready: false, channelling: 0, cast: false, readied: false, holding: false, up: false, cost: 0, short: false, sealed: false });
-const emptyStance = (): StanceView => ({ value: 0, bars: 6, exhausted: false, channelling: false });
+const emptySlot = (): SlotView => ({ kind: null, ready: false, channelling: 0, cast: false, readied: false, holding: false, up: false, cost: 0, short: false, curse: null });
+const emptyStance = (): StanceView => ({ value: 0, bars: 6, exhausted: false, channelling: false, leaden: false });
 
 const sameSlot = (a: SlotView, b: SlotView): boolean =>
-  a.kind === b.kind && a.ready === b.ready && a.channelling === b.channelling && a.cast === b.cast && a.readied === b.readied && a.holding === b.holding && a.up === b.up && a.cost === b.cost && a.short === b.short && a.sealed === b.sealed;
+  a.kind === b.kind && a.ready === b.ready && a.channelling === b.channelling && a.cast === b.cast && a.readied === b.readied && a.holding === b.holding && a.up === b.up && a.cost === b.cost && a.short === b.short && a.curse === b.curse;
 
-const sameStance = (a: StanceView, b: StanceView): boolean => a.value === b.value && a.bars === b.bars && a.exhausted === b.exhausted && a.channelling === b.channelling;
+const sameStance = (a: StanceView, b: StanceView): boolean => a.value === b.value && a.bars === b.bars && a.exhausted === b.exhausted && a.channelling === b.channelling && a.leaden === b.leaden;
 
 /**
  * The battle's state, and only state: the scene writes it every frame from

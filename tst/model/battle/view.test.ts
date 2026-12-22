@@ -25,8 +25,8 @@ const enemy = (): EnemyDef => ({
   techniques: [],
   behavior: {
     openingMs: [1000, 1000],
-    pacing: { actions: [1, 1], gapMs: [2000, 2000], restMs: [5000, 5000] },
-    rotation: [{ attack: { name: 'Poke', hits: [{ offset: 0, width: 30, windupMs: 1000, damage: 10 }] } }],
+    pacing: { gapMs: [2000, 2000], restMs: [5000, 5000] },
+    strings: [{ moves: [{ name: 'Poke', hits: [{ offset: 0, width: 30, windupMs: 1000, damage: 10 }] }] }],
     picks: {},
   },
 });
@@ -131,7 +131,7 @@ describe('a draw', () => {
   /** The small enemy with its Poke a draw: on the ring at 1.5s, hidden until 1.9s, landing at 2.5s. */
   const drawn = (): Duel => {
     const def = enemy();
-    (def.behavior.rotation[0] as { attack: { hiddenMs?: number } }).attack.hiddenMs = 600;
+    (def.behavior.strings[0].moves[0] as { hiddenMs?: number }).hiddenMs = 600;
     return new Duel({ ...rules(), enemy: def }, {}, () => 0);
   };
 
@@ -151,7 +151,7 @@ describe('a pattern', () => {
   /** The small enemy with Poke as two hits a beat apart: announced at 1s, on the ring at 1.5s and 1.62s, the last out at 1.87s, landing at 2.87s and 3.37s. */
   const patterned = (): Duel => {
     const def = enemy();
-    (def.behavior.rotation[0] as { attack: { hits: { offset: number; width: number; windupMs: number; damage: number }[] } }).attack.hits.push({ offset: 90, width: 30, windupMs: 1500, damage: 10 });
+    (def.behavior.strings[0].moves[0] as { hits: { offset: number; width: number; windupMs: number; damage: number }[] }).hits.push({ offset: 90, width: 30, windupMs: 1500, damage: 10 });
     return new Duel({ ...rules(), enemy: def }, {}, () => 0);
   };
 

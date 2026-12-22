@@ -1,14 +1,30 @@
-import type { EnemyDef } from '../../model/battle/types';
+import type { EnemyAttackDef, EnemyDef, EnemyMove } from '../../model/battle/types';
+
+// weak, quick and narrow, a very hard evade: ahead of the indicator, which only gets into it in its last 0.1s (at
+// 160°/s it's at 156° when it lands at 0.975s; the arc is 140–156°). A block stops all of it. A well on the way puts the
+// evade out of reach
+const FROST_NEEDLE: EnemyAttackDef = { name: 'Frost Needle', aim: 'indicator', hits: [{ offset: 148, width: 16, windupMs: 975, damage: 6 }] };
+
+// her light Magic: one Attack stops it. The indicator gets into it 0.56s in, or by about 1s with wells on the way; it
+// lands at 1.5s
+const ARCANE_BOLT: EnemyAttackDef = { name: 'Arcane Bolt', aim: 'indicator', cast: true, hits: [{ offset: 110, width: 40, windupMs: 1500, damage: 10, threshold: 4 }] };
+
+// puts back a well Magic broke, as the knight's Replate: one Attack stops it, the indicator in it 0.53–0.91s in
+const REWEAVE: EnemyAttackDef = { name: 'Reweave', aim: 'indicator', cast: true, replate: true, hits: [{ offset: 115, width: 60, windupMs: 2000, damage: 0, threshold: 4 }] };
+
+// her signature, a huge, slow cast (`techniques.ts`)
+const METEOR: EnemyMove = { use: 'meteor' };
 
 /**
- * The mage: magic. Her threat is Meteor, a huge, slow cast (54: from full HP,
- * one jab from losing) that only a blow inside its arc stops; her plain
- * attacks are a strike check (Arcane Bolt, a cast) and a block check (Frost
- * Needle). Gravity Well slows the indicator on two stretches of the ring, so
- * a cast past one is harder to reach; Magic takes a well off. Each round
- * Meteor is harder to stop: Quickcast before round 2 (her casts 25% sooner),
- * Arcane Ward before round 3 (her casts warded over their first three quarters:
- * two blows to stop, or one on the far end).
+ * The mage: magic, a test of interrupting. Magic can't be evaded, so most of
+ * what she does is struck in time, or blocked at the cost of a Technique.
+ * Meteor (half the player's HP, three Attacks to stop), Arcane Bolt (one
+ * stops it), Frost Needle (her only attack: a very hard evade, a cheap block)
+ * and Reweave (puts back a well). Her Gravity Wells slow the indicator on the
+ * way to her casts, and are her Techniques: all of them broken, she staggers.
+ * For her second HP bar, Twincast (Arcane Bolt twice) and a third well; for
+ * her third, Arcane Ward in place of Twincast (her casts warded over their
+ * first three quarters: one more blow to stop).
  */
 export const MAGE: EnemyDef = {
   name: 'Mage',
@@ -22,18 +38,24 @@ export const MAGE: EnemyDef = {
   techniques: ['meteor', 'gravity-well'],
   behavior: {
     openingMs: [2500, 3500],
-    // slow and deliberate: one or two actions, then a long breath
-    pacing: { actions: [1, 2], gapMs: [1400, 1800], restMs: [4000, 5000] },
-    rotation: [
-      // no cooldown: Meteor is just picked less often than her plain attacks
-      { use: 'meteor', weight: 0.5 },
-      // a block check, the knight's Grip Jab: weak, quick and narrow, just behind the indicator, almost a lap away
-      { attack: { name: 'Frost Needle', aim: 'indicator', hits: [{ offset: -45, width: 14, windupMs: 975, damage: 6 }] } },
-      // a strike check, the knight's Sigil Flare: a cast ahead of the indicator, which passes through it 0.85–1.0s in;
-      // it lands at 1.5s
-      { attack: { name: 'Arcane Bolt', aim: 'indicator', cast: true, hits: [{ offset: 150, width: 28, windupMs: 1500, damage: 10 }] } },
+    // a short breath between a string's moves, then a pause to strike back in
+    pacing: { gapMs: [400, 700], restMs: [4500, 5500] },
+    // Magic is all she has, so she casts whether or not the player has a Technique up to take
+    strings: [
+      // a well broken: one full string to break the rest in, then she's likely to put it back
+      { moves: [REWEAVE, ARCANE_BOLT], when: { plateOpen: true }, waits: 1, weight: 4 },
+      // her threat: never first, and at least two strings apart
+      { moves: [METEOR], waits: 1, apart: 2, weight: 3 },
+      // only while the player has a Technique up to take
+      { moves: [ARCANE_BOLT, ARCANE_BOLT], when: { playerTechniques: true }, weight: 2 },
+      { moves: [FROST_NEEDLE, ARCANE_BOLT] },
+      { moves: [ARCANE_BOLT, FROST_NEEDLE] },
+      { moves: [FROST_NEEDLE, FROST_NEEDLE, ARCANE_BOLT] },
     ],
-    // a set progression: Quickcast (her casts sooner) for round 2; Arcane Ward (her casts warded) for round 3
-    picks: { pool: [], rounds: { 2: { add: 'quickcast' }, 3: { add: 'arcane-ward' } } },
+    // a set progression: Twincast and three wells for her second HP bar; Arcane Ward in place of Twincast for her third
+    picks: {
+      pool: [],
+      rounds: { 2: { add: 'twincast', drop: 'gravity-well', also: ['gravity-field'] }, 3: { add: 'arcane-ward', drop: 'twincast' } },
+    },
   },
 };

@@ -68,7 +68,7 @@ export const BATTLE_CONTENT: BattleContent = {
 /**
  * Checks what TypeScript can't in `data/battle.ts`: FX, sounds, music and art
  * exist, numbers (actions, ATB, thresholds, Stagger too) are in range, zones fit the ring, loadouts name
- * real techniques, rotations name real actives. Boot calls it, so bad battle data
+ * real techniques, strings name real actives. Boot calls it, so bad battle data
  * fails at startup instead of halfway through a fight. Returns the problems, one line each.
  */
 export function checkBattleData(content: BattleContent, assets: BattleAssets): string[] {
@@ -244,7 +244,8 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
     const ids = [...enemy.techniques, ...Object.values(enemy.behavior.picks.rounds ?? {}).flatMap((set) => [...(set.add ? [set.add] : []), ...(set.also ?? [])])];
     const defs = ids.flatMap((id) => (content.enemyTechniques[id] ? [content.enemyTechniques[id]] : []));
     const attacks = [
-      ...enemy.behavior.rotation.flatMap((entry) => ('attack' in entry ? [entry.attack] : [])),
+      // once each: the same attack is in several strings
+      ...new Set(enemy.behavior.strings.flatMap(({ moves }) => moves.flatMap((move) => ('use' in move ? [] : [move])))),
       ...defs.flatMap((def) => (def.effect.kind === 'attack' ? [def.effect.attack] : [])),
     ];
     for (const plain of attacks) {
@@ -288,29 +289,36 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
     positive(`${where}.health`, enemy.health);
     const { behavior } = enemy;
     range(`${where}.behavior.openingMs`, behavior.openingMs);
-    // its cadence: bursts of whole numbers of actions, gaps and rests
+    // its cadence: gaps and rests
     const { pacing } = behavior;
-    const [fewest, most] = pacing.actions;
-    if (!(Number.isInteger(fewest) && Number.isInteger(most) && fewest >= 1 && fewest <= most)) fail(`${where}.behavior.pacing.actions`, `must be whole numbers, at least 1, the first at most the second (is ${fewest}–${most})`);
     range(`${where}.behavior.pacing.gapMs`, pacing.gapMs);
     range(`${where}.behavior.pacing.restMs`, pacing.restMs);
-    // its rotation: plain attacks, real actives or active kinds, weights over 0, shares 0 to 1
-    if (!behavior.rotation.some((entry) => 'attack' in entry)) fail(`${where}.behavior.rotation`, 'needs at least one plain attack');
-    behavior.rotation.forEach((rule, i) => {
-      const m = `${where}.behavior.rotation[${i}]`;
-      if ('attack' in rule) {
-        attack(`${m} "${rule.attack.name}"`, rule.attack);
-      } else if (!content.enemyTechniques[rule.use] && !(ACTIVE_EFFECTS as readonly string[]).includes(rule.use)) {
-        fail(`${m}.use`, `"${rule.use}" is neither a technique in ENEMY_TECHNIQUES nor an active kind (${ACTIVE_EFFECTS.join(', ')})`);
-      }
-      if (rule.weight !== undefined) positive(`${m}.weight`, rule.weight);
-      if (rule.delayMs !== undefined) positive(`${m}.delayMs`, rule.delayMs);
-      if (rule.cooldownMs !== undefined) positive(`${m}.cooldownMs`, rule.cooldownMs);
+    // its strings: each with moves, plain attacks or real actives (or active kinds), whole counts, shares 0 to 1; and one
+    // it can always do, so it's never without
+    const kept = enemy.techniques.filter((id) => !Object.values(behavior.picks.rounds ?? {}).some((set) => set.drop === id));
+    const always = behavior.strings.some(({ moves, when, waits, apart }) => !when && !waits && !apart && moves.every((move) => !('use' in move) || kept.includes(move.use)));
+    if (!always) fail(`${where}.behavior.strings`, 'needs at least one it can always do: no condition, only plain attacks and techniques it always has');
+    // the same attack is in several strings: checked once
+    const checked = new Set<EnemyAttackDef>();
+    behavior.strings.forEach((string, i) => {
+      const m = `${where}.behavior.strings[${i}]`;
+      if (string.moves.length === 0) fail(`${m}.moves`, 'needs at least one move');
+      string.moves.forEach((move, n) => {
+        if (!('use' in move)) {
+          if (!checked.has(move)) attack(`${m} "${move.name}"`, move);
+          checked.add(move);
+        } else if (!content.enemyTechniques[move.use] && !(ACTIVE_EFFECTS as readonly string[]).includes(move.use)) {
+          fail(`${m}.moves[${n}].use`, `"${move.use}" is neither a technique in ENEMY_TECHNIQUES nor an active kind (${ACTIVE_EFFECTS.join(', ')})`);
+        }
+      });
+      if (string.waits !== undefined) checks.whole(`${m}.waits`, string.waits, 1, Infinity);
+      if (string.apart !== undefined) checks.whole(`${m}.apart`, string.apart, 1, Infinity);
+      if (string.weight !== undefined) positive(`${m}.weight`, string.weight);
       for (const key of ['hpBelow', 'hpAbove', 'playerHpBelow'] as const) {
-        const share = rule.when?.[key];
+        const share = string.when?.[key];
         if (share !== undefined && !(share >= 0 && share <= 1)) fail(`${m}.when.${key}`, `must be 0 to 1 (is ${share})`);
       }
-      if (rule.when?.platedBelow !== undefined) checks.whole(`${m}.when.platedBelow`, rule.when.platedBelow, 1, Infinity);
+      if (string.when?.platedBelow !== undefined) checks.whole(`${m}.when.platedBelow`, string.when.platedBelow, 1, Infinity);
     });
     reachable(where, enemy);
     if (enemy.staggerMs !== undefined) positive(`${where}.staggerMs`, enemy.staggerMs);

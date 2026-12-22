@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { PLAYER } from '../../../src/data/battle';
-import { SHELVED_ENEMIES as ENEMIES } from '../../../src/data/enemies';
-import { ENEMY_TECHNIQUES } from '../../../src/data/enemies/techniques';
+import { MATCH_CONTENT, OPENING_LOADOUT, PLAYER } from '../../../src/data/battle';
+import { ENEMIES } from '../../../src/data/enemies';
+import { Match } from '../../../src/model/battle/match';
 import type { EnemyAttackDef } from '../../../src/model/battle/types';
 
 const witch = ENEMIES.witch;
 
 const attackNamed = (name: string): EnemyAttackDef => {
-  for (const rule of witch.behavior.rotation) if ('attack' in rule && rule.attack.name === name) return rule.attack;
+  for (const { moves } of witch.behavior.strings) for (const move of moves) if ('name' in move && move.name === name) return move;
   throw new Error(`no attack ${name}`);
 };
 
@@ -33,24 +33,24 @@ describe('the witch', () => {
     expect(into + (360 / PLAYER.indicatorSpeed) * 1000).toBeGreaterThan(wisp.hits[0].windupMs);
   });
 
-  it('Evil Eye is a small cast, struck as the indicator passes through it before it lands', () => {
+  it('Evil Eye is a cast, struck as the indicator passes through it before it lands', () => {
     const eye = attackNamed('Evil Eye');
     expect(eye.cast).toBe(true);
     const [into, out] = pass(eye);
-    expect(into).toBeCloseTo(800, 0);
-    expect(out).toBeLessThan(eye.hits[0].windupMs);
+    expect(into).toBeGreaterThan(600);
+    expect(eye.hits[0].windupMs - out).toBeGreaterThan(500);
   });
 
-  it('opens with Hexed Touch and Pinprick cursing; Evil Eye curses from round 2, Wisp from round 3', () => {
-    expect(witch.techniques).toEqual(['hexed-touch', 'leaden']);
-    expect(witch.behavior.picks.rounds).toEqual({ 2: { add: 'sealed' }, 3: { add: 'jinx' } });
-    const cursesOn = (id: string) => {
-      const effect = ENEMY_TECHNIQUES[id].effect;
-      if (effect.kind !== 'curse') throw new Error(`${id} curses`);
-      return effect.attacks;
-    };
-    expect(cursesOn('leaden')).toEqual(['Pinprick']);
-    expect(cursesOn('sealed')).toEqual(['Evil Eye']);
-    expect(cursesOn('jinx')).toEqual(['Wisp']);
+  it('has two curses up, then three, and Hexed Touch for her third HP bar', () => {
+    const match = new Match(MATCH_CONTENT, witch, OPENING_LOADOUT, {}, () => 0.5);
+    const curses: number[] = [];
+    for (let bar = 1; bar <= 3; bar++) {
+      const duel = match.startRound()!;
+      curses.push(duel.enemy.built);
+      duel.result = 'won';
+      match.endRound();
+    }
+    expect(curses).toEqual([2, 3, 3]);
+    expect(match.enemyLoadout).toEqual(['leaden', 'jinx', 'muddle', 'hexed-touch']);
   });
 });

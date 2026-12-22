@@ -10,11 +10,11 @@ import type { EnemyTechniqueDef } from '../../model/battle/types';
  * with some (`EnemyDef.techniques`, in its own file) and picks another from
  * all of these between rounds; it fields everything it owns, every round
  * (enemies have no mana). Actives (signature
- * attacks, stances, rests) are in its rotation, with no cooldowns; passives
+ * attacks, stances, rests) are in its strings; passives
  * are always on.
  */
 export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
-  // ---- signature attacks: in the rotation, with the enemy's plain attacks
+  // ---- signature attacks: in the enemy's strings, with its plain attacks
   'trinity-edge': {
     // the knight's, added for her third HP bar: her three attacks in one pattern, always in this order. Her sigil
     // (strike it twice, 0.69–0.94s in, before it lands at 1.2s, or block it); her cut (evade it, 1.41–1.59s in; it lands
@@ -36,15 +36,14 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
     },
   },
   meteor: {
-    // the mage's signature: a 54-damage cast, wide and slow, ahead of the indicator. From full HP (60) it leaves the
-    // player one jab from losing. At 160°/s the indicator gets into it 0.6s after it shows (through by 0.9s) and
-    // passes through again 2.8–3.2s in, before it lands at 4s: easy to stop, if it's seen. Quickcast (round 2) lands
-    // it at 3s; Arcane Ward (round 3) wards its first 37.5°, leaving 12.5° to stop it in one blow
+    // the mage's signature: a big, wide, slow cast ahead of the indicator, half the player's HP (60). At 160°/s the
+    // indicator gets into it 0.6s after it shows (through by 0.9s) and again 2.8–3.2s in, before it lands at 4s; her
+    // wells never slow it enough to miss that second pass. Three Attacks stop it (four on its ward, in Arcane Ward)
     name: 'Meteor', icon: '☄️',
     description: 'A huge, slow cast. Strike it before it lands.',
     effect: {
       kind: 'attack',
-      attack: { name: 'Meteor', aim: 'indicator', cast: true, hits: [{ offset: 120, width: 50, windupMs: 4000, damage: 54 }] },
+      attack: { name: 'Meteor', aim: 'indicator', cast: true, hits: [{ offset: 120, width: 50, windupMs: 4000, damage: 30, threshold: 12 }] },
     },
   },
   'hundred-cuts': {
@@ -235,53 +234,70 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
   },
   'gravity-well': {
     // the mage's: two 40° stretches of the ring, apart, where the indicator runs at half its speed (a sprint's too),
-    // so a cast just past one is harder to reach. Magic inside one takes it off for the round
+    // so a cast just past one is harder to reach. Her Techniques: Magic inside one takes it off, both off staggers her
     name: 'Gravity Well', icon: '🌀',
-    description: 'Two stretches of the ring where your indicator slows to half speed.',
+    description: 'Two stretches of the ring where your indicator slows to half speed. Break both to stagger her.',
     counters: ['sprint'],
     effect: { kind: 'well', multiplier: 0.5, bands: 2, width: [40, 40] },
   },
-  quickcast: {
-    // the mage's, added before round 2: her casts land 25% sooner. Arcane Bolt 1.5s → 1.125s (the indicator through it
-    // by 1.03s); Meteor 4s → 3s (still two passes through it). Frost Needle as it was
-    name: 'Quickcast', icon: '✨',
-    description: 'Her casts land 25% sooner.',
-    effect: { kind: 'hone', attacks: { 'Arcane Bolt': { windupMs: 1125 }, Meteor: { windupMs: 3000 } } },
+  'gravity-field': {
+    // the mage's from her second HP bar on, in place of Gravity Well: three stretches, a little narrower (30°), so
+    // the indicator still comes round to every cast in time
+    name: 'Gravity Field', icon: '🌌',
+    description: 'Three stretches of the ring where your indicator slows to half speed. Break all three to stagger her.',
+    counters: ['sprint'],
+    effect: { kind: 'well', multiplier: 0.5, bands: 3, width: [30, 30] },
+  },
+  twincast: {
+    // the mage's, for her second HP bar: Arcane Bolt twice, the second 100° further along the indicator's way, landing
+    // 0.75s after the first, so each can be struck in turn, wells or not
+    name: 'Twincast', icon: '✨',
+    description: 'Her Arcane Bolt comes twice.',
+    effect: {
+      kind: 'hone',
+      attacks: {
+        'Arcane Bolt': {
+          hits: [
+            { offset: 110, width: 40, windupMs: 1130, damage: 10, threshold: 4 },
+            { offset: 210, width: 40, windupMs: 1880, damage: 10, threshold: 4 },
+          ],
+        },
+      },
+    },
   },
   'arcane-ward': {
-    // the mage's, added before round 3: every cast of hers warded over the first three quarters of its arc (the part
-    // the indicator gets to first). A blow there breaks the ward, and a second interrupts; a blow in the last quarter
-    // interrupts it at once. Magic breaks one layer, like any blow
+    // the mage's, for her third HP bar, in place of Twincast: every cast of hers warded over the first three quarters of its arc (the part
+    // the indicator gets to first). A blow there breaks the ward and counts for nothing else; from then on, and in
+    // the last quarter at any time, blows count toward the cast's threshold. Magic breaks one layer, like any blow
     name: 'Arcane Ward', icon: '🔮',
-    description: 'Her casts are warded: a blow breaks the ward, a second stops the cast. Strike the far end to stop it in one.',
+    description: 'Her casts are warded: the first blow only breaks the ward. Strike the far end to get past it.',
     effect: { kind: 'ward', share: 0.75 },
   },
   'hexed-touch': {
-    // the witch's, from the start: her curses get through blocks, so only an evade (or interrupting Evil Eye) keeps one off
+    // the witch's, for her third HP bar: Evil Eye getting through (any damage past a block) puts back a curse too, on top
+    // of taking a Technique
     name: 'Hexed Touch', icon: '🖐️',
-    description: 'Her curses get through blocks: only an evade keeps one off.',
-    counters: ['iron-skin'],
-    effect: { kind: 'seep' },
+    description: 'When her Magic gets through, it also puts back a curse you lifted.',
+    effect: { kind: 'hex' },
   },
   leaden: {
-    // the witch's, from the start: Pinprick curses. Its sigil up, the bar refills at 70% (a bar every 4s, not 2.8s)
+    // the witch's, from the start. Its sigil up, every ATB bar refills at 70%
     name: 'Leaden', icon: '⚓',
-    description: 'Pinprick curses you: your ATB refills 30% slower until Magic lifts its sigil.',
+    description: 'A curse: your ATB refills 30% slower until Magic lifts its sigil. Lift every curse to stagger her.',
     counters: ['quick-hands'],
-    effect: { kind: 'curse', curse: { kind: 'leaden', refill: 0.7 }, attacks: ['Pinprick'], width: 30 },
-  },
-  sealed: {
-    // the witch's, added before round 2: Evil Eye curses. Its sigil up, the slot last used (never a spell's) is sealed
-    name: 'Sealed', icon: '⛓️',
-    description: 'Evil Eye curses you: the slot you used last is sealed until Magic lifts its sigil.',
-    effect: { kind: 'curse', curse: { kind: 'sealed' }, attacks: ['Evil Eye'], width: 30 },
+    effect: { kind: 'curse', curse: { kind: 'leaden', refill: 0.7 }, width: 30 },
   },
   jinx: {
-    // the witch's, added before round 3: Wisp curses. Its sigil up, blocking drains 2 bars a second (1)
+    // the witch's, from the start. Its sigil up, Block takes 3 off, not 6
     name: 'Jinx', icon: '🐈‍⬛',
-    description: 'Wisp curses you: blocking drains twice as fast until Magic lifts its sigil.',
-    counters: ['charge'],
-    effect: { kind: 'curse', curse: { kind: 'jinx', blockDrain: 2 }, attacks: ['Wisp'], width: 30 },
+    description: 'A curse: Block takes off half as much until Magic lifts its sigil.',
+    effect: { kind: 'curse', curse: { kind: 'jinx', blockTakes: 0.5 }, width: 30 },
+  },
+  muddle: {
+    // the witch's, from her second HP bar on. Its sigil up, Magic channels in 12s (8), Buff and Haste in 7.5s (5)
+    name: 'Muddle', icon: '💫',
+    description: 'A curse: your casts take 50% longer until Magic lifts its sigil.',
+    effect: { kind: 'curse', curse: { kind: 'muddle', channel: 1.5 }, width: 30 },
   },
   momentum: {
     // every blow not cancelled speeds it up 10%, up to 3; cancelling one of its attacks resets it
