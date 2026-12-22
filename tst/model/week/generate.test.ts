@@ -7,13 +7,6 @@ import { WEEK_TEXT } from '../../../src/data/week/text';
 const tuning = WEEK_TUNING.schedule;
 const weeks: WeekSchedule[] = Array.from({ length: 200 }, (_, seed) => generateWeek(seed + 1, tuning));
 
-/** How many sessions cover each slot. */
-const cover = (week: WeekSchedule): number[] => {
-  const out = Array<number>(tuning.slots).fill(0);
-  for (const s of week.sessions) for (let i = 0; i < s.activities.length; i++) out[s.start + i]++;
-  return out;
-};
-
 describe('generateWeek', () => {
   it('makes the same week from the same seed', () => {
     expect(generateWeek(42, tuning)).toEqual(generateWeek(42, tuning));
@@ -34,15 +27,30 @@ describe('generateWeek', () => {
     }
   });
 
-  it('opens Monday morning on a choice, and overlaps sessions so a pick shuts others out', () => {
+  it('forks wherever a session ends: enough to choose from, and at most one of them over at once', () => {
     for (const week of weeks) {
-      expect(week.sessions.some((s) => s.start === 0)).toBe(true);
-      expect(week.sessions.length).toBeGreaterThan(1);
-      expect(Math.max(...cover(week))).toBeLessThanOrEqual(tuning.lanes);
+      const ends = week.sessions.map((s) => s.start + s.activities.length);
+      for (const slot of new Set([0, ...ends])) {
+        if (slot === tuning.slots) continue;
+        const running = week.sessions.filter((s) => s.start <= slot && slot < s.start + s.activities.length);
+        expect(running.length).toBeGreaterThanOrEqual(tuning.options);
+        expect(running.length).toBeLessThanOrEqual(tuning.lanes);
+        expect(running.filter((s) => s.start + s.activities.length === slot + 1).length).toBeLessThanOrEqual(1);
+      }
     }
-    // most weeks have sessions running side by side through most of the week
-    const overlapping = weeks.filter((w) => cover(w).filter((n) => n > 1).length >= tuning.slots / 2);
-    expect(overlapping.length / weeks.length).toBeGreaterThan(0.8);
+  });
+
+  it('never runs two of the same elite, infirmary or shop at once, so a fork is a real choice', () => {
+    for (const week of weeks) {
+      for (let slot = 0; slot < tuning.slots; slot++) {
+        const special = week.sessions.map((s) => s.activities[slot - s.start]).filter((a) => ['elite', 'infirmary', 'shop'].includes(a));
+        expect(new Set(special).size).toBe(special.length);
+      }
+    }
+  });
+
+  it('throws on tuning no schedule can fit', () => {
+    expect(() => generateWeek(1, { ...tuning, options: tuning.lanes + 1 })).toThrow('no schedule fits');
   });
 
   it('keeps the fixed slots and the rules in every session', () => {

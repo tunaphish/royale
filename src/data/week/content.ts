@@ -66,7 +66,10 @@ export const WEEK_CONTENT: Omit<WeekData, 'tuning'> = {
     training: ['knight'],
     sparring: ['knight'],
   },
-  events: ['week-event-crossroads', 'week-event-letter', 'week-event-cellar', 'week-event-wager'],
+  events: [
+    'week-event-crossroads', 'week-event-letter', 'week-event-cellar', 'week-event-wager', 'week-event-brew',
+    'week-event-fence', 'week-event-experiment', 'week-event-run', 'week-event-blood', 'week-event-veteran',
+  ],
   start: { hp: PLAYER.health, gold: 99, techniques: [], stances: OPENING_LOADOUT.stances },
 };
 

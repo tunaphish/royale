@@ -9,6 +9,7 @@ export const WEEK_TEXT = {
   slots: ['Morning', 'Afternoon', 'Evening'],
   sunday: 'Sunday',
   saturday: 'Saturday',
+  /** The calendar shows icons: these are their names for screen readers and on hover. */
   activities: {
     training: 'Training',
     elite: 'Sparring',
@@ -17,16 +18,16 @@ export const WEEK_TEXT = {
     shop: 'Shop',
     treasure: 'Treasure',
   } satisfies Record<Activity, string>,
-  /** The calendar's own column, one per slot: what was played, and `dead` for a dead slot ahead (rolled when it comes). */
-  marks: {
-    training: '•',
-    elite: '!',
-    event: '…',
-    infirmary: '+',
-    shop: '$',
-    treasure: '*',
-    dead: '?',
-  } satisfies Record<Activity | 'dead', string>,
+  /** The calendar: an activity a cell, and the time of day beside each row. */
+  activityIcons: {
+    training: '⚔️',
+    elite: '🥊',
+    event: '❓',
+    infirmary: '❤️',
+    shop: '💰',
+    treasure: '🎁',
+  } satisfies Record<Activity, string>,
+  slotIcons: ['🌅', '☀️', '🌙'],
   calendar: {
     title: (master: string) => `${master}'s schedule`,
     open: 'Open the schedule',

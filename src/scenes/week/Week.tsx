@@ -182,7 +182,7 @@ export class Week extends Phaser.Scene {
     this.sync();
   }
 
-  /** Joins the picked session; the dead slots before it, then its slots, play in order. */
+  /** Joins the picked session; the rest of its slots play in order. */
   join(): void {
     const session = this.store.picked;
     if (this.store.screen !== 'pick' || !session) return;
@@ -414,21 +414,19 @@ export class Week extends Phaser.Scene {
     this.session.save();
   }
 
-  /** The next slot, the joined session's or a dead one: the calendar turns, its place, and what it holds. */
+  /** The joined session's next slot: the calendar turns, its place, and what it holds. */
   private async enterSlot(): Promise<void> {
     const slot = nextSlot(this.run);
     const events = runInAction(() => enter(this.run, WEEK));
     this.session.save();
     const played = this.run.played[slot];
     if (!played) return;
-    const { activity, session } = played;
+    const { activity } = played;
     await this.shift(slotName(slot), () => {
       this.player.reset();
       this.player.store.setPortrait(null);
       this.player.showPlace(WEEK_PLACES[activity]);
     });
-    // a dead slot: nothing on the schedule, so something turns up
-    if (!session) await this.playStory(NEWS, { knot: 'dead_slot' });
     if (activity === 'infirmary' || activity === 'treasure') await this.playStory(NEWS, { knot: activity });
     // an event slot with every event already played: say so, and rest
     else if (activity === 'event' && this.run.pending?.kind !== 'story') await this.playStory(NEWS, { knot: 'no_events' });

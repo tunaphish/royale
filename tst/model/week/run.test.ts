@@ -4,6 +4,7 @@ import {
   addHp, buy, choices, claimReward, drink, endOf, enter, finishStory, join, leaveRewards, leaveShop, newWeekRun, nextSlot, nextStep, pickBoon, resolveFight,
   restSaturday, sessionOf, startDuel, takeTechnique, techniqueOffer, loadoutActions, setLoadoutSlot,
 } from '../../../src/model/week/run';
+import { weekView } from '../../../src/model/week/view';
 import type { WeekRun } from '../../../src/model/week/types';
 
 /** Plays a run through, always taking the first choice and winning every fight at the HP it had. */
@@ -62,68 +63,51 @@ describe('a duel week', () => {
     return run;
   };
 
-  it('only offers sessions that haven’t started, and plays a joined one’s slots in order', () => {
+  it('offers the sessions running now, started or not, and plays a joined one from there to its end', () => {
+    let midway = 0;
     for (let seed = 1; seed <= 30; seed++) {
       const run = monday(seed);
       for (let guard = 0; guard < 100 && run.phase === 'week'; guard++) {
         const step = nextStep(run);
         if (step === 'pick') {
-          for (const s of choices(run)) expect(s.start).toBeGreaterThanOrEqual(nextSlot(run));
-          // the sessions running now can't be joined
-          const running = run.schedule.sessions.filter((s) => s.start < nextSlot(run) && endOf(s) >= nextSlot(run));
-          for (const s of running) expect(join(run, s.id)).toBe(false);
-          expect(join(run, choices(run)[0].id)).toBe(true);
+          const now = nextSlot(run);
+          const running = run.schedule.sessions.filter((s) => s.start <= now && now <= endOf(s));
+          expect(choices(run)).toEqual(running);
+          expect(running.length).toBeGreaterThanOrEqual(WEEK.tuning.schedule.options);
+          // one that's over or hasn't started can't be joined
+          for (const s of run.schedule.sessions) if (!running.includes(s)) expect(join(run, s.id)).toBe(false);
+          if (running[0].start < now) midway++;
+          expect(join(run, running[0].id)).toBe(true);
         } else if (step === 'enter') {
-          const session = sessionOf(run, run.session);
+          const session = sessionOf(run, run.session)!;
           const slot = nextSlot(run);
+          // no leaving before it ends
+          expect(choices(run)).toEqual([]);
           enter(run, WEEK);
-          if (session && slot >= session.start) expect(run.played[slot]).toEqual({ activity: session.activities[slot - session.start], session: session.id });
+          expect(run.played[slot]).toEqual({ activity: session.activities[slot - session.start], session: session.id });
         } else if (step === 'fight') resolveFight(run, WEEK, { outcome: 'won', hp: run.hp });
         else if (step === 'reward') leaveRewards(run, WEEK);
         else if (step === 'shop') leaveShop(run, WEEK);
         else if (step === 'story') finishStory(run, WEEK);
       }
     }
+    expect(midway).toBeGreaterThan(0);
   });
 
-  it('plays the slots before a later session as dead slots, rolled on arrival with the fixed slots and rules', () => {
-    let dead = 0;
-    for (let seed = 1; seed <= 60; seed++) {
+  it('shows on the calendar what was played, and only what’s left of a session joined midway', () => {
+    for (let seed = 1; seed <= 30; seed++) {
       const run = monday(seed);
-      // wait for the latest session that starts Wednesday or before: the slots before it are dead
-      const later = [...choices(run)].filter((s) => s.start <= 7).pop()!;
-      join(run, later.id);
-      for (let slot = 0; slot < later.start; slot++) {
-        expect(nextStep(run)).toBe('enter');
-        enter(run, WEEK);
-        const { activity, session } = run.played[slot];
-        expect(session).toBeNull();
-        if (WEEK.tuning.schedule.fixed[slot]) expect(activity).toBe(WEEK.tuning.schedule.fixed[slot]);
-        if (slot < WEEK.tuning.schedule.safeSlots) expect(['elite', 'infirmary']).not.toContain(activity);
-        dead++;
-        // get through whatever it was
-        for (let g = 0; g < 10 && run.pending; g++) {
-          if (run.pending.kind === 'fight') resolveFight(run, WEEK, { outcome: 'won', hp: run.hp });
-          else if (run.pending.kind === 'reward') leaveRewards(run, WEEK);
-          else if (run.pending.kind === 'shop') leaveShop(run, WEEK);
-          else if (run.pending.kind === 'story') finishStory(run, WEEK);
-        }
-      }
-      expect(run.session).toBe(later.id);
-      expect(nextSlot(run)).toBe(later.start);
+      const session = run.schedule.sessions.find((s) => s.start === 0)!;
+      run.played = [{ activity: session.activities[0], session: session.id }];
+      const other = choices(run).find((s) => s.start === 0 && s.id !== session.id);
+      if (!other) continue;
+      join(run, other.id);
+      const { cells } = weekView(run, WEEK, { picked: null, icons: { relic: '', potion: '' }, name: (id) => id }).calendar;
+      const states = (id: string) => cells.filter((c) => c.session === id).map((c) => c.state);
+      expect(states(other.id)).toEqual(['other', ...other.activities.slice(1).map(() => 'joined')]);
+      expect(states(session.id)[0]).toBe('attended');
+      expect(states(session.id)).not.toContain('joined');
     }
-    expect(dead).toBeGreaterThan(0);
-  });
-
-  it('rolls the same dead slot the same way after a reload', () => {
-    const a = monday(11);
-    const b = monday(11);
-    const later = choices(a).filter((s) => s.start > 0)[0];
-    join(a, later.id);
-    join(b, later.id);
-    enter(a, WEEK);
-    enter(b, WEEK);
-    expect(a.played).toEqual(b.played);
   });
 
   it('ends the run on a lost fight', () => {
@@ -248,7 +232,7 @@ describe('a duel week', () => {
         const id = `f${slot}`;
         run.schedule.sessions.push({ id, start: slot, activities: [activity] });
         run.session = id;
-        run.played = Array.from({ length: slot }, () => ({ activity: 'event' as const, session: null }));
+        run.played = Array.from({ length: slot }, () => ({ activity: 'event' as const, session: 'before' }));
         enter(run, WEEK);
         const fight = run.pending as WeekRun['pending'];
         if (fight?.kind !== 'fight') throw new Error('no fight');

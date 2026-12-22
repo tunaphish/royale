@@ -7,10 +7,6 @@ INCLUDE game.ink
 
 -> END
 
-=== dead_slot ===
-Nothing on the schedule for you this slot. Something else turns up.
--> END
-
 === training ===
 The handlers drag something out of the pens and cut it loose in the yard.
 -> END

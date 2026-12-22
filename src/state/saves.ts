@@ -23,7 +23,7 @@ export const localStorageStorage: SaveStorage = {
 };
 
 /** Bump this whenever GameStateData changes shape, and add a migration below. */
-export const SAVE_VERSION = 20;
+export const SAVE_VERSION = 21;
 
 /**
  * Upgrades a save from version N to N + 1. To change the save format:
@@ -137,6 +137,8 @@ const MIGRATIONS: Record<number, (state: any) => any> = {
     if (week.pending?.stock) next.pending = { ...week.pending, stock: week.pending.stock.filter(({ id }) => kept(id)) };
     return { ...state, week: next };
   },
+  // v21 took dead slots out of the schedule: a run on an old one could end up with no session to join, so it's dropped (a new one starts)
+  20: (state) => ({ ...state, week: null }),
 };
 
 export type SaveFile = { version: number; savedAt: number; state: GameStateData };

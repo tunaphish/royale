@@ -200,6 +200,8 @@ Rules (a rolled activity that breaks one is rerolled):
 
 ### The duel master's schedule (2026-12-17)
 
+**Changed 2026-12-22:** no dead slots, and sessions can be joined midway (Decisions, "2026-12-22, camps joined midway").
+
 Replaces the route graph above (playtest 2026-12-17: the map looked bad and too much like StS). The rest of the week (activities, rewards, fights, Saturday) is unchanged.
 
 **The duel master.** Each week the school is assigned a duel master, who runs the week. They rotate; for now there's one, **Lorn** (`characters/lorn`, with its normal map). Duel masters are data (`data/week/`), so more can join the rotation; later, one's flavour may set the schedule's rules.
@@ -361,6 +363,16 @@ Earlier findings from play are under Decisions.
   - **Rounds are HP bars:** training is one, sparring two, the duel three, as before. No potions in fights; no mana.
   - **Triple Strike and Flurry are gone** from the cards (save v19 takes them out of runs). Passives are still dealt as cards, though they do nothing in fights for now.
 - **2026-12-22 (battle 0.31.1):** passives are out of the technique cards, the shop and runs (save v20). Three techniques are left to find: Deathblow, Charge and Sprint. Cards no longer say "active" or "passive".
+
+- **2026-12-22, camps joined midway** (from the owner, rethinking the week after the stances rework): picking the best activity each slot leaves nothing to plan, so the schedule goes back to committing like a Slay the Spire map while staying a calendar.
+  - **No dead slots.** Where a session ends, the player joins any session **running in the next slot,** just starting or midway, and is in it to its end. Sessions that start later can't be waited for. `rollActivity` is only generation's now, `week-news`'s `dead_slot` knot is gone, and `PlayedSlot.session` is always set.
+  - **Generation** (`generate.ts`) lays the lanes again until Monday morning and every slot after a session ends is a real fork: at least 2 sessions running (`tuning.schedule.options`), and at most one of them over in a single slot. Sessions are 3–6 slots (were 2–5), every lane can start on Monday morning (`stagger` is gone), and two sessions never hold the same elite, infirmary or shop in the same slot.
+  - **Over 2,000 simulated weeks** with random picks: 4.2 picks a run from 2.7 sessions each, 3.6 slots a pick, 45% of them joined midway, 10% one-slot stays, an infirmary next at 17% of picks, 0.9 infirmaries and 0.7 elites a run. The first pick puts about a quarter of the week out of reach.
+  - **The calendar is icons:** an activity a cell, the day's letter and the time of day's icon down the side; names stay for screen readers and on hover. The whole week fits without scrolling. The column of marks is gone: slots played are gold in their own session, and a session joined midway lights only the slots that are left.
+  - **Save v21** drops runs on the old schedule (they could reach a slot with nothing to join).
+  - **Not settled:** a reward for finishing a session joined at its start.
+
+- **2026-12-22, more events:** half of every week was training, so sessions looked alike. Events are 37% of rolls (were 22%) and training 38% (was 53%). Six more placeholder events (`week-event-brew`, `-fence`, `-experiment`, `-run`, `-blood`, `-veteran`) make ten, so a run seldom runs out of them.
 
 ## Brain Dump
 - Holy shit. Everybody gets assigned a duel. And the preparation and training. You have a match on the upcoming Friday. And you spend the week finding out what they’re preparing to do. Or helping your friends with their duels. It can be an assigned grudge match. Friendly rivalry. Your ELO ranking can go up or down. Man fuck all this battle royale bullshit. 

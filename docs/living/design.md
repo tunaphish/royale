@@ -31,7 +31,7 @@ flowchart LR
         direction TB
         C1["Join a session<br/>its activities play in order"]
         C2["Training, elites, events,<br/>shop, infirmary, treasure"]
-        C3["The session ends:<br/>join a later one<br/>(slots between: random activity)"]
+        C3["The session ends:<br/>join one running now,<br/>at its start or midway"]
         C1 --> C2 --> C3 --> C1
     end
     SAT["<b>Saturday</b><br/>morning: infirmary<br/>afternoon: the duel"]
@@ -58,7 +58,7 @@ flowchart LR
 The numbers and rules are in [004-duel-week.md](../features/004-duel-week.md); this is the shape.
 
 - **Sunday:** the week's duel master is introduced, the opponent is revealed, you pick 1 of 3 boons, and the duel master posts the schedule.
-- **Monday–Friday:** three slots a day, in sessions you join or, between them, a random activity.
+- **Monday–Friday:** three slots a day, every one in a session you've joined.
 - **Saturday:** the infirmary in the morning, always; the duel in the afternoon. There's no Saturday evening.
 
 ## Your build
@@ -87,9 +87,9 @@ Every slot is one activity:
 
 - **It's a war academy.** Each week the school is assigned a **duel master** (they rotate; Lorn for now), who runs the week and posts the schedule on Sunday.
 - **Sessions:** the schedule is a set of sessions on the calendar, each just a run of activities over several slots. Nobody is signed up for them; the calendar alone says what's in them.
-- **Sessions overlap,** so joining one shuts out the others running alongside it. Between sessions you can join any one that hasn't started yet; you see its activities first.
+- **Sessions overlap,** so joining one shuts out the others running alongside it. Where one ends you join another running right then, just starting or midway: what's left of each is how long you'd be committed. The whole week is in view, so a pick is also about where it leaves you.
 - **No choices inside.** Once you join, its activities play in order until it ends.
-- **Dead slots:** a slot outside any session is a random activity, unknown until you get there. Waiting for a better session costs them.
+- **No free slots:** wherever a session ends there are others to join, so there's never a slot to pick on its own.
 - **Who you fight:** training is against beasts; sparring is against other students (never your opponent). Later, the duel master may set the schedule's rules.
 
 # Setting

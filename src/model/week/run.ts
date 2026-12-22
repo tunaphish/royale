@@ -1,5 +1,5 @@
 import { seededRoll } from '../random';
-import { generateWeek, rollActivity } from './generate';
+import { generateWeek } from './generate';
 import type {
   Activity, PotionDef, RelicEffect, RewardItem, Session, ShopItem, WeekData, WeekEvent, WeekFight, WeekFightOutcome, WeekRun,
 } from './types';
@@ -16,7 +16,7 @@ export type WeekStep =
   | 'story' // a story is waiting (Sunday's, an event)
   | 'boon' // Sunday: pick a boon
   | 'pick' // between sessions: join one
-  | 'enter' // on to the next slot: the joined session's, or a dead slot
+  | 'enter' // on to the joined session's next slot
   | 'fight' // a fight is waiting
   | 'reward' // after a won fight: pick a technique
   | 'shop' // at a shop
@@ -81,17 +81,13 @@ export const nextSlot = (run: WeekRun): number => run.played.length;
 /** The session's last slot. */
 export const endOf = (session: Session): number => session.start + session.activities.length - 1;
 
-/** The sessions the player can join now: between sessions, any that hasn't started yet. */
+/** The sessions the player can join now: between sessions, any running in the next slot, just starting or midway. */
 export const choices = (run: WeekRun): Session[] => {
   if (run.phase !== 'week' || run.session || run.pending) return [];
-  return run.schedule.sessions.filter((session) => session.start >= nextSlot(run));
+  return run.schedule.sessions.filter((session) => session.start <= nextSlot(run) && nextSlot(run) <= endOf(session));
 };
 
-/** Between sessions with nothing left to join: the rest of the week is dead slots. */
-export const nothingToJoin = (run: WeekRun): boolean =>
-  run.phase === 'week' && !run.session && !run.pending && choices(run).length === 0;
-
-/** What the next slot holds, if the joined session has started: else it's a dead slot, rolled on arrival. */
+/** What the joined session holds in the next slot. */
 const sessionActivity = (run: WeekRun): Activity | undefined => {
   const session = sessionOf(run, run.session);
   return session?.activities[nextSlot(run) - session.start];
@@ -115,7 +111,7 @@ export const nextStep = (run: WeekRun): WeekStep => {
       return 'shop';
   }
   if (run.phase === 'saturday') return run.rested ? 'duel' : 'rest';
-  if (run.session || nothingToJoin(run)) return 'enter';
+  if (run.session) return 'enter';
   return 'pick';
 };
 
@@ -175,7 +171,7 @@ export const pickBoon = (run: WeekRun, data: WeekData, id: string): WeekEvent[] 
 
 // #region The week
 
-/** Joins a session that hasn't started yet; the slots before it are dead slots. */
+/** Joins a session running now, until it ends. */
 export const join = (run: WeekRun, session: string): boolean => {
   if (!choices(run).some((c) => c.id === session)) return false;
   run.session = session;
@@ -183,16 +179,14 @@ export const join = (run: WeekRun, session: string): boolean => {
 };
 
 /**
- * Plays the next slot: the joined session's, or a dead slot's random activity,
- * rolled now. A fight or shop waits; the infirmary and treasure happen at once.
+ * Plays the joined session's next slot. A fight or shop waits; the infirmary and treasure happen at once.
  */
 export const enter = (run: WeekRun, data: WeekData): WeekEvent[] => {
-  if (run.phase !== 'week' || run.pending || !(run.session || nothingToJoin(run))) return [];
+  if (run.phase !== 'week' || run.pending || !run.session) return [];
   const slot = nextSlot(run);
-  if (slot >= data.tuning.schedule.slots) return [];
-  const inSession = sessionActivity(run);
-  const activity = inSession ?? deadSlot(run, data, slot);
-  run.played.push({ activity, session: inSession ? run.session : null });
+  const activity = sessionActivity(run);
+  if (!activity) return [];
+  run.played.push({ activity, session: run.session });
   const events: WeekEvent[] = [];
   switch (activity) {
     case 'training':
@@ -223,12 +217,6 @@ export const enter = (run: WeekRun, data: WeekData): WeekEvent[] => {
   }
   tidy(run, data);
   return events;
-};
-
-/** A dead slot's activity: rolled when the player reaches it, with the fixed slots and the same rules as sessions. */
-const deadSlot = (run: WeekRun, data: WeekData, slot: number): Activity => {
-  let tries = 0;
-  return rollActivity(slot, run.played[slot - 1]?.activity ?? null, data.tuning.schedule, () => roll(run, 'dead', slot, tries++));
 };
 
 /**

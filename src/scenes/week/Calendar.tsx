@@ -14,9 +14,9 @@ const CELL_CLASS: Record<CalendarCell['state'], string> = {
 
 /**
  * The duel master's schedule, top to bottom: a row per slot (Monday Morning
- * to Friday Evening), the player's own mark beside it (what was played, `?`
- * for a dead slot on the way), then a column per session running at once.
- * A session is a block of its activities down the rows it covers. While
+ * to Friday Evening: the day's letter, then the time of day's icon), then a
+ * column per session running at once. A session is a block of its activities'
+ * icons down the rows it covers; what the player has played is gold. While
  * `picking`, tapping a session that can be joined picks it (again: unpicks).
  */
 export const Calendar = observer(({ week, calendar, picking }: { week: Week; calendar: WeekViewModel['calendar']; picking: boolean }) => {
@@ -29,14 +29,14 @@ export const Calendar = observer(({ week, calendar, picking }: { week: Week; cal
 
   return (
     <div className={styles.calendarScroll}>
-      <div className={styles.calendar} style={{ gridTemplateColumns: `auto 14px repeat(${columns}, minmax(0, 1fr))` }}>
-        {rows.map(({ label, mark, when }, slot) => {
+      <div className={styles.calendar} style={{ gridTemplateColumns: `auto auto repeat(${columns}, minmax(0, 1fr))` }}>
+        {rows.map(({ label, day, icon, when }, slot) => {
           const row = { gridRow: slot + 1 };
           const kind = [when === 'past' ? styles.past : '', when === 'now' ? styles.now : '', slot % 3 === 0 ? styles.dayStart : ''].join(' ');
           return (
             <React.Fragment key={slot}>
-              <div ref={when === 'now' ? nowRef : undefined} className={`${styles.rowLabel} ${kind}`} style={{ ...row, gridColumn: 1 }}>{label}</div>
-              <div className={`${styles.rowMark} ${kind}`} style={{ ...row, gridColumn: 2 }}>{mark}</div>
+              <div ref={when === 'now' ? nowRef : undefined} className={`${styles.rowLabel} ${kind}`} style={{ ...row, gridColumn: 1 }} aria-hidden>{day}</div>
+              <div className={`${styles.rowTime} ${kind}`} style={{ ...row, gridColumn: 2 }} role="img" aria-label={label} title={label}>{icon}</div>
               <div className={`${styles.rowLine} ${kind}`} style={{ ...row, gridColumn: `3 / span ${columns}` }} />
             </React.Fragment>
           );
@@ -52,9 +52,9 @@ export const Calendar = observer(({ week, calendar, picking }: { week: Week; cal
           ].join(' ');
           const style = { gridRow: cell.slot + 1, gridColumn: 3 + cell.column };
           return tappable ? (
-            <button key={`${cell.session}-${cell.slot}`} className={className} style={style} onClick={() => week.pickSession(cell.session)}>{cell.label}</button>
+            <button key={`${cell.session}-${cell.slot}`} className={className} style={style} aria-label={cell.label} title={cell.label} onClick={() => week.pickSession(cell.session)}>{cell.icon}</button>
           ) : (
-            <div key={`${cell.session}-${cell.slot}`} className={className} style={style}>{cell.label}</div>
+            <div key={`${cell.session}-${cell.slot}`} className={className} style={style} role="img" aria-label={cell.label} title={cell.label}>{cell.icon}</div>
           );
         })}
       </div>

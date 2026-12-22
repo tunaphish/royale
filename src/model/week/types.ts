@@ -9,7 +9,8 @@ export type Activity = 'training' | 'elite' | 'event' | 'infirmary' | 'shop' | '
 
 /**
  * A session on the duel master's schedule: a run of activities over
- * consecutive slots, nothing more. Joined as a whole; its slots play in order.
+ * consecutive slots, nothing more (a camp). Joined at its start or midway;
+ * the rest of its slots then play in order, to its end.
  */
 export type Session = {
   id: string;
@@ -30,11 +31,11 @@ export type ScheduleTuning = {
   lanes: number;
   /** A session's length in slots, lowest and highest. */
   length: [number, number];
-  /** The chance of an empty slot before a session (after a lane's first). */
+  /** The chance of an empty slot before a session. */
   gap: number;
-  /** Lanes after the first start up to this many slots late. */
-  stagger: number;
-  /** Weights for rolled activities, in sessions and dead slots alike. */
+  /** The fewest sessions running wherever one ends: what the player picks between. */
+  options: number;
+  /** Weights for rolled activities. */
   weights: Record<Exclude<Activity, 'treasure'>, number>;
   /** Activities set before the roll, by slot, whatever covers it. */
   fixed: Record<number, Activity>;
@@ -44,8 +45,8 @@ export type ScheduleTuning = {
   noInfirmary: number[];
 };
 
-/** A slot the player has played: what it was, and the session it was in (null for a dead slot). */
-export type PlayedSlot = { activity: Activity; session: string | null };
+/** A slot the player has played: what it was, and the session it was in. */
+export type PlayedSlot = { activity: Activity; session: string };
 
 /** A fight waiting to start: who, dressed as whom, for how many rounds. Training is against beasts; sparring (`elite`) against a student. */
 export type WeekFight = {
@@ -111,7 +112,7 @@ export type WeekRun = {
   potionChance: number;
   /** Extra choices on the next technique offer (a potion's). */
   insight: number;
-  /** The session the player has joined (it may not have started yet: the slots before it are dead), or null between sessions. */
+  /** The session the player is in, or null between sessions. */
   session: string | null;
   /** Slots played, in order: the next slot to play is `played.length`. */
   played: PlayedSlot[];

@@ -1,5 +1,5 @@
 import { WEEK_TEXT as T } from '../../data/week/text';
-import { canBuy, canClaim, choices, endOf, loadoutActions, nextSlot, nothingToJoin, sessionOf } from './run';
+import { canBuy, canClaim, choices, endOf, loadoutActions, nextSlot, sessionOf } from './run';
 import type { Session, WeekData, WeekRun } from './types';
 
 /**
@@ -13,11 +13,16 @@ export type CalendarCell = {
   /** Its column: sessions running at once sit side by side. */
   column: number;
   slot: number;
-  /** The activity there. */
+  /** The activity there: its icon, and its name for screen readers. */
+  icon: string;
   label: string;
   /** The session's first and last slot: the block's ends. */
   first: boolean;
   last: boolean;
+  /**
+   * `joined`, `picked` and `choice` are only the slots still to play, so a
+   * session joined midway shows what the player gets of it; `attended` only those played.
+   */
   state: 'joined' | 'picked' | 'choice' | 'attended' | 'other';
 };
 
@@ -25,8 +30,10 @@ export type CalendarCell = {
 export type CalendarRow = {
   /** "Monday Morning". */
   label: string;
-  /** What was played there, or `?` for a dead slot on the player's way. */
-  mark: string;
+  /** The day's first letter, on its first row only. */
+  day: string;
+  /** The time of day's icon. */
+  icon: string;
   when: 'past' | 'now' | 'ahead';
 };
 
@@ -86,17 +93,14 @@ const columnsOf = (sessions: Session[]): Record<string, number> => {
   return out;
 };
 
-/** The player's marks: what was played, and `?` for dead slots on the way to the joined or picked session (or to the week's end). */
-const rowsOf = (run: WeekRun, data: WeekData, picked: Session | undefined): CalendarRow[] => {
+const rowsOf = (run: WeekRun, data: WeekData): CalendarRow[] => {
   const now = nextSlot(run);
-  const ahead = sessionOf(run, run.session) ?? picked;
-  const deadToEnd = nothingToJoin(run);
-  return Array.from({ length: data.tuning.schedule.slots }, (_, slot) => {
-    const when = slot < now ? 'past' : slot === now && run.phase === 'week' ? 'now' : 'ahead';
-    const played = run.played[slot];
-    const dead = !played && ((ahead && slot < ahead.start) || deadToEnd);
-    return { label: slotName(slot), mark: played ? T.marks[played.activity] : dead ? T.marks.dead : '', when };
-  });
+  return Array.from({ length: data.tuning.schedule.slots }, (_, slot) => ({
+    label: slotName(slot),
+    day: slot % T.slots.length === 0 ? T.days[slot / T.slots.length][0] : '',
+    icon: T.slotIcons[slot % T.slots.length],
+    when: slot < now ? 'past' : slot === now && run.phase === 'week' ? 'now' : 'ahead',
+  }));
 };
 
 const relicView = (data: WeekData, id: string, icon: string): ItemView =>
@@ -116,18 +120,18 @@ export type ViewOptions = {
 
 export const weekView = (run: WeekRun, data: WeekData, { picked, cards = [], icons, name }: ViewOptions): WeekViewModel => {
   const pickedSession = sessionOf(run, picked);
-  const attended = new Set(run.played.map((p) => p.session));
+  const now = nextSlot(run);
   const joinable = new Set(choices(run).map((o) => o.id));
   const columns = columnsOf(run.schedule.sessions);
   const pending = run.pending;
   const shopping = pending?.kind === 'shop' ? pending : null;
   const master = data.masters[run.master];
 
-  const stateOf = (session: Session): CalendarCell['state'] => {
+  const stateOf = (session: Session, slot: number): CalendarCell['state'] => {
+    if (slot < now) return run.played[slot].session === session.id ? 'attended' : 'other';
     if (session.id === run.session) return 'joined';
     if (session.id === picked) return 'picked';
     if (joinable.has(session.id)) return 'choice';
-    if (attended.has(session.id)) return 'attended';
     return 'other';
   };
 
@@ -144,15 +148,16 @@ export const weekView = (run: WeekRun, data: WeekData, { picked, cards = [], ico
     calendar: {
       title: T.calendar.title(name(master?.character ?? run.master)),
       columns: Math.max(1, ...Object.values(columns).map((c) => c + 1)),
-      rows: rowsOf(run, data, pickedSession),
+      rows: rowsOf(run, data),
       cells: run.schedule.sessions.flatMap((session) => session.activities.map((activity, i) => ({
         session: session.id,
         column: columns[session.id],
         slot: session.start + i,
+        icon: T.activityIcons[activity],
         label: T.activities[activity],
         first: i === 0,
         last: i === session.activities.length - 1,
-        state: stateOf(session),
+        state: stateOf(session, session.start + i),
       }))),
       canJoin: !!pickedSession && joinable.has(pickedSession.id),
     },
