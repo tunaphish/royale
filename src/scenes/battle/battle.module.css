@@ -75,7 +75,7 @@
   -webkit-user-select: none;
 }
 
-.slot > span:not(.slotName):not(.slotTaps):not(.slotCost) {
+.slot > span:not(.slotName):not(.slotCost) {
   position: absolute;
   inset: 0;
   transform-origin: left;
@@ -109,7 +109,7 @@
 
 .atbShort { color: #ff6b6b; }
 
-.slot:disabled { cursor: default; }
+.slot[aria-disabled='true'] { cursor: default; }
 .slotFull { color: var(--paper-offwhite); border-color: #8f7bff; }
 
 /* an action that can be used now glows */
@@ -163,12 +163,6 @@
 }
 .slotSealed .slotFill { background: #1e1418; }
 
-.slotTaps {
-  position: relative;
-  margin-left: 8px;
-  letter-spacing: 2px;
-}
-
 .slotName {
   position: relative;
 }
@@ -181,11 +175,12 @@
 }
 .slotLocked .slotFill { background: #1e1e24; }
 
-/* a Technique up from it: a steady green edge */
+/* its Technique is up: dark, nothing to press, with a steady green edge */
 .slotUp {
   border-color: #7fd38a;
   box-shadow: inset 0 0 0 1px #7fd38a, 0 0 8px rgba(127, 211, 138, 0.6);
 }
+.slotUp .slotFill { background: #1f3326; }
 
 
 /*
@@ -251,36 +246,55 @@
   padding: 0 10px 10px;
 }
 
-/* the stances' tabs, in a strip: swipe across it, or tap a tab, to switch */
-.stanceStrip {
+/* the bars and the slots: a swipe anywhere on them switches stance */
+.hands {
   display: flex;
+  flex-direction: column;
   gap: 6px;
   flex-shrink: 0;
   touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
-/* a stance: its number, its ATB bar behind it */
-.stanceTab {
+/* the stances' bars: the active one across the front, the others behind it, their bottoms showing under it */
+.stanceStrip {
   position: relative;
-  flex: 1;
-  height: 30px;
+  height: 48px;
+  flex-shrink: 0;
+}
+
+.stanceFront {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 32px;
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
   background: #1c1c1c;
-  border: 2px solid #444;
+  border: 2px solid var(--paper-offwhite);
+  box-shadow: 0 2px 6px #000;
+}
+
+/* behind: dim and greyed, its charge still readable */
+.stanceBehind {
+  position: absolute;
+  top: 14px;
+  bottom: 0;
+  width: calc(50% - 12px);
+  overflow: hidden;
+  background: #1c1c1c;
+  border: 1px solid #444;
+  filter: saturate(0.55) brightness(0.9);
   cursor: pointer;
 }
 
-.stanceActive {
-  height: 34px;
-  border-color: var(--paper-offwhite);
-  box-shadow: 0 0 8px rgba(247, 246, 242, 0.5);
-}
+.stanceLeft { left: 8px; }
+.stanceRight { right: 8px; }
 
 /* channelling a cast: violet */
-.stanceLocked { border-color: #c9a8ff; }
+.stanceChannelling { border-color: #c9a8ff; }
 
 /* overspent: exhausted, red */
 .stanceExhausted { border-color: #e8505b; box-shadow: 0 0 10px rgba(232, 80, 91, 0.7); }
@@ -294,8 +308,7 @@
   pointer-events: none;
 }
 
-/* the active stance's four slots, in a row */
-/* two by two */
+/* the active stance's four slots, two by two */
 .slotRow {
   display: grid;
   grid-template-columns: repeat(2, 1fr);

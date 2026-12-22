@@ -29,9 +29,9 @@ describe('a match', () => {
     expect(match.phase).toBe('between');
     expect(match.round).toBe(1);
     expect(match.health).toBe(PLAYER.health);
-    expect(match.actionIn(0, 0)?.name).toBe('Attack');
-    expect(match.actionIn(1, 3)?.name).toBe('Buff');
-    expect(match.actionIn(2, 0)).toBeNull();
+    expect(match.actionIn(0, 0)?.name).toBe('Buff');
+    expect(match.actionIn(1, 0)?.name).toBe('Magic');
+    expect(match.actionIn(1, 3)).toBeNull();
   });
 
   it('starts with the HP it was given', () => {
@@ -47,8 +47,9 @@ describe('a match', () => {
   it('plays each action in its stance and slot', () => {
     const actions = matchWith(thief(), TEST_LOADOUT).rules().actions;
     expect(actions.map((a) => [a.name, a.stance, a.slot])).toEqual([
-      ['Attack', 0, 0], ['Evade', 0, 1], ['Block', 0, 2], ['Magic', 0, 3],
-      ['Attack', 1, 0], ['Evade', 1, 1], ['Block', 1, 2], ['Buff', 1, 3],
+      ['Buff', 0, 0], ['Haste', 0, 1], ['Block', 0, 2], ['Evade', 0, 3],
+      ['Magic', 1, 0], ['Magic', 1, 1], ['Evade', 1, 2],
+      ['Attack', 2, 0], ['Magic', 2, 1], ['Evade', 2, 2], ['Block', 2, 3],
     ]);
   });
 
@@ -70,11 +71,8 @@ describe('a match', () => {
     expect(second.stances.map((s) => s.atb.value)).toEqual([PLAYER.atb.opening, 0, 0]);
   });
 
-  it('starts the fight with the opening Techniques up (Buff), on the slot holding each', () => {
-    const match = matchWith();
-    expect(match.startRound()!.techniques).toMatchObject([{ name: 'Buff', stance: 1, slot: 3 }]);
-    const without = matchWith(thief(), { stances: [['attack', null, null, null], [null, null, null, null], [null, null, null, null]] });
-    expect(without.techniques).toMatchObject([{ name: 'Buff', stance: -1, slot: -1 }]);
+  it('starts the fight with no Techniques up', () => {
+    expect(matchWith().startRound()!.techniques).toEqual([]);
   });
 
   it("can't start an HP bar while one is under way", () => {

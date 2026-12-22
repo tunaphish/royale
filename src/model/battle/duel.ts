@@ -9,7 +9,7 @@
  * while any stance is exhausted.
  *
  * Casts on both sides break on damage: the player's on every hit that reaches
- * them (blocked or not), the enemy's on the player's blows on their arcs.
+ * them (less what Block takes off), the enemy's on the player's blows on their arcs.
  * Magic breaks what the enemy built on the ring; breaking the last of it
  * staggers the enemy. The enemy's Magic disables the player's oldest
  * Technique. The enemy's side is `Enemy` (`enemy.ts`); the fight around the
@@ -26,6 +26,8 @@ import { SLOT_COUNT, STANCE_COUNT, type BlowDef, type DuelRules, type HoldDef, t
 
 /** How wide Magic's mark is where it lands off every zone and every cast, in degrees: only a look. */
 const MAGIC_MARK = 16;
+/** Longest a blow waits on a press that's still being told from a swipe (`Duel.awaitingPress`), in ms. */
+const PRESS_GRACE_MS = 100;
 
 export type { IncomingHit } from './enemy';
 
@@ -77,8 +79,8 @@ export interface SlotView {
   readied: boolean;
   /** Held down now. */
   holding: boolean;
-  /** Techniques up from it. */
-  up: number;
+  /** Its Technique is up (cast from this slot or another holding it): nothing to press until enemy Magic takes it. */
+  up: boolean;
   /** What it costs, in bars. */
   cost: number;
   /** Its stance's bar doesn't cover it: using it now would overspend. */
@@ -198,6 +200,8 @@ export class Duel {
   casts: Cast[] = [];
   /** The player's Techniques up, oldest first. */
   techniques: PlayerTechnique[];
+  /** A finger is down, and not yet known to be a press or a swipe: blows due now wait a moment, so an evade in time still counts. */
+  awaitingPress = false;
   /** Holding over thorns, last frame: the event is sent as it comes over them. */
   private inThorns = false;
   /** What the enemy sees of the player, brought up to date each frame. */
@@ -265,6 +269,11 @@ export class Duel {
     return this.techniques.reduce((m, t) => (t.effect.kind === 'damage' ? m * t.effect.multiplier : m), 1);
   }
 
+  /** How much faster every stance's bar refills: every Haste up, multiplied together. */
+  get haste(): number {
+    return this.techniques.reduce((m, t) => (t.effect.kind === 'haste' ? m * t.effect.multiplier : m), 1);
+  }
+
   /** How fast the indicator goes: its own speed (`ownSpeed`), slowed while it's in one of the enemy's wells. */
   get indicatorSpeed(): number {
     return this.ownSpeed * this.enemy.slowAt(this.indicator);
@@ -306,12 +315,12 @@ export class Duel {
     const sealed = this.sealed === slotKey(stance, slot);
     const readied = this.readied?.stance === stance && this.readied.slot === slot;
     return {
-      ready: !!def && !this.result && !sealed && (mine ? mine.ready : !atb.locked),
+      ready: !!def && !this.result && !sealed && !this.taken(def) && (mine ? mine.ready : !atb.locked),
       channelling: mine && !mine.ready ? Math.min(1, (this.clock - mine.startedAt) / (mine.readyAt - mine.startedAt)) : 0,
       cast: !!mine?.ready,
       readied,
       holding: this.hold?.stance === stance && this.hold.slot === slot,
-      up: this.techniques.filter((t) => t.stance === stance && t.slot === slot).length,
+      up: !!def && this.isUp(def),
       cost,
       // a cast under way is paid for; anything else, including a readied blow, pays when it's used
       short: !mine && !atb.covers(cost),
@@ -323,6 +332,16 @@ export class Duel {
   stanceView(stance: number): StanceView {
     const { atb } = this.stances[stance];
     return { value: atb.value, bars: atb.bars, exhausted: atb.locked, channelling: this.casts.some((c) => c.stance === stance) };
+  }
+
+  /** An action's Technique is up. */
+  private isUp(def: PlacedAction): boolean {
+    return def.use.kind === 'technique' && this.techniques.some((t) => t.name === def.name);
+  }
+
+  /** A Technique that's up, or on its way from another slot: each goes up once, so there's nothing to cast. */
+  private taken(def: PlacedAction): boolean {
+    return this.isUp(def) || (def.use.kind === 'technique' && this.casts.some((c) => c.def.name === def.name));
   }
 
   /** The cast under way in a slot, if any. */
@@ -345,7 +364,7 @@ export class Duel {
     const { atb } = this.stances[stance];
     const cast = this.castIn(stance, slot);
     if (cast) return cast.ready && def.use.kind === 'magic' ? this.fire(cast, angle) : [];
-    if (this.sealed === slotKey(stance, slot)) return [];
+    if (this.sealed === slotKey(stance, slot) || this.taken(def)) return [];
     if (atb.locked) return [{ kind: 'locked', stance }];
     const events: DuelEvent[] = [];
     const { use } = def;
@@ -380,10 +399,18 @@ export class Duel {
     return this.endHold(angle);
   }
 
-  /** Swiped to another stance: a hold under way ends (a charge goes off where the indicator is), a readied blow is let go. */
+  /**
+   * Switched to another stance: every cast under way is lost, its bars gone
+   * (Magic waiting to be fired too); a hold under way ends (a charge goes off
+   * where the indicator is), a readied blow is let go.
+   */
   switchStance(stance: number): DuelEvent[] {
     if (this.result || stance === this.active || stance < 0 || stance >= STANCE_COUNT) return [];
     const events = this.hold ? this.endHold(this.indicator) : [];
+    // a charge going off may have ended the HP bar
+    if (this.result) return events;
+    for (const cast of this.casts) events.push({ kind: 'fizzle', stance: cast.stance, slot: cast.slot });
+    this.casts = [];
     this.readied = null;
     this.active = stance;
     events.push({ kind: 'switch', stance });
@@ -423,11 +450,11 @@ export class Duel {
     return events;
   }
 
-  /** The bars refill: the active stance's at its rate, the others faster (and all slower under Leaden). */
+  /** The bars refill: the active stance's at its rate, the others faster (all faster under Haste, slower under Leaden). */
   private refill(ms: number): void {
     const { atb } = this.rules.player;
     this.stances.forEach((stance, i) => {
-      stance.atb.refill(ms * (i === this.active ? 1 : atb.inactiveRate) * this.enemy.refillRate);
+      stance.atb.refill(ms * (i === this.active ? 1 : atb.inactiveRate) * this.haste * this.enemy.refillRate);
     });
   }
 
@@ -726,7 +753,7 @@ export class Duel {
     let landedAny = false;
     for (const hit of this.hits) {
       if (this.result) return;
-      if (hit.landed || this.clock < hit.landsAt) continue;
+      if (hit.landed || this.clock < hit.landsAt + (this.awaitingPress ? PRESS_GRACE_MS : 0)) continue;
       hit.landed = true;
       landedAny = true;
       if (!hit.answered) this.takeHit(hit, events);
@@ -739,9 +766,9 @@ export class Duel {
   }
 
   /**
-   * A blow lands: its damage, doubled while a stance is exhausted. Blocked,
-   * none of it, and Block pays bars by its damage. Every point of it, blocked
-   * or not, counts toward breaking the player's casts. The enemy's Magic (a
+   * A blow lands: its damage (less Block's reduction, if it's blocked),
+   * doubled while a stance is exhausted. What gets through (before doubling)
+   * counts toward breaking the player's casts. The enemy's Magic (a
    * cast that hurts) disables the player's oldest Technique.
    */
   private takeHit(hit: IncomingHit, events: DuelEvent[]): void {
@@ -757,19 +784,16 @@ export class Duel {
       events.push({ kind: 'replate', hit, arc: this.enemy.replate() });
       return;
     }
-    // a cast goes through blocks
-    const blocked = this.blocking && !hit.cast;
-    const damage = this.hurt(blocked ? 0 : hit.damage, events);
+    const blocked = this.blocking;
+    const through = blocked ? Math.max(0, hit.damage - this.rules.player.block.reduction) : hit.damage;
+    const damage = this.hurt(through, events);
     if (damage > 0) this.lastBlow = damage;
     this.enemy.hitLanded();
     events.push({ kind: 'hurt', hit, damage, blocked });
-    this.chipCasts(hit.damage, events);
+    this.chipCasts(through, events);
     // a cursing hit puts its curse on: blocked, only if the enemy's curses seep through
     if (hit.curse && (!blocked || this.enemy.seeps)) this.curse(hit, hit.curse, events);
-    // Block pays for every blow it stops, by its damage: overspent, it drops
-    const hold = this.hold;
-    if (blocked && hold && this.pay(hold.stance, hit.damage * this.rules.player.block.atbPerDamage, events)) events.push(...this.endHold(this.indicator));
-    if (hit.cast && hit.damage > 0) this.disable(events);
+    if (hit.cast && through > 0) this.disable(events);
   }
 
   /** Damage reached the player: it counts toward every cast's threshold, and those it comes to break. */

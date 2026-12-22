@@ -7,7 +7,7 @@ import type { EnemyDef } from '../../model/battle/types';
  * struck in a short window). An attack that carries a curse puts its sigil on
  * the ring where it lands, and the curse is on the player until Sunder lifts
  * it. **Hexed Touch** is her passive: blocking doesn't keep a curse off, only
- * evading does (casts go through blocks anyway). Each round one more attack
+ * evading does. Each round one more attack
  * curses: Pinprick from the start (Leaden: the bar refills slower), Evil Eye
  * before round 2 (Sealed: the slot used last can't go on the button), Wisp
  * before round 3 (Jinx: blocking drains twice as fast).

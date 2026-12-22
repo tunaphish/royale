@@ -30,7 +30,7 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
         hits: [
           { offset: 192, width: 14, windupMs: 750, damage: 6 },
           { offset: 240, width: 28, windupMs: 1260, damage: 12 },
-          { offset: 352, width: 40, windupMs: 2010, damage: 12, cast: true },
+          { offset: 352, width: 40, windupMs: 2010, damage: 12, cast: true, threshold: 8 },
         ],
       },
     },
@@ -147,17 +147,17 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
   },
   'half-plate': {
     // the knight's, for her first HP bar: two of her zones plated (any two) as it starts, and again when a Stagger is
-    // over. Light blows (under 20) do half; heavy ones (a near-full charge, Deathblow) go through whole. Each plate is
+    // over. Light blows (under 10) do half; heavy ones (a near-full charge, Deathblow) go through whole. Each plate is
     // one of her Techniques: Magic breaks it, and with both broken she staggers
     name: 'Half-Plate', icon: '🛡️',
     description: 'Two of her zones start plated: light blows there do half, heavy blows go through. Break both to stagger her.',
-    effect: { kind: 'plate', sets: [[0, 1], [1, 2], [2, 3], [3, 0], [0, 2], [1, 3]], heavyFrom: 20, takes: 0.5 },
+    effect: { kind: 'plate', sets: [[0, 1], [1, 2], [2, 3], [3, 0], [0, 2], [1, 3]], heavyFrom: 10, takes: 0.5 },
   },
   'heavy-plate': {
     // the knight's from her second HP bar on, in place of Half-Plate: three zones plated
     name: 'Heavy Plate', icon: '🛡️',
     description: 'Three of her zones start plated: light blows there do half, heavy blows go through. Break all three to stagger her.',
-    effect: { kind: 'plate', sets: [[0, 1, 2], [1, 2, 3], [2, 3, 0], [3, 0, 1]], heavyFrom: 20, takes: 0.5 },
+    effect: { kind: 'plate', sets: [[0, 1, 2], [1, 2, 3], [2, 3, 0], [3, 0, 1]], heavyFrom: 10, takes: 0.5 },
   },
   sharpened: {
     // the knight's, added for her second HP bar: each of her plain attacks harder in its own way. Grip Jab lands

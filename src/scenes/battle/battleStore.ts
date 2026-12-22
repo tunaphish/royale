@@ -15,7 +15,7 @@ const step = (fraction: number): number => Math.round(Math.min(1, Math.max(0, fr
 /** ATB shown to a fiftieth of a bar: smooth to the eye, few re-renders. */
 const stepAtb = (value: number): number => Math.round(value * 50) / 50;
 
-const emptySlot = (): SlotView => ({ ready: false, channelling: 0, cast: false, readied: false, holding: false, up: 0, cost: 0, short: false, sealed: false });
+const emptySlot = (): SlotView => ({ ready: false, channelling: 0, cast: false, readied: false, holding: false, up: false, cost: 0, short: false, sealed: false });
 const emptyStance = (): StanceView => ({ value: 0, bars: 6, exhausted: false, channelling: false });
 
 const sameSlot = (a: SlotView, b: SlotView): boolean =>

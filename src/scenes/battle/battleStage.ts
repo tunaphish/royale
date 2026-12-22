@@ -337,7 +337,8 @@ export class BattleStage {
         this.answer(event.hit, DEFEND_JUICE.evade, event.crit ? FLASH.crit : FLASH.evade, BATTLE_TEXT.popup.evade(event.crit), 'avoid');
         return;
       case 'hurt':
-        this.takeHit(event.hit, event.blocked, event.blocked ? BATTLE_TEXT.popup.blocked : BATTLE_TEXT.popup.hurt(event.damage));
+        // a blow Block only took some off still hurts, and says how much
+        this.takeHit(event.hit, event.damage === 0, event.damage === 0 ? BATTLE_TEXT.popup.blocked : BATTLE_TEXT.popup.hurt(event.damage));
         return;
       case 'block':
         this.scene.sound.play(SOUNDS.guard);

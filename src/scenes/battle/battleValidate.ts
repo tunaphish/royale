@@ -110,11 +110,8 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
   positive('PLAYER.atb.inactiveRate', player.atb.inactiveRate);
   if (!(player.atb.opening >= 0 && player.atb.opening <= player.atb.bars)) fail('PLAYER.atb.opening', `must be 0 to the whole bar ${player.atb.bars} (is ${player.atb.opening})`);
   positive('PLAYER.exhaustedTakes', player.exhaustedTakes);
-  notNegative('PLAYER.block.atbPerDamage', player.block.atbPerDamage);
+  notNegative('PLAYER.block.reduction', player.block.reduction);
   positive('PLAYER.castThreshold', player.castThreshold);
-  (player.techniques ?? []).forEach((id, i) => {
-    if ({ ...content.basics, ...content.techniques }[id]?.use.kind !== 'technique') fail(`PLAYER.techniques[${i}]`, `"${id}" isn't an action that's a Technique`);
-  });
   positive('STAGGER.ms', battle.STAGGER.ms);
   positive('STAGGER.takes', battle.STAGGER.takes);
   zones('ZONES', content.zones);

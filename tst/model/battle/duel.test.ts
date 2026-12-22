@@ -7,7 +7,7 @@ import { PLAYER, STAGGER } from '../../../src/data/battle';
 import { Duel, type PlayerTechnique } from '../../../src/model/battle/duel';
 import type { EnemyAttackDef } from '../../../src/model/battle/types';
 import {
-  CHARGE, EVADE, BLOCK, ATTACK, MAGIC, DEATHBLOW, SPRINT, BUFF, LOADOUT,
+  CHARGE, EVADE, BLOCK, ATTACK, MAGIC, DEATHBLOW, SPRINT, BUFF,
   attack, enemy, technique, rules, duelWith, run, pick, press, release, tap, magicAt, kinds, announced, RESTING, POKE_EDGE, TEST_PLAYER } from './duelFixtures';
 
 /** A Technique up, as Buff puts one. */
@@ -89,19 +89,36 @@ describe('taps and holds', () => {
     expect(kinds(run(duel, 1000))).not.toContain('hurt');
   });
 
-  it('Block is free to raise, stops blows whole while held, and pays by their damage and as it drains', () => {
+  it('Block is free to raise, takes a flat amount off every blow while held (all of a light one), and drains', () => {
+    const through = (damage: number) => {
+      const duel = duelWith({ foe: enemy((def) => (def.behavior.rotation = [{ attack: attack('Poke', damage) }])) });
+      run(duel, 2000);
+      pick(duel, BLOCK);
+      expect(kinds(press(duel, RESTING))).toEqual(['block']);
+      expect(duel.blocking).toBe(true);
+      const hurt = run(duel, 600).find((e) => e.kind === 'hurt');
+      // the drain is all it costs, however hard the blow
+      expect(duel.stances[0].atb.value).toBeGreaterThan(2.3);
+      expect(kinds(release(duel, RESTING))).toEqual(['hold-end']);
+      expect(duel.blocking).toBe(false);
+      return hurt;
+    };
+    const { reduction } = PLAYER.block;
+    expect(through(reduction)).toMatchObject({ damage: 0, blocked: true });
+    expect(through(reduction + 9)).toMatchObject({ damage: 9, blocked: true });
+  });
+
+  it('a blow due while a press is still being told from a swipe waits a moment, so an evade in time counts', () => {
     const duel = duelWith();
-    run(duel, 2000);
-    pick(duel, BLOCK);
-    expect(kinds(press(duel, RESTING))).toEqual(['block']);
-    expect(duel.blocking).toBe(true);
-    expect(run(duel, 600).find((e) => e.kind === 'hurt')).toMatchObject({ damage: 0, blocked: true });
-    expect(duel.health).toBe(PLAYER.health);
-    const value = duel.stances[0].atb.value;
-    expect(value).toBeLessThan(3 - 10 * PLAYER.block.atbPerDamage);
-    expect(value).toBeGreaterThan(3 - 10 * PLAYER.block.atbPerDamage - 0.6);
-    expect(kinds(release(duel, RESTING))).toEqual(['hold-end']);
-    expect(duel.blocking).toBe(false);
+    run(duel, 2450);
+    duel.awaitingPress = true;
+    expect(kinds(run(duel, 100))).not.toContain('hurt');
+    pick(duel, EVADE);
+    expect(kinds(press(duel, POKE_EDGE))).toEqual(['evade']);
+    const late = duelWith();
+    run(late, 2450);
+    late.awaitingPress = true;
+    expect(kinds(run(late, 250))).toContain('hurt');
   });
 
   it('a charge builds while held, pays when let go, and lands heavy there', () => {
@@ -178,29 +195,53 @@ describe('casts', () => {
     expect(duel.stanceView(1).channelling).toBe(false);
   });
 
-  it('while one stance channels, the others are free to use', () => {
+  it('several channel at once in a stance; switching stance loses them all, Magic waiting to be fired too', () => {
     const duel = duelWith();
     pick(duel, MAGIC);
     press(duel, RESTING);
-    run(duel, 1600);
-    pick(duel, EVADE);
-    expect(kinds(press(duel, POKE_EDGE))).toEqual(['evade']);
+    run(duel, 1050);
+    duel.stances[1].atb.value = 3;
+    pick(duel, BUFF);
+    press(duel, RESTING);
+    expect(duel.castIn(1, MAGIC.slot)?.ready).toBe(true);
+    const bars = duel.stances[1].atb.value;
+    expect(duel.switchStance(0)).toEqual([
+      { kind: 'fizzle', stance: 1, slot: MAGIC.slot },
+      { kind: 'fizzle', stance: 1, slot: BUFF.slot },
+      { kind: 'switch', stance: 0 },
+    ]);
+    expect(duel.casts).toEqual([]);
+    // their bars aren't given back
+    expect(duel.stances[1].atb.value).toBe(bars);
   });
 
-  it('every blow that reaches the player counts toward every cast, blocked or not; at the threshold they break, their bars gone', () => {
-    const foe = enemy((def) => (def.behavior.rotation = [{ attack: attack('Poke', 12) }]));
-    const duel = duelWith({ foe, actions: [...LOADOUT, { ...MAGIC, stance: 2 }] });
-    pick(duel, MAGIC);
-    press(duel, RESTING);
-    duel.switchStance(2);
-    duel.pressSlot(MAGIC.slot, RESTING);
-    run(duel, 2000);
-    pick(duel, BLOCK);
-    press(duel, RESTING);
-    const events = run(duel, 600);
-    expect(events.find((e) => e.kind === 'hurt')).toMatchObject({ blocked: true });
-    expect(events.filter((e) => e.kind === 'fizzle').map((e) => e.kind === 'fizzle' && e.stance)).toEqual([1, 2]);
-    expect(duel.casts).toEqual([]);
+  it('what gets through to the player counts toward every cast; at the threshold they break, their bars gone', () => {
+    const casting = (damage: number, block: boolean) => {
+      const foe = enemy((def) => (def.behavior.rotation = [{ attack: attack('Poke', damage) }]));
+      const duel = duelWith({ foe, actions: [MAGIC, BUFF, { ...BLOCK, stance: 1, slot: 2 }] });
+      duel.switchStance(1);
+      run(duel, 2000);
+      duel.pressSlot(MAGIC.slot, RESTING);
+      duel.pressSlot(BUFF.slot, RESTING);
+      duel.stances[1].atb.value = 3;
+      if (block) duel.pressSlot(2, RESTING);
+      const fizzled = run(duel, 600).flatMap((e) => (e.kind === 'fizzle' ? [e.slot] : []));
+      return { fizzled, taken: duel.casts.map((c) => c.taken) };
+    };
+    const { castThreshold: threshold, block: { reduction } } = TEST_PLAYER;
+    expect(casting(threshold, false)).toEqual({ fizzled: [MAGIC.slot, BUFF.slot], taken: [] });
+    // blocked, only the spillover counts: none of a light blow, the rest of a big one
+    expect(casting(reduction, true)).toEqual({ fizzled: [], taken: [0, 0] });
+    expect(casting(threshold, true)).toEqual({ fizzled: [], taken: [threshold - reduction, threshold - reduction] });
+    expect(casting(threshold + reduction, true)).toEqual({ fizzled: [MAGIC.slot, BUFF.slot], taken: [] });
+  });
+
+  it('Haste refills every stance faster while it is up', () => {
+    const haste: PlayerTechnique = { name: 'Haste', stance: 0, slot: 1, effect: { kind: 'haste', multiplier: 1.5 } };
+    const duel = duelWith({ empty: true, setup: { techniques: [haste] } });
+    run(duel, 1400);
+    expect(duel.stances[0].atb.value).toBeCloseTo((1400 * 1.5) / TEST_PLAYER.atb.refillMs, 5);
+    expect(duel.stances[1].atb.value).toBeCloseTo((1400 * 1.5 * TEST_PLAYER.atb.inactiveRate) / TEST_PLAYER.atb.refillMs, 5);
   });
 
   it('under its threshold a cast holds; an evaded blow counts for nothing', () => {
@@ -218,6 +259,20 @@ describe('casts', () => {
     expect(kinds(run(evaded, 1000))).not.toContain('fizzle');
   });
 
+  it("a Technique that's up, or on its way, can't be cast again from any slot; once it's taken, it can", () => {
+    const duel = duelWith({ actions: [BUFF, { ...BUFF, slot: 0 }], setup: { techniques: [BUFFED] } });
+    duel.switchStance(1);
+    for (const slot of [BUFF.slot, 0]) {
+      expect(duel.slotView(1, slot)).toMatchObject({ up: true, ready: false });
+      expect(duel.pressSlot(slot, RESTING)).toEqual([]);
+    }
+    expect(duel.stances[1].atb.value).toBe(3);
+    duel.techniques = [];
+    expect(kinds(duel.pressSlot(0, RESTING))).toEqual(['cast']);
+    expect(duel.slotView(1, BUFF.slot)).toMatchObject({ up: false, ready: false });
+    expect(duel.pressSlot(BUFF.slot, RESTING)).toEqual([]);
+  });
+
   it('a Technique goes up once channelled, freeing its stance, and stays: Buff makes every blow stronger', () => {
     const duel = duelWith();
     pick(duel, BUFF);
@@ -226,25 +281,39 @@ describe('casts', () => {
     expect(run(duel, 1050).find((e) => e.kind === 'technique')).toMatchObject({ name: 'Buff', stance: 1, slot: 3 });
     expect(duel.stanceView(1).channelling).toBe(false);
     expect(duel.techniques).toHaveLength(1);
-    expect(duel.slotView(1, BUFF.slot).up).toBe(1);
+    expect(duel.slotView(1, BUFF.slot).up).toBe(true);
     pick(duel, ATTACK);
     expect(press(duel, RESTING)[0]).toMatchObject({ kind: 'strike', damage: 6 });
   });
 });
 
 describe("the enemy's Magic", () => {
-  it("can't be evaded or blocked: it hurts and disables the player's oldest Technique", () => {
+  it("can't be evaded; blocked, what gets through hurts, counts toward the player's casts, and disables their oldest Technique", () => {
     const second: PlayerTechnique = { ...BUFFED, name: 'Second' };
-    const duel = duelWith({ foe: flaring(), setup: { techniques: [BUFFED, second] } });
+    const duel = duelWith({ foe: flaring(), actions: [EVADE, BLOCK, { ...MAGIC, stance: 0, slot: 0 }], setup: { techniques: [BUFFED, second] } });
     run(duel, 1600);
     pick(duel, EVADE);
     expect(kinds(press(duel, 0))).toEqual(['miss']);
+    duel.pressSlot(0, RESTING);
     pick(duel, BLOCK);
     press(duel, 0);
     const events = run(duel, 1000);
-    expect(events.find((e) => e.kind === 'hurt')).toMatchObject({ damage: 12, blocked: false });
+    expect(events.find((e) => e.kind === 'hurt')).toMatchObject({ damage: 12 - PLAYER.block.reduction, blocked: true });
+    expect(duel.castIn(0, 0)).toMatchObject({ taken: 12 - PLAYER.block.reduction });
     expect(events.find((e) => e.kind === 'disable')).toMatchObject({ name: 'Buff' });
     expect(duel.techniques.map((t) => t.name)).toEqual(['Second']);
+  });
+
+  it('blocked whole, it disables nothing', () => {
+    const foe = enemy((def) => (def.behavior.rotation = [{ attack: flare((a) => (a.hits[0].damage = PLAYER.block.reduction)) }]));
+    const duel = duelWith({ foe, setup: { techniques: [BUFFED] } });
+    run(duel, 1600);
+    pick(duel, BLOCK);
+    press(duel, 0);
+    const events = run(duel, 1000);
+    expect(events.find((e) => e.kind === 'hurt')).toMatchObject({ damage: 0, blocked: true });
+    expect(kinds(events)).not.toContain('disable');
+    expect(duel.techniques).toHaveLength(1);
   });
 
   it('can be interrupted, by blows on its arc reaching its threshold', () => {

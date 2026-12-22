@@ -226,9 +226,19 @@ export class Battle extends Phaser.Scene {
 
   // ---- input, from the view
 
-  /** A slot of the active stance went down. `timeStamp` is the pointer event's, to judge where the indicator was. */
-  pressSlot(slot: number, timeStamp: number): void {
-    if (this.duel) this.handle(this.duel.pressSlot(slot, this.indicatorAt(this.duel, timeStamp)));
+  /** Where the indicator was at a pointer event's `timeStamp`: what a press is judged by. */
+  aim(timeStamp: number): number {
+    return this.duel ? this.indicatorAt(this.duel, timeStamp) : 0;
+  }
+
+  /** A finger is down on a slot, and might be a press or a swipe: blows due now wait a moment for it. */
+  awaitPress(awaiting: boolean): void {
+    if (this.duel) this.duel.awaitingPress = awaiting;
+  }
+
+  /** A slot of the active stance was pressed, with the indicator at `angle` as the finger went down (`aim`). */
+  pressSlot(slot: number, angle: number): void {
+    if (this.duel) this.handle(this.duel.pressSlot(slot, angle));
   }
 
   /** A slot was let go: a hold under way on it ends (a charge goes off). */
@@ -236,12 +246,12 @@ export class Battle extends Phaser.Scene {
     if (this.duel) this.handle(this.duel.releaseSlot(slot, this.indicatorAt(this.duel, timeStamp)));
   }
 
-  /** Switches to a stance (a tap on its tab). */
+  /** Switches to a stance (a tap on its bar): casts under way are lost. */
   switchStance(stance: number): void {
     if (this.duel) this.handle(this.duel.switchStance(stance));
   }
 
-  /** A swipe across the stances: `1` to the next, `-1` to the one before, going round. */
+  /** A swipe across the controls: `1` to the next, `-1` to the one before, going round. */
   swipeStance(by: 1 | -1): void {
     if (this.duel) this.switchStance((this.duel.active + by + STANCE_COUNT) % STANCE_COUNT);
   }

@@ -3,8 +3,7 @@
  * Phaser. Each HP bar is a `Duel` from the enemy's full HP; the player's HP
  * carries across, nothing heals between bars, the stances' bars start over,
  * and the player's Techniques stay up. The player's loadout is set before the
- * fight (three stances of four slots) and doesn't change in it; it starts
- * with the player's opening Techniques up (`player.techniques`: Buff).
+ * fight (three stances of four slots) and doesn't change in it.
  *
  * Between bars the enemy talks and may add a technique (shown) and drop one
  * (not shown: it just stops using it); it fields everything it owns. Emptying
@@ -66,18 +65,6 @@ export class Match {
     this.health = startingHealth(setup.health, content.player.health);
     this.loadout = fullLoadout(loadout, content.actions);
     this.enemyLoadout = [...enemy.techniques];
-    this.techniques = this.openingTechniques();
-  }
-
-  /** The Techniques up as the fight starts (`player.techniques`), each on the first slot holding it (-1 if none does). */
-  private openingTechniques(): PlayerTechnique[] {
-    return (this.content.player.techniques ?? []).flatMap((id) => {
-      const def = this.content.actions[id];
-      if (def?.use.kind !== 'technique') return [];
-      const stance = this.loadout.stances.findIndex((ids) => ids.includes(id));
-      const slot = stance >= 0 ? this.loadout.stances[stance].indexOf(id) : -1;
-      return [{ name: def.name, stance, slot, effect: def.use.effect }];
-    });
   }
 
   /** The action in a slot, if any. */

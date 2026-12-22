@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('../../../src/data/battle', async (importOriginal) => ({ ...(await importOriginal<object>()), ANNOUNCE_MS: 500 }));
 import { Duel } from '../../../src/model/battle/duel';
 import { PLAYER } from '../../../src/data/battle';
-import type { EnemyAttackDef, EnemyEffect, RotationEntry } from '../../../src/model/battle/types';
+import type { EnemyAttackDef, EnemyEffect, EnemyTechniqueDef, RotationEntry } from '../../../src/model/battle/types';
 import { CHARGE, EVADE, BLOCK, ATTACK, MAGIC, SPRINT, attack, enemy, technique, bigSwing, rules, duelWith, fill, run, pick, press, release, tap, magicAt, kinds, announced, announcedAt, RESTING, OPENING, POKE_EDGE, POKE_CRIT, TEST_PLAYER } from './duelFixtures';
 
 describe("the enemy's zones", () => {
@@ -348,7 +348,7 @@ describe("the enemy's techniques", () => {
       expect(kinds(run(duel, 1000))).not.toContain('hurt');
     });
 
-    it("goes through a block whole, and the block doesn't pay for it", () => {
+    it("can be blocked, like any blow: what gets through hurts, and the block pays only its drain", () => {
       const duel = castDuel();
       run(duel, 1600);
       pick(duel, BLOCK);
@@ -356,7 +356,7 @@ describe("the enemy's techniques", () => {
       run(duel, 300);
       expect(duel.blocking).toBe(true);
       const before = duel.stances[0].atb.value;
-      expect(run(duel, 800).find((e) => e.kind === 'hurt')).toMatchObject({ damage: 30, blocked: false });
+      expect(run(duel, 800).find((e) => e.kind === 'hurt')).toMatchObject({ damage: 30 - PLAYER.block.reduction, blocked: true });
       // only the block's drain (less the refill) came off the bar, not the blow's cost
       expect(before - duel.stances[0].atb.value).toBeLessThan(1);
     });
@@ -730,18 +730,19 @@ describe('curses (the witch)', () => {
   it('blocked, it puts nothing on; with Hexed Touch (seep) it does', () => {
     const plain = duelWith({ techniques: [LEADEN] });
     const blocked = blockPoke(plain);
-    expect(blocked.find((e) => e.kind === 'hurt')).toMatchObject({ blocked: true, damage: 0 });
+    expect(blocked.find((e) => e.kind === 'hurt')).toMatchObject({ blocked: true });
     expect(kinds(blocked)).not.toContain('curse');
 
     const seeped = duelWith({ techniques: [LEADEN, SEEP] });
     const events = blockPoke(seeped);
-    expect(events.find((e) => e.kind === 'hurt')).toMatchObject({ blocked: true, damage: 0 });
+    expect(events.find((e) => e.kind === 'hurt')).toMatchObject({ blocked: true });
     expect(kinds(events)).toContain('curse');
   });
 
-  it('a cast curses whatever the guard: it goes through blocks', () => {
-    const duel = duelWith({ foe: enemy((def) => (def.behavior.rotation = [{ attack: attack('Poke', 10, (a) => (a.cast = true)) }])), techniques: [LEADEN] });
-    expect(kinds(blockPoke(duel))).toContain('curse');
+  it("a cast's curse is kept off by a block too, unless it seeps", () => {
+    const casting = (techniques: EnemyTechniqueDef[]) => duelWith({ foe: enemy((def) => (def.behavior.rotation = [{ attack: attack('Poke', 10, (a) => (a.cast = true)) }])), techniques });
+    expect(kinds(blockPoke(casting([LEADEN])))).not.toContain('curse');
+    expect(kinds(blockPoke(casting([LEADEN, SEEP])))).toContain('curse');
   });
 
   it('Leaden: the bar refills at its share of the speed while its sigil is up', () => {

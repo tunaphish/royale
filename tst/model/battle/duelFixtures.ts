@@ -9,10 +9,9 @@ import type { ActionDef, DuelRules, EnemyAttackDef, EnemyDef, EnemyEffect, Enemy
 
 /**
  * The player the duel tests play: the game's, with the ATB pinned to 3 bars a
- * 2.8s each (so tuning the game's doesn't move every number here) and no
- * opening Techniques.
+ * 2.8s each (so tuning the game's doesn't move every number here).
  */
-export const TEST_PLAYER = { ...PLAYER, atb: { bars: 3, refillMs: 2800, inactiveRate: 2, opening: 3 }, techniques: [] };
+export const TEST_PLAYER = { ...PLAYER, atb: { bars: 3, refillMs: 2800, inactiveRate: 2, opening: 3 } };
 
 const place = (def: ActionDef, stance: number, slot: number): PlacedAction => ({ ...def, stance, slot });
 

@@ -79,7 +79,7 @@ export interface IncomingHit {
   pattern: Pattern | null;
   /** How long its arc takes to grow out from its centre once it shows (a pattern's), 0 if it shows whole. */
   growMs: number;
-  /** A cast: evades and blocks don't touch it; blows on its arc count toward its `threshold`, which interrupts it. */
+  /** A cast: it can't be evaded, only blocked; blows on its arc count toward its `threshold`, which interrupts it. */
   cast: boolean;
   /** A cast's threshold, and the damage on its arc so far. */
   threshold: number;

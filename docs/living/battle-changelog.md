@@ -2,6 +2,43 @@
 
 Patch notes for the battle (`docs/living/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.24.3 (2026-12-21)
+
+**Buff**
+- **Block works on enemy Magic:** it went through blocks whole → Block takes its 6 off, as off any blow, and only what gets through hurts and counts toward your casts. Magic that gets through still disables your oldest Technique; blocked whole, it doesn't. A blocked Sigil Flare does 6 of its 12.
+
+## 0.24.2 (2026-12-21)
+
+**Buff**
+- **Block protects casts:** the whole of a blocked blow counted toward breaking them → only what gets through does. A blocked Grip Jab counts for nothing, a blocked Longsword Cut for 6 of the 12.
+
+## 0.24.1 (2026-12-21)
+
+**Removed**
+- **Buff up from the start** of every fight: the player casts it.
+
+**Changed**
+- **A Technique goes up once:** while it's up, or being cast, every slot holding it can't be pressed (dark, green-edged while up). Buff and Haste no longer stack.
+
+## 0.24.0 (2026-12-21)
+
+Play a stance, then switch, instead of dancing between them. Each stance has a theme: buff, stagger, attack.
+
+**Added**
+- **Haste** (a basic, a Technique): 1 bar, channel 5s: all three stances' ATB refills 50% faster until enemy Magic disables it. Stacks.
+
+**Changed**
+- **Switching stance loses every cast under way**, its bars too (Magic waiting to be fired included).
+- **The starting kit:** stance 1 Buff, Haste, Block, Evade; stance 2 Magic, Magic, Evade; stance 3 Attack, Magic, Evade, Block.
+- **Block:** stops a blow whole, for 1/24 of a bar a point → takes 6 off it, for the drain alone (1 bar a second). All of Grip Jab, half of Longsword Cut. The whole blow still counts toward your casts.
+- **Stagger:** ×2 damage → ×3.
+- **The controls:** the active stance's ATB bar runs the whole width; the other two sit behind it, dim, their bottoms showing at the left and right. A swipe anywhere on the controls switches stance.
+- **Presses** go off as the finger lifts, or after 0.08s held, judged where the indicator was as it went down; a blow due meanwhile waits up to 0.1s, so an evade in time still counts.
+
+**Nerf** (the player's damage, halved)
+- **Attack:** 8 (15 crit) → 4 (8). **Magic:** 8 → 4. **Deathblow:** 42 → 21. **Charge:** 5–30 (+8) → 3–15 (+4).
+- To keep the same number of blows: the knight's **Sigil Flare** and Trinity Edge's sigil have a threshold of 8 (12), **Replate** 4 (8), and her plates let blows of 10 or more through whole (20).
+
 ## 0.23.2 (2026-12-21)
 
 A new starting kit, and a slow start.

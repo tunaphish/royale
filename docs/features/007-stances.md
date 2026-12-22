@@ -183,7 +183,6 @@ The battle keeps its shape (`docs/living/battle.md`, "Working on it"): rules in 
   - **The enemy's random and counter picks** are kept in the code (the knight's are set); only mana and preparing went.
   - **Passives are still dealt as cards** in the duel week, though they do nothing in fights.
   - **The other enemies are shelved** (`SHELVED_ENEMIES`), not deleted: their data, Boot checks aside, and tests stay for the rework.
-  - **Buff stacks:** two up is ×1.33².
   - **Swiping is on the stances' tabs, not the slots,** because taps fire on the press.
 
 ## Plan
@@ -220,6 +219,25 @@ Dated, newest last. The owner plays; `/feature-5-playtest` logs it and iterates.
   - **Evade** costs 1; costs are whole bars, at least 1, 0 only for a draining hold (Block, Sprint).
   - Seen while checking: with Buff up from the start, Sigil Flare (weight 2, only while you have a Technique) comes in her first string and takes it almost at once.
 - **Then, asked directly (battle 0.23.2):** every stance starts an HP bar empty but the first, at 3 bars; the kit is Attack, Evade, Block, Magic in stance 1 and Attack, Evade, Block, Buff in stance 2, stance 3 empty (the test loadout too).
+
+### 2026-12-21 (2)
+
+- **Played:** battle 0.23.2 against the knight.
+- **Notes:**
+  - Swapping back and forth is the issue: trying to maximize ATB. ATB should limit using one stance and encourage swapping at key moments. Players should play a stance, then switch, not stance dance.
+  - Casting: several things at once; switching stances cancels it; damage affects everything being cast.
+  - UI: the current ATB bar the full length; the others behind it, left and right, de-emphasized but readable; swiping anywhere on the interaction area switches.
+  - Themed stances: a self buffer (Buff, Haste, Block, Evade), a staggerer (Magic, Magic, Evade), an all-rounder to attack with once she's staggered (Attack, Magic, Evade, Block).
+  - Lower damage across the board, more incentive to stagger. Block takes flat damage off: all of the jabs, big attacks still hurt.
+- **So** (battle 0.24.0), as asked, with these calls made along the way:
+  - "Lower damage across the board" is read as the player's: halved. Stagger ×2 → ×3. The knight's thresholds and plates were scaled so the same number of blows does the job.
+  - Block takes 6 off and costs only its drain. Haste: 1 bar, 5s, ×1.5, so it fits the opening 3 bars with evades to spare.
+  - A Magic waiting to be fired is lost on a switch too.
+  - A press goes off on lift or after 0.08s, so swipes can start on a slot.
+  - Left alone, to judge next: inactive stances still refill twice as fast (the pull toward dancing).
+- **Then, asked directly (battle 0.24.1):** a Technique that's up can't be pressed again (so Buff and Haste don't stack), and fights no longer start with Buff up.
+- **Then (battle 0.24.2):** now that Block takes a flat amount off, only what spills over it counts toward breaking the player's casts. This replaces the earlier decision that blocked damage counts whole and only evades protect casts.
+- **Then (battle 0.24.3):** enemy Magic can be blocked, by the same rules: only the spillover hurts and counts toward the player's casts. My call: Magic disables a Technique only if some of it gets through.
 
 ## Decisions
 

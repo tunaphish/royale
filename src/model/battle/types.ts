@@ -28,16 +28,14 @@ export interface PlayerTuning {
   /** Blows that hurt do this many times their damage while any stance is exhausted (overspent). */
   exhaustedTakes: number;
   /**
-   * Block, as Block's hold does it: every blow that lands while it's held is
-   * blocked whole (no damage), for `atbPerDamage` bars a point of its damage;
-   * it drains its action's `atbPerSecond` while it's held. Blocked damage
-   * still counts toward breaking the player's casts.
+   * Block, as Block's hold does it: every blow that lands while it's held does
+   * `reduction` less (never under 0). It costs its action's `atbPerSecond`
+   * while it's held, nothing more. Only what gets through counts
+   * toward breaking the player's casts.
    */
-  block: { atbPerDamage: number };
+  block: { reduction: number };
   /** A cast's threshold if it doesn't set its own: the damage that breaks it. The enemy's too. */
   castThreshold: number;
-  /** Techniques up as every fight starts: actions' IDs (each a `technique` use), shown on the first slot holding each. */
-  techniques?: string[];
 }
 
 /** A blow: on a hit zone, it deals damage. It passes through attacks' arcs, to the zones under them. */
@@ -70,7 +68,9 @@ export type HoldDef =
 /** What a player Technique does while it's up. */
 export type PlayerTechniqueEffect =
   /** The player's damage (blows and Magic) is this many times as much: each one up multiplies. */
-  { kind: 'damage'; multiplier: number };
+  | { kind: 'damage'; multiplier: number }
+  /** Every stance's bar refills this many times as fast: each one up multiplies. */
+  | { kind: 'haste'; multiplier: number };
 
 /**
  * How an action is used, from its slot:
@@ -82,7 +82,7 @@ export type PlayerTechniqueEffect =
  *
  * A cast (`magic`, `technique`) breaks once the damage that reaches the
  * player while it channels (or waits to be fired) comes to its `threshold`
- * (`PlayerTuning.castThreshold` if left out), blocked damage included.
+ * (`PlayerTuning.castThreshold` if left out), only what gets through Block counting.
  */
 export type ActionUse =
   | { kind: 'tap'; tap: TapDef }
@@ -201,7 +201,7 @@ export interface EnemyAttackDef {
    */
   turn?: { afterMs: number; by: number };
   /**
-   * A cast (channelled): it can't be evaded or blocked. The player's blows
+   * A cast (channelled): it can't be evaded, only blocked. The player's blows
    * that come down inside one of its arcs before it lands count toward its
    * threshold (`HitDef.threshold`) and go on to the zone under it; at the
    * threshold it's interrupted. One that does damage is the enemy's Magic:

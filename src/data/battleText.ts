@@ -13,8 +13,6 @@ export const BATTLE_TEXT = {
     exhausted: 'EXHAUSTED',
     /** A stance's tab, by its number. */
     stance: (stance: number) => `${stance + 1}`,
-    /** Techniques up from a slot, when more than one is. */
-    up: (count: number) => `x${count}`,
   },
 
   flee: { label: 'Flee', note: '(costs gold, HP and ELO)' },

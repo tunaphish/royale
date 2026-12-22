@@ -118,19 +118,114 @@ const BattleMenu = observer(({ battle }: { battle: Battle }) => (
   </div>
 ));
 
-/** How far a swipe across the stances' tabs has to go to switch, in pixels. */
+/** How far a finger goes sideways to be a swipe, in px. */
 const SWIPE_PX = 36;
+/** How far it can drift and still be a press, in px. */
+const DRIFT_PX = 12;
+/** How long a finger that's down has to start moving before it's a press, in ms. Lifted sooner, it's one at once. */
+const PRESS_MS = 80;
+/** How soon after going down a finger that has already pressed can still swipe, in ms: a thumb sliding on a held slot isn't one. */
+const LATE_SWIPE_MS = 300;
+
+/** A finger on the controls: `waiting` to be told a press from a swipe, `pressed` (its slot is down), or `done` (swiped). */
+interface Touch {
+  x: number;
+  dx: number;
+  at: number;
+  /** The slot under it as it went down, or null. */
+  slot: number | null;
+  /** The stance whose bar it went down on, or null. */
+  stance: number | null;
+  /** Where the indicator was as it went down: a press is judged there, however late it's known to be one. */
+  angle: number;
+  state: 'waiting' | 'pressed' | 'done';
+  timer: number;
+}
 
 /**
- * The player's hands: the stances' tabs, each with its ATB bar (swipe
- * across them, or tap one, to switch stance), and the active stance's four
- * slots in a row under them. Between HP bars and after the fight they're shown, dimmed.
+ * Taps and swipes anywhere on the controls. A finger that lifts, or stays put
+ * for `PRESS_MS`, presses the slot under it, judged where the indicator was
+ * as it went down; one that goes sideways switches stance.
+ */
+const useControls = (battle: Battle, fighting: boolean) => {
+  const touches = React.useRef(new Map<number, Touch>());
+  React.useEffect(() => {
+    const all = touches.current;
+    return () => {
+      for (const touch of all.values()) window.clearTimeout(touch.timer);
+      all.clear();
+    };
+  }, []);
+
+  const settle = (touch: Touch, state: Touch['state']) => {
+    window.clearTimeout(touch.timer);
+    touch.state = state;
+    battle.awaitPress([...touches.current.values()].some((t) => t.state === 'waiting' && t.slot !== null));
+  };
+  const press = (touch: Touch) => {
+    if (touch.slot !== null) battle.pressSlot(touch.slot, touch.angle);
+    settle(touch, 'pressed');
+  };
+  /** A `data-` number on what's under the pointer, or null. */
+  const under = (e: React.PointerEvent, name: 'slot' | 'stance'): number | null => {
+    const value = (e.target as Element).closest<HTMLElement>(`[data-${name}]`)?.dataset[name];
+    return value === undefined ? null : Number(value);
+  };
+
+  return {
+    onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => {
+      if (!fighting) return;
+      const slot = under(e, 'slot');
+      const stance = under(e, 'stance');
+      // keep this pointer's events even if the thumb slides off, so a hold always ends
+      e.currentTarget.setPointerCapture(e.pointerId);
+      const touch: Touch = { x: e.clientX, dx: 0, at: e.timeStamp, slot, stance, angle: battle.aim(e.timeStamp), state: 'waiting', timer: 0 };
+      touch.timer = window.setTimeout(() => {
+        if (touch.state === 'waiting' && touch.slot !== null && Math.abs(touch.dx) <= DRIFT_PX) press(touch);
+      }, PRESS_MS);
+      touches.current.set(e.pointerId, touch);
+      if (slot !== null) battle.awaitPress(true);
+    },
+    onPointerMove: (e: React.PointerEvent<HTMLDivElement>) => {
+      const touch = touches.current.get(e.pointerId);
+      if (!touch || touch.state === 'done') return;
+      touch.dx = e.clientX - touch.x;
+      if (Math.abs(touch.dx) < SWIPE_PX) return;
+      if (touch.state === 'pressed' && e.timeStamp - touch.at > LATE_SWIPE_MS) return;
+      settle(touch, 'done');
+      battle.swipeStance(touch.dx < 0 ? 1 : -1);
+    },
+    onPointerUp: (e: React.PointerEvent<HTMLDivElement>) => {
+      const touch = touches.current.get(e.pointerId);
+      if (!touch) return;
+      if (touch.state === 'waiting') {
+        press(touch);
+        if (touch.stance !== null) battle.switchStance(touch.stance);
+      }
+      touches.current.delete(e.pointerId);
+      if (touch.state === 'pressed' && touch.slot !== null) battle.releaseSlot(touch.slot, e.timeStamp);
+    },
+    onPointerCancel: (e: React.PointerEvent<HTMLDivElement>) => {
+      const touch = touches.current.get(e.pointerId);
+      if (!touch) return;
+      const pressed = touch.state === 'pressed';
+      settle(touch, 'done');
+      touches.current.delete(e.pointerId);
+      if (pressed && touch.slot !== null) battle.releaseSlot(touch.slot, e.timeStamp);
+    },
+  };
+};
+
+/**
+ * The player's hands: the stances' bars, and the active stance's four slots,
+ * two by two. A swipe anywhere on them switches stance.
  */
 const Controls = observer(({ battle }: { battle: Battle }): React.JSX.Element => {
   const fighting = battle.store.phase === 'round';
+  const touch = useControls(battle, fighting);
   return (
-    <>
-      <StanceTabs battle={battle} />
+    <div className={styles.hands} {...touch}>
+      <StanceBars battle={battle} />
       <div className={styles.slotRow}>
         {Array.from({ length: SLOT_COUNT }, (_, slot) => (
           <div key={slot} className={styles.slotCell}>
@@ -138,56 +233,32 @@ const Controls = observer(({ battle }: { battle: Battle }): React.JSX.Element =>
           </div>
         ))}
       </div>
-    </>
+    </div>
   );
 });
 
 /**
- * The stances, as tabs in a strip: each its number and its ATB bar (a
- * segment a bar, red while it's exhausted; violet while it channels). The
- * active one is lit. A swipe across the strip switches to the next or the one
- * before; a tap on a tab switches to it.
+ * The stances' ATB bars: the active one's across the whole width; the ones a
+ * swipe either way goes to behind it, dim, their bottoms showing under it at
+ * the left and the right. Red while exhausted. A tap on one behind switches to it.
  */
-const StanceTabs = observer(({ battle }: { battle: Battle }): React.JSX.Element => {
+const StanceBars = observer(({ battle }: { battle: Battle }): React.JSX.Element | null => {
   const { stances, active } = battle.store;
-  const swipe = React.useRef<{ x: number; id: number; swiped: boolean } | null>(null);
-  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    swipe.current = { x: e.clientX, id: e.pointerId, swiped: false };
-  };
-  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    const start = swipe.current;
-    if (!start || start.id !== e.pointerId || start.swiped) return;
-    const dx = e.clientX - start.x;
-    if (Math.abs(dx) < SWIPE_PX) return;
-    start.swiped = true;
-    battle.swipeStance(dx < 0 ? 1 : -1);
-  };
-  const onPointerUp = (e: React.PointerEvent<HTMLDivElement>, stance: number | null) => {
-    const start = swipe.current;
-    swipe.current = null;
-    if (start && start.id === e.pointerId && !start.swiped && stance !== null) battle.switchStance(stance);
-  };
+  const front = stances[active];
+  if (!front) return null;
+  const behind = (stance: number, side: string) => (
+    <div className={`${styles.stanceBehind} ${side} ${stances[stance].exhausted ? styles.stanceExhausted : ''}`} data-stance={stance}>
+      <AtbBar value={stances[stance].value} bars={stances[stance].bars} locked={stances[stance].exhausted} />
+    </div>
+  );
   return (
-    <div
-      className={styles.stanceStrip}
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={(e) => onPointerUp(e, null)}
-      onPointerCancel={() => (swipe.current = null)}
-    >
-      {stances.map((stance, i) => (
-        <div
-          key={i}
-          className={`${styles.stanceTab} ${i === active ? styles.stanceActive : ''} ${stance.exhausted ? styles.stanceExhausted : ''} ${stance.channelling ? styles.stanceLocked : ''}`}
-          onPointerUp={(e) => {
-            e.stopPropagation();
-            onPointerUp(e, i);
-          }}
-        >
-          <AtbBar value={stance.value} bars={stance.bars} locked={stance.exhausted} />
-          <span className={stance.exhausted ? styles.lockedText : styles.stanceNumber}>{stance.exhausted ? BATTLE_TEXT.hud.exhausted : BATTLE_TEXT.hud.stance(i)}</span>
-        </div>
-      ))}
+    <div className={styles.stanceStrip}>
+      {behind((active + stances.length - 1) % stances.length, styles.stanceLeft)}
+      {behind((active + 1) % stances.length, styles.stanceRight)}
+      <div className={`${styles.stanceFront} ${front.exhausted ? styles.stanceExhausted : ''} ${front.channelling ? styles.stanceChannelling : ''}`}>
+        <AtbBar value={front.value} bars={front.bars} locked={front.exhausted} />
+        <span className={front.exhausted ? styles.lockedText : styles.stanceNumber}>{front.exhausted ? BATTLE_TEXT.hud.exhausted : BATTLE_TEXT.hud.stance(active)}</span>
+      </div>
     </div>
   );
 });
@@ -204,7 +275,7 @@ const AtbCost = ({ atb, short = false, className = '' }: { atb: number; short?: 
  * does its action: a tap goes off, a hold runs while it's held, a cast starts
  * channelling (its slot filling violet, the rest of the stance dark), and a
  * cast that's ready glows and fires on the next tap. A readied Deathblow
- * glows gold; a Technique up from it shows its count.
+ * glows gold; a Technique that's up is dark with a green edge, and can't be pressed.
  */
 const SlotButton = observer((props: { battle: Battle; slot: number; fighting: boolean }): React.JSX.Element => {
   const { battle, slot: index, fighting } = props;
@@ -222,32 +293,20 @@ const SlotButton = observer((props: { battle: Battle; slot: number; fighting: bo
     slot.readied || slot.holding ? styles.slotCommitted : '',
     exhausted ? styles.slotLocked : '',
     slot.sealed ? styles.slotSealed : '',
-    slot.up > 0 ? styles.slotUp : '',
+    slot.up ? styles.slotUp : '',
   ].join(' ');
-
-  const onPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
-    if (!fighting) return;
-    // keep getting this pointer's events even if the thumb slides off, so a hold always ends
-    e.currentTarget.setPointerCapture(e.pointerId);
-    battle.pressSlot(index, e.timeStamp);
-  };
-  const onRelease = (e: React.PointerEvent<HTMLButtonElement>) => {
-    if (fighting) battle.releaseSlot(index, e.timeStamp);
-  };
 
   return (
     <button
       className={classes}
-      onPointerDown={onPointerDown}
-      onPointerUp={onRelease}
-      onPointerCancel={onRelease}
+      data-slot={name ? index : undefined}
       onContextMenu={(e) => e.preventDefault()}
-      disabled={!name}
+      // not `disabled`: a swipe can start on an empty slot, and a disabled button swallows it
+      aria-disabled={!name || slot.up}
     >
       {name && <span className={styles.slotFill} />}
       {slot.channelling > 0 && <span className={styles.slotCasting} style={{ transform: `scaleX(${slot.channelling})` }} />}
       <span className={styles.slotName}>{name}</span>
-      {slot.up > 1 && <span className={styles.slotTaps}>{BATTLE_TEXT.hud.up(slot.up)}</span>}
       {name && <AtbCost atb={slot.cost} short={slot.short} className={styles.slotCost} />}
     </button>
   );

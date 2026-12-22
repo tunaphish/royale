@@ -11,7 +11,7 @@ import type { ActionDef, Loadout, PassiveDef, PlayerTuning, ZoneDef } from '../m
  * The battle's version. Bump the patch number with every change to the battle
  * (the minor for a restructuring) and add its notes to `docs/living/battle-changelog.md`.
  */
-export const BATTLE_VERSION = '0.23.2';
+export const BATTLE_VERSION = '0.24.3';
 
 /** The patch notes, rendered on GitHub; the main menu links to them. */
 export const PATCH_NOTES_URL = 'https://github.com/tunaphish/royale/blob/main/docs/living/battle-changelog.md';
@@ -31,16 +31,14 @@ export const PLAYER: PlayerTuning = {
   atb: { bars: 6, refillMs: 6000, inactiveRate: 2, opening: 3 },
   // overspend a stance and every blow that hurts does double until it's back to empty
   exhaustedTakes: 2,
-  // a 24th of a bar for every point of a blow Block stops (Grip Jab's 6: a quarter; Longsword Cut's 12: half)
-  block: { atbPerDamage: 1 / 24 },
-  // the damage that breaks a cast, on either side, unless it sets its own: one Longsword Cut, or two Attacks
+  // 6 off every blow while Block's held: all of Grip Jab, half of Longsword Cut
+  block: { reduction: 6 },
+  // the damage that breaks a cast, on either side, unless it sets its own: one Longsword Cut breaks the player's (the knight's casts set theirs)
   castThreshold: 12,
-  // Techniques up as every fight starts (actions' IDs), shown on the first slot holding each, if any
-  techniques: ['buff'],
 };
 
 /** Stagger: the enemy with nothing left built on the ring stops for `ms` (its own `staggerMs` if it has one), taking `takes` times the damage. */
-export const STAGGER = { ms: 5000, takes: 2 };
+export const STAGGER = { ms: 5000, takes: 3 };
 
 /** The enemy's four hit zones, at the ring's diagonals, each with a small crit band at its centre. */
 export const ZONES: ZoneDef[] = [
@@ -77,7 +75,7 @@ export const BASICS: Record<string, ActionDef> = {
     name: 'Attack',
     description: 'A light blow.',
     atb: 1,
-    use: { kind: 'tap', tap: { kind: 'blow', blow: { damage: 8, critDamage: 15 } } },
+    use: { kind: 'tap', tap: { kind: 'blow', blow: { damage: 4, critDamage: 8 } } },
   },
   evade: {
     // tapped inside an enemy hit's arc it dodges that hit; anywhere else a miss
@@ -87,20 +85,20 @@ export const BASICS: Record<string, ActionDef> = {
     use: { kind: 'tap', tap: { kind: 'evade' } },
   },
   block: {
-    // free to raise, a bar a second held, and a 24th of a bar a point of every blow it stops
+    // free to raise, a bar a second held: 6 off every blow (`PLAYER.block`)
     name: 'Block',
-    description: "Hold to block every blow, for bars. Your casts still feel them.",
+    description: 'Hold to take 6 off every blow: jabs do nothing, big ones still hurt. Your casts only feel what gets through.',
     atb: 0,
     atbPerSecond: 1,
     use: { kind: 'hold', hold: { kind: 'block' } },
   },
   magic: {
-    // channelled over 6s (its stance locked), then fired where the indicator is: never misses, never crits, straight
+    // channelled over 6s (lost if the stance is switched), then fired where the indicator is: never misses, never crits, straight
     // to the enemy's HP past plate and armor, breaking what the enemy built where it lands
     name: 'Magic',
     description: 'Tap to channel, tap again to fire. It always hurts, and breaks what the enemy built where it lands.',
     atb: 1,
-    use: { kind: 'magic', channelMs: 6000, damage: 8 },
+    use: { kind: 'magic', channelMs: 6000, damage: 4 },
   },
   buff: {
     // a Technique: channelled over 5s, then up until the enemy's Magic disables it
@@ -108,6 +106,13 @@ export const BASICS: Record<string, ActionDef> = {
     description: 'Tap to channel. Once it\'s up, you deal a third more damage until enemy magic takes it.',
     atb: 2,
     use: { kind: 'technique', channelMs: 5000, effect: { kind: 'damage', multiplier: 1.33 } },
+  },
+  haste: {
+    // a Technique: every stance's bar refills half as fast again
+    name: 'Haste',
+    description: "Tap to channel. Once it's up, all three stances' ATB refills 50% faster until enemy magic takes it.",
+    atb: 1,
+    use: { kind: 'technique', channelMs: 5000, effect: { kind: 'haste', multiplier: 1.5 } },
   },
 };
 
@@ -121,7 +126,7 @@ export const TECHNIQUES: Record<string, ActionDef> = {
     name: 'Deathblow',
     description: 'Tap to ready it and slow the ring, tap again to strike. Hits only on a crit band, but hard.',
     atb: 2,
-    use: { kind: 'ready', blow: { damage: 0, critDamage: 42, critOnly: true }, indicatorSpeed: 80 },
+    use: { kind: 'ready', blow: { damage: 0, critDamage: 21, critOnly: true }, indicatorSpeed: 80 },
   },
   charge: {
     // offence: a big blow, building exponentially over 3.5s (barely anything at first, steep at the end), the
@@ -130,7 +135,7 @@ export const TECHNIQUES: Record<string, ActionDef> = {
     description: 'Hold to charge, let go to strike: the longer the hold, the harder the blow. The ring speeds up as it builds.',
     atb: 1,
     atbPerSecond: 0.5,
-    use: { kind: 'hold', hold: { kind: 'charge', chargeMs: 3500, damage: 5, maxDamage: 30, critBonus: 8, maxIndicatorSpeed: 360 } },
+    use: { kind: 'hold', hold: { kind: 'charge', chargeMs: 3500, damage: 3, maxDamage: 15, critBonus: 4, maxIndicatorSpeed: 360 } },
   },
   sprint: {
     // nothing to start, then a bar a second while it's held
@@ -156,12 +161,16 @@ export const PASSIVES: Record<string, PassiveDef> = {
   'second-wind': { name: 'Second Wind', icon: '🌬️', description: '8 HP back at the start of every round after the first.', effect: { kind: 'second-wind', heal: 8 } },
 };
 
-/** The starting kit: Attack, Evade, Block and Magic in the first stance; Attack, Evade, Block and Buff in the second; the third empty. */
+/**
+ * The starting kit, a theme a stance: the first buffs (and evades to keep
+ * its casts), the second staggers (two Magics at once), the third attacks,
+ * and is the all-rounder: the one to be in when the enemy staggers.
+ */
 export const OPENING_LOADOUT: Loadout = {
   stances: [
-    ['attack', 'evade', 'block', 'magic'],
-    ['attack', 'evade', 'block', 'buff'],
-    [null, null, null, null],
+    ['buff', 'haste', 'block', 'evade'],
+    ['magic', 'magic', 'evade', null],
+    ['attack', 'magic', 'evade', 'block'],
   ],
 };
 
