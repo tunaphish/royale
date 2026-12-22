@@ -5,13 +5,13 @@
  * of the ring; speeds are degrees per second; times are ms.
  */
 import { ENEMY_TECHNIQUES } from './enemies/techniques';
-import type { ActionDef, Loadout, PlayerTuning, StanceDef, ZoneDef } from '../model/battle/types';
+import type { ActionDef, InjuryDef, Loadout, PlayerTuning, StanceDef, ZoneDef } from '../model/battle/types';
 
 /**
  * The battle's version. Bump the patch number with every change to the battle
  * (the minor for a restructuring) and add its notes to `docs/living/battle-changelog.md`.
  */
-export const BATTLE_VERSION = '0.32.0';
+export const BATTLE_VERSION = '0.33.0';
 
 /** The patch notes, rendered on GitHub; the main menu links to them. */
 export const PATCH_NOTES_URL = 'https://github.com/tunaphish/royale/blob/main/docs/living/battle-changelog.md';
@@ -50,6 +50,19 @@ export const STANCES: Record<string, StanceDef> = {
   execution: { name: 'Execution', description: 'Staggered enemies take 4 times the damage, not 3.', staggerTakes: 4 },
 };
 
+/**
+ * Injuries, by ID: each sits in a slot of a stance (what's in the slot can't
+ * be used), and weakens that stance only. A duel week's events give them.
+ */
+export const INJURIES: Record<string, InjuryDef> = {
+  rib: { name: 'Cracked Rib', description: 'You take 20% more damage in this stance.', takes: 1.2 },
+  grip: { name: 'Torn Grip', description: 'You deal 20% less damage in this stance.', deals: 0.8 },
+  ankle: { name: 'Sprained Ankle', description: "This stance's ATB refills 25% slower.", refill: 0.75 },
+  forearm: { name: 'Bruised Forearm', description: 'Block takes half as much off in this stance.', block: 0.5 },
+  nerves: { name: 'Shaken Nerves', description: 'Channels take a third longer in this stance.', channel: 4 / 3 },
+  concussion: { name: 'Concussion', description: 'The indicator spins 20% faster in this stance.', indicator: 1.2 },
+};
+
 /** Stagger: the enemy with nothing left built on the ring stops for `ms` (its own `staggerMs` if it has one), taking `takes` times the damage. */
 export const STAGGER = { ms: 5000, takes: 3 };
 
@@ -79,11 +92,8 @@ export const ANNOUNCE_MS = 1000;
 export const ARC_APPEAR_MS = 120;
 export const ARC_GROW_MS = 250;
 
-/**
- * Every action, by ID. A duel week deals them as cards, the same one again
- * and again: each copy the player owns fills one slot, of any stance.
- */
-export const ACTIONS: Record<string, ActionDef> = {
+/** Every action as it's found, by ID. A duel week deals them as cards, the same one again and again: each fills one slot. */
+const BASE_ACTIONS: Record<string, ActionDef> = {
   attack: {
     name: 'Attack',
     description: 'A light blow.',
@@ -153,6 +163,29 @@ export const ACTIONS: Record<string, ActionDef> = {
   },
 };
 
+/** Each action upgraded, by the ID of the one it was: mostly bigger numbers, so there's nothing new to learn. */
+const UPGRADES: Record<string, Pick<ActionDef, 'description' | 'use'> & Partial<ActionDef>> = {
+  attack: { description: 'A blow, half as hard again.', use: { kind: 'tap', tap: { kind: 'blow', blow: { damage: 6, critDamage: 12 } } } },
+  evade: { description: "Tap inside an attack's arc to dodge it, and get a quarter bar back.", use: { kind: 'tap', tap: { kind: 'evade', refund: 0.25 } } },
+  block: { description: 'Hold to take 9 off every blow. Your casts only feel what gets through.', use: { kind: 'hold', hold: { kind: 'block', reduction: 9 } } },
+  magic: { description: 'Magic that channels in 6s, not 8.', use: { kind: 'magic', channelMs: 6000, damage: 4 } },
+  buff: { description: "Once it's up, you deal half as much damage again until enemy magic takes it.", use: { kind: 'technique', channelMs: 5000, effect: { kind: 'damage', multiplier: 1.5 } } },
+  haste: { description: "Once it's up, all three stances' ATB refills 75% faster until enemy magic takes it.", use: { kind: 'technique', channelMs: 5000, effect: { kind: 'haste', multiplier: 1.75 } } },
+  deathblow: { description: 'Tap to ready it, tap again to strike. Hits only on a crit band, a third harder.', use: { kind: 'ready', blow: { damage: 0, critDamage: 28, critOnly: true }, indicatorSpeed: 80 } },
+  charge: { description: 'Hold to charge, let go to strike: a full one hits a third harder.', use: { kind: 'hold', hold: { kind: 'charge', chargeMs: 3500, damage: 3, maxDamage: 20, critBonus: 4, maxIndicatorSpeed: 360 } } },
+  sprint: { description: 'Hold to spin the ring much faster, for half the ATB.', atbPerSecond: 0.5, use: { kind: 'hold', hold: { kind: 'sprint', indicatorSpeed: 300 } } },
+};
+
+/** The ID of an action upgraded. */
+export const upgradedId = (id: string): string => `${id}+`;
+
+/** Every action, by ID: as found (`attack`), and upgraded (`attack+`, "Attack+"). */
+export const ACTIONS: Record<string, ActionDef> = {
+  ...BASE_ACTIONS,
+  ...Object.fromEntries(Object.entries(UPGRADES).map(([id, upgrade]) =>
+    [upgradedId(id), { ...BASE_ACTIONS[id], ...upgrade, name: `${BASE_ACTIONS[id].name}+` }])),
+};
+
 /**
  * The starting kit: three plain stances, two actions each. An action in more
  * than one sits in the same slot in each (Block bottom left, Evade bottom
@@ -175,6 +208,7 @@ export const MATCH_CONTENT = {
   zones: ZONES,
   actions: ACTIONS,
   stances: STANCES,
+  injuries: INJURIES,
   enemyTechniques: ENEMY_TECHNIQUES,
 };
 

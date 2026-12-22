@@ -52,6 +52,9 @@ The duel week calls it through `BattleData`.
   - **Swift:** evades cost half (0.5 bars).
   - **Arcane:** Magic channels 33% faster (6s; not Techniques).
   - **Execution:** a staggered enemy takes 4 times the damage, not 3 (Magic fired from it too).
+- **An injury** (`INJURIES`, by ID; `Loadout.injuries`, by slot) sits in a slot, which can't be used, and weakens that stance alone; several multiply. Its name shows in the slot, dull red. They come from a duel week's events:
+  - **Cracked Rib:** takes 20% more damage. **Torn Grip:** deals 20% less. **Concussion:** the indicator goes 20% faster. (All three while it's the active stance.)
+  - **Sprained Ankle:** its bar refills 25% slower, active or not. **Bruised Forearm:** Block takes half as much off. **Shaken Nerves:** its channels take a third longer.
 - **The active stance refills at its rate, the others twice as fast** (`inactiveRate`). ATB is there to limit how long one stance can be leaned on, not to be maximized by switching. **Haste** speeds up all three.
 - **Channelling doesn't tie a stance up:** its other slots still work and it keeps refilling. Each slot channels one cast at a time.
 - **Overspending** a stance (paying more than its bar holds) takes it below empty: **it's exhausted** (red, EXHAUSTED) until it refills to empty, its slots doing nothing. **While any stance is exhausted, every blow that hurts does double** (`exhaustedTakes`). A hold that drains its stance below empty stops.
@@ -84,7 +87,21 @@ The duel week calls it through `BattleData`.
 | **Charge** | 1 when let go, 0.5 a second held | Hold to charge (3.5s to full), let go to strike: 3–15 (+4 on a crit), building exponentially; the indicator speeds up the same way, 160 to 360°/s. |
 | **Sprint** | 0, 1 a second | Hold: the indicator at 300°/s. |
 
-**The starting kit** (`OPENING_LOADOUT`): three plain stances, two actions each. **1:** Attack, Block. **2:** Magic, Evade. **3:** Buff, Evade. What repeats sits in the same slot each time: Evade bottom right, Block bottom left. The rest is empty, to fill with what a week deals: each copy of an action owned fills one slot. A test fight (`TEST_LOADOUT`) uses the same.
+**Every action has an upgrade** (`UPGRADES`; its ID is the action's with a `+`, its name too), at the same cost:
+
+| Upgraded | What changes |
+|---|---|
+| **Attack+** | 6 damage, 12 on a crit |
+| **Evade+** | Gives back a quarter bar when it dodges |
+| **Block+** | 9 off every blow |
+| **Magic+** | Channels in 6s |
+| **Buff+** | ×1.5 damage (doesn't stack with Buff) |
+| **Haste+** | ×1.75 refill (doesn't stack with Haste) |
+| **Deathblow+** | 28 |
+| **Charge+** | Up to 20 (+4 on a crit) |
+| **Sprint+** | Drains half a bar a second |
+
+**The starting kit** (`OPENING_LOADOUT`): three plain stances, two actions each. **1:** Attack, Block. **2:** Magic, Evade. **3:** Buff, Evade. What repeats sits in the same slot each time: Evade bottom right, Block bottom left. The rest is empty, to fill with what a week deals, each for good. A test fight (`TEST_LOADOUT`) uses the same.
 
 ## Casts
 
@@ -213,7 +230,7 @@ The main menu's **Battle** lists every enemy in `ENEMIES`, with its HP bars and 
 
 ## Inputs (`BattleData`)
 
-- **HP, max HP, the loadout, HP bars:** a duel week's run (`hp`, `maxHp`, `stances`, `rounds`). Without `stances`, `TEST_LOADOUT`.
+- **HP, max HP, the loadout, HP bars:** a duel week's run (`hp`, `maxHp`, `stances`, `named`, `injuries`, `rounds`). Without `stances`, `TEST_LOADOUT`.
 - **`place`:** fights where `#place` would show it (`data/places.ts`). **`dressAs`:** the enemy fights as one of the cast.
 - **`ambush: 'you'`:** nothing for now.
 - **`ambush: 'them'`:** in the first HP bar, the enemy attacks from the first moment.
@@ -227,7 +244,7 @@ The main menu's **Battle** lists every enemy in `ENEMIES`, with its HP bars and 
 **Enemy techniques** are `EnemyTechniqueDef`s, active or passive by their effect (`isActiveEffect`), data by ID. What they build on the ring has a `built` hook (how many of its arcs are up), which Stagger counts.
 
 **Where things are:**
-- **`data/battle.ts`**: `PLAYER` (health, indicator speed, `attackCritWidth`, `atb`, `exhaustedTakes`, `block`, `castThreshold`), `STAGGER`, `ZONES`, `STANCES` (the named stances), `ACTIONS`, `OPENING_LOADOUT`, `TEST_LOADOUT`, `MATCH_CONTENT` and `HIT_STOP_MS`.
+- **`data/battle.ts`**: `PLAYER` (health, indicator speed, `attackCritWidth`, `atb`, `exhaustedTakes`, `block`, `castThreshold`), `STAGGER`, `ZONES`, `STANCES` (the named stances), `INJURIES`, `ACTIONS` (upgraded ones too), `OPENING_LOADOUT`, `TEST_LOADOUT`, `MATCH_CONTENT` and `HIT_STOP_MS`.
 - **`data/enemies/`**: one file each (an `EnemyDef` with its `behavior`), `ENEMY_TECHNIQUES` (`techniques.ts`), and `ENEMIES` (fought), `SHELVED_ENEMIES` and `DRESSED_ROUND_STORY` (`index.ts`).
 - **`data/battleLook.ts`** how it looks and sounds; **`data/battleText.ts`** every word on screen (`BATTLE_TEXT`).
 - **`model/battle/`**, plain modules tested in `tst/model/battle/`:

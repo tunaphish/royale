@@ -11,7 +11,7 @@
  */
 import { Duel, startingHealth, type DuelResult, type DuelSetup, type PlayerTechnique } from './duel';
 import { pickWeighted } from './random';
-import { SLOT_COUNT, STANCE_COUNT, type ActionDef, type DuelRules, type EnemyDef, type EnemyTechniqueDef, type Loadout, type PlacedAction, type PlayerTuning, type StanceDef, type ZoneDef } from './types';
+import { SLOT_COUNT, STANCE_COUNT, type ActionDef, type DuelRules, type EnemyDef, type EnemyTechniqueDef, type InjuryDef, type Loadout, type PlacedAction, type PlayerTuning, type StanceDef, type ZoneDef } from './types';
 
 /** Everything a fight reads (`MATCH_CONTENT` in `data/battle.ts`). */
 export interface MatchContent {
@@ -22,6 +22,8 @@ export interface MatchContent {
   actions: Record<string, ActionDef>;
   /** Every named stance, by ID. */
   stances: Record<string, StanceDef>;
+  /** Every injury, by ID. */
+  injuries: Record<string, InjuryDef>;
   /** Every enemy technique, by ID: what enemies pick from between HP bars. */
   enemyTechniques: Record<string, EnemyTechniqueDef>;
 }
@@ -29,14 +31,16 @@ export interface MatchContent {
 /** `between`: between HP bars (the enemy's talk and pick); `round`: a duel under way; `over`. */
 export type MatchPhase = 'between' | 'round' | 'over';
 
-/** A loadout made whole: `STANCE_COUNT` stances of `SLOT_COUNT` slots, unknown actions taken out; plain stances where none is named. */
+/** A loadout made whole: `STANCE_COUNT` stances of `SLOT_COUNT` slots, unknown actions and those under an injury taken out; plain stances where none is named. */
 export const fullLoadout = (loadout: Loadout, actions: Record<string, ActionDef>): Required<Loadout> => ({
   named: Array.from({ length: STANCE_COUNT }, (_, stance) => loadout.named?.[stance] ?? null),
   stances: Array.from({ length: STANCE_COUNT }, (_, stance) =>
     Array.from({ length: SLOT_COUNT }, (_, slot) => {
       const id = loadout.stances[stance]?.[slot] ?? null;
-      return id && actions[id] ? id : null;
+      return id && actions[id] && !loadout.injuries?.[stance]?.[slot] ? id : null;
     })),
+  injuries: Array.from({ length: STANCE_COUNT }, (_, stance) =>
+    Array.from({ length: SLOT_COUNT }, (_, slot) => loadout.injuries?.[stance]?.[slot] ?? null)),
 });
 
 export class Match {
@@ -76,6 +80,12 @@ export class Match {
     return id ? this.content.actions[id] : null;
   }
 
+  /** The injury in a slot, if any. */
+  injuryIn(stance: number, slot: number): InjuryDef | null {
+    const id = this.loadout.injuries[stance][slot];
+    return id ? this.content.injuries[id] ?? null : null;
+  }
+
   /** The named stance one of the three is, if it's one. */
   stanceIn(stance: number): StanceDef | null {
     const id = this.loadout.named[stance];
@@ -92,6 +102,7 @@ export class Match {
       zones: content.zones,
       actions,
       stances: this.loadout.named.map((_, stance) => this.stanceIn(stance)),
+      injuries: this.loadout.injuries.map((ids, stance) => ids.flatMap((_, slot) => this.injuryIn(stance, slot) ?? [])),
       enemy: this.enemy,
       enemyTechniques: this.enemyLoadout.map((id) => content.enemyTechniques[id]),
       enemyTechniqueIds: [...this.enemyLoadout],

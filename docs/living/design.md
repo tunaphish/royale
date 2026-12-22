@@ -65,8 +65,9 @@ The numbers and rules are in [004-duel-week.md](../features/004-duel-week.md); t
 
 You build toward beating one opponent:
 
-- **Stances:** three, of four slots each. They start plain; a named one has a passive (Counter, Flow, Reckless…). The first is picked on Sunday.
-- **Actions:** won as rewards and shown as cards, the same one again and again. Each copy fills one slot, in any stance. You start with six, half the slots; they're arranged in the menu's Stances tab, between fights.
+- **Stances:** things you own, of four slots each; three are equipped, changed in the menu's Stances tab between fights. They start plain; a named one has a passive (Counter, Flow, Reckless…). The first is picked on Sunday, another midweek.
+- **Actions:** won as rewards and shown as cards, the same one again and again. **Each is committed to the slot it's put in:** it stays until something empties the slot, and a full slot can't be filled over. (Slots can swap places inside their stance.) You start with six, half the slots. Each can be upgraded once.
+- **Injuries:** events' curses. Each fills a slot of an equipped stance, empty or not, and weakens that stance until it's treated.
 - **Relics:** always on, varied effects.
 - **Potions:** at most 3, used between fights.
 - **Health:** 100 at most, 80 on Sunday; carries from fight to fight across the week; what you bring into the duel.
@@ -78,10 +79,10 @@ Every slot is one activity:
 
 - **Training:** a quick fight against a beast, one HP bar. Gold and a pick of techniques.
 - **Sparring** (an elite): a harder fight against another student, two HP bars. As training, plus a relic.
-- **Event:** a situation with choices (ink). Anything can come of it.
-- **Treasure:** a relic, midweek, always.
+- **Event:** a situation with choices (ink). Anything can come of it. There are 22, each a parallel of one of Slay the Spire's Act 1 events.
+- **Treasure:** another named stance, 1 of 3, with one random action in it: midweek, always.
 - **Shop:** three in the whole schedule. Spend gold on techniques, relics, potions.
-- **Infirmary:** heal (maybe upgrade a technique instead).
+- **Infirmary:** heal, treat an injury, or upgrade an action. One of the three, Saturday's too.
 - **The duel:** three HP bars against the opponent.
 
 ## The schedule

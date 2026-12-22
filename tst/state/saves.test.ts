@@ -28,7 +28,7 @@ describe('save migrations', () => {
 
     const state = new SaveManager(storage).load('main');
 
-    expect(SAVE_VERSION).toBe(22);
+    expect(SAVE_VERSION).toBe(23);
     expect(state).toEqual({ gold: 12, stats: { nerve: 2 }, flags: { met_witch: true }, week: null });
   });
 

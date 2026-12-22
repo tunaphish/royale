@@ -1,7 +1,7 @@
 import { WEEK_TEXT as T } from '../../data/week/text';
-import { canBuy, canClaim, choices, endOf, nextSlot, sessionOf, spareActions } from './run';
+import { burnGives, canBuy, canClaim, choices, endOf, infirmaryHeals, nextSlot, sessionOf, slotsFor, type LoadoutSlot } from './run';
 import type { ActionKind } from '../battle/duel';
-import type { Session, WeekData, WeekRun } from './types';
+import type { Session, SlotOp, WeekData, WeekRun } from './types';
 
 /**
  * How the duel week looks, worked out from the run with every word filled
@@ -51,6 +51,24 @@ export type ItemView = { key: string; name: string; description: string; icon: s
 /** An action in a slot (null: an empty one). */
 export type ActionView = { id: string; name: string; description: string; kind: ActionKind } | null;
 
+/** A slot: what's in it, and the injury over it. */
+export type SlotView = { action: ActionView; injury: { name: string; description: string } | null };
+
+/** A stance the player owns; `index` is its place in `run.stances`. */
+export type OwnedStanceView = { index: number; name: string | null; description: string | null; slots: SlotView[] };
+
+/** A slot to pick, for something to be done to it (`SlotOp`). */
+export type SlotPromptView = {
+  title: string;
+  /** What's being placed, or what's picked and what it would become. */
+  about: { name: string; description: string } | null;
+  eligible: LoadoutSlot[];
+  picked: LoadoutSlot | null;
+  confirm: string;
+  /** The way out, if there is one. */
+  cancel: string | null;
+};
+
 export type WeekViewModel = {
   hp: number;
   maxHp: number;
@@ -67,18 +85,18 @@ export type WeekViewModel = {
     /** What's next is decided (the session's next slot, Saturday's): on to it, or not yet. */
     canGo: boolean;
   };
-  /** Sunday's named stances to pick from, as cards. */
-  stanceCards: { id: string; name: string; description: string }[];
+  /** Named stances to pick from, as cards; midweek's with the action that comes in each. */
+  stanceCards: { id: string; name: string; description: string; action: string | null }[];
   /** A won fight's spoils, one tap each. */
   rewards: { index: number; icon: string; label: string; note?: string; disabled: boolean }[];
-  /** Technique cards to pick from (or one given, to take). */
-  cards: { id: string; name: string; description: string }[];
+  /** Technique cards to pick from (or one given, to take: an injury too). */
+  cards: { id: string; name: string; description: string; injury: boolean }[];
+  /** A slot to pick, if one is asked for. */
+  prompt: SlotPromptView | null;
+  infirmary: { id: 'heal' | 'treat' | 'upgrade'; label: string; detail: string; disabled: boolean }[];
   shop: { title: string; items: { index: number; label: string; note: string; disabled: boolean }[] } | null;
-  /** The menu's Stances tab: the three stances, and the actions owned that aren't in one. */
-  loadout: {
-    stances: { name: string | null; description: string | null; slots: ActionView[] }[];
-    spare: (NonNullable<ActionView> & { copies: number })[];
-  };
+  /** The menu's Stances tab: the three equipped, in order, and the other stances owned. */
+  loadout: { equipped: OwnedStanceView[]; benched: OwnedStanceView[] };
 };
 
 const actionView = (data: WeekData, id: string): NonNullable<ActionView> => {
@@ -123,16 +141,43 @@ const relicView = (data: WeekData, id: string, icon: string): ItemView =>
 const potionView = (data: WeekData, id: string, index: number, icon: string): ItemView =>
   ({ key: `potion:${index}:${id}`, name: data.potions[id]?.name ?? id, description: data.potions[id]?.description ?? '', icon: data.potions[id]?.icon ?? icon });
 
-/** Options from the screen: the session picked on the calendar, the technique cards up, the icons, and names. */
+/** A slot being asked for: what for, what's going in (`place`), which is picked, and how it's backed out of. */
+export type SlotPrompt = { op: SlotOp; id?: string; picked: LoadoutSlot | null; cancel: 'skip' | 'back' | null };
+
+const promptView = (run: WeekRun, data: WeekData, { op, id, picked, cancel }: SlotPrompt): SlotPromptView => {
+  const stance = picked ? run.stances[picked.stance] : null;
+  const injury = stance && picked ? stance.injuries[picked.slot] : null;
+  const action = stance && picked ? stance.slots[picked.slot] : null;
+  const about = () => {
+    if (op === 'place') return id ? data.techniques[id] : null;
+    if (injury) return data.injuries[injury];
+    if (!action) return null;
+    if (op === 'upgrade') return data.techniques[data.techniques[action].upgrade ?? action];
+    if (op === 'burn') return { name: data.techniques[action].name, description: T.prompt.burn(burnGives(run, data, action), run.maxHp) };
+    return data.techniques[action];
+  };
+  const shown = about();
+  return {
+    title: T.prompt.titles[op],
+    about: shown ? { name: shown.name, description: shown.description } : null,
+    eligible: slotsFor(run, data, op),
+    picked,
+    confirm: T.prompt.confirm[op],
+    cancel: cancel && T.reward[cancel],
+  };
+};
+
+/** Options from the screen: the session picked on the calendar, the cards up, the slot asked for, the icons, and names. */
 export type ViewOptions = {
   picked: string | null;
-  /** Technique IDs shown as cards. */
+  /** Technique IDs shown as cards (injuries too, when given). */
   cards?: string[];
+  prompt?: SlotPrompt | null;
   icons: { relic: string; potion: string };
   name: (character: string) => string;
 };
 
-export const weekView = (run: WeekRun, data: WeekData, { picked, cards = [], icons, name }: ViewOptions): WeekViewModel => {
+export const weekView = (run: WeekRun, data: WeekData, { picked, cards = [], prompt = null, icons, name }: ViewOptions): WeekViewModel => {
   const pickedSession = sessionOf(run, picked);
   const now = nextSlot(run);
   const joinable = new Set(choices(run).map((o) => o.id));
@@ -158,7 +203,19 @@ export const weekView = (run: WeekRun, data: WeekData, { picked, cards = [], ico
     const next = run.phase === 'saturday' && !run.pending && calendarNow(run) === slots + i;
     return { ...cell, session: null, column: 0, span: width, slot: slots + i, first: i === 0, last: i === 1, next, state: next ? 'joined' : i === 0 && run.rested ? 'attended' : 'other' };
   });
-  const spare = spareActions(run);
+  const stanceView = (index: number): OwnedStanceView => {
+    const { named: id, slots, injuries } = run.stances[index];
+    const named = id ? data.stances[id] : undefined;
+    return {
+      index,
+      name: named?.name ?? null,
+      description: named?.description ?? null,
+      slots: slots.map((action, i) => {
+        const injury = injuries[i];
+        return { action: action === null ? null : actionView(data, action), injury: injury ? data.injuries[injury] ?? null : null };
+      }),
+    };
+  };
 
   return {
     hp: run.hp,
@@ -188,7 +245,12 @@ export const weekView = (run: WeekRun, data: WeekData, { picked, cards = [], ico
       canGo: !run.pending && (!!run.session || run.phase === 'saturday'),
       canJoin: !!pickedSession && joinable.has(pickedSession.id),
     },
-    stanceCards: pending?.kind === 'stance' ? pending.offer.map((id) => ({ id, name: data.stances[id].name, description: data.stances[id].description })) : [],
+    stanceCards: pending?.kind === 'stance' ? pending.offer.map((id, i) => ({
+      id,
+      name: data.stances[id].name,
+      description: data.stances[id].description,
+      action: pending.actions?.[i] ? data.techniques[pending.actions[i]].name : null,
+    })) : [],
     rewards: pending?.kind === 'reward'
       ? pending.items.map((item, index) => {
         switch (item.kind) {
@@ -203,16 +265,25 @@ export const weekView = (run: WeekRun, data: WeekData, { picked, cards = [], ico
             const relic = relicView(data, item.id, icons.relic);
             return { index, icon: relic.icon, label: relic.name, note: relic.description, disabled: false };
           }
-          case 'technique':
-            return { index, icon: T.icons.technique, label: T.reward.technique, disabled: false };
+          case 'technique': {
+            const full = !canClaim(run, data, item);
+            return { index, icon: T.icons.technique, label: T.reward.technique, note: full ? T.reward.slotsFull : undefined, disabled: full };
+          }
         }
       })
       : [],
-    cards: cards.filter((id) => data.techniques[id]).map((id) => ({
-      id,
-      name: data.techniques[id].name,
-      description: data.techniques[id].description,
-    })),
+    cards: cards.flatMap((id) => {
+      const card = data.techniques[id] ?? data.injuries[id];
+      return card ? [{ id, name: card.name, description: card.description, injury: !data.techniques[id] }] : [];
+    }),
+    prompt: prompt && promptView(run, data, prompt),
+    infirmary: pending?.kind === 'infirmary'
+      ? [
+        { id: 'heal', ...T.infirmary.heal(infirmaryHeals(run, data)), disabled: false },
+        { id: 'treat', ...T.infirmary.treat, disabled: slotsFor(run, data, 'treat').length === 0 },
+        { id: 'upgrade', ...T.infirmary.upgrade, disabled: slotsFor(run, data, 'upgrade').length === 0 },
+      ]
+      : [],
     shop: shopping
       ? {
         title: T.shop.title,
@@ -223,11 +294,8 @@ export const weekView = (run: WeekRun, data: WeekData, { picked, cards = [], ico
       }
       : null,
     loadout: {
-      stances: run.stances.map((slots, i) => {
-        const named = run.named[i] ? data.stances[run.named[i]] : undefined;
-        return { name: named?.name ?? null, description: named?.description ?? null, slots: slots.map((id) => (id === null ? null : actionView(data, id))) };
-      }),
-      spare: [...new Set(spare)].map((id) => ({ ...actionView(data, id), copies: spare.filter((s) => s === id).length })),
+      equipped: run.equipped.map(stanceView),
+      benched: run.stances.map((_, i) => i).filter((i) => !run.equipped.includes(i)).map(stanceView),
     },
   };
 };

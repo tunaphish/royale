@@ -35,6 +35,7 @@ export const WEEK_TUNING: WeekTuning = {
   infirmary: 0.3,
   // an event slot once every event has played: nothing happens but rest
   noEvents: 12,
+  burn: { heal: 5, maxHp: 10 },
   shop: {
     techniques: 3,
     relics: 2,

@@ -31,6 +31,29 @@ export interface StanceDef {
   takes?: number;
 }
 
+/**
+ * An injury (`INJURIES`): it sits in a slot of a stance, which can't be used,
+ * and weakens that stance alone. Each number multiplies, several injuries
+ * together; what it leaves out is as usual.
+ */
+export interface InjuryDef {
+  name: string;
+  /** What it does, for the player who has it: a line, in plain words. */
+  description: string;
+  /** Damage taken while it's the active stance. */
+  takes?: number;
+  /** Damage dealt from it. */
+  deals?: number;
+  /** How fast its bar refills. */
+  refill?: number;
+  /** How much Block takes off in it. */
+  block?: number;
+  /** How long its channels take. */
+  channel?: number;
+  /** How fast the indicator goes while it's the active stance. */
+  indicator?: number;
+}
+
 /** Everything about the player's side that isn't an action. */
 export interface PlayerTuning {
   /** HP, carried across every HP bar of a fight. */
@@ -69,13 +92,13 @@ export interface BlowDef {
 /** What a tap does. */
 export type TapDef =
   | { kind: 'blow'; blow: BlowDef }
-  /** Evade: inside an enemy hit's arc it dodges that hit (not a cast); outside one, a miss. */
-  | { kind: 'evade' };
+  /** Evade: inside an enemy hit's arc it dodges that hit (not a cast), giving back `refund` bars; outside one, a miss. */
+  | { kind: 'evade'; refund?: number };
 
 /** What a hold does, for as long as it's held. */
 export type HoldDef =
-  /** Block: every blow that lands is blocked whole, paid for by its damage (`PlayerTuning.block`). */
-  | { kind: 'block' }
+  /** Block: every blow that lands does `reduction` less (`PlayerTuning.block`'s if left out). */
+  | { kind: 'block'; reduction?: number }
   /**
    * A charge: let go, a blow where the indicator is, from `damage` to
    * `maxDamage`, building exponentially over `chargeMs`; the indicator speeds
@@ -139,6 +162,8 @@ export interface Loadout {
   stances: (string | null)[][];
   /** The named stance (`STANCES`) each of the three is, by ID; null, or left out, for a plain one. */
   named?: (string | null)[];
+  /** The injury (`INJURIES`) in each slot, by ID: the slot can't be used. None if left out. */
+  injuries?: (string | null)[][];
 }
 
 /**
@@ -368,6 +393,8 @@ export interface DuelRules {
   actions: PlacedAction[];
   /** What each stance is, if it's a named one. */
   stances?: (StanceDef | null)[];
+  /** Each stance's injuries. */
+  injuries?: InjuryDef[][];
   enemy: EnemyDef;
   /** The enemy's techniques this HP bar. */
   enemyTechniques: EnemyTechniqueDef[];

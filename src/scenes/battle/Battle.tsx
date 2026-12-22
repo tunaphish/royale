@@ -60,6 +60,8 @@ export type BattleData = {
   stances?: (string | null)[][];
   /** The named stance each of the three is (keys in `STANCES`); all plain if left out. */
   named?: (string | null)[];
+  /** The injury in each slot (keys in `INJURIES`); none if left out. */
+  injuries?: (string | null)[][];
   /** The run's gold, potions and relics for the HUD (a duel week's); the HUD shows only HP and the menu without them. */
   hud?: HudBag;
 };
@@ -175,7 +177,7 @@ export class Battle extends Phaser.Scene {
     this.exit.fadeIn();
 
     const hp = Number(this.setup.hp);
-    this.match = new Match(narrowContent(MATCH_CONTENT, { maxHp: this.setup.maxHp }), this.enemy, { stances: this.setup.stances ?? TEST_LOADOUT.stances, named: this.setup.named }, {
+    this.match = new Match(narrowContent(MATCH_CONTENT, { maxHp: this.setup.maxHp }), this.enemy, { stances: this.setup.stances ?? TEST_LOADOUT.stances, named: this.setup.named, injuries: this.setup.injuries }, {
       health: Number.isFinite(hp) && hp > 0 ? hp : undefined,
       ambush: this.setup.ambush,
     });
@@ -377,7 +379,7 @@ export class Battle extends Phaser.Scene {
   /** What's in the player's slots, by name, as the controls show them. */
   private syncLoadout(): void {
     const { match } = this;
-    this.store.setNames(match.loadout.stances.map((ids, stance) => ids.map((_, slot) => match.actionIn(stance, slot)?.name ?? null)), match.loadout.named.map((_, stance) => match.stanceIn(stance)?.name ?? null));
+    this.store.setNames(match.loadout.stances.map((ids, stance) => ids.map((_, slot) => match.actionIn(stance, slot)?.name ?? null)), match.loadout.named.map((_, stance) => match.stanceIn(stance)?.name ?? null), match.loadout.injuries.map((ids, stance) => ids.map((_, slot) => match.injuryIn(stance, slot)?.name ?? null)));
   }
 
   private syncPhase(): void {

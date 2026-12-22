@@ -1,3 +1,8 @@
+/* choices up: the box grows over the stage to fit them, from its usual third */
+.choosing {
+  grid-template-rows: minmax(0, 1fr) minmax(calc(100% / 3), auto);
+}
+
 .box {
   min-height: 0;
   font-size: 20px;
@@ -51,6 +56,7 @@
 .stance1 { --stance: #ffb340; }
 .stance2 { --stance: #ff6fc0; }
 .stance3 { --stance: #3fd9d0; }
+.stanceBenched { --stance: #8d879c; }
 .kindAttack { --kind: #c4473a; }
 .kindDefense { --kind: #3f74b5; }
 .kindMagic { --kind: #7d55e0; }
@@ -99,6 +105,33 @@
 .stanceSlotEmpty {
   background: #1c1c1c;
   border: 1px dashed #555;
+}
+
+/* an injury sits in the slot, over what's in it */
+.stanceSlotInjured {
+  color: #d98a8a;
+  background: #2a1518;
+  border: 1px dashed #8a3a40;
+}
+
+.stanceSlot:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.stanceName:disabled {
+  cursor: default;
+}
+
+/* a slot asked for: every stance owned, scrolling if there are many */
+.slotStances {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* room kept for what it says, so nothing moves as a slot is picked */
+.slotAbout {
+  min-height: 56px;
 }
 
 .held {
@@ -456,6 +489,12 @@
 .card:hover {
   background: #2b2838;
   border-color: yellow;
+}
+
+/* an injury: taken, not won */
+.cardInjury {
+  border-color: #8a3a40;
+  background: #2a1518;
 }
 
 .cardName {

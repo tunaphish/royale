@@ -23,7 +23,7 @@ export const localStorageStorage: SaveStorage = {
 };
 
 /** Bump this whenever GameStateData changes shape, and add a migration below. */
-export const SAVE_VERSION = 22;
+export const SAVE_VERSION = 23;
 
 /**
  * Upgrades a save from version N to N + 1. To change the save format:
@@ -141,6 +141,8 @@ const MIGRATIONS: Record<number, (state: any) => any> = {
   20: (state) => ({ ...state, week: null }),
   // v22 made actions copies the player owns, added named stances and a new starting kit: a run on the old ones is dropped
   21: (state) => ({ ...state, week: null }),
+  // v23 committed actions to their slots, made stances things the player owns, and added injuries: a run before them is dropped
+  22: (state) => ({ ...state, week: null }),
 };
 
 export type SaveFile = { version: number; savedAt: number; state: GameStateData };

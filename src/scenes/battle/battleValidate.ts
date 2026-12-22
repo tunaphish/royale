@@ -1,7 +1,7 @@
 import * as battle from '../../data/battle';
 import * as enemies from '../../data/enemies';
 import * as look from '../../data/battleLook';
-import type { ActionDef, EnemyAttackDef, EnemyDef, EnemyTechniqueDef, Loadout, PlayerTuning, StanceDef, ZoneDef } from '../../model/battle/types';
+import type { ActionDef, EnemyAttackDef, EnemyDef, EnemyTechniqueDef, InjuryDef, Loadout, PlayerTuning, StanceDef, ZoneDef } from '../../model/battle/types';
 import { ACTIVE_EFFECTS, effectModule, type Checks } from '../../model/battle/effects';
 import { honed } from '../../model/battle/effects/hone';
 import { evadeWindows } from '../../model/battle/reach';
@@ -29,6 +29,8 @@ export interface BattleContent {
   actions: Record<string, ActionDef>;
   /** The named stances, by ID. */
   stances: Record<string, StanceDef>;
+  /** The injuries, by ID. */
+  injuries: Record<string, InjuryDef>;
   /** The loadouts the data starts fights on. */
   loadouts: Record<string, Loadout>;
   enemyTechniques: Record<string, EnemyTechniqueDef>;
@@ -48,6 +50,7 @@ export const BATTLE_CONTENT: BattleContent = {
   zones: battle.ZONES,
   actions: battle.ACTIONS,
   stances: battle.STANCES,
+  injuries: battle.INJURIES,
   loadouts: { OPENING_LOADOUT: battle.OPENING_LOADOUT, TEST_LOADOUT: battle.TEST_LOADOUT },
   enemyTechniques: enemies.ENEMY_TECHNIQUES,
   enemies: enemies.ENEMIES,
@@ -117,6 +120,13 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
       if (value !== undefined) positive(`STANCES.${id}.${key}`, value);
     }
   }
+  for (const [id, injury] of Object.entries(content.injuries)) {
+    if (!injury.description.trim()) fail(`INJURIES.${id}.description`, 'needs a description: the card and the menu show it');
+    for (const key of ['takes', 'deals', 'refill', 'block', 'channel', 'indicator'] as const) {
+      const value = injury[key];
+      if (value !== undefined) positive(`INJURIES.${id}.${key}`, value);
+    }
+  }
   positive('STAGGER.ms', battle.STAGGER.ms);
   positive('STAGGER.takes', battle.STAGGER.takes);
   zones('ZONES', content.zones);
@@ -142,6 +152,7 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
     switch (use.kind) {
       case 'tap':
         if (use.tap.kind === 'blow') blow(`${where}.use.tap.blow`, use.tap.blow);
+        else if (use.tap.refund !== undefined) notNegative(`${where}.use.tap.refund`, use.tap.refund);
         return;
       case 'hold':
         if (use.hold.kind === 'charge') {
@@ -156,6 +167,7 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
           positive(`${where}.use.hold.indicatorSpeed`, use.hold.indicatorSpeed);
           if (!(def.atbPerSecond! > 0)) fail(`${where}.atbPerSecond`, 'a sprint needs a drain, or it runs forever');
         }
+        if (use.hold.kind === 'block' && use.hold.reduction !== undefined) notNegative(`${where}.use.hold.reduction`, use.hold.reduction);
         if (use.hold.kind === 'block' && !(def.atbPerSecond! > 0)) fail(`${where}.atbPerSecond`, 'Block needs a drain, or it holds forever');
         return;
       case 'ready':

@@ -1,6 +1,7 @@
 import type { Story } from 'inkjs/engine/Story';
 import { characterName } from '../../data/characters';
 import type { GameState } from '../../state/gameState';
+import type { EventFight, SlotOp } from '../../model/week/types';
 
 /** What ink tells the screen playing it, beyond the game's state. */
 export type InkHooks = {
@@ -22,6 +23,20 @@ export type WeekInk = {
   addPotion(id: string): void;
   /** Technique cards to pick one from (or skip), as after a fight; the story waits for the pick. */
   pickTechnique(): void;
+  potions(): number;
+  losePotion(): void;
+  /** Whether there's a slot this can be done to. */
+  can(op: SlotOp): boolean;
+  /** The player picks a slot, and this is done to it; the story waits. */
+  change(op: Exclude<SlotOp, 'place' | 'copy'>): void;
+  copySlot(): void;
+  upgradeRandom(count: number): void;
+  injure(id: string): void;
+  treatAll(): void;
+  /** A fight, once the story has ended. */
+  startFight(fight: EventFight): void;
+  /** A number from `low` to `high`, the same after a reload. */
+  roll(low: number, high: number): number;
 };
 
 /**
@@ -62,4 +77,18 @@ const bindWeekFunctions = (story: Story, week: WeekInk | undefined): void => {
   story.BindExternalFunction('add_relic', (id: string) => week?.addRelic(id), false);
   story.BindExternalFunction('add_potion', (id: string) => week?.addPotion(id), false);
   story.BindExternalFunction('pick_technique', () => week?.pickTechnique(), false);
+  story.BindExternalFunction('potions', () => week?.potions() ?? 0, true);
+  story.BindExternalFunction('lose_potion', () => week?.losePotion(), false);
+  story.BindExternalFunction('can', (op: SlotOp) => week?.can(op) ?? false, true);
+  story.BindExternalFunction('empty_slot', () => week?.change('empty'), false);
+  story.BindExternalFunction('transform_slot', () => week?.change('transform'), false);
+  story.BindExternalFunction('upgrade_slot', () => week?.change('upgrade'), false);
+  story.BindExternalFunction('burn_slot', () => week?.change('burn'), false);
+  story.BindExternalFunction('give_slot', () => week?.change('give'), false);
+  story.BindExternalFunction('copy_slot', () => week?.copySlot(), false);
+  story.BindExternalFunction('upgrade_random', (count: number) => week?.upgradeRandom(count), false);
+  story.BindExternalFunction('injure', (id: string) => week?.injure(id), false);
+  story.BindExternalFunction('treat_all', () => week?.treatAll(), false);
+  story.BindExternalFunction('start_fight', (fight: EventFight) => week?.startFight(fight), false);
+  story.BindExternalFunction('roll', (low: number, high: number) => week?.roll(low, high) ?? low, false);
 };

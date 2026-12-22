@@ -41,6 +41,16 @@ describe('game.ink bindings', () => {
       addRelic: (id) => void run.got.push(`relic:${id}`),
       addPotion: (id) => void run.got.push(`potion:${id}`),
       pickTechnique: () => void run.got.push('pick'),
+      potions: () => 0,
+      losePotion: () => void run.got.push('lose'),
+      can: () => true,
+      change: (op) => void run.got.push(op),
+      copySlot: () => void run.got.push('copy'),
+      upgradeRandom: (count) => void run.got.push(`upgrade:${count}`),
+      injure: (id) => void run.got.push(`injure:${id}`),
+      treatAll: () => void run.got.push('treat'),
+      startFight: (fight) => void run.got.push(`fight:${fight}`),
+      roll: (low) => low,
     };
     const { state, text } = play(`
 ~ add_hp(-5)

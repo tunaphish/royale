@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fullLoadout, Match } from '../../../src/model/battle/match';
-import { MATCH_CONTENT, OPENING_LOADOUT, PLAYER, STANCES, TEST_LOADOUT } from '../../../src/data/battle';
+import { INJURIES, MATCH_CONTENT, OPENING_LOADOUT, PLAYER, STANCES, TEST_LOADOUT } from '../../../src/data/battle';
 import { ENEMIES } from '../../../src/data/enemies';
 import type { EnemyDef, Loadout } from '../../../src/model/battle/types';
 import type { PlayerTechnique } from '../../../src/model/battle/duel';
@@ -42,6 +42,7 @@ describe('a match', () => {
     expect(fullLoadout({ stances: [['attack', 'nope'], ['attack']] }, MATCH_CONTENT.actions)).toEqual({
       stances: [['attack', null, null, null], ['attack', null, null, null], [null, null, null, null]],
       named: [null, null, null],
+      injuries: [[null, null, null, null], [null, null, null, null], [null, null, null, null]],
     });
   });
 
@@ -52,6 +53,12 @@ describe('a match', () => {
       ['Magic', 1, 0], ['Evade', 1, 3],
       ['Buff', 2, 0], ['Evade', 2, 3],
     ]);
+  });
+
+  it('takes an injured slot out of play, and gives the injury to its stance', () => {
+    const rules = matchWith(thief(), { ...OPENING_LOADOUT, injuries: [['rib', null, null, null]] }).rules();
+    expect(rules.actions.some((a) => a.stance === 0 && a.slot === 0)).toBe(false);
+    expect(rules.injuries).toEqual([[INJURIES.rib], [], []]);
   });
 
   it('starts on plain stances, and plays a named one where it is', () => {

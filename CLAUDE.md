@@ -61,6 +61,7 @@ Dev-only URL params (ignored in production builds):
 - **The box is for flavour; the UI says what happens.** Hurts, gold, finds and technique picks show in the game's UI (as in a fight), never as lines in the box, and no captions explain the UI (`docs/living/design.md`, "Presentation"). Don't add explanatory text like "Mana 6: fielding 5, 1 carries over." HP bars are `HpBar` elsewhere.
 - Text is 12px unless a class says otherwise: `index.html` sets it on `body`, and everything inherits (buttons and inputs too).
 - One-off sounds use `this.sound.play(key)`. Only music uses `this.sound.add`, and it must be destroyed on the scene's `shutdown` event, because Phaser's sound manager is global: a scene's song is a `SceneSong` (`scenes/common/sceneSong.ts`), which does that, and pauses for a story's own `#music` (`pauseFor(player)`).
+- **The box grows to fit an event's (or the infirmary's) choices** in the week (`.choosing`), so what a choice costs is never below the fold.
 - **`Choice` plays its own sounds:** hovering plays `choice-hover` (`playUiSound`, `scenes/ui/uiSound.ts`); views don't pass hover handlers.
 - **Assets are found automatically:** drop a file in the right `src/assets/` folder; there's no list to update. Boot loads everything up front.
   - Audio keys are the file name (`attack`, `knight`). Image keys are the path under `images/` without extension (`backgrounds/supermarket`, `characters/thief`).

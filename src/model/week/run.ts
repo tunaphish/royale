@@ -1,7 +1,8 @@
 import { seededRoll } from '../random';
 import { generateWeek } from './generate';
 import type {
-  Activity, PotionDef, RelicEffect, RewardItem, Session, ShopItem, WeekData, WeekEvent, WeekFight, WeekFightOutcome, WeekRun, WeekStanceOffer,
+  Activity, EventDef, EventFight, OwnedStance, PotionDef, RelicEffect, RewardItem, Session, ShopItem, SlotOp, WeekData, WeekEvent, WeekFight, WeekFightOutcome, WeekRun,
+  WeekStanceOffer,
 } from './types';
 
 /**
@@ -14,12 +15,13 @@ import type {
 /** What the scene does next. */
 export type WeekStep =
   | 'story' // a story is waiting (Sunday's, an event)
-  | 'stance' // Sunday: pick a named stance
+  | 'stance' // Sunday and midweek: pick a named stance
   | 'pick' // between sessions: join one
   | 'enter' // on to the joined session's next slot
   | 'fight' // a fight is waiting
   | 'reward' // after a won fight: pick a technique
   | 'shop' // at a shop
+  | 'infirmary' // at the infirmary: heal, treat or upgrade
   | 'rest' // Saturday morning's infirmary
   | 'duel' // Saturday afternoon
   | 'over'; // won or lost
@@ -55,9 +57,8 @@ export const newWeekRun = (seed: number, data: WeekData): WeekRun => {
     hp: data.start.hp,
     maxHp: data.start.maxHp,
     gold: data.start.gold,
-    techniques: data.start.stances.flat().filter((id) => id !== null),
-    stances: data.start.stances.map((stance) => [...stance]),
-    named: data.start.stances.map(() => null),
+    stances: data.start.stances.map((slots) => ({ named: null, slots: [...slots], injuries: slots.map(() => null) })),
+    equipped: data.start.stances.map((_, i) => i),
     relics: [],
     potions: [],
     potionChance: data.tuning.potionChance.start,
@@ -110,6 +111,8 @@ export const nextStep = (run: WeekRun): WeekStep => {
       return 'reward';
     case 'shop':
       return 'shop';
+    case 'infirmary':
+      return 'infirmary';
   }
   if (run.phase === 'saturday') return run.rested ? 'duel' : 'rest';
   if (run.session) return 'enter';
@@ -127,10 +130,10 @@ const tidy = (run: WeekRun, data: WeekData): void => {
 
 // #region Sunday
 
-/** A story has been told. Sunday's reveal leads to the stances. */
-export const finishStory = (run: WeekRun, data: WeekData): void => {
+/** A story has been told. Sunday's reveal leads to the stances; an event may lead to a `fight`. */
+export const finishStory = (run: WeekRun, data: WeekData, fight?: EventFight): void => {
   if (run.pending?.kind !== 'story') return;
-  run.pending = run.phase === 'sunday' ? stanceOffer(run.seed, data) : null;
+  run.pending = run.phase === 'sunday' ? stanceOffer(run.seed, data) : fight ? eventFight(run, data, fight) : null;
   tidy(run, data);
 };
 
@@ -138,13 +141,34 @@ export const finishStory = (run: WeekRun, data: WeekData): void => {
 const stanceOffer = (seed: number, data: WeekData): WeekStanceOffer =>
   ({ kind: 'stance', offer: pickSome(Object.keys(data.stances), data.tuning.stanceOffer, { seed }, 'stances') });
 
-/** Takes one of Sunday's named stances, for the starting stance it suits; the week begins. */
+/**
+ * Takes one of the named stances on offer. Sunday's names the starting stance
+ * it suits, and the week begins; midweek's is another stance, with its one
+ * action in it, waiting to be equipped.
+ */
 export const pickStance = (run: WeekRun, data: WeekData, id: string): boolean => {
-  if (run.pending?.kind !== 'stance' || !run.pending.offer.includes(id)) return false;
-  run.named[data.stances[id].home] = id;
+  const { pending } = run;
+  if (pending?.kind !== 'stance' || !pending.offer.includes(id)) return false;
+  if (run.phase === 'sunday') {
+    run.stances[data.stances[id].home].named = id;
+    run.phase = 'week';
+  } else {
+    const slots: OwnedStance['slots'] = data.start.stances[0].map(() => null);
+    const action = pending.actions?.[pending.offer.indexOf(id)];
+    if (action) slots[data.techniques[action]?.slot ?? 0] = action;
+    run.stances.push({ named: id, slots, injuries: slots.map(() => null) });
+  }
   run.pending = null;
-  run.phase = 'week';
+  tidy(run, data);
   return true;
+};
+
+/** Midweek's stances: named ones the player doesn't have, each with a random action. */
+const midweekStances = (run: WeekRun, data: WeekData, slot: number): WeekStanceOffer | null => {
+  const free = Object.keys(data.stances).filter((id) => !run.stances.some((s) => s.named === id));
+  const offer = pickSome(free, data.tuning.stanceOffer, run, 'midweek', slot);
+  if (offer.length === 0) return null;
+  return { kind: 'stance', offer, actions: offer.map((_, i) => pickOne(dealt(data), roll(run, 'midweek-action', slot, i))!) };
 };
 // #endregion
 
@@ -158,7 +182,7 @@ export const join = (run: WeekRun, session: string): boolean => {
 };
 
 /**
- * Plays the joined session's next slot. A fight or shop waits; the infirmary and treasure happen at once.
+ * Plays the joined session's next slot. What it holds waits on the player (`pending`).
  */
 export const enter = (run: WeekRun, data: WeekData): WeekEvent[] => {
   if (run.phase !== 'week' || run.pending || !run.session) return [];
@@ -174,8 +198,8 @@ export const enter = (run: WeekRun, data: WeekData): WeekEvent[] => {
       break;
     case 'event': {
       // events don't repeat: once they've all played, the slot only heals
-      const left = data.events.filter((e) => !run.events.includes(e));
-      const story = pickOne(left, roll(run, 'event', slot));
+      const left = data.events.filter((e) => !run.events.includes(e.story) && meets(run, e));
+      const story = pickOne(left, roll(run, 'event', slot))?.story;
       if (story) {
         run.events.push(story);
         run.pending = { kind: 'story', story };
@@ -183,16 +207,14 @@ export const enter = (run: WeekRun, data: WeekData): WeekEvent[] => {
       break;
     }
     case 'infirmary':
-      events.push(...rest(run, data));
+      run.pending = { kind: 'infirmary' };
       break;
     case 'shop':
       run.pending = { kind: 'shop', stock: shopStock(run, data, `slot-${slot}`) };
       break;
-    case 'treasure': {
-      const relic = randomRelic(run, data, `slot-${slot}`);
-      if (relic) events.push(...gainRelic(run, data, relic));
+    case 'treasure':
+      run.pending = midweekStances(run, data, slot);
       break;
-    }
   }
   tidy(run, data);
   return events;
@@ -215,17 +237,37 @@ const fightAt = (run: WeekRun, data: WeekData, slot: number, activity: Activity)
   return { kind: 'fight', enemy, dressAs: own ? null : student, rounds: data.tuning.rounds.elite, stakes: 'elite' };
 };
 
-/** The infirmary: heals a share of max HP (more with a relic). */
-const rest = (run: WeekRun, data: WeekData): WeekEvent[] => {
+/** Whether the player has what an event needs. */
+const meets = (run: WeekRun, { needs }: EventDef): boolean =>
+  run.gold >= (needs?.gold ?? 0) && (!needs?.injury || run.stances.some((s) => s.injuries.some(Boolean)));
+
+/** A fight an event starts, against a beast. */
+const eventFight = (run: WeekRun, data: WeekData, event: EventFight): WeekFight => {
+  const stakes = event === 'full' ? 'elite' : 'training';
+  const enemy = pickOne(data.enemies.training, roll(run, 'event-enemy', run.played.length)) ?? data.enemies.training[0];
+  return { kind: 'fight', enemy, dressAs: 'beast', rounds: data.tuning.rounds[stakes], stakes, event };
+};
+
+/** What the infirmary would heal: a share of max HP (more with a relic). */
+export const infirmaryHeals = (run: WeekRun, data: WeekData): number => {
   const share = Math.max(data.tuning.infirmary, ...relicEffects(run, data, 'infirmary').map((e) => e.share));
-  return heal(run, Math.ceil(run.maxHp * share));
+  return Math.min(run.maxHp - run.hp, Math.ceil(run.maxHp * share));
+};
+
+/** One thing at the infirmary, and it's done: heal, or treat or upgrade what's in a slot. */
+export const atInfirmary = (run: WeekRun, data: WeekData, what: 'heal' | { op: 'treat' | 'upgrade'; at: LoadoutSlot }): WeekEvent[] => {
+  if (run.pending?.kind !== 'infirmary') return [];
+  if (what !== 'heal' && !canDo(run, data, what.op, what.at)) return [];
+  const events = what === 'heal' ? heal(run, infirmaryHeals(run, data)) : changeSlot(run, data, what.op, what.at);
+  run.pending = null;
+  if (run.phase === 'saturday') run.rested = true;
+  tidy(run, data);
+  return events;
 };
 
 /** Saturday morning: the infirmary, always. */
-export const restSaturday = (run: WeekRun, data: WeekData): WeekEvent[] => {
-  if (run.phase !== 'saturday' || run.rested) return [];
-  run.rested = true;
-  return rest(run, data);
+export const restSaturday = (run: WeekRun): void => {
+  if (run.phase === 'saturday' && !run.rested && !run.pending) run.pending = { kind: 'infirmary' };
 };
 
 /** Saturday afternoon: the duel, against the opponent, in full. */
@@ -262,6 +304,13 @@ export const resolveFight = (run: WeekRun, data: WeekData, outcome: WeekFightOut
   const range = data.tuning.gold[fight.stakes];
   const bonus = relicEffects(run, data, 'goldAfterFight').reduce((sum, e) => sum + e.amount, 0);
   items.push({ kind: 'gold', amount: between(range, roll(run, key, 'gold')) + bonus });
+  // an event's own prize: a relic, and nothing more
+  if (fight.event === 'relic') {
+    const relic = randomRelic(run, data, key);
+    if (relic) items.push({ kind: 'relic', id: relic });
+    run.pending = { kind: 'reward', items };
+    return events;
+  }
   // StS's potion odds: a drop makes the next less likely, a miss more
   const { step } = data.tuning.potionChance;
   if (roll(run, key, 'potion') < run.potionChance) {
@@ -283,20 +332,22 @@ export const resolveFight = (run: WeekRun, data: WeekData, outcome: WeekFightOut
   return events;
 };
 
-/** Whether a reward can be taken now: a potion needs a free slot. */
-export const canClaim = (run: WeekRun, data: WeekData, item: RewardItem): boolean =>
-  item.kind !== 'potion' || run.potions.length < data.tuning.potionSlots;
+/** Whether a reward can be taken now: a potion needs a free slot, and so does a technique. */
+export const canClaim = (run: WeekRun, data: WeekData, item: RewardItem): boolean => {
+  if (item.kind === 'potion') return run.potions.length < data.tuning.potionSlots;
+  return item.kind !== 'technique' || slotsFor(run, data, 'place').length > 0;
+};
 
 /**
  * Takes one reward from the list (gold, a potion, a relic); a technique takes
- * the one picked from its offer (`pick`). Once nothing's left, the reward screen
+ * the one picked from its offer (`pick`), for the empty slot it goes in (`at`). Once nothing's left, the reward screen
  * is done.
  */
-export const claimReward = (run: WeekRun, data: WeekData, index: number, pick?: string): WeekEvent[] => {
+export const claimReward = (run: WeekRun, data: WeekData, index: number, pick?: string, at?: LoadoutSlot): WeekEvent[] => {
   if (run.pending?.kind !== 'reward') return [];
   const item = run.pending.items[index];
   if (!item || !canClaim(run, data, item)) return [];
-  if (item.kind === 'technique' && (!pick || !item.offer.includes(pick))) return [];
+  if (item.kind === 'technique' && (!pick || !item.offer.includes(pick) || !at || !canDo(run, data, 'place', at))) return [];
   const events: WeekEvent[] = [];
   switch (item.kind) {
     case 'gold':
@@ -310,7 +361,7 @@ export const claimReward = (run: WeekRun, data: WeekData, index: number, pick?: 
       events.push(...gainRelic(run, data, item.id));
       break;
     case 'technique':
-      events.push(gainTechnique(run, pick!));
+      events.push(...placeAction(run, data, pick!, at!));
       break;
   }
   run.pending.items.splice(index, 1);
@@ -340,18 +391,21 @@ const shopStock = (run: WeekRun, data: WeekData, key: string): ShopItem[] => {
   ];
 };
 
-/** Whether a shop item can be bought: enough gold, and a free potion slot for a potion. */
-export const canBuy = (run: WeekRun, data: WeekData, item: ShopItem): boolean =>
-  run.gold >= item.price && (item.kind !== 'potion' || run.potions.length < data.tuning.potionSlots);
+/** Whether a shop item can be bought: enough gold, and somewhere to put a potion or a technique. */
+export const canBuy = (run: WeekRun, data: WeekData, item: ShopItem): boolean => {
+  if (run.gold < item.price) return false;
+  if (item.kind === 'potion') return run.potions.length < data.tuning.potionSlots;
+  return item.kind !== 'technique' || slotsFor(run, data, 'place').length > 0;
+};
 
-/** Buys the shop's item at this index. */
-export const buy = (run: WeekRun, data: WeekData, index: number): WeekEvent[] => {
+/** Buys the shop's item at this index; a technique, for the empty slot it goes in (`at`). */
+export const buy = (run: WeekRun, data: WeekData, index: number, at?: LoadoutSlot): WeekEvent[] => {
   if (run.pending?.kind !== 'shop') return [];
   const item = run.pending.stock[index];
-  if (!item || !canBuy(run, data, item)) return [];
+  if (!item || !canBuy(run, data, item) || (item.kind === 'technique' && (!at || !canDo(run, data, 'place', at)))) return [];
   run.pending.stock.splice(index, 1);
   const events: WeekEvent[] = [addGold(run, -item.price)];
-  if (item.kind === 'technique') events.push(gainTechnique(run, item.id));
+  if (item.kind === 'technique') events.push(...placeAction(run, data, item.id, at!));
   else if (item.kind === 'relic') events.push(...gainRelic(run, data, item.id));
   else {
     run.potions.push(item.id);
@@ -388,8 +442,8 @@ export const drink = (run: WeekRun, data: WeekData, index: number): WeekEvent[] 
   }
 };
 
-/** Every action that can be dealt: all of them, the ones the player has too (another copy fills another slot). */
-const dealt = (data: WeekData): string[] => Object.keys(data.techniques);
+/** Every action that can be dealt: all but the upgraded, the ones the player has too (another copy fills another slot). */
+const dealt = (data: WeekData): string[] => Object.keys(data.techniques).filter((id) => data.techniques[id].upgrade !== null);
 
 const randomRelic = (run: WeekRun, data: WeekData, key: string): string | undefined =>
   pickSome(Object.keys(data.relics).filter((r) => !run.relics.includes(r)), 1, run, key, 'relic')[0];
@@ -402,11 +456,6 @@ const randomPotion = (run: WeekRun, data: WeekData, key: string, i: number): str
 /** The effects of the relics the player has, of one kind. */
 const relicEffects = <K extends RelicEffect['kind']>(run: WeekRun, data: WeekData, kind: K): Extract<RelicEffect, { kind: K }>[] =>
   run.relics.map((id) => data.relics[id]?.effect).filter((e): e is Extract<RelicEffect, { kind: K }> => e?.kind === kind);
-
-const gainTechnique = (run: WeekRun, id: string): WeekEvent => {
-  run.techniques.push(id);
-  return { kind: 'got', what: 'technique', id };
-};
 
 const gainRelic = (run: WeekRun, data: WeekData, id: string): WeekEvent[] => {
   if (run.relics.includes(id)) return [];
@@ -428,9 +477,10 @@ const heal = (run: WeekRun, amount: number): WeekEvent[] => {
   return healed > 0 ? [{ kind: 'heal', amount: healed }] : [];
 };
 
+/** Raises max HP, and HP with it; or lowers it (below 0), HP only down to it. */
 const raiseMaxHp = (run: WeekRun, amount: number): WeekEvent[] => {
-  run.maxHp += amount;
-  run.hp += amount;
+  run.maxHp = Math.max(1, run.maxHp + amount);
+  run.hp = amount > 0 ? run.hp + amount : Math.min(run.hp, run.maxHp);
   return [{ kind: 'maxHp', amount }];
 };
 
@@ -448,56 +498,22 @@ export const addMaxHp = (run: WeekRun, amount: number): WeekEvent[] => raiseMaxH
 /** Ink's `add_gold`, in a run: the run's own gold. */
 export const addRunGold = (run: WeekRun, amount: number): WeekEvent[] => [addGold(run, amount)];
 
-/** Ink's `add_technique`: a random one with "", or that one. */
-export const addTechnique = (run: WeekRun, data: WeekData, id: string): WeekEvent[] => {
-  const pick = id || pickSome(dealt(data), 1, run, 'ink-technique', run.played.length)[0];
-  return pick && data.techniques[pick] ? [gainTechnique(run, pick)] : [];
-};
+/** Ink's `add_technique`: the action it gives: a random one with "", or that one. The player finds it a slot. */
+export const givenTechnique = (run: WeekRun, data: WeekData, id: string): string | null =>
+  id ? (data.techniques[id] ? id : null) : pickSome(dealt(data), 1, run, 'ink-technique', run.played.length)[0] ?? null;
 
 /** Ink's `pick_technique`: the techniques offered to pick one from (as after a fight), seeded by the slot. */
 export const techniqueOffer = (run: WeekRun, data: WeekData): string[] =>
-  pickSome(dealt(data), data.tuning.offer, run, 'ink-offer', run.played.length, run.techniques.length);
+  pickSome(dealt(data), data.tuning.offer, run, 'ink-offer', run.played.length);
 
-/** Takes a technique picked from an offer outside the spoils (an event's). */
-export const takeTechnique = (run: WeekRun, data: WeekData, id: string): WeekEvent[] =>
-  data.techniques[id] ? [gainTechnique(run, id)] : [];
+/** Ink's `roll`: a number from `low` to `high`, seeded; `n` tells a story's rolls apart. */
+export const inkRoll = (run: WeekRun, low: number, high: number, n: number): number =>
+  between([low, high], roll(run, 'ink-roll', run.played.length, n));
 
-/** The actions the player owns that aren't in a slot, a copy each. */
-export const spareActions = (run: WeekRun): string[] => {
-  const spare = [...run.techniques];
-  for (const id of run.stances.flat()) {
-    const at = id === null ? -1 : spare.indexOf(id);
-    if (at >= 0) spare.splice(at, 1);
-  }
-  return spare;
-};
-
-/** A slot of the loadout. */
-export type LoadoutSlot = { stance: number; slot: number };
-
-const hasSlot = (run: WeekRun, { stance, slot }: LoadoutSlot): boolean => slot >= 0 && slot < (run.stances[stance]?.length ?? 0);
-
-/** Puts a spare action in a slot (what was there is spare again), or takes out what's there (`null`). */
-export const setLoadoutSlot = (run: WeekRun, at: LoadoutSlot, id: string | null): boolean => {
-  if (!hasSlot(run, at) || (id !== null && !spareActions(run).includes(id))) return false;
-  run.stances[at.stance][at.slot] = id;
-  return true;
-};
-
-/** Swaps what's in two slots, in any stances. */
-export const swapLoadoutSlots = (run: WeekRun, a: LoadoutSlot, b: LoadoutSlot): boolean => {
-  if (!hasSlot(run, a) || !hasSlot(run, b)) return false;
-  const was = run.stances[a.stance][a.slot];
-  run.stances[a.stance][a.slot] = run.stances[b.stance][b.slot];
-  run.stances[b.stance][b.slot] = was;
-  return true;
-};
-
-/** Swaps which named stances two of the three are; their slots stay. */
-export const swapNamed = (run: WeekRun, a: number, b: number): boolean => {
-  if (!(a in run.named) || !(b in run.named)) return false;
-  [run.named[a], run.named[b]] = [run.named[b], run.named[a]];
-  return true;
+/** Ink's `lose_potion`: a random potion is gone. */
+export const losePotion = (run: WeekRun): WeekEvent[] => {
+  const [id] = run.potions.splice(Math.floor(roll(run, 'lose-potion', run.played.length) * run.potions.length), 1);
+  return id ? [{ kind: 'lost', what: 'potion', id }] : [];
 };
 
 /** Ink's `add_relic`: a random new one with "", or that one. */
@@ -513,5 +529,116 @@ export const addPotion = (run: WeekRun, data: WeekData, id: string): WeekEvent[]
   if (!data.potions[pick]) return [];
   run.potions.push(pick);
   return [{ kind: 'got', what: 'potion', id: pick }];
+};
+// #endregion
+
+// #region Stances and their slots
+
+/** A slot of a stance the player owns (`stance`: its index in `run.stances`). */
+export type LoadoutSlot = { stance: number; slot: number };
+
+/** Every slot of every stance owned, equipped or not. */
+const allSlots = (run: WeekRun): LoadoutSlot[] =>
+  run.stances.flatMap(({ slots }, stance) => slots.map((_, slot) => ({ stance, slot })));
+
+/** The slots something can be done to now, in every stance owned. An action under an injury can't be touched until it's treated. */
+export const slotsFor = (run: WeekRun, data: WeekData, op: SlotOp): LoadoutSlot[] => {
+  const open = allSlots(run).filter(({ stance, slot }) => !run.stances[stance].slots[slot] && !run.stances[stance].injuries[slot]);
+  if (op === 'place' || (op === 'copy' && open.length === 0)) return op === 'place' ? open : [];
+  return allSlots(run).filter(({ stance, slot }) => {
+    const action = run.stances[stance].slots[slot];
+    if (run.stances[stance].injuries[slot]) return op === 'treat' || op === 'empty';
+    if (!action || op === 'treat') return false;
+    return op !== 'upgrade' || !!data.techniques[action]?.upgrade;
+  });
+};
+
+const canDo = (run: WeekRun, data: WeekData, op: SlotOp, at: LoadoutSlot): boolean =>
+  slotsFor(run, data, op).some(({ stance, slot }) => stance === at.stance && slot === at.slot);
+
+/** Puts an action in an empty slot, for good. */
+export const placeAction = (run: WeekRun, data: WeekData, id: string, at: LoadoutSlot): WeekEvent[] => {
+  if (!data.techniques[id] || !canDo(run, data, 'place', at)) return [];
+  run.stances[at.stance].slots[at.slot] = id;
+  return [{ kind: 'got', what: 'technique', id }];
+};
+
+/** What burning an action gives (`tuning.burn`): by whether it's a kind the player starts with, or upgraded. */
+export const burnGives = (run: WeekRun, data: WeekData, id: string): { heal: number; maxHp: number } => {
+  const { burn } = data.tuning;
+  if (data.techniques[id]?.upgrade === null) return { heal: run.maxHp, maxHp: burn.maxHp };
+  return { heal: data.start.stances.flat().includes(id) ? burn.heal : run.maxHp, maxHp: 0 };
+};
+
+/**
+ * Does something to what's in a slot: `empty` takes out the action, or treats
+ * the injury over it; `treat` treats an injury; `transform` swaps the action
+ * for a random other one; `upgrade` upgrades it; `burn` takes it for HP;
+ * `give` takes it (never an injury).
+ */
+export const changeSlot = (run: WeekRun, data: WeekData, op: Exclude<SlotOp, 'place' | 'copy'>, at: LoadoutSlot): WeekEvent[] => {
+  if (!canDo(run, data, op, at)) return [];
+  const stance = run.stances[at.stance];
+  const injury = stance.injuries[at.slot];
+  if (injury) {
+    stance.injuries[at.slot] = null;
+    return [{ kind: 'lost', what: 'injury', id: injury }];
+  }
+  const action = stance.slots[at.slot]!;
+  switch (op) {
+    case 'upgrade': {
+      const id = data.techniques[action].upgrade!;
+      stance.slots[at.slot] = id;
+      return [{ kind: 'got', what: 'technique', id }];
+    }
+    case 'transform': {
+      const others = dealt(data).filter((id) => id !== action && data.techniques[id].upgrade !== action);
+      const id = pickOne(others, roll(run, 'transform', run.played.length, at.stance, at.slot))!;
+      stance.slots[at.slot] = id;
+      return [{ kind: 'got', what: 'technique', id }];
+    }
+    default: {
+      stance.slots[at.slot] = null;
+      const lost: WeekEvent = { kind: 'lost', what: 'technique', id: action };
+      if (op !== 'burn') return [lost];
+      const gives = burnGives(run, data, action);
+      return [lost, ...(gives.maxHp > 0 ? raiseMaxHp(run, gives.maxHp) : []), ...heal(run, gives.heal)];
+    }
+  }
+};
+
+/** Ink's `upgrade_random`: this many actions upgraded at random, in any stance. */
+export const upgradeRandom = (run: WeekRun, data: WeekData, count: number): WeekEvent[] =>
+  pickSome(slotsFor(run, data, 'upgrade'), count, run, 'upgrade-random', run.played.length).flatMap((at) => changeSlot(run, data, 'upgrade', at));
+
+/** Ink's `injure`: a random injury with "", or that one, in a random slot of an equipped stance, empty or not. */
+export const injure = (run: WeekRun, data: WeekData, id: string): WeekEvent[] => {
+  const free = allSlots(run).filter(({ stance, slot }) => run.equipped.includes(stance) && !run.stances[stance].injuries[slot]);
+  // each injury so far rolls the next one apart
+  const n = run.stances.flatMap((s) => s.injuries).filter(Boolean).length;
+  const at = pickOne(free, roll(run, 'injury-slot', run.played.length, n));
+  const injury = id || pickOne(Object.keys(data.injuries), roll(run, 'injury', run.played.length, n));
+  if (!at || !injury || !data.injuries[injury]) return [];
+  run.stances[at.stance].injuries[at.slot] = injury;
+  return [{ kind: 'got', what: 'injury', id: injury }];
+};
+
+/** Ink's `treat_all`: every injury is gone. */
+export const treatAll = (run: WeekRun, data: WeekData): WeekEvent[] =>
+  slotsFor(run, data, 'treat').flatMap((at) => changeSlot(run, data, 'treat', at));
+
+/** Swaps two slots of one stance, injuries and all: where a button is, not which stance it's in. */
+export const swapSlots = (run: WeekRun, stance: number, a: number, b: number): boolean => {
+  const owned = run.stances[stance];
+  if (!owned || !(a in owned.slots) || !(b in owned.slots)) return false;
+  for (const list of [owned.slots, owned.injuries]) [list[a], list[b]] = [list[b], list[a]];
+  return true;
+};
+
+/** Swaps two stances' places: two equipped ones, or one equipped for one that isn't. */
+export const swapStances = (run: WeekRun, a: number, b: number): boolean => {
+  if (a === b || !run.stances[a] || !run.stances[b] || (!run.equipped.includes(a) && !run.equipped.includes(b))) return false;
+  run.equipped = run.equipped.map((i) => (i === a ? b : i === b ? a : i));
+  return true;
 };
 // #endregion

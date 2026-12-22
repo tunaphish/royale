@@ -1,4 +1,4 @@
-import type { Activity } from '../../model/week/types';
+import type { Activity, SlotOp } from '../../model/week/types';
 
 /**
  * Every word the duel week shows outside its stories. Game terms only: what
@@ -43,6 +43,7 @@ export const WEEK_TEXT = {
     gold: (amount: number) => `${amount} gold`,
     technique: 'Pick a technique',
     potionsFull: 'potions full',
+    slotsFull: 'no empty slot',
     leave: 'Move on',
     skip: 'Skip',
     back: 'Back',
@@ -58,6 +59,27 @@ export const WEEK_TEXT = {
     kinds: { technique: 'technique', relic: 'relic', potion: 'potion' },
     leave: 'Leave',
   },
+  /** A slot to pick, by what's done to it. */
+  prompt: {
+    titles: {
+      place: 'Pick an empty slot',
+      empty: 'Empty a slot',
+      treat: 'Treat an injury',
+      transform: 'Transform an action',
+      upgrade: 'Upgrade an action',
+      copy: 'Copy an action',
+      burn: 'Burn an action',
+      give: 'Give up an action',
+    } satisfies Record<SlotOp, string>,
+    confirm: { place: 'Place', empty: 'Empty', treat: 'Treat', transform: 'Transform', upgrade: 'Upgrade', copy: 'Copy', burn: 'Burn', give: 'Give' } satisfies Record<SlotOp, string>,
+    burn: ({ heal, maxHp }: { heal: number; maxHp: number }, full: number) =>
+      `${maxHp > 0 ? `+${maxHp} max HP. ` : ''}${heal >= full ? 'Heals you fully.' : `Heals ${heal} HP.`}`,
+  },
+  infirmary: {
+    heal: (amount: number) => ({ label: 'Lie down', detail: `Heal ${amount} HP` }),
+    treat: { label: 'Have it seen to', detail: 'Treat an injury' },
+    upgrade: { label: 'Practise in the empty ward', detail: 'Upgrade an action' },
+  },
   hud: { hp: 'HP', drink: 'Drink' },
   menu: {
     open: 'Open the menu',
@@ -66,9 +88,8 @@ export const WEEK_TEXT = {
     quit: 'Save and quit',
     stance: (n: number) => `Stance ${n + 1}`,
     empty: 'Empty',
-    clear: 'Take it out',
-    /** Copies the player owns of an action that isn't in a slot, if more than one. */
-    copies: (n: number) => (n > 1 ? ` x${n}` : ''),
+    /** The stances owned but not equipped. */
+    benched: 'Not equipped',
   },
   over: { menu: 'Back to the main menu' },
 };

@@ -1,4 +1,4 @@
-import { ACTIONS, OPENING_LOADOUT, PLAYER, STANCES } from '../battle';
+import { ACTIONS, INJURIES, OPENING_LOADOUT, PLAYER, STANCES, upgradedId } from '../battle';
 import { kindOf } from '../../model/battle/duel';
 import type { PotionDef, RelicDef, WeekData } from '../../model/week/types';
 
@@ -8,9 +8,22 @@ import type { PotionDef, RelicDef, WeekData } from '../../model/week/types';
  * students to spar with, who's fought, and the events.
  */
 
-/** Every action the player can own, from Battle's data. */
+/** The slot an action has in the starting kit, so it's in the same place in a new stance (the first, if it isn't in it). */
+const homeSlot = (id: string): number => Math.max(0, ...OPENING_LOADOUT.stances.map((slots) => slots.indexOf(id)));
+
+/** Every action the player can own, upgraded ones too, from Battle's data. */
 export const WEEK_TECHNIQUES: WeekData['techniques'] =
-  Object.fromEntries(Object.entries(ACTIONS).map(([id, action]) => [id, { name: action.name, description: action.description, kind: kindOf(action) }]));
+  Object.fromEntries(Object.entries(ACTIONS).map(([id, action]) => [id, {
+    name: action.name,
+    description: action.description,
+    kind: kindOf(action),
+    slot: homeSlot(id),
+    upgrade: ACTIONS[upgradedId(id)] ? upgradedId(id) : null,
+  }]));
+
+/** Every injury, from Battle's data. */
+export const WEEK_INJURIES: WeekData['injuries'] =
+  Object.fromEntries(Object.entries(INJURIES).map(([id, { name, description }]) => [id, { name, description }]));
 
 /** Where each named stance goes when it's picked: the starting stance (0 to 2) whose actions it suits. */
 const STANCE_HOMES: Record<keyof typeof STANCES, number> = { counter: 0, reckless: 0, execution: 0, arcane: 1, flow: 2, swift: 2 };
@@ -48,6 +61,7 @@ export const DEFAULT_ICONS = { relic: '💠', potion: '🧪' };
 export const WEEK_CONTENT: Omit<WeekData, 'tuning'> = {
   techniques: WEEK_TECHNIQUES,
   stances: WEEK_STANCES,
+  injuries: WEEK_INJURIES,
   relics: RELICS,
   potions: POTIONS,
   masters: DUEL_MASTERS,
@@ -62,9 +76,30 @@ export const WEEK_CONTENT: Omit<WeekData, 'tuning'> = {
     training: ['knight'],
     sparring: ['knight'],
   },
+  // each is a parallel of one of Slay the Spire's Act 1 events (named beside it)
   events: [
-    'week-event-crossroads', 'week-event-letter', 'week-event-cellar', 'week-event-wager', 'week-event-brew',
-    'week-event-fence', 'week-event-experiment', 'week-event-run', 'week-event-blood', 'week-event-veteran',
+    { story: 'week-event-parcels' }, // Big Fish
+    { story: 'week-event-medic', needs: { gold: 35 } }, // The Cleric
+    { story: 'week-event-loser' }, // Dead Adventurer
+    { story: 'week-event-trophy' }, // Golden Idol
+    { story: 'week-event-mushrooms' }, // Hypnotizing Colored Mushrooms
+    { story: 'week-event-portraits' }, // Living Wall
+    { story: 'week-event-drain' }, // Scrap Ooze
+    { story: 'week-event-circle' }, // Shining Light
+    { story: 'week-event-signature' }, // The Ssssserpent
+    { story: 'week-event-statue' }, // Wing Statue
+    { story: 'week-event-spill' }, // World of Goop
+    { story: 'week-event-offering' }, // Golden Shrine
+    { story: 'week-event-stall', needs: { gold: 20 } }, // The Woman in Blue
+    { story: 'week-event-favour' }, // We Meet Again!
+    { story: 'week-event-lab' }, // Lab
+    { story: 'week-event-bonfire' }, // Bonfire Spirits
+    { story: 'week-event-forge' }, // Ominous Forge
+    { story: 'week-event-pool' }, // Purifier
+    { story: 'week-event-mirror' }, // Transmogrifier
+    { story: 'week-event-whetstone' }, // Upgrade Shrine
+    { story: 'week-event-copyist' }, // Duplicator
+    { story: 'week-event-spring', needs: { injury: true } }, // The Divine Fountain
   ],
   // a little hurt already: health is something to spend slots on from the first day
   start: { hp: 80, maxHp: PLAYER.health, gold: 99, stances: OPENING_LOADOUT.stances },

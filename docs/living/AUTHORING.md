@@ -256,7 +256,18 @@ In a duel week (`docs/features/004-duel-week.md`), these change the run. Outside
 | `~ add_technique("")` | A random technique, maybe another copy of one they have; or name one (`"magic"`) |
 | `~ add_relic("")` | A random relic; or name one (`src/data/week/content.ts`) |
 | `~ add_potion("")` | A random potion, if there's a free slot; or name one |
-| `~ pick_technique()` | Technique cards to pick one from (or skip), as after a fight; the story waits for the pick |
+| `~ pick_technique()` | Technique cards to pick one from (or skip), as after a fight, then a slot for it; the story waits for the pick |
+| `potions()`, `~ lose_potion()` | How many potions they have; a random one is gone |
+| `can("upgrade")` | Whether there's a slot to do that to: `"empty"`, `"transform"`, `"upgrade"`, `"burn"`, `"give"`, `"copy"`, `"treat"`, `"place"`. Put it on the choice: `* {can("upgrade")} [...]` |
+| `~ empty_slot()` | The player picks a slot to empty: its action goes, or the injury over it |
+| `~ transform_slot()`, `~ upgrade_slot()` | The player picks an action to turn into a random other one, or to upgrade |
+| `~ burn_slot()`, `~ give_slot()` | The player picks an action to lose: for HP, or for nothing by itself |
+| `~ copy_slot()` | The player picks an action, then an empty slot for a copy |
+| `~ upgrade_random(2)` | That many actions upgraded, at random |
+| `~ injure("")` | A random injury in a random slot of an equipped stance; or name one (`INJURIES` in `src/data/battle.ts`) |
+| `~ treat_all()` | Every injury is treated |
+| `~ start_fight("relic")` | A fight once the story ends: `"relic"` is one HP bar for a relic and gold, `"full"` is as hard as sparring and pays the same |
+| `roll(1, 100)` | A random number, the same after a reload: `~ temp luck = roll(1, 100)` |
 
 **The box is for flavour.** Every change shows in the game's UI as it happens
 (a hurt shakes the HP bar and the stage like a blow in a fight, gold and finds
@@ -295,6 +306,8 @@ choice, the outcome is a smaller line below it, in game terms.
   `src/data/week/content.ts`) play when the player reaches an event
   in a session. Open with `#place <location>`, then offer a choice whose
   rewards are the week's functions above, each with its `<outcome>`. Their results show in the game's UI as they happen.
+  An event that needs something of the player to make sense (gold, an injury) says so there (`needs`).
+  **Its still shows by itself:** `images/stills/event-<id>.png` is up from the event's first line, if it exists (no tag needed).
 - **`week-sunday`** is off for now (`intro` in `src/data/week/tuning.ts`). It plays on Sunday, before the stances to pick from: the week's duel master
   (Lorn, for now; each duel master names their Sunday story in
   `DUEL_MASTERS`) introduces himself, and who the player duels on Saturday is

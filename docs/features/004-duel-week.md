@@ -382,6 +382,16 @@ Earlier findings from play are under Decisions.
   - **The menu's tabs are Stances and Settings.** Stances shows all three two by two, as in a fight: tap a slot, then another to swap, or a spare action to place it; tap two stances' names to swap which is the named one. Build is gone (its opponent is on the calendar).
   - **HP:** 80 of 100 on Sunday (was 60 of 60). Enemies and heals weren't changed to match.
   - **Gold plays the reward sound** (`vow-made`): there's no gold sound.
+- **2026-12-22, events, committed slots, injuries, upgrades** (from the owner, going through Slay the Spire's Act 1 events):
+  - **22 events replace the ten placeholders,** each a parallel of an Act 1 or any-act event, named beside it in `data/week/content.ts`. Numbers are StS's, from memory, but Three Parcels' +10 max HP. Left out by the owner: Face Trader, Wheel of Change, Match and Keep, A Note For Yourself. An event can need something to come up (`needs`: gold, an injury), and can start a fight (`WeekFight.event`).
+  - **Slots are committed,** so removing an action means something: an action goes in an empty slot when it's won or bought, for good, and a full slot can't be filled over. Slots swap places only inside their stance. There are no spare actions (`WeekRun.techniques` is gone); with no empty slot, a technique can't be taken.
+  - **Stances are owned** (`WeekRun.stances`, `equipped`): any number, three equipped. **Wednesday's treasure is a named stance,** 1 of 3, with one random action, instead of a relic.
+  - **Injuries** are the events' curses: in a random slot of an equipped stance, empty or not, weakening only that stance. What's under one can't be used or changed until it's treated.
+  - **Upgrades:** one for every action (battle 0.33.0).
+  - **The infirmary is one of three:** heal, treat an injury, upgrade an action. Saturday's too.
+  - **What changes slots reaches every stance owned,** equipped or not; only new injuries keep to the equipped ones.
+  - **Burning an action** (The Bonfire) goes by what it is, as there's no rarity: a kind in the starting kit heals 5, another heals fully, an upgraded one +10 max HP as well.
+  - **Save v23** drops runs from before.
   - **Save v22** drops runs on the old kit.
 
 ## Brain Dump

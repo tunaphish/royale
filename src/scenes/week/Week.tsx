@@ -11,14 +11,15 @@ import { WEEK } from '../../data/week';
 import { DEFAULT_ICONS, WEEK_MUSIC, WEEK_PLACES } from '../../data/week/content';
 import { WEEK_TEXT as T } from '../../data/week/text';
 import { ENEMIES } from '../../data/enemies';
+import { IMAGES } from '../../assets/manifest';
 import { characterName } from '../../data/characters';
 import {
-  addHp, addMaxHp, addPotion, addRelic, addRunGold, addTechnique, buy, choices, claimReward, drink, enter, finishStory, isOver, join,
-  leaveRewards, leaveShop, newWeekRun, nextSlot, nextStep, pickStance, resolveFight, restSaturday, startDuel, takeTechnique, techniqueOffer,
-  setLoadoutSlot, swapLoadoutSlots, swapNamed,
+  addHp, addMaxHp, addPotion, addRelic, addRunGold, buy, changeSlot, choices, claimReward, drink, enter, finishStory, givenTechnique, injure, inkRoll,
+  isOver, join, leaveRewards, leaveShop, losePotion, newWeekRun, nextSlot, nextStep, pickStance, placeAction, resolveFight, restSaturday, slotsFor,
+  startDuel, swapSlots, swapStances, techniqueOffer, treatAll, upgradeRandom, atInfirmary, type LoadoutSlot,
 } from '../../model/week/run';
 import { newSeed } from '../../data/new-game';
-import type { WeekEvent, WeekFightOutcome, WeekRun } from '../../model/week/types';
+import type { EventFight, SlotOp, WeekEvent, WeekFightOutcome, WeekRun } from '../../model/week/types';
 import { slotName, weekView } from '../../model/week/view';
 import type { BattleData } from '../battle/Battle';
 import { StoryPlayer, type PlayOptions } from '../story/StoryPlayer';
@@ -75,6 +76,10 @@ export class Week extends Phaser.Scene {
   private going = false;
   /** Answers the technique cards up, with the one picked (null: skipped, or taken when given). */
   private answerCards: ((id: string | null) => void) | null = null;
+  /** Answers the slot asked for (null: backed out). */
+  private answerSlot: ((at: LoadoutSlot | null) => void) | null = null;
+  /** What the event under way has started: a fight once it's told, and how many times it has rolled. */
+  private event: { fight?: EventFight; rolls: number } = { rolls: 0 };
   private nextPopup = 0;
 
   constructor() {
@@ -87,6 +92,7 @@ export class Week extends Phaser.Scene {
     this.settling = false;
     this.going = false;
     this.answerCards = null;
+    this.answerSlot = null;
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.session.save());
   }
 
@@ -151,34 +157,22 @@ export class Week extends Phaser.Scene {
   }
 
   /**
-   * The Stances tab: picks up a slot, or (`slot` null) which named stance one
-   * is. The same again puts it back down; another of its kind swaps the two.
+   * The Stances tab: picks up a slot, or (`slot` null) a whole stance. The
+   * same again puts it back down; another slot of its stance, or another
+   * stance, swaps the two (an equipped stance for one that isn't, too).
    */
   hold(stance: number, slot: number | null): void {
     const { held } = this.store;
     const again = held?.stance === stance && held.slot === slot;
     this.sound.play(again ? 'menu-exit' : 'choice-select');
-    if (!held || again || (held.slot === null) !== (slot === null)) {
+    const swapped = !!held && !again && runInAction(() => {
+      if (held.slot === null || slot === null) return held.slot === slot && swapStances(this.run, held.stance, stance);
+      return held.stance === stance && swapSlots(this.run, stance, held.slot, slot);
+    });
+    if (!swapped) {
       this.store.setHeld(again ? null : { stance, slot });
       return;
     }
-    runInAction(() => (held.slot === null || slot === null
-      ? swapNamed(this.run, held.stance, stance)
-      : swapLoadoutSlots(this.run, { stance: held.stance, slot: held.slot }, { stance, slot })));
-    this.loadoutChanged();
-  }
-
-  /** The Stances tab: puts a spare action in the slot picked up, or takes out what's in it. */
-  fillHeld(id: string | null): void {
-    const { held } = this.store;
-    if (!held || held.slot === null) return;
-    const at = { stance: held.stance, slot: held.slot };
-    if (!runInAction(() => setLoadoutSlot(this.run, at, id))) return;
-    this.sound.play('choice-select');
-    this.loadoutChanged();
-  }
-
-  private loadoutChanged(): void {
     this.store.setHeld(null);
     this.session.save();
     this.sync();
@@ -221,7 +215,7 @@ export class Week extends Phaser.Scene {
     void this.settle();
   }
 
-  /** Sunday: takes one of the named stances. */
+  /** Takes one of the named stances on offer. */
   pickStance(id: string): void {
     if (this.store.screen !== 'stance' || !runInAction(() => pickStance(this.run, WEEK, id))) return;
     this.sound.play('vow-made');
@@ -254,12 +248,14 @@ export class Week extends Phaser.Scene {
     if (cards.mode === 'reward') {
       const index = this.store.rewardIndex;
       if (this.store.screen !== 'cards' || index === null) return;
-      const events = runInAction(() => claimReward(this.run, WEEK, index, id));
-      if (events.length === 0) return;
-      this.sound.play('vow-made');
-      this.store.setCards(null);
-      this.store.setRewardIndex(null);
-      this.afterClaim(events);
+      void this.askSlot('place', 'back', id).then((at) => {
+        if (!at) return;
+        const events = runInAction(() => claimReward(this.run, WEEK, index, id, at));
+        if (events.length === 0) return;
+        this.store.setCards(null);
+        this.store.setRewardIndex(null);
+        this.afterClaim(events);
+      });
       return;
     }
     this.sound.play(cards.mode === 'given' ? 'choice-select' : 'vow-made');
@@ -299,15 +295,64 @@ export class Week extends Phaser.Scene {
   }
 
   buy(index: number): void {
-    if (this.store.screen !== 'shop') return;
-    const events = runInAction(() => buy(this.run, WEEK, index));
-    if (events.length === 0) return;
+    if (this.store.screen !== 'shop' || this.store.prompt || this.run.pending?.kind !== 'shop') return;
+    const item = this.run.pending.stock[index];
+    const pay = (at?: LoadoutSlot) => {
+      const events = runInAction(() => buy(this.run, WEEK, index, at));
+      if (events.length === 0) return;
+      this.sound.play('choice-select');
+      this.present(events);
+    };
+    if (item?.kind !== 'technique') {
+      pay();
+      return;
+    }
+    // a technique is bought for the slot it goes in
     this.sound.play('choice-select');
-    this.present(events);
+    void this.askSlot('place', 'back', item.id).then((at) => at && pay(at));
+  }
+
+  /** One thing at the infirmary: heal, or treat or upgrade what's in a slot. */
+  visitInfirmary(what: 'heal' | 'treat' | 'upgrade'): void {
+    if (this.store.screen !== 'infirmary' || this.store.prompt) return;
+    const done = (events: WeekEvent[]) => {
+      this.present(events);
+      void this.settle();
+    };
+    if (what === 'heal') {
+      this.sound.play('choice-select');
+      done(runInAction(() => atInfirmary(this.run, WEEK, 'heal')));
+      return;
+    }
+    this.sound.play('choice-select');
+    void this.askSlot(what, 'back').then((at) => at && done(runInAction(() => atInfirmary(this.run, WEEK, { op: what, at }))));
+  }
+
+  /** A slot asked for: picks one it can be (`confirmSlot` takes it). */
+  pickSlot(at: LoadoutSlot): void {
+    if (!this.store.prompt) return;
+    this.sound.play('choice-hover');
+    this.store.pickSlot(at);
+    this.sync();
+  }
+
+  /** Takes the slot picked. */
+  confirmSlot(): void {
+    const picked = this.store.prompt?.picked;
+    if (!picked) return;
+    this.sound.play('vow-made');
+    this.closeSlots(picked);
+  }
+
+  /** Backs out of picking a slot, where that's allowed. */
+  cancelSlot(): void {
+    if (!this.store.prompt?.cancel) return;
+    this.sound.play('menu-exit');
+    this.closeSlots(null);
   }
 
   leaveShop(): void {
-    if (this.store.screen !== 'shop') return;
+    if (this.store.screen !== 'shop' || this.store.prompt) return;
     this.sound.play('menu-exit');
     runInAction(() => leaveShop(this.run, WEEK));
     this.session.save();
@@ -359,7 +404,7 @@ export class Week extends Phaser.Scene {
           this.store.setScreen('over');
           break;
         }
-        if (step === 'stance' || step === 'reward' || step === 'shop') {
+        if (step === 'stance' || step === 'reward' || step === 'shop' || step === 'infirmary') {
           this.store.setScreen(step);
           break;
         }
@@ -380,7 +425,8 @@ export class Week extends Phaser.Scene {
         else if (step === 'rest') {
           await this.shift(slotName(WEEK.tuning.schedule.slots), () => this.player.showPlace(WEEK_PLACES.infirmary));
           await this.playStory(NEWS, { knot: 'saturday' });
-          this.present(runInAction(() => restSaturday(this.run, WEEK)));
+          runInAction(() => restSaturday(this.run));
+          this.session.save();
         } else if (step === 'duel') {
           runInAction(() => startDuel(this.run, WEEK));
           this.session.save();
@@ -436,8 +482,12 @@ export class Week extends Phaser.Scene {
   private async playPending(): Promise<void> {
     const { pending } = this.run;
     if (pending?.kind !== 'story') return;
+    this.event = { rolls: 0 };
+    // an event's own still, once there's art for it: `week-event-parcels` shows `stills/event-parcels`
+    const still = pending.story.replace(/^week-/, '');
+    if (IMAGES[`stills/${still}`]) this.player.store.setStill(still);
     await this.playStory(pending.story, { them: this.run.opponent });
-    runInAction(() => finishStory(this.run, WEEK));
+    runInAction(() => finishStory(this.run, WEEK, this.event.fight));
     this.player.reset();
     this.session.save();
   }
@@ -468,16 +518,19 @@ export class Week extends Phaser.Scene {
     const who = fight.dressAs ?? ENEMIES[fight.enemy]?.character ?? fight.enemy;
     this.player.showPlace(WEEK_PLACES[fight.stakes]);
     this.player.store.setPortrait({ character: who });
-    await this.playStory(NEWS, { knot: fight.stakes, them: who });
+    // an event has already said who it is
+    if (!fight.event) await this.playStory(NEWS, { knot: fight.stakes, them: who });
     this.sound.play('battle-start');
+    const equipped = this.run.equipped.map((i) => this.run.stances[i]);
     const data: BattleData = {
       enemy: fight.enemy,
       dressAs: fight.dressAs ?? undefined,
       hp: this.run.hp,
       maxHp: this.run.maxHp,
       rounds: fight.rounds,
-      stances: this.run.stances.map((slots) => [...slots]),
-      named: [...this.run.named],
+      stances: equipped.map(({ slots }) => [...slots]),
+      named: equipped.map(({ named }) => named),
+      injuries: equipped.map(({ injuries }) => [...injuries]),
       place: WEEK_PLACES[fight.stakes],
       returnTo: 'Week',
       // the run's HUD stays on screen through the fight
@@ -517,11 +570,34 @@ export class Week extends Phaser.Scene {
     answer?.(id);
   }
 
-  /** Techniques given outright (a boon, an event naming one): each shown as its card, taken with a tap. */
-  private async revealTechniques(events: WeekEvent[]): Promise<void> {
+  /**
+   * Asks the player for a slot (`SlotOp` says which can be picked), over
+   * everything else; resolves with the one confirmed, or null if they backed
+   * out, or there was none to pick.
+   */
+  private askSlot(op: SlotOp, cancel: 'skip' | 'back' | null, id?: string): Promise<LoadoutSlot | null> {
+    this.answerSlot?.(null);
+    if (slotsFor(this.run, WEEK, op).length === 0) return Promise.resolve(null);
+    this.store.setPrompt({ op, id, picked: null, cancel });
+    this.sync();
+    return new Promise((resolve) => {
+      this.answerSlot = resolve;
+    });
+  }
+
+  private closeSlots(at: LoadoutSlot | null): void {
+    const answer = this.answerSlot;
+    this.answerSlot = null;
+    this.store.setPrompt(null);
+    this.sync();
+    answer?.(at);
+  }
+
+  /** What an event did to the player's slots (an action transformed or upgraded, an injury): each shown as its card, taken with a tap. */
+  private async revealCards(events: WeekEvent[]): Promise<void> {
     for (const event of events) {
-      if (event.kind === 'got' && event.what === 'technique') {
-        this.sound.play('vow-made');
+      if (event.kind === 'got' && (event.what === 'technique' || event.what === 'injury')) {
+        this.sound.play(event.what === 'injury' ? 'debuff' : 'vow-made');
         await this.showCards({ ids: [event.id], mode: 'given' });
       }
     }
@@ -545,6 +621,10 @@ export class Week extends Phaser.Scene {
           break;
         case 'heal':
         case 'maxHp':
+          if (event.amount < 0) {
+            this.hurt(-event.amount);
+            break;
+          }
           this.store.flashHp('heal');
           this.popup(`+${event.amount}`, 'heal');
           this.sound.play('heal');
@@ -584,7 +664,7 @@ export class Week extends Phaser.Scene {
 
   /** Copies how the run looks to the store, for the views. */
   private sync(): void {
-    this.store.setView(weekView(this.run, WEEK, { picked: this.store.picked, cards: this.store.cards?.ids, icons: DEFAULT_ICONS, name: this.name }));
+    this.store.setView(weekView(this.run, WEEK, { picked: this.store.picked, cards: this.store.cards?.ids, prompt: this.store.prompt, icons: DEFAULT_ICONS, name: this.name }));
   }
 
   /**
@@ -600,8 +680,21 @@ export class Week extends Phaser.Scene {
       this.player.hold(async () => {
         this.present(events);
         await this.delay(events.some((e) => e.kind === 'hurt') ? HOLD_MS.hurt : HOLD_MS.other);
-        await this.revealTechniques(events);
+        await this.revealCards(events);
       });
+    };
+    /** Holds the story until the player picks a slot, then does something to it. */
+    const change = (op: Exclude<SlotOp, 'place' | 'copy'>) => this.player.hold(async () => {
+      const at = await this.askSlot(op, null);
+      if (!at) return;
+      const events = runInAction(() => changeSlot(this.run, WEEK, op, at));
+      this.present(events);
+      // an upgrade was shown as it was picked
+      if (op === 'transform') await this.revealCards(events);
+    });
+    const place = async (id: string) => {
+      const at = await this.askSlot('place', 'skip', id);
+      if (at) this.present(runInAction(() => placeAction(this.run, WEEK, id, at)));
     };
     return {
       hp: () => this.run.hp,
@@ -610,7 +703,12 @@ export class Week extends Phaser.Scene {
       addHp: (amount) => act(() => addHp(this.run, amount)),
       addMaxHp: (amount) => act(() => addMaxHp(this.run, amount)),
       addGold: (amount) => act(() => addRunGold(this.run, amount)),
-      addTechnique: (id) => act(() => addTechnique(this.run, WEEK, id)),
+      potions: () => this.run.potions.length,
+      losePotion: () => act(() => losePotion(this.run)),
+      addTechnique: (id) => {
+        const given = givenTechnique(this.run, WEEK, id);
+        if (given) this.player.hold(() => place(given));
+      },
       addRelic: (id) => act(() => addRelic(this.run, WEEK, id)),
       addPotion: (id) => act(() => addPotion(this.run, WEEK, id)),
       pickTechnique: () => {
@@ -618,9 +716,23 @@ export class Week extends Phaser.Scene {
         if (offer.length === 0) return;
         this.player.hold(async () => {
           const id = await this.showCards({ ids: offer, mode: 'offer' });
-          if (id) this.present(runInAction(() => takeTechnique(this.run, WEEK, id)));
+          if (id) await place(id);
         });
       },
+      can: (op) => slotsFor(this.run, WEEK, op).length > 0,
+      change,
+      copySlot: () => this.player.hold(async () => {
+        const from = await this.askSlot('copy', null);
+        const id = from && this.run.stances[from.stance].slots[from.slot];
+        if (id) await place(id);
+      }),
+      upgradeRandom: (count) => act(() => upgradeRandom(this.run, WEEK, count)),
+      injure: (id) => act(() => injure(this.run, WEEK, id)),
+      treatAll: () => act(() => treatAll(this.run, WEEK)),
+      startFight: (fight) => {
+        this.event.fight = fight;
+      },
+      roll: (low, high) => inkRoll(this.run, low, high, this.event.rolls++),
     };
   }
   // #endregion

@@ -59,6 +59,8 @@ export class BattleStore {
   stances: StanceView[] = Array.from({ length: STANCE_COUNT }, emptyStance);
   /** What's in every slot, by stance, by name (null: empty); set once a fight. */
   names: (string | null)[][] = [];
+  /** The injury in every slot, by stance, by name (null: none). */
+  injuries: (string | null)[][] = [];
   /** Each stance's name, if it's a named one. */
   stanceNames: (string | null)[] = [];
   /** The active stance's slots, as they look now. */
@@ -128,8 +130,9 @@ export class BattleStore {
     this.rounds = rounds;
   }
 
-  setNames(names: (string | null)[][], stanceNames: (string | null)[]): void {
+  setNames(names: (string | null)[][], stanceNames: (string | null)[], injuries: (string | null)[][]): void {
     this.names = names;
+    this.injuries = injuries;
     this.stanceNames = stanceNames;
   }
 
@@ -212,6 +215,7 @@ export class BattleStore {
     this.active = 0;
     this.stances = Array.from({ length: STANCE_COUNT }, emptyStance);
     this.names = [];
+    this.injuries = [];
     this.slots = Array.from({ length: SLOT_COUNT }, emptySlot);
     this.staggered = false;
     this.enemyAction = null;

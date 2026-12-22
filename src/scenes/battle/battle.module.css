@@ -195,6 +195,13 @@
 }
 .slotUp .slotFill { background: #1f3326; }
 
+/* an injury in it: nothing to press */
+.slotInjured {
+  color: #d98a8a;
+  background: #2a1518;
+  border: 1px dashed #8a3a40;
+}
+
 /* an attack that does more after a block (Counter): a steady gold edge */
 .slotPrimed {
   border: 2px solid #ffd25e;

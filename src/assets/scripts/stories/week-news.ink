@@ -16,11 +16,11 @@ The handlers drag something out of the pens and cut it loose in the yard.
 -> END
 
 === infirmary ===
-The infirmary smells of soap and iron. Someone sees to your bruises.
+The infirmary smells of soap and iron. There's a free bed, and nobody watching the ward.
 -> END
 
 === treasure ===
-Midweek, the instructors hand out what came back from the front.
+Midweek, an instructor just back from the front keeps you behind, and shows you how they really fight.
 -> END
 
 === no_events ===
@@ -28,7 +28,7 @@ Nothing's going on. You take the slot to rest.
 -> END
 
 === saturday ===
-Saturday morning. The infirmary patches you up for the afternoon.
+Saturday morning. The infirmary is quiet, and the afternoon is a long way off.
 -> END
 
 === duel ===

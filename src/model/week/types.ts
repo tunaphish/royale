@@ -62,7 +62,12 @@ export type WeekFight = {
   rounds: number;
   /** Training, sparring, or Saturday's duel. */
   stakes: 'training' | 'elite' | 'duel';
+  /** An event started it, and has said who it is. `relic`: it pays a relic and gold, nothing else; `full`: what its stakes pay. */
+  event?: EventFight;
 };
+
+/** The fights an event can start: one HP bar for a relic, or a sparring-hard one that pays as sparring does. */
+export type EventFight = 'relic' | 'full';
 
 /** One thing a won fight gives, taken with a tap. */
 export type RewardItem =
@@ -85,10 +90,31 @@ export type WeekShop = { kind: 'shop'; stock: ShopItem[] };
 /** A story to play: an event, Sunday's reveal. */
 export type WeekStory = { kind: 'story'; story: string };
 
-/** Sunday's named stances, one to pick (keys in `STANCES`). */
-export type WeekStanceOffer = { kind: 'stance'; offer: string[] };
+/**
+ * Named stances, one to pick (keys in `STANCES`). Sunday's becomes one of the
+ * three the player has; midweek's is another stance, with the action in
+ * `actions` (one for each on offer) in it.
+ */
+export type WeekStanceOffer = { kind: 'stance'; offer: string[]; actions?: string[] };
 
-export type WeekPending = WeekFight | WeekReward | WeekShop | WeekStory | WeekStanceOffer;
+/** At the infirmary: heal, treat an injury, or upgrade an action. */
+export type WeekInfirmary = { kind: 'infirmary' };
+
+export type WeekPending = WeekFight | WeekReward | WeekShop | WeekStory | WeekStanceOffer | WeekInfirmary;
+
+/**
+ * A stance the player owns: its named stance (a key in `STANCES`; null: a
+ * plain one), and its slots. An action in a slot is committed: it stays until
+ * something empties it. An injury in a slot covers what's in it until it's treated.
+ */
+export type OwnedStance = {
+  named: string | null;
+  slots: (string | null)[];
+  injuries: (string | null)[];
+};
+
+/** What can be done to a slot (`slotsFor` says which it can be done to). */
+export type SlotOp = 'place' | 'empty' | 'treat' | 'transform' | 'upgrade' | 'copy' | 'burn' | 'give';
 
 /** Where the run is. */
 export type WeekPhase = 'sunday' | 'week' | 'saturday' | 'won' | 'lost';
@@ -105,12 +131,10 @@ export type WeekRun = {
   hp: number;
   maxHp: number;
   gold: number;
-  /** Every action the player owns, by ID, a copy each: in a slot, or spare. */
-  techniques: string[];
-  /** The player's loadout: three stances of four slots, action IDs (null: empty), each filled by a copy they own; set in the menu's Stances tab. */
-  stances: (string | null)[][];
-  /** The named stance each of the three is (keys in `STANCES`), or null for a plain one. */
-  named: (string | null)[];
+  /** Every stance the player owns, equipped or not. */
+  stances: OwnedStance[];
+  /** The three equipped, in order: indexes in `stances`. */
+  equipped: number[];
   relics: string[];
   /** Potion IDs; at most `potionSlots`. */
   potions: string[];
@@ -124,7 +148,7 @@ export type WeekRun = {
   played: PlayedSlot[];
   /** Something waiting on the player or the scene. */
   pending: WeekPending | null;
-  /** Saturday's infirmary has healed. */
+  /** Saturday's infirmary is done. */
   rested: boolean;
   /** Events played this run, so they don't repeat. */
   events: string[];
@@ -133,8 +157,10 @@ export type WeekRun = {
 /** What a week reads besides the run: its content and tuning (`data/week`). */
 export type WeekData = {
   tuning: WeekTuning;
-  /** Every action, dealt as cards: the same one can be offered, and owned, again and again. */
-  techniques: Record<string, { name: string; description: string; kind: ActionKind }>;
+  /** Every action, upgraded ones too. The ones that aren't are dealt as cards, the same one again and again. */
+  techniques: Record<string, ActionCard>;
+  /** Every injury. */
+  injuries: Record<string, { name: string; description: string }>;
   /** Every named stance. `home`: which of the three it goes to when it's picked (it can be moved). */
   stances: Record<string, { name: string; description: string; home: number }>;
   relics: Record<string, RelicDef>;
@@ -150,11 +176,25 @@ export type WeekData = {
   enemies: { duel: string[]; training: string[]; sparring: string[] };
   /** Students with a fight of their own (keys in `ENEMIES`). */
   fighters: string[];
-  /** Event stories. */
-  events: string[];
-  /** The loadout is every action the player starts with. */
+  /** The events: each plays at most once a run. */
+  events: EventDef[];
+  /** The loadout: every action the player starts with. */
   start: { hp: number; maxHp: number; gold: number; stances: (string | null)[][] };
 };
+
+/** An action as a card. */
+export type ActionCard = {
+  name: string;
+  description: string;
+  kind: ActionKind;
+  /** The slot it goes in in a new stance, so what repeats is always in the same place. */
+  slot: number;
+  /** The upgraded action it becomes, or null if it's already one. */
+  upgrade: string | null;
+};
+
+/** An event: its story, and what the player must have for it to come up. */
+export type EventDef = { story: string; needs?: { gold?: number; injury?: boolean } };
 
 export type WeekTuning = {
   /** Sunday opens on the duel master's story; without it, straight on the stances to pick from. */
@@ -171,6 +211,8 @@ export type WeekTuning = {
   infirmary: number;
   /** An event slot with every event played heals this much instead. */
   noEvents: number;
+  /** Burning an action: a starting kind heals `heal`; another heals in full; an upgraded one raises max HP by `maxHp` too. */
+  burn: { heal: number; maxHp: number };
   shop: {
     techniques: number;
     relics: number;
@@ -210,5 +252,8 @@ export type WeekEvent =
   | { kind: 'heal'; amount: number }
   /** HP lost (an event's `add_hp` below 0). */
   | { kind: 'hurt'; amount: number }
+  /** Max HP raised, or lowered (below 0). */
   | { kind: 'maxHp'; amount: number }
-  | { kind: 'got'; what: 'technique' | 'relic' | 'potion'; id: string };
+  | { kind: 'got'; what: 'technique' | 'relic' | 'potion' | 'injury'; id: string }
+  /** Gone: a potion given away, an action burned or taken out, an injury treated. */
+  | { kind: 'lost'; what: 'technique' | 'potion' | 'injury'; id: string };

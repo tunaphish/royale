@@ -22,7 +22,7 @@ import { critArc, exponential, grownWidth, inArc, strikeAt, wardArc, wrapAngle, 
 import { nearestZone } from './zones';
 import { STAGGER } from '../../data/battle';
 import type { CurseKind } from './effects';
-import { STANCE_COUNT, type ActionDef, type BlowDef, type DuelRules, type HoldDef, type PlacedAction, type PlayerTechniqueEffect, type StanceDef } from './types';
+import { STANCE_COUNT, type ActionDef, type BlowDef, type DuelRules, type HoldDef, type InjuryDef, type PlacedAction, type PlayerTechniqueEffect, type StanceDef } from './types';
 
 /** How wide Magic's mark is where it lands off every zone and every cast, in degrees: only a look. */
 const MAGIC_MARK = 16;
@@ -275,7 +275,7 @@ export class Duel {
 
   /** How much more the player's damage is: every Technique up and the active stance, multiplied together. */
   get power(): number {
-    return this.techniques.reduce((m, t) => (t.effect.kind === 'damage' ? m * t.effect.multiplier : m), this.named(this.active)?.deals ?? 1);
+    return this.techniques.reduce((m, t) => (t.effect.kind === 'damage' ? m * t.effect.multiplier : m), (this.named(this.active)?.deals ?? 1) * this.injured(this.active, 'deals'));
   }
 
   /** How much faster every stance's bar refills: every Haste up, multiplied together. */
@@ -285,7 +285,7 @@ export class Duel {
 
   /** How fast the indicator goes: its own speed (`ownSpeed`), slowed while it's in one of the enemy's wells. */
   get indicatorSpeed(): number {
-    return this.ownSpeed * this.enemy.slowAt(this.indicator);
+    return this.ownSpeed * this.injured(this.active, 'indicator') * this.enemy.slowAt(this.indicator);
   }
 
   /** The indicator's own speed: a sprint speeds it up; a charge as it builds; a readied Deathblow slows it. */
@@ -342,14 +342,19 @@ export class Duel {
     return { value: atb.value, bars: atb.bars, exhausted: atb.locked, channelling: this.casts.some((c) => c.stance === stance), leaden: this.leaden };
   }
 
-  /** An action's Technique is up. */
-  private isUp(def: PlacedAction): boolean {
-    return def.use.kind === 'technique' && this.techniques.some((t) => t.name === def.name);
+  /** An action's Technique is up (upgraded or not: Buff and Buff+ don't stack). */
+  private isUp({ use }: PlacedAction): boolean {
+    return use.kind === 'technique' && this.techniques.some((t) => t.effect.kind === use.effect.kind);
   }
 
   /** The named stance a stance is, if it's one. */
   private named(stance: number): StanceDef | null {
     return this.rules.stances?.[stance] ?? null;
+  }
+
+  /** How much a stance's injuries change one thing about it: a multiple, 1 with none. */
+  private injured(stance: number, what: Exclude<keyof InjuryDef, 'name' | 'description'>): number {
+    return (this.rules.injuries?.[stance] ?? []).reduce((m, injury) => m * (injury[what] ?? 1), 1);
   }
 
   /** What an action costs in its stance, in bars: an evade less where the stance says so. */
@@ -359,7 +364,8 @@ export class Duel {
 
   /** A Technique that's up, or on its way from another slot: each goes up once, so there's nothing to cast. */
   private taken(def: PlacedAction): boolean {
-    return this.isUp(def) || (def.use.kind === 'technique' && this.casts.some((c) => c.def.name === def.name));
+    const { use } = def;
+    return this.isUp(def) || (use.kind === 'technique' && this.casts.some((c) => c.def.use.kind === 'technique' && c.def.use.effect.kind === use.effect.kind));
   }
 
   /** The cast under way in a slot, if any. */
@@ -389,7 +395,7 @@ export class Duel {
     switch (use.kind) {
       case 'tap':
         this.pay(stance, this.costOf(def), events);
-        if (use.tap.kind === 'evade') this.evade(angle, events);
+        if (use.tap.kind === 'evade') this.evade(angle, use.tap.refund ?? 0, events);
         else this.blow(angle, use.tap.blow, false, events);
         return events;
       case 'hold':
@@ -406,7 +412,7 @@ export class Duel {
         return [{ kind: 'ready', stance, slot }];
       case 'magic':
       case 'technique':
-        return this.startCast(stance, slot, def, use.channelMs / (use.kind === 'magic' ? this.named(stance)?.magicSpeed ?? 1 : 1), use.threshold);
+        return this.startCast(stance, slot, def, (use.channelMs * this.injured(stance, 'channel')) / (use.kind === 'magic' ? this.named(stance)?.magicSpeed ?? 1 : 1), use.threshold);
     }
   }
 
@@ -472,7 +478,7 @@ export class Duel {
   private refill(ms: number): void {
     const { atb } = this.rules.player;
     this.stances.forEach((stance, i) => {
-      stance.atb.refill(ms * (i === this.active ? 1 : atb.inactiveRate) * this.haste * this.enemy.refillRate);
+      stance.atb.refill(ms * (i === this.active ? 1 : atb.inactiveRate) * this.haste * this.injured(i, 'refill') * this.enemy.refillRate);
     });
   }
 
@@ -694,7 +700,7 @@ export class Duel {
   }
 
   /** An evade: inside an enemy hit's arc (not a cast's) it dodges that hit; outside one, a miss. */
-  private evade(angle: number, events: DuelEvent[]): void {
+  private evade(angle: number, refund: number, events: DuelEvent[]): void {
     const hit = this.hitAt(angle);
     if (!hit) {
       events.push({ kind: 'miss' });
@@ -704,7 +710,7 @@ export class Duel {
     this.enemy.countered();
     const crit = inArc(angle, { angle: hit.angle, width: hit.critWidth });
     events.push({ kind: 'evade', hit, crit });
-    if (crit) this.stances[this.active].atb.refund(this.named(this.active)?.critEvadeAtb ?? 0);
+    this.stances[this.active].atb.refund(refund + (crit ? this.named(this.active)?.critEvadeAtb ?? 0 : 0));
     if (crit && hit.dazeMs > 0) {
       this.enemy.dazeFor(hit.dazeMs);
       events.push({ kind: 'daze', hit, ms: hit.dazeMs });
@@ -807,8 +813,10 @@ export class Duel {
       this.replate(hit, events);
       return;
     }
-    const blocked = this.blocking;
-    const through = blocked ? Math.max(0, hit.damage - this.rules.player.block.reduction * this.enemy.blockTakes) : hit.damage;
+    const block = this.hold?.def.kind === 'block' ? this.hold.def : null;
+    const blocked = block !== null;
+    const reduction = Math.round((block?.reduction ?? this.rules.player.block.reduction) * this.injured(this.active, 'block'));
+    const through = blocked ? Math.max(0, hit.damage - reduction * this.enemy.blockTakes) : hit.damage;
     const damage = this.hurt(through, events);
     if (damage > 0) this.lastBlow = damage;
     this.enemy.hitLanded();
@@ -847,7 +855,7 @@ export class Duel {
 
   /** Damage to the player: more while a stance is exhausted, and in a stance that takes more. Returns what it came to. */
   private hurt(damage: number, _events: DuelEvent[]): number {
-    const taken = damage * (this.exhausted ? this.rules.player.exhaustedTakes : 1) * (this.named(this.active)?.takes ?? 1);
+    const taken = damage * (this.exhausted ? this.rules.player.exhaustedTakes : 1) * (this.named(this.active)?.takes ?? 1) * this.injured(this.active, 'takes');
     this.health = Math.max(0, this.health - taken);
     return taken;
   }

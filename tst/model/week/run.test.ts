@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { WEEK } from '../../../src/data/week';
 import {
-  addHp, buy, choices, claimReward, drink, endOf, enter, finishStory, join, leaveRewards, leaveShop, newWeekRun, nextSlot, nextStep, pickStance, resolveFight,
-  restSaturday, sessionOf, startDuel, takeTechnique, techniqueOffer, setLoadoutSlot, spareActions, swapLoadoutSlots, swapNamed,
+  addHp, addMaxHp, buy, burnGives, changeSlot, choices, claimReward, drink, endOf, enter, finishStory, injure, inkRoll, join, leaveRewards, leaveShop, losePotion,
+  newWeekRun, nextSlot, nextStep, pickStance, placeAction, resolveFight, restSaturday, sessionOf, slotsFor, startDuel, swapSlots, swapStances, techniqueOffer, treatAll,
+  upgradeRandom, atInfirmary,
 } from '../../../src/model/week/run';
 import { weekView } from '../../../src/model/week/view';
 import type { WeekRun } from '../../../src/model/week/types';
@@ -21,11 +22,14 @@ const playThrough = (run: WeekRun, pick: (options: ReturnType<typeof choices>) =
     else if (step === 'fight') resolveFight(run, WEEK, { outcome: 'won', hp: run.hp });
     else if (step === 'reward') leaveRewards(run, WEEK);
     else if (step === 'shop') leaveShop(run, WEEK);
-    else if (step === 'rest') restSaturday(run, WEEK);
+    else if (step === 'infirmary') atInfirmary(run, WEEK, 'heal');
+    else if (step === 'rest') restSaturday(run);
     else if (step === 'duel') startDuel(run, WEEK);
   }
   return steps;
 };
+
+const named = (run: WeekRun) => run.stances.map((s) => s.named);
 
 describe('a duel week', () => {
   it('opens on Sunday with three named stances to pick from; the pick goes to the stance it suits', () => {
@@ -34,14 +38,15 @@ describe('a duel week', () => {
       const run = newWeekRun(seed, WEEK);
       expect(WEEK.enemies.duel).toContain(run.opponent);
       expect(nextStep(run)).toBe('stance');
-      expect(run).toMatchObject({ hp: 80, maxHp: 100, named: [null, null, null] });
+      expect(run).toMatchObject({ hp: 80, maxHp: 100, equipped: [0, 1, 2] });
+      expect(named(run)).toEqual([null, null, null]);
       const { offer } = run.pending as { offer: string[] };
       expect(new Set(offer).size).toBe(3);
       for (const id of offer) seen.add(id);
       expect(pickStance(run, WEEK, 'nope')).toBe(false);
       expect(pickStance(run, WEEK, offer[1])).toBe(true);
-      expect(run.named.filter(Boolean)).toEqual([offer[1]]);
-      expect(run.named[WEEK.stances[offer[1]].home]).toBe(offer[1]);
+      expect(named(run).filter(Boolean)).toEqual([offer[1]]);
+      expect(named(run)[WEEK.stances[offer[1]].home]).toBe(offer[1]);
       expect(run.phase).toBe('week');
       expect(nextStep(run)).toBe('pick');
     }
@@ -102,6 +107,8 @@ describe('a duel week', () => {
         else if (step === 'reward') leaveRewards(run, WEEK);
         else if (step === 'shop') leaveShop(run, WEEK);
         else if (step === 'story') finishStory(run, WEEK);
+        else if (step === 'infirmary') atInfirmary(run, WEEK, 'heal');
+        else if (step === 'stance') pickStance(run, WEEK, (run.pending as unknown as { offer: string[] }).offer[0]);
       }
     }
     expect(midway).toBeGreaterThan(0);
@@ -153,8 +160,11 @@ describe('a duel week', () => {
     // a technique needs one of its offer
     expect(claimReward(run, WEEK, index)).toEqual([]);
     expect(claimReward(run, WEEK, index, 'nope')).toEqual([]);
-    claimReward(run, WEEK, index, offer[1]);
-    expect(run.techniques).toContain(offer[1]);
+    // and an empty slot to go in, for good
+    expect(claimReward(run, WEEK, index, offer[1])).toEqual([]);
+    expect(claimReward(run, WEEK, index, offer[1], { stance: 0, slot: 0 })).toEqual([]);
+    claimReward(run, WEEK, index, offer[1], { stance: 0, slot: 1 });
+    expect(run.stances[0].slots[1]).toBe(offer[1]);
   });
 
   it('closes the spoils once they are all taken, or on leaving, skipping the rest', () => {
@@ -189,11 +199,15 @@ describe('a duel week', () => {
     const run = newWeekRun(3, WEEK);
     run.phase = 'week';
     run.pending = null;
+    // everything the events need to come up
+    injure(run, WEEK, 'rib');
     const played: string[] = [];
     const eventAt = (slot: number) => {
       const id = `e${slot}`;
       run.schedule.sessions.push({ id, start: slot, activities: ['event'] });
       run.session = id;
+      // more events than a week has slots
+      run.phase = 'week';
       return enter(run, WEEK);
     };
     for (let i = 0; i < WEEK.events.length; i++) {
@@ -271,12 +285,11 @@ describe('a duel week', () => {
       expect(new Set(offer).size).toBe(offer.length);
       for (const id of offer) offered.add(id);
     }
-    expect([...offered].sort()).toEqual(Object.keys(WEEK.techniques).sort());
+    // every action but the upgraded ones
+    expect([...offered].sort()).toEqual(Object.keys(WEEK.techniques).filter((id) => !id.endsWith('+')).sort());
     const run = newWeekRun(5, WEEK);
-    expect(takeTechnique(run, WEEK, 'attack')).toEqual([{ kind: 'got', what: 'technique', id: 'attack' }]);
-    expect(takeTechnique(run, WEEK, 'attack')).toHaveLength(1);
-    expect(run.techniques.filter((id) => id === 'attack')).toHaveLength(3);
-    expect(spareActions(run)).toEqual(['attack', 'attack']);
+    expect(placeAction(run, WEEK, 'attack', { stance: 0, slot: 1 })).toEqual([{ kind: 'got', what: 'technique', id: 'attack' }]);
+    expect(run.stances[0].slots).toEqual(['attack', 'attack', 'block', null]);
   });
 
   it('shows Saturday on the calendar, and what’s next to go on to', () => {
@@ -291,37 +304,183 @@ describe('a duel week', () => {
     run.session = null;
     run.phase = 'saturday';
     expect(cells().cells.filter((c) => c.next).map((c) => c.slot)).toEqual([15]);
-    restSaturday(run, WEEK);
+    restSaturday(run);
+    expect(nextStep(run)).toBe('infirmary');
+    atInfirmary(run, WEEK, 'heal');
     expect(cells().cells.filter((c) => c.next)).toMatchObject([{ slot: 16, note: run.opponent }]);
   });
 });
 
-describe('the loadout', () => {
-  it('starts on the starting kit, what repeats in the same slot each time, and nothing spare', () => {
-    const run = newWeekRun(1, WEEK);
-    expect(run.stances).toEqual([['attack', null, 'block', null], ['magic', null, null, 'evade'], ['buff', null, null, 'evade']]);
-    expect(spareActions(run)).toEqual([]);
+/** A run on a weekday, nothing waiting. */
+const weekday = (seed = 1): WeekRun => {
+  const run = newWeekRun(seed, WEEK);
+  run.phase = 'week';
+  run.pending = null;
+  return run;
+};
+
+describe('the stances', () => {
+  it('starts on the starting kit, what repeats in the same slot each time, and no injuries', () => {
+    const run = weekday();
+    expect(run.stances.map((s) => s.slots)).toEqual([['attack', null, 'block', null], ['magic', null, null, 'evade'], ['buff', null, null, 'evade']]);
+    expect(run.stances.flatMap((s) => s.injuries).every((id) => id === null)).toBe(true);
+    expect(slotsFor(run, WEEK, 'place')).toHaveLength(6);
   });
 
-  it('fills a slot only with a spare copy, and frees what it takes out', () => {
-    const run = newWeekRun(1, WEEK);
-    const at = { stance: 0, slot: 1 };
-    expect(setLoadoutSlot(run, at, 'evade')).toBe(false);
-    run.techniques.push('evade');
-    expect(setLoadoutSlot(run, at, 'evade')).toBe(true);
-    expect(setLoadoutSlot(run, { stance: 1, slot: 1 }, 'evade')).toBe(false);
-    expect(setLoadoutSlot(run, at, null)).toBe(true);
-    expect(spareActions(run)).toEqual(['evade']);
-    expect(setLoadoutSlot(run, { stance: 3, slot: 0 }, 'evade')).toBe(false);
+  it('commits an action to its slot: only empty slots can be filled', () => {
+    const run = weekday();
+    expect(placeAction(run, WEEK, 'charge', { stance: 0, slot: 0 })).toEqual([]);
+    expect(placeAction(run, WEEK, 'charge', { stance: 0, slot: 1 })).toHaveLength(1);
+    expect(placeAction(run, WEEK, 'sprint', { stance: 0, slot: 1 })).toEqual([]);
+    for (const at of slotsFor(run, WEEK, 'place')) placeAction(run, WEEK, 'attack', at);
+    expect(slotsFor(run, WEEK, 'place')).toEqual([]);
+    // full: techniques can't be taken or bought, and there's nowhere to put a copy
+    run.pending = { kind: 'reward', items: [{ kind: 'technique', offer: ['charge'] }] };
+    expect(claimReward(run, WEEK, 0, 'charge', { stance: 0, slot: 1 })).toEqual([]);
+    run.gold = 500;
+    run.pending = { kind: 'shop', stock: [{ kind: 'technique', id: 'charge', price: 50 }] };
+    expect(buy(run, WEEK, 0, { stance: 0, slot: 1 })).toEqual([]);
+    expect(run.gold).toBe(500);
+    expect(slotsFor(run, WEEK, 'copy')).toEqual([]);
+    changeSlot(run, WEEK, 'empty', { stance: 0, slot: 1 });
+    expect(buy(run, WEEK, 0, { stance: 0, slot: 1 })).toHaveLength(2);
   });
 
-  it('swaps slots across stances, and which stance is the named one', () => {
-    const run = newWeekRun(1, WEEK);
-    expect(swapLoadoutSlots(run, { stance: 0, slot: 0 }, { stance: 1, slot: 1 })).toBe(true);
-    expect(run.stances.slice(0, 2)).toEqual([[null, null, 'block', null], ['magic', 'attack', null, 'evade']]);
-    run.named = ['counter', null, null];
-    expect(swapNamed(run, 0, 2)).toBe(true);
-    expect(run.named).toEqual([null, null, 'counter']);
-    expect(swapNamed(run, 0, 3)).toBe(false);
+  it('moves slots only within their stance, injuries with them', () => {
+    const run = weekday();
+    run.stances[0].injuries[0] = 'rib';
+    expect(swapSlots(run, 0, 0, 3)).toBe(true);
+    expect(run.stances[0]).toMatchObject({ slots: [null, null, 'block', 'attack'], injuries: [null, null, null, 'rib'] });
+    expect(swapSlots(run, 0, 0, 4)).toBe(false);
+  });
+
+  it('teaches a fourth stance midweek, with one random action, to equip in place of another', () => {
+    const run = weekday(4);
+    run.stances[0].named = 'counter';
+    run.schedule.sessions.push({ id: 't', start: 0, activities: ['treasure'] });
+    run.session = 't';
+    enter(run, WEEK);
+    expect(nextStep(run)).toBe('stance');
+    const { offer, actions } = run.pending as unknown as { offer: string[]; actions: string[] };
+    expect(offer).toHaveLength(3);
+    expect(offer).not.toContain('counter');
+    expect(pickStance(run, WEEK, offer[2])).toBe(true);
+    expect(run.stances[3].named).toBe(offer[2]);
+    expect(run.stances[3].slots.filter(Boolean)).toEqual([actions[2]]);
+    expect(run.equipped).toEqual([0, 1, 2]);
+    expect(swapStances(run, 1, 3)).toBe(true);
+    expect(run.equipped).toEqual([0, 3, 2]);
+    expect(swapStances(run, 0, 2)).toBe(true);
+    expect(run.equipped).toEqual([2, 3, 0]);
+    expect(swapStances(run, 1, 1)).toBe(false);
+    expect(nextStep(run)).toBe('pick');
+  });
+
+  it('upgrades an action once, transforms one into another, and burns one for what it was', () => {
+    const run = weekday();
+    const at = { stance: 0, slot: 0 };
+    expect(changeSlot(run, WEEK, 'upgrade', at)).toEqual([{ kind: 'got', what: 'technique', id: 'attack+' }]);
+    expect(changeSlot(run, WEEK, 'upgrade', at)).toEqual([]);
+    expect(burnGives(run, WEEK, 'attack')).toEqual({ heal: 5, maxHp: 0 });
+    expect(burnGives(run, WEEK, 'charge')).toEqual({ heal: 100, maxHp: 0 });
+    run.hp = 20;
+    changeSlot(run, WEEK, 'burn', at);
+    expect(run).toMatchObject({ hp: 110, maxHp: 110 });
+    expect(run.stances[0].slots[0]).toBeNull();
+    changeSlot(run, WEEK, 'transform', { stance: 0, slot: 2 });
+    const became = run.stances[0].slots[2]!;
+    expect(became).not.toBe('block');
+    expect(WEEK.techniques[became].upgrade).not.toBeNull();
+    expect(upgradeRandom(run, WEEK, 2)).toHaveLength(2);
+    expect(run.stances.flatMap((s) => s.slots).filter((id) => id?.endsWith('+'))).toHaveLength(2);
+  });
+});
+
+describe('injuries', () => {
+  it('land in any slot of an equipped stance, empty or not, never one on the bench', () => {
+    const hit = { filled: 0, empty: 0 };
+    for (let seed = 1; seed <= 60; seed++) {
+      const run = weekday(seed);
+      run.stances.push({ named: 'flow', slots: [null, null, null, null], injuries: [null, null, null, null] });
+      expect(injure(run, WEEK, '')).toHaveLength(1);
+      expect(run.stances[3].injuries.some(Boolean)).toBe(false);
+      const at = slotsFor(run, WEEK, 'treat')[0];
+      if (run.stances[at.stance].slots[at.slot]) hit.filled++;
+      else hit.empty++;
+    }
+    expect(hit.filled).toBeGreaterThan(0);
+    expect(hit.empty).toBeGreaterThan(0);
+  });
+
+  it('cover what is in the slot until treated, and stop once every slot has one', () => {
+    const run = weekday();
+    const at = { stance: 0, slot: 0 };
+    run.stances[0].injuries[0] = 'grip';
+    for (const op of ['upgrade', 'transform', 'burn', 'give'] as const) expect(changeSlot(run, WEEK, op, at)).toEqual([]);
+    // emptying the slot treats the injury first
+    expect(changeSlot(run, WEEK, 'empty', at)).toEqual([{ kind: 'lost', what: 'injury', id: 'grip' }]);
+    expect(run.stances[0].slots[0]).toBe('attack');
+    for (let i = 0; i < 12; i++) expect(injure(run, WEEK, '')).toHaveLength(1);
+    expect(injure(run, WEEK, '')).toEqual([]);
+    expect(treatAll(run, WEEK)).toHaveLength(12);
+    expect(slotsFor(run, WEEK, 'treat')).toEqual([]);
+  });
+
+  it('are treated at the infirmary instead of healing, and Saturday’s doesn’t treat them for free', () => {
+    const run = weekday();
+    run.phase = 'saturday';
+    run.hp = 50;
+    run.stances[1].injuries[1] = 'ankle';
+    restSaturday(run);
+    expect(atInfirmary(run, WEEK, { op: 'treat', at: { stance: 0, slot: 0 } })).toEqual([]);
+    expect(nextStep(run)).toBe('infirmary');
+    atInfirmary(run, WEEK, { op: 'treat', at: { stance: 1, slot: 1 } });
+    expect(run).toMatchObject({ hp: 50, rested: true });
+    expect(run.stances[1].injuries[1]).toBeNull();
+    expect(nextStep(run)).toBe('duel');
+  });
+});
+
+describe('events', () => {
+  it('come up only when the player has what they need', () => {
+    const data = { ...WEEK, events: [{ story: 'hurt', needs: { injury: true } }, { story: 'rich', needs: { gold: 35 } }] };
+    const run = weekday();
+    run.gold = 0;
+    run.schedule.sessions.push({ id: 'e', start: 0, activities: ['event', 'event'] });
+    run.session = 'e';
+    enter(run, data);
+    expect(run.pending).toBeNull();
+    injure(run, WEEK, '');
+    enter(run, data);
+    expect(run.pending).toEqual({ kind: 'story', story: 'hurt' });
+  });
+
+  it('start fights once told: for a relic and gold, or one as hard as sparring that pays the same', () => {
+    const kindsOf = (run: WeekRun) => (run.pending as { items: { kind: string }[] }).items.map((i) => i.kind);
+    const run = weekday();
+    run.pending = { kind: 'story', story: 'x' };
+    finishStory(run, WEEK, 'relic');
+    expect(run.pending).toMatchObject({ kind: 'fight', rounds: 1, event: 'relic' });
+    resolveFight(run, WEEK, { outcome: 'won', hp: 50 });
+    expect(kindsOf(run)).toEqual(['gold', 'relic']);
+    run.pending = { kind: 'story', story: 'x' };
+    finishStory(run, WEEK, 'full');
+    expect(run.pending).toMatchObject({ kind: 'fight', rounds: 2, stakes: 'elite' });
+    resolveFight(run, WEEK, { outcome: 'won', hp: 50 });
+    expect(kindsOf(run)).toEqual(expect.arrayContaining(['gold', 'relic', 'technique']));
+  });
+
+  it('take max HP and potions, and roll the same after a reload', () => {
+    const run = weekday();
+    expect(addMaxHp(run, -8)).toEqual([{ kind: 'maxHp', amount: -8 }]);
+    expect(run).toMatchObject({ hp: 80, maxHp: 92 });
+    expect(losePotion(run)).toEqual([]);
+    run.potions = ['tonic'];
+    expect(losePotion(run)).toEqual([{ kind: 'lost', what: 'potion', id: 'tonic' }]);
+    const rolls = Array.from({ length: 50 }, (_, n) => inkRoll(run, 1, 100, n));
+    expect(rolls).toEqual(Array.from({ length: 50 }, (_, n) => inkRoll(run, 1, 100, n)));
+    expect(new Set(rolls).size).toBeGreaterThan(20);
+    expect(Math.min(...rolls)).toBeGreaterThanOrEqual(1);
+    expect(Math.max(...rolls)).toBeLessThanOrEqual(100);
   });
 });

@@ -2,6 +2,14 @@
 
 Patch notes for the battle (`docs/living/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.33.0 (2026-12-22)
+
+Upgraded actions, and injuries.
+
+**Added**
+- **Every action has an upgrade** (`attack+`, "Attack+"), found in a duel week: Attack 6 (12 on a crit); Evade gives back a quarter bar when it dodges; Block takes 9 off; Magic channels in 6s; Buff ×1.5; Haste ×1.75; Deathblow 28; Charge up to 20; Sprint drains half a bar a second. A Technique and its upgrade don't stack.
+- **Injuries** (`INJURIES`): each fills a slot of a stance and weakens that stance alone. Cracked Rib (takes 20% more), Torn Grip (deals 20% less), Sprained Ankle (its bar refills 25% slower), Bruised Forearm (Block takes half as much off), Shaken Nerves (channels take a third longer), Concussion (the indicator goes 20% faster).
+
 ## 0.32.0 (2026-12-22)
 
 Named stances, and a smaller start.
