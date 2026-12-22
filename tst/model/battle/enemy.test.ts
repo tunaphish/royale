@@ -128,6 +128,23 @@ describe("the enemy's pacing", () => {
       expect(first([{ use: 'big-swing', weight: 10 }], 0.2)).toEqual(['Big Swing']);
     });
 
+    it('waits `delayMs` once an entry\'s condition holds, and `cooldownMs` after taking it', () => {
+      const rule = { attack: attack('Slow', 0), when: { hpBelow: 0.5 }, delayMs: 3000, cooldownMs: 6000, weight: 1e9 };
+      const foe = enemy((def) => {
+        def.behavior.rotation = [{ attack: attack('Poke', 0) }, rule];
+        def.behavior.pacing = { actions: [1, 1], gapMs: [0, 0], restMs: [0, 0] };
+      });
+      const duel = new Duel(rules({ foe }), {}, () => 0.5);
+      const names = () => announced(run(duel, 2900));
+      expect(names()).not.toContain('Slow');
+      duel.enemy.health = 40;
+      expect(names()).not.toContain('Slow');
+      const after = announced(run(duel, 5900));
+      expect(after.filter((name) => name === 'Slow')).toHaveLength(1);
+      expect(after.length).toBeGreaterThan(1);
+      expect(announced(run(duel, 6000))).toContain('Slow');
+    });
+
     it('takes an entry only while its condition holds, by ID or by kind', () => {
       expect(first([{ use: 'stance', when: { hpBelow: 0.5 } }])).toEqual(['Big Swing']);
       expect(first([{ use: 'vigil', when: { hpBelow: 0.5 } }], 0, (d) => (d.enemy.health = 40))).toEqual(['Vigil']);

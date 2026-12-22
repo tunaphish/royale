@@ -237,6 +237,10 @@ export interface EnemyTechniqueDef {
 export interface MoveRule {
   /** Allowed only while this holds; always if left out. */
   when?: MoveCondition;
+  /** How long `when` must have held before it's allowed: a wait before it reacts. None if left out. */
+  delayMs?: number;
+  /** How long after it's taken before it can be again. None if left out. */
+  cooldownMs?: number;
   /** How much it favours it: 1 if left out. */
   weight?: number;
 }
@@ -266,7 +270,7 @@ export interface EnemyBehavior {
   pacing: PacingDef;
   /**
    * What it does: when it's due to act, it takes one of the entries whose
-   * `when` holds, at random by weight. No cooldowns.
+   * `when` holds (for its `delayMs`, and past its `cooldownMs`), at random by weight.
    */
   rotation: RotationEntry[];
   /** Where its attacks aim, unless an attack says otherwise: `random` if left out. */

@@ -67,7 +67,7 @@ The duel week calls it through `BattleData`.
 | **Attack** | 1 | A blow, 4 (8 on a crit). |
 | **Evade** | 1 | Inside an enemy hit's arc (not a cast's), that hit misses; outside one, a miss. |
 | **Block** | 0, 1 a second held | Free to raise. Every blow, enemy Magic included, does 6 less while it's held (`PLAYER.block.reduction`): nothing of Grip Jab, half of Longsword Cut or Sigil Flare. **Only what gets through counts toward the player's casts' thresholds.** |
-| **Magic** | 1 | Channel 6s, then tap to fire: never misses, never crits. 4 straight to the enemy's HP, past plate and armor; it breaks what the enemy built where it lands (a zone's plate, a stretch of thorns, armor or a well, a sigil); on a cast's arc it counts toward the cast's threshold (on a ward, it breaks the ward). |
+| **Magic** | 1 | Channel 8s, then tap to fire: never misses, never crits. 4 straight to the enemy's HP, past plate and armor; it breaks what the enemy built where it lands (a zone's plate, a stretch of thorns, armor or a well, a sigil); on a cast's arc it counts toward the cast's threshold (on a ward, it breaks the ward). |
 | **Buff** | 2 | Channel 5s: a Technique, the player's damage ×1.33 while it's up. |
 | **Haste** | 1 | Channel 5s: a Technique, every stance's bar refilling ×1.5 while it's up. |
 
@@ -83,7 +83,7 @@ The duel week calls it through `BattleData`.
 
 **Both sides cast, and both sides' casts are fragile.**
 
-- **The player's:** Magic and Techniques are channelled in their slot (the slot fills violet, the bar's edge too), as many at once as the stance has slots for; switching stance loses them all. They pay their bars as they start (overspending exhausts the stance, the cast going on); the stance's other slots stay free. **All damage that gets through to the player counts toward every cast under way** (channelling, or Magic cast and waiting); at its threshold (`PLAYER.castThreshold`, 12: one Longsword Cut) the cast **fizzles**, its bars gone. Evading keeps a cast clean, and so does blocking a light blow; a blocked big one still counts for what spills over: **defense is what lets casting happen.**
+- **The player's:** Magic and Techniques are channelled in their slot (the slot fills with its color, the bar glows violet), as many at once as the stance has slots for; switching stance loses them all. They pay their bars as they start (overspending exhausts the stance, the cast going on); the stance's other slots stay free. **All damage that gets through to the player counts toward every cast under way** (channelling, or Magic cast and waiting); at its threshold (`PLAYER.castThreshold`, 12: one Longsword Cut) the cast **fizzles**, its bars gone. Evading keeps a cast clean, and so does blocking a light blow; a blocked big one still counts for what spills over: **defense is what lets casting happen.**
 - **The enemy's:** a cast is drawn violet, with no crit zone, and can't be evaded, only blocked or interrupted. **Blows on its arc count toward its threshold** (its own `threshold`, else 12; the knight's sigils 8: two Attacks, one crit), and reaching it **interrupts it**. Each blow lands as well, on the zone under it, or plain where it came down off every zone. A **ward** covers part of a cast's arc (see the enemy's effects).
 - **The enemy's Magic** is a cast that hurts: when any of it gets through it **disables the player's oldest Technique** (blocked whole, it doesn't). Blocking takes its flat amount off, as off any blow; interrupting stops it. Enemies cast it only while the player has a Technique up (`when: { playerTechniques: true }`).
 - **Player Techniques** show on their slot while up (dark, a green edge), and can't be cast again until enemy Magic takes them. They carry across HP bars.
@@ -104,7 +104,7 @@ The stage and the text are the world; the battle's UI is laid over it (`design.m
 
 - **Top of the stage:** the enemy's name and health (`BattleStage`), its attack (or Staggered) announced under them. Flee (if the fight allows it) at the top left.
 - **The stage:** the enemy and the ring, through each HP bar; hidden while the enemy talks.
-- **The controls** along the bottom: **the active stance's ATB bar** across the whole width (its number on it, violet-edged while channelling, red when exhausted), the other two behind it, dim, their bottoms showing at the left and right (the ones a swipe either way goes to), and **the active stance's four slots**, two by two, under them, each with its action's name and cost. The run's HUD under them.
+- **The controls** along the bottom: **the active stance's ATB bar** across the whole width (its number on it, glowing violet while channelling, red when exhausted), the other two behind it, dim, their bottoms showing at the left and right (the ones a swipe either way goes to), and **the active stance's four slots**, two by two, under them, each with its action's name and cost. **Each stance has a color** (amber, pink, teal: its bar, its costs, the panel behind its slots), **and each kind of action** (attacks red, defense blue, Magic violet, Techniques green: its slot). A cast is hollow until it's cast, fills as it channels, and Magic that's ready is lit solid and pulses; a slot that can't be used is dimmed. The run's HUD under them.
 - **The message box** only for words: the enemy's talk between HP bars, the fight's end and the way on, the menu (only once the fight is over). It sits over the controls, which dim under it.
 - **Touch only:** no keyboard.
 
@@ -120,7 +120,7 @@ The stage and the text are the world; the battle's UI is laid over it (`design.m
 
 - **An enemy opens with its own techniques** (`EnemyDef.techniques`, IDs in `ENEMY_TECHNIQUES`), and fields everything it owns, every HP bar.
 - **Its behaviour** (`EnemyDef.behavior`, in its own file) says how it fights:
-  - **Its pacing** (`pacing`): it acts in **bursts** of a few actions (`actions`, a range), `gapMs` apart, then **rests** `restMs` before the next burst. It first acts after `openingMs` (at once when it ambushes the player). There are no cooldowns.
+  - **Its pacing** (`pacing`): it acts in **bursts** of a few actions (`actions`, a range), `gapMs` apart, then **rests** `restMs` before the next burst. It first acts after `openingMs` (at once when it ambushes the player).
   - **Its rotation** (`rotation`): its plain attacks and rules for its actives (`use`: a technique's ID, or every one of a kind, with a condition, `when`, and a `weight`). When it's due to act it picks, at random by weight, among what it's allowed: every active it owns (weight 1 unless a rule names it; the first rule naming it whose condition holds counts, and none holding means not now) and its plain attacks. Conditions: its HP below or above a share, the player holding a slot (a hold under way), the player's HP below a share, fewer than so many of its zones plated (`platedBelow`).
   - **Aim** (`aim`, or an attack's own), worked out as its arcs appear (after the announcement): `random`, `indicator` (where it is then), `away` (the far side of the ring), `last` (the zone the player last struck). Hits' offsets are from there, clockwise, the way the indicator runs.
   - **Between HP bars** (`picks`): a set HP bar (`rounds`) can **add** a technique (shown), **drop** one (not shown) and add others without showing them (`also`); otherwise it adds one from its `pool` (every technique if left out), never one it has, at random by `weights`; picking by `counter`, three times as likely for each of the player's actions it answers (`EnemyTechniqueDef.counters`).
@@ -151,7 +151,7 @@ What the effects do. **What the enemy builds on the ring is its Techniques** (pl
 
 | Technique | Kind | Does |
 | --- | --- | --- |
-| **Trinity Edge** | active | The knight's three answers in one pattern: a 6-damage jab 192° ahead (a very hard evade, or block), a 12-damage cut 240° ahead (evade), a 12-damage cast 352° ahead, 40° wide (strike it twice), landing 1.24s, 1.75s and 2.5s after the arcs start out. |
+| **Trinity Edge** | active | The knight's three answers in one pattern: always in this order: a 12-damage cast 130° ahead, 40° wide (strike it twice, or block), a 12-damage cut 240° ahead (evade, with time to block after a miss), a 6-damage jab 26° ahead, reached a lap on (block, or a very hard evade), landing 1.2s, 2.15s and 2.45s after the arcs start out. |
 | **Hundred Cuts** | active | Two quick 11-damage cuts, 28° wide, in a run along the ring (0° and 30° from where it aims, 0.375s apart). |
 | **Crescent Cleave** | active | A 45-damage blow. |
 | **Oathblade** | active | A 36-damage blow with super armor. |
@@ -166,7 +166,7 @@ What the effects do. **What the enemy builds on the ring is its Techniques** (pl
 | **Heavy Plate** | passive | Half-Plate on three zones: the knight's from HP bar 2. |
 | **Sleight of Hand** | passive | Hone: each of the thief's attacks one blow longer: Hundred Cuts a third cut (60°, on the beat); Needle Jab a second jab further along the indicator's way (207° and 243°, landing 0.225s apart, each reached in its last 0.1s); Smoke Hex a second sigil (220°, 50° wide, 2.3s). |
 | **Shadow Partner** | passive | Echo, Hundred Cuts and Needle Jab only (not Smoke Hex): the attack again 0.9s after its last blow, at half damage, turned so the indicator, following on, gets to each shadow 0.2s before it lands. |
-| **Sharpened** | passive | Hone: Grip Jab lands in 0.75s (0.975s), 114° ahead (150°); Longsword Cut becomes two 12-damage cuts on a 0.45s beat, each placed like the baseline (the indicator gets into each in its last 0.15s); Sigil Flare 30° wide (40°). |
+| **Sharpened** | passive | Hone: Grip Jab lands in 0.75s (0.975s), 114° ahead (150°); Longsword Cut becomes two 12-damage cuts on a 0.45s beat, each placed like the baseline (over half a second to block after a missed evade); Sigil Flare 30° wide (40°). |
 | **Meteor** | active | The mage's: a 54-damage cast, 50° wide, 120° ahead of the indicator, landing in 4s. |
 | **Gravity Well** | passive | Wells on two 40° stretches, apart: the indicator at half speed in them. Magic takes one off. |
 | **Quickcast** | passive | Hone: the mage's casts land 25% sooner: Arcane Bolt in 1.125s (1.5s), Meteor in 3s (4s). |
@@ -185,9 +185,9 @@ What the effects do. **What the enemy builds on the ring is its Techniques** (pl
 
 | Enemy | HP | Pacing | Rotation | Opens with | Between HP bars |
 | --- | --- | --- | --- | --- | --- |
-| **Knight** | 50 | strings: 3 actions back to back (0.1–0.25s apart); rests 4.5–5.5s; first acts at 1.5–2.5s | Grip Jab (6, 14° wide, 0.975s, 150° ahead of the indicator: reached in its last 0.08s), Longsword Cut (the baseline: 12, 28° wide, 1.5s, 230° ahead), Sigil Flare (her Magic: a 12-damage cast, 40° wide, 130° ahead, threshold 8, only while the player has a Technique up, weight 2), Replate (a cast, no damage, 60° wide, 2s, threshold 4, only while one of her plates is down, weight 2) | Half-Plate (two zones) | set: Sharpened, and Heavy Plate (three zones) for Half-Plate, for HP bar 2; Trinity Edge for HP bar 3 |
+| **Knight** | 50 | strings: 3 actions back to back (0.1–0.25s apart); rests 4.5–5.5s; first acts at 1.5–2.5s | Grip Jab (6, 14° wide, 0.975s, 150° ahead of the indicator: reached in its last 0.08s), Longsword Cut (the baseline: 12, 28° wide, 2s, 214° ahead: the indicator is in it 1.25–1.43s in), Sigil Flare (her Magic: a 12-damage cast, 40° wide, 130° ahead, threshold 8, only once the player has had a Technique up for 8s, at most every 15s), Replate (a cast, no damage, 60° wide, 2s, threshold 4, only once a plate has been down for 12s, at most every 15s) | Half-Plate (two zones) | set: Sharpened, and Heavy Plate (three zones) for Half-Plate, for HP bar 2; Trinity Edge for HP bar 3 |
 
-**The knight is the baseline, the shoto:** a jack of all trades, there to test whether stances, casts and Stagger are fun. **Each of her attacks is a check of one answer:** Grip Jab, weak, quick and narrow, is a very hard evade or a cheap block; **Longsword Cut is the baseline attack**, placed so the indicator only gets into it in its last 0.15s, so evading (late) and blocking (early) are both fair; **Sigil Flare** is her Magic, stopped by striking it (two Attacks); blocked, half still lands, and takes the player's oldest Technique; **Replate** puts back a plate Magic broke, struck once to stop it. **Her plates are her Techniques:** two in her first HP bar (Half-Plate), three from her second (Heavy Plate), broken one at a time by Magic; all broken, she staggers, and gets them all back after. Her HP bars are scripted: **Sharpened** for the second (the jab sooner, the cut twice, the sigil narrower), **Trinity Edge** for the third (block, evade and strike in one pattern). Her cadence is a quick string of three, then a long pause, which is where Attack and channelling fit.
+**The knight is the baseline, the shoto:** a jack of all trades, there to test whether stances, casts and Stagger are fun. **Each of her attacks is a check of one answer:** Grip Jab, weak, quick and narrow, is a very hard evade or a cheap block; **Longsword Cut is the baseline attack**, placed so the indicator is through it over half a second before it lands: evade it, and block if that misses; **Sigil Flare** is her Magic, stopped by striking it (two Attacks); blocked, half still lands, and takes the player's oldest Technique; **Replate** puts back a plate Magic broke, struck once to stop it. **Her plates are her Techniques:** two in her first HP bar (Half-Plate), three from her second (Heavy Plate), broken one at a time by Magic; all broken, she staggers, and gets them all back after. Her HP bars are scripted: **Sharpened** for the second (the jab sooner, the cut twice, the sigil narrower), **Trinity Edge** for the third (strike, evade and block in one pattern). Her cadence is a quick string of three, then a long pause, which is where Attack and channelling fit.
 
 The main menu's **Battle** lists every enemy in `ENEMIES`, with its HP bars and HP. `?scene=Battle&enemy=knight` in dev.
 
@@ -245,7 +245,7 @@ Battle → moments (events) → BattleStage
 - **Every attack can be evaded** (0.23.0): the ones once only blockable are very hard evades now. Block is the cheap answer to quick, weak blows.
 - **Steel answers what the enemy swings; magic breaks what it builds.** **Magic always hits** (0.20.1): where it lands is a choice of what to break, not a test of aim. Nothing of the player's goes on the ring.
 - **Countdowns are on the arcs** (0.14.2). **Enemy attacks with several hits are patterns** (0.14.0).
-- **Enemies come in bursts and rests, with no cooldowns** (0.11.0).
+- **Enemies come in bursts and rests** (0.11.0), with no cooldowns until 0.25.0: a move can now wait before it reacts (`delayMs`) and before it comes again (`cooldownMs`).
 - **The enemy's picks are random or set for now**; its adds are shown, its drops aren't. The knight's are set.
 
 - **Stances are played, not danced between** (0.24.0): switching loses the casts under way, and each stance has a job.
@@ -253,7 +253,7 @@ Battle → moments (events) → BattleStage
 
 ### Details settled while building
 
-- A finger on a slot is a press or a swipe: it's a press once it lifts or stays put 0.08s. The press is judged where the indicator was as it went down, and blows due meanwhile wait up to 0.1s (`Duel.awaitingPress`), so the wait never costs an evade.
+- A finger on a slot is a press or a swipe: it's a press once it lifts or stays put 0.08s (0.2s if it has drifted), a swipe once it has gone 72px, clearly sideways. The press is judged where the indicator was as it went down, and blows due meanwhile wait up to 0.1s (`Duel.awaitingPress`), so the wait never costs an evade.
 - Switching stance ends a hold (a charge goes off where the indicator is) and lets a readied Deathblow go, unpaid; Deathblow pays when it strikes.
 - Pressing a slot while it channels does nothing; once its Magic is cast, pressing it fires.
 - Stagger takes every hit off the ring, enemy casts included.

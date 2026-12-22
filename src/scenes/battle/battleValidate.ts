@@ -304,6 +304,8 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
         fail(`${m}.use`, `"${rule.use}" is neither a technique in ENEMY_TECHNIQUES nor an active kind (${ACTIVE_EFFECTS.join(', ')})`);
       }
       if (rule.weight !== undefined) positive(`${m}.weight`, rule.weight);
+      if (rule.delayMs !== undefined) positive(`${m}.delayMs`, rule.delayMs);
+      if (rule.cooldownMs !== undefined) positive(`${m}.cooldownMs`, rule.cooldownMs);
       for (const key of ['hpBelow', 'hpAbove', 'playerHpBelow'] as const) {
         const share = rule.when?.[key];
         if (share !== undefined && !(share >= 0 && share <= 1)) fail(`${m}.when.${key}`, `must be 0 to 1 (is ${share})`);

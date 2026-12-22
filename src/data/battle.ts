@@ -11,7 +11,7 @@ import type { ActionDef, Loadout, PassiveDef, PlayerTuning, ZoneDef } from '../m
  * The battle's version. Bump the patch number with every change to the battle
  * (the minor for a restructuring) and add its notes to `docs/living/battle-changelog.md`.
  */
-export const BATTLE_VERSION = '0.24.3';
+export const BATTLE_VERSION = '0.25.1';
 
 /** The patch notes, rendered on GitHub; the main menu links to them. */
 export const PATCH_NOTES_URL = 'https://github.com/tunaphish/royale/blob/main/docs/living/battle-changelog.md';
@@ -93,12 +93,12 @@ export const BASICS: Record<string, ActionDef> = {
     use: { kind: 'hold', hold: { kind: 'block' } },
   },
   magic: {
-    // channelled over 6s (lost if the stance is switched), then fired where the indicator is: never misses, never crits, straight
+    // channelled over 8s (lost if the stance is switched), then fired where the indicator is: never misses, never crits, straight
     // to the enemy's HP past plate and armor, breaking what the enemy built where it lands
     name: 'Magic',
     description: 'Tap to channel, tap again to fire. It always hurts, and breaks what the enemy built where it lands.',
     atb: 1,
-    use: { kind: 'magic', channelMs: 6000, damage: 4 },
+    use: { kind: 'magic', channelMs: 8000, damage: 4 },
   },
   buff: {
     // a Technique: channelled over 5s, then up until the enemy's Magic disables it

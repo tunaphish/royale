@@ -2,6 +2,29 @@
 
 Patch notes for the battle (`docs/living/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.25.1 (2026-12-21)
+
+**Knight**
+- **Trinity Edge:** jab, cut, sigil → **sigil, cut, jab**, always in that order: strike, evade, block. They land 1.2s, 2.15s and 2.45s after the arcs start out (were 1.24s, 1.75s, 2.5s), and a missed evade on the cut leaves time to block.
+
+## 0.25.0 (2026-12-21)
+
+The knight gives you time, and the controls say what's what.
+
+**Knight**
+- **Longsword Cut:** lands in 1.5s → 2s, 230° → 214° ahead. The indicator is through it over half a second before it lands, so a missed evade leaves time to block. Sharpened's two cuts are placed the same way.
+- **Sigil Flare:** at once and as often as she liked, at double weight → only once you've had a Technique up for 8s, at most every 15s, at normal weight.
+- **Replate:** likewise → only once a plate has been down for 12s, at most every 15s, at normal weight.
+
+**Player**
+- **Magic:** channels in 6s → 8s.
+
+**Controls**
+- **Swiping:** 36px → 72px, and clearly sideways. A press that drifts a little still goes off (after 0.2s if it's held).
+- **A color a stance:** amber, pink, teal, on its bar, its costs and the panel behind its slots.
+- **A color a kind of action:** attacks red, defense blue, Magic violet, Techniques green.
+- **Casts read at a glance:** hollow until cast, filling as they channel, and Magic that's ready is lit solid and pulses. Usable slots no longer glow gold; ones you can't use are dimmed.
+
 ## 0.24.3 (2026-12-21)
 
 **Buff**

@@ -16,21 +16,21 @@ import type { EnemyTechniqueDef } from '../../model/battle/types';
 export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
   // ---- signature attacks: in the rotation, with the enemy's plain attacks
   'trinity-edge': {
-    // the knight's, added for her third HP bar: her three answers in one pattern, in the order they land. A jab ahead
-    // that the indicator only reaches at the very end (a very hard evade, or block it; 1.24s after the arcs start out);
-    // a cut further on that it reaches just after (evade it, 1.41–1.59s in, before it lands at 1.75s); a sigil it passes
-    // through last (strike it twice, 2.07–2.33s in, before it lands at 2.5s). Times at 160°/s, from when the arcs start out
+    // the knight's, added for her third HP bar: her three attacks in one pattern, always in this order. Her sigil
+    // (strike it twice, 0.69–0.94s in, before it lands at 1.2s, or block it); her cut (evade it, 1.41–1.59s in; it lands
+    // at 2.15s, so there's time to block if that misses); her jab, a lap on (the indicator is in it only in its last
+    // 0.08s, landing at 2.45s: block it, or a very hard evade). Times at 160°/s, from when the arcs start out
     name: 'Trinity Edge', icon: '🔺',
-    description: 'A jab, a cut and a sigil, one after another: block, evade, strike.',
+    description: 'A sigil, a cut and a jab, one after another: strike, evade, block.',
     effect: {
       kind: 'attack',
       attack: {
         name: 'Trinity Edge',
         aim: 'indicator',
         hits: [
-          { offset: 192, width: 14, windupMs: 750, damage: 6 },
-          { offset: 240, width: 28, windupMs: 1260, damage: 12 },
-          { offset: 352, width: 40, windupMs: 2010, damage: 12, cast: true, threshold: 8 },
+          { offset: 130, width: 40, windupMs: 710, damage: 12, cast: true, threshold: 8 },
+          { offset: 240, width: 28, windupMs: 1660, damage: 12 },
+          { offset: 26, width: 14, windupMs: 1960, damage: 6 },
         ],
       },
     },
@@ -162,8 +162,8 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
   sharpened: {
     // the knight's, added for her second HP bar: each of her plain attacks harder in its own way. Grip Jab lands
     // sooner (0.975s → 0.75s, placed so the indicator still gets into it at the very end); Longsword Cut becomes two
-    // cuts on a 0.45s beat, each placed like the baseline (the indicator gets into each in its last 0.15s, 1.72s and
-    // 2.17s after the arcs start out): two late evades in rhythm, or a block through both; Sigil Flare's arc narrows
+    // cuts on a 0.45s beat, landing 2.37s and 2.82s after the arcs start out, each placed like the baseline (the
+    // indicator is in them 1.62–1.79s and 2.07–2.24s in): two evades in rhythm, with time to block if one misses; Sigil Flare's arc narrows
     // (40° → 30°: a shorter window to strike it twice)
     name: 'Sharpened', icon: '🗡️',
     description: 'Her jab lands sooner, her cut comes twice, her sigil narrows.',
@@ -173,8 +173,8 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
         'Grip Jab': { offset: 114, windupMs: 750 },
         'Longsword Cut': {
           hits: [
-            { offset: 289, width: 28, windupMs: 1500, damage: 12 },
-            { offset: 1, width: 28, windupMs: 1950, damage: 12 },
+            { offset: 273, width: 28, windupMs: 2000, damage: 12 },
+            { offset: 345, width: 28, windupMs: 2450, damage: 12 },
           ],
         },
         'Sigil Flare': { width: 30 },

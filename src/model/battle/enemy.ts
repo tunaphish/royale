@@ -2,7 +2,7 @@
  * The enemy's side of one round, played by its `behavior`: its cadence
  * (bursts of actions and rests between them); its rotation, what it does
  * (plain attacks and its actives, at random by weight among what's allowed,
- * no cooldowns); its four hit zones; and its techniques, all on from the start. What each
+ * past their waits and cooldowns); its four hit zones; and its techniques, all on from the start. What each
  * technique does is its effect's module (`effects/`): this runs their hooks.
  * The duel keeps the hits on the ring and lands them, and tells the enemy
  * what happened.
@@ -157,9 +157,13 @@ export interface BlowResult {
 }
 
 /** Something in its rotation: a plain attack, or one of its actives (by its place in the loadout). */
-type Option =
-  | { attack: EnemyAttackDef; rules: MoveRule[]; index?: undefined }
-  | { index: number; rules: MoveRule[]; attack?: undefined };
+type Option = {
+  rules: MoveRule[];
+  /** Since when each rule's `when` has held, in battle time (null: it doesn't now). */
+  since: (number | null)[];
+  /** When it was last taken. */
+  takenAt: number;
+} & ({ attack: EnemyAttackDef; index?: undefined } | { index: number; attack?: undefined });
 
 type Module = EnemyEffectModule<EnemyEffect>;
 
@@ -234,14 +238,15 @@ export class Enemy {
    */
   private rotationOf(def: EnemyDef): Option[] {
     const options: Option[] = [];
+    const fresh = (rules: MoveRule[]) => ({ rules, since: rules.map(() => null), takenAt: -Infinity });
     this.loadout.forEach((technique, index) => {
       if (!isActiveEffect(technique.effect)) return;
       const id = this.ids[index];
       const byId = def.behavior.rotation.filter((entry) => 'use' in entry && entry.use === id);
       const rules = byId.length > 0 ? byId : def.behavior.rotation.filter((entry) => 'use' in entry && entry.use === technique.effect.kind);
-      options.push({ index, rules });
+      options.push({ index, ...fresh(rules) });
     });
-    for (const entry of def.behavior.rotation) if ('attack' in entry) options.push({ attack: entry.attack, rules: [entry] });
+    for (const entry of def.behavior.rotation) if ('attack' in entry) options.push({ attack: entry.attack, ...fresh([entry]) });
     return options;
   }
 
@@ -460,6 +465,9 @@ export class Enemy {
       this.nextActionAt = clock + randomBetween(this.random, this.def.behavior.openingMs);
       return [{ kind: 'stagger-end' }];
     }
+    for (const option of this.options) {
+      option.rules.forEach((rule, i) => (option.since[i] = !rule.when || this.holds(rule.when) ? option.since[i] ?? clock : null));
+    }
     for (let i = 0; i < this.loadout.length; i++) {
       const held = this.modules[i].hold?.(this.loadout[i].effect, this.contexts[i], clock, ms);
       if (held) return held;
@@ -475,6 +483,7 @@ export class Enemy {
     if (!ringClear || clock < this.nextActionAt) return [];
     const option = this.choose();
     if (!option) return [];
+    option.takenAt = clock;
     if (option.attack) return this.announce(option.attack, clock);
     const { effect } = this.loadout[option.index];
     return this.modules[option.index].take?.(effect, this.contexts[option.index], clock) ?? [];
@@ -485,11 +494,14 @@ export class Enemy {
     return pickWeighted(this.random, this.options, (option) => this.weightOf(option));
   }
 
-  /** How much it favours an option now: its first rule whose `when` holds says how much; none holding, not now. */
+  /** How much it favours an option now: its first rule that allows it says how much; none, not now. */
   private weightOf(option: Option): number {
     if (option.rules.length === 0) return 1;
-    for (const rule of option.rules) if (!rule.when || this.holds(rule.when)) return rule.weight ?? 1;
-    return 0;
+    const allowed = option.rules.find((rule, i) => {
+      const since = option.since[i];
+      return since !== null && this.clock - since >= (rule.delayMs ?? 0) && this.clock - option.takenAt >= (rule.cooldownMs ?? 0);
+    });
+    return allowed ? allowed.weight ?? 1 : 0;
   }
 
   /** Whether a rule's condition holds now. */

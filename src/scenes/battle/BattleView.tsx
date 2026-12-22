@@ -118,18 +118,23 @@ const BattleMenu = observer(({ battle }: { battle: Battle }) => (
   </div>
 ));
 
-/** How far a finger goes sideways to be a swipe, in px. */
-const SWIPE_PX = 36;
+/** How far a finger goes sideways to be a swipe, in px: well past what a thumb rolls on a tap. */
+const SWIPE_PX = 72;
+/** How much further sideways than up or down it must go to be one. */
+const SWIPE_SLOPE = 1.5;
 /** How far it can drift and still be a press, in px. */
 const DRIFT_PX = 12;
 /** How long a finger that's down has to start moving before it's a press, in ms. Lifted sooner, it's one at once. */
 const PRESS_MS = 80;
+/** How long one that has drifted, but not swiped, is given before it's a press after all, in ms. */
+const DRIFT_MS = 200;
 /** How soon after going down a finger that has already pressed can still swipe, in ms: a thumb sliding on a held slot isn't one. */
 const LATE_SWIPE_MS = 300;
 
 /** A finger on the controls: `waiting` to be told a press from a swipe, `pressed` (its slot is down), or `done` (swiped). */
 interface Touch {
   x: number;
+  y: number;
   dx: number;
   at: number;
   /** The slot under it as it went down, or null. */
@@ -145,7 +150,7 @@ interface Touch {
 /**
  * Taps and swipes anywhere on the controls. A finger that lifts, or stays put
  * for `PRESS_MS`, presses the slot under it, judged where the indicator was
- * as it went down; one that goes sideways switches stance.
+ * as it went down; one that goes well sideways switches stance.
  */
 const useControls = (battle: Battle, fighting: boolean) => {
   const touches = React.useRef(new Map<number, Touch>());
@@ -179,10 +184,13 @@ const useControls = (battle: Battle, fighting: boolean) => {
       const stance = under(e, 'stance');
       // keep this pointer's events even if the thumb slides off, so a hold always ends
       e.currentTarget.setPointerCapture(e.pointerId);
-      const touch: Touch = { x: e.clientX, dx: 0, at: e.timeStamp, slot, stance, angle: battle.aim(e.timeStamp), state: 'waiting', timer: 0 };
-      touch.timer = window.setTimeout(() => {
-        if (touch.state === 'waiting' && touch.slot !== null && Math.abs(touch.dx) <= DRIFT_PX) press(touch);
-      }, PRESS_MS);
+      const touch: Touch = { x: e.clientX, y: e.clientY, dx: 0, at: e.timeStamp, slot, stance, angle: battle.aim(e.timeStamp), state: 'waiting', timer: 0 };
+      if (slot !== null) {
+        touch.timer = window.setTimeout(() => {
+          if (Math.abs(touch.dx) <= DRIFT_PX) press(touch);
+          else touch.timer = window.setTimeout(() => press(touch), DRIFT_MS - PRESS_MS);
+        }, PRESS_MS);
+      }
       touches.current.set(e.pointerId, touch);
       if (slot !== null) battle.awaitPress(true);
     },
@@ -190,7 +198,7 @@ const useControls = (battle: Battle, fighting: boolean) => {
       const touch = touches.current.get(e.pointerId);
       if (!touch || touch.state === 'done') return;
       touch.dx = e.clientX - touch.x;
-      if (Math.abs(touch.dx) < SWIPE_PX) return;
+      if (Math.abs(touch.dx) < SWIPE_PX || Math.abs(touch.dx) < SWIPE_SLOPE * Math.abs(e.clientY - touch.y)) return;
       if (touch.state === 'pressed' && e.timeStamp - touch.at > LATE_SWIPE_MS) return;
       settle(touch, 'done');
       battle.swipeStance(touch.dx < 0 ? 1 : -1);
@@ -216,6 +224,12 @@ const useControls = (battle: Battle, fighting: boolean) => {
   };
 };
 
+/** Each stance's color (`--stance`): its bar, its costs, and the panel behind its slots. */
+const STANCE_COLORS = [styles.stance1, styles.stance2, styles.stance3];
+
+/** Each kind of action's color (`--kind`): its slot. */
+const KIND_COLORS = { attack: styles.kindAttack, defense: styles.kindDefense, magic: styles.kindMagic, technique: styles.kindTechnique };
+
 /**
  * The player's hands: the stances' bars, and the active stance's four slots,
  * two by two. A swipe anywhere on them switches stance.
@@ -224,7 +238,7 @@ const Controls = observer(({ battle }: { battle: Battle }): React.JSX.Element =>
   const fighting = battle.store.phase === 'round';
   const touch = useControls(battle, fighting);
   return (
-    <div className={styles.hands} {...touch}>
+    <div className={`${styles.hands} ${STANCE_COLORS[battle.store.active]}`} {...touch}>
       <StanceBars battle={battle} />
       <div className={styles.slotRow}>
         {Array.from({ length: SLOT_COUNT }, (_, slot) => (
@@ -247,7 +261,7 @@ const StanceBars = observer(({ battle }: { battle: Battle }): React.JSX.Element 
   const front = stances[active];
   if (!front) return null;
   const behind = (stance: number, side: string) => (
-    <div className={`${styles.stanceBehind} ${side} ${stances[stance].exhausted ? styles.stanceExhausted : ''}`} data-stance={stance}>
+    <div className={`${styles.stanceBehind} ${STANCE_COLORS[stance]} ${side} ${stances[stance].exhausted ? styles.stanceExhausted : ''}`} data-stance={stance}>
       <AtbBar value={stances[stance].value} bars={stances[stance].bars} locked={stances[stance].exhausted} />
     </div>
   );
@@ -271,10 +285,10 @@ const AtbCost = ({ atb, short = false, className = '' }: { atb: number; short?: 
 );
 
 /**
- * A slot of the active stance: its action's name and ATB cost. Pressed, it
- * does its action: a tap goes off, a hold runs while it's held, a cast starts
- * channelling (its slot filling violet, the rest of the stance dark), and a
- * cast that's ready glows and fires on the next tap. A readied Deathblow
+ * A slot of the active stance: its action's name and ATB cost, in its kind's
+ * color. Pressed, it does its action: a tap goes off, a hold runs while it's
+ * held, a cast (hollow until it's cast) starts channelling, its slot filling
+ * up, and Magic that's ready is lit solid and fires on the next tap. A readied Deathblow
  * glows gold; a Technique that's up is dark with a green edge, and can't be pressed.
  */
 const SlotButton = observer((props: { battle: Battle; slot: number; fighting: boolean }): React.JSX.Element => {
@@ -287,7 +301,9 @@ const SlotButton = observer((props: { battle: Battle; slot: number; fighting: bo
   const classes = [
     styles.slot,
     name ? styles.slotFull : '',
-    fighting && slot.ready ? styles.slotReady : '',
+    slot.kind ? KIND_COLORS[slot.kind] : '',
+    fighting && !slot.ready && !slot.up && slot.channelling === 0 ? styles.slotIdle : '',
+    slot.kind === 'magic' || slot.kind === 'technique' ? styles.slotHollow : '',
     slot.channelling > 0 ? styles.slotCastingOn : '',
     slot.cast ? styles.slotCast : '',
     slot.readied || slot.holding ? styles.slotCommitted : '',

@@ -239,6 +239,25 @@ Dated, newest last. The owner plays; `/feature-5-playtest` logs it and iterates.
 - **Then (battle 0.24.2):** now that Block takes a flat amount off, only what spills over it counts toward breaking the player's casts. This replaces the earlier decision that blocked damage counts whole and only evades protect casts.
 - **Then (battle 0.24.3):** enemy Magic can be blocked, by the same rules: only the spillover hurts and counts toward the player's casts. My call: Magic disables a Technique only if some of it gets through.
 
+### 2026-12-21 (3)
+
+- **Played:** battle 0.24.3, the knight.
+- **Notes:**
+  - Rework round 3: not loving Trinity Edge anymore; rethink it for the new core combat.
+  - Longsword is too fast: after a missed evade there should be time to block.
+  - Swiping is too sensitive.
+  - The knight's moveset is too responsive; she should wait a while before Replate. Enemy Magic should have a higher cooldown.
+  - Player Magic should have slower cooldowns.
+  - Color coordinate: too hard to tell Magic that's cast from Magic that isn't; each stance its own color.
+- **So** (battle 0.25.0):
+  - Longsword Cut lands in 2s, over half a second after the indicator leaves it; Sharpened's two cuts too.
+  - Moves can wait and cool down (`delayMs`, `cooldownMs`): Sigil Flare 8s after a Technique goes up, Replate 12s after a plate breaks, each at most every 15s.
+  - The player's Magic channels 8s (was 6). Read as a longer channel, not a wait after firing.
+  - Swipes need 72px, clearly sideways.
+  - Colors for stances, kinds of action, and a cast's three states.
+  - Round 3: pitched, waiting for the owner; Trinity Edge stays until then.
+- **Then (battle 0.25.1):** after several pitches, the owner kept Trinity Edge, reordered: Sigil Flare, Longsword Cut, Grip Jab, every time.
+
 ## Decisions
 
 Dated, newest last, never rewritten. What was decided, and why; what was built differently from the doc above.

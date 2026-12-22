@@ -22,7 +22,7 @@ import { critArc, exponential, grownWidth, inArc, strikeAt, wardArc, wrapAngle, 
 import { nearestZone } from './zones';
 import { STAGGER } from '../../data/battle';
 import type { CurseKind } from './effects';
-import { SLOT_COUNT, STANCE_COUNT, type BlowDef, type DuelRules, type HoldDef, type PlacedAction, type PlayerTechniqueEffect } from './types';
+import { SLOT_COUNT, STANCE_COUNT, type ActionDef, type BlowDef, type DuelRules, type HoldDef, type PlacedAction, type PlayerTechniqueEffect } from './types';
 
 /** How wide Magic's mark is where it lands off every zone and every cast, in degrees: only a look. */
 const MAGIC_MARK = 16;
@@ -67,8 +67,20 @@ export interface Hold {
   at: number;
 }
 
+/** What an action is for, which colors its slot: hurting, defending, Magic, or a Technique. */
+export type ActionKind = 'attack' | 'defense' | 'magic' | 'technique';
+
+function kindOf({ use }: ActionDef): ActionKind {
+  if (use.kind === 'magic' || use.kind === 'technique') return use.kind;
+  if (use.kind === 'tap' && use.tap.kind === 'evade') return 'defense';
+  if (use.kind === 'hold' && use.hold.kind === 'block') return 'defense';
+  return 'attack';
+}
+
 /** How a slot looks. */
 export interface SlotView {
+  /** Its action's kind, or null with nothing in it. */
+  kind: ActionKind | null;
   /** It can be used now. */
   ready: boolean;
   /** A cast channelling in it: how far, 0 to 1 (0 when none is). */
@@ -315,6 +327,7 @@ export class Duel {
     const sealed = this.sealed === slotKey(stance, slot);
     const readied = this.readied?.stance === stance && this.readied.slot === slot;
     return {
+      kind: def ? kindOf(def) : null,
       ready: !!def && !this.result && !sealed && !this.taken(def) && (mine ? mine.ready : !atb.locked),
       channelling: mine && !mine.ready ? Math.min(1, (this.clock - mine.startedAt) / (mine.readyAt - mine.startedAt)) : 0,
       cast: !!mine?.ready,

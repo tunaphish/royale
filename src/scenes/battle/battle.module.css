@@ -82,8 +82,14 @@
   pointer-events: none;
 }
 
-/* an action in it: lit purple */
-.slotFill { background: #6f5ce0; }
+/* an action's color says what it's for */
+.kindAttack { --kind: #c4473a; --kind-dark: #35171a; --kind-lit: #ffb3a8; }
+.kindDefense { --kind: #3f74b5; --kind-dark: #16263a; --kind-lit: #a9cdf5; }
+.kindMagic { --kind: #7d55e0; --kind-dark: #1d1636; --kind-lit: #e6d9ff; }
+.kindTechnique { --kind: #35905a; --kind-dark: #14291d; --kind-lit: #a8ecc0; }
+
+/* an action in it: its kind's color */
+.slotFill { background: var(--kind); }
 
 /* its ATB cost, under its name: red while the bar doesn't cover it */
 .slotCost {
@@ -96,7 +102,7 @@
   display: inline-flex;
   gap: 2px;
   vertical-align: middle;
-  color: #4ea8de;
+  color: var(--stance);
 }
 
 .atbCostBar {
@@ -110,13 +116,14 @@
 .atbShort { color: #ff6b6b; }
 
 .slot[aria-disabled='true'] { cursor: default; }
-.slotFull { color: var(--paper-offwhite); border-color: #8f7bff; }
+.slotFull { color: var(--paper-offwhite); border-color: var(--kind); }
 
-/* an action that can be used now glows */
-.slotReady {
-  box-shadow: 0 0 8px rgba(255, 210, 94, 0.8);
-  border-color: #ffd25e;
-}
+/* it can't be used now */
+.slotIdle { opacity: 0.55; }
+
+/* a cast not cast yet: hollow, only its edge in its color */
+.slotHollow { border: 2px solid var(--kind); }
+.slotHollow .slotFill { background: var(--kind-dark); }
 
 .slotCommitted {
   border: 2px solid #ffd25e;
@@ -133,25 +140,24 @@
 
 .slotCommitted .slotFill { background: #ffd25e; }
 
-/* a cast channelling: its slot goes dark and fills violet, the enemy's casts' color, from the left */
-.slotCastingOn { border-color: #c9a8ff; }
-.slotCastingOn .slotFill { background: #2c2550; }
+/* a cast channelling: its slot fills with its color from the left */
 .slotCasting {
-  background: #b394ff;
-  box-shadow: inset -2px 0 0 #f1e8ff;
+  background: var(--kind);
+  box-shadow: inset -3px 0 0 var(--kind-lit);
 }
 
-/* Magic cast, waiting to be fired: it glows violet */
-.slotCast:not(.slotCommitted) {
-  border-color: #c9a8ff;
-  box-shadow: 0 0 10px rgba(201, 168, 255, 0.95);
-  animation: slotCastPulse 1.2s ease-in-out infinite;
+/* Magic cast, waiting to be fired: lit solid, its name dark, pulsing */
+.slotCast {
+  border-color: #fff;
+  color: var(--ink-black);
+  font-weight: bold;
+  animation: slotCastPulse 0.9s ease-in-out infinite;
 }
-.slotCast:not(.slotCommitted) .slotFill { background: #9a7cf0; }
+.slotCast .slotFill { background: var(--kind-lit); }
 
 @keyframes slotCastPulse {
-  0%, 100% { box-shadow: 0 0 6px rgba(201, 168, 255, 0.7); }
-  50% { box-shadow: 0 0 14px rgba(201, 168, 255, 1); }
+  0%, 100% { box-shadow: 0 0 6px rgba(201, 168, 255, 0.8); }
+  50% { box-shadow: 0 0 20px 3px rgba(201, 168, 255, 1); }
 }
 
 /* sealed by a curse (the witch's Sealed): dark, crossed in its crimson, until the sigil is lifted */
@@ -246,6 +252,11 @@
   padding: 0 10px 10px;
 }
 
+/* each stance's color: its bar, its costs, the panel behind its slots */
+.stance1 { --stance: #ffb340; }
+.stance2 { --stance: #ff6fc0; }
+.stance3 { --stance: #3fd9d0; }
+
 /* the bars and the slots: a swipe anywhere on them switches stance */
 .hands {
   display: flex;
@@ -273,7 +284,7 @@
   justify-content: center;
   overflow: hidden;
   background: #1c1c1c;
-  border: 2px solid var(--paper-offwhite);
+  border: 2px solid var(--stance);
   box-shadow: 0 2px 6px #000;
 }
 
@@ -285,8 +296,8 @@
   width: calc(50% - 12px);
   overflow: hidden;
   background: #1c1c1c;
-  border: 1px solid #444;
-  filter: saturate(0.55) brightness(0.9);
+  border: 1px solid var(--stance);
+  filter: saturate(0.7) brightness(0.65);
   cursor: pointer;
 }
 
@@ -294,7 +305,7 @@
 .stanceRight { right: 8px; }
 
 /* channelling a cast: violet */
-.stanceChannelling { border-color: #c9a8ff; }
+.stanceChannelling { box-shadow: 0 0 10px #c9a8ff; }
 
 /* overspent: exhausted, red */
 .stanceExhausted { border-color: #e8505b; box-shadow: 0 0 10px rgba(232, 80, 91, 0.7); }
@@ -314,7 +325,10 @@
   grid-template-columns: repeat(2, 1fr);
   grid-template-rows: repeat(2, 1fr);
   gap: 6px;
-  height: 116px;
+  height: 128px;
+  padding: 6px;
+  background: color-mix(in srgb, var(--stance) 28%, var(--ink-black));
+  border: 1px solid var(--stance);
   flex-shrink: 0;
 }
 
@@ -359,11 +373,11 @@
   position: absolute;
   inset: 0;
   transform-origin: left;
-  background: #3f6f99;
+  background: color-mix(in srgb, var(--stance) 50%, #1c1c1c);
 }
 
 /* a whole bar, ready to spend */
-.atbFull { background: #4ea8de; }
+.atbFull { background: var(--stance); }
 
 /* exhausted: red, draining back to empty */
 .atbLocked { background: #e8505b; }
