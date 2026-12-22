@@ -10,6 +10,18 @@ export const SLOT_COUNT = 4;
 /** How many stances the player has: each with its own slots and its own ATB bar. */
 export const STANCE_COUNT = 3;
 
+/** What a stance is better at, whatever is in its slots. What it leaves out is as usual. */
+export interface StancePassive {
+  /** Shown in the loadout. */
+  description: string;
+  /** Evades from it cost this many times their bars. */
+  evadeCost?: number;
+  /** Magic channels this many times as fast in it. */
+  magicSpeed?: number;
+  /** A staggered enemy takes this many times the damage from it, in place of `STAGGER.takes`. */
+  staggerTakes?: number;
+}
+
 /** Everything about the player's side that isn't an action. */
 export interface PlayerTuning {
   /** HP, carried across every HP bar of a fight. */
@@ -21,8 +33,7 @@ export interface PlayerTuning {
   /**
    * Each stance's ATB bar: `bars` of it, each refilling in `refillMs`, and
    * `inactiveRate` times as fast while it isn't the active stance. At an HP
-   * bar's start the first stance (the active one) has `opening` bars, the
-   * others none.
+   * bar's start every stance has `opening` bars.
    */
   atb: { bars: number; refillMs: number; inactiveRate: number; opening: number };
   /** Blows that hurt do this many times their damage while any stance is exhausted (overspent). */
@@ -36,6 +47,8 @@ export interface PlayerTuning {
   block: { reduction: number };
   /** A cast's threshold if it doesn't set its own: the damage that breaks it. The enemy's too. */
   castThreshold: number;
+  /** Each stance's passive, by stance (none: it has none). */
+  passives: StancePassive[];
 }
 
 /** A blow: on a hit zone, it deals damage. It passes through attacks' arcs, to the zones under them. */

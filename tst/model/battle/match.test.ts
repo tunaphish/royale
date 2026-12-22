@@ -53,7 +53,7 @@ describe('a match', () => {
     ]);
   });
 
-  it("plays each HP bar as a duel, the enemy at full HP, the player's HP and Techniques carried, the first stance's bar at its opening, the others empty", () => {
+  it("plays each HP bar as a duel, the enemy at full HP, the player's HP and Techniques carried, every stance's bar at its opening", () => {
     const match = matchWith();
     const first = match.startRound()!;
     expect(match.phase).toBe('round');
@@ -68,7 +68,7 @@ describe('a match', () => {
     expect(second.health).toBe(40);
     expect(second.enemy.health).toBe(10);
     expect(second.techniques).toEqual([BUFFED]);
-    expect(second.stances.map((s) => s.atb.value)).toEqual([PLAYER.atb.opening, 0, 0]);
+    expect(second.stances.map((s) => s.atb.value)).toEqual(Array(3).fill(PLAYER.atb.opening));
   });
 
   it('starts the fight with no Techniques up', () => {

@@ -278,10 +278,10 @@ const StanceBars = observer(({ battle }: { battle: Battle }): React.JSX.Element 
   );
 });
 
-/** An action's ATB cost: its bars, drawn like the stances' segments, red while the stance is `short` of them. */
+/** An action's ATB cost: its bars (a part of one half as wide), drawn like the stances' segments, red while the stance is `short` of them. */
 const AtbCost = ({ atb, short = false, className = '' }: { atb: number; short?: boolean; className?: string }): React.JSX.Element => (
   <span className={`${styles.atbCost} ${short ? styles.atbShort : ''} ${className}`} aria-label={`${atb} ATB`}>
-    {Array.from({ length: Math.ceil(atb) }, (_, i) => <span key={i} className={styles.atbCostBar} />)}
+    {Array.from({ length: Math.ceil(atb) }, (_, i) => <span key={i} className={`${styles.atbCostBar} ${atb - i < 1 ? styles.atbCostHalf : ''}`} />)}
   </span>
 );
 

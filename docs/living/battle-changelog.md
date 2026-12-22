@@ -2,6 +2,21 @@
 
 Patch notes for the battle (`docs/living/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.30.0 (2026-12-22)
+
+Stances have passives.
+
+**Added**
+- **Stance 1:** evades cost half (1 bar → 0.5).
+- **Stance 2:** Magic channels 33% faster (8s → 6s). Buff and Haste don't.
+- **Stance 3:** a staggered enemy takes 4 times the damage (3 from the others).
+- The Loadout tab shows each stance's passive; a half bar's cost is drawn half as wide.
+
+## 0.29.1 (2026-12-22)
+
+**Changed**
+- **Every stance starts an HP bar with 3 bars** (was only the first, the others empty).
+
 ## 0.29.0 (2026-12-22)
 
 The witch is back, reworked for stances: a test of playing while weakened.

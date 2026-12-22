@@ -112,6 +112,14 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
   positive('PLAYER.exhaustedTakes', player.exhaustedTakes);
   notNegative('PLAYER.block.reduction', player.block.reduction);
   positive('PLAYER.castThreshold', player.castThreshold);
+  if (player.passives.length > STANCE_COUNT) fail('PLAYER.passives', `one a stance at most (${player.passives.length} for ${STANCE_COUNT})`);
+  player.passives.forEach((passive, i) => {
+    if (!passive.description.trim()) fail(`PLAYER.passives[${i}].description`, 'needs a description: the loadout shows it');
+    for (const key of ['evadeCost', 'magicSpeed', 'staggerTakes'] as const) {
+      const value = passive[key];
+      if (value !== undefined) positive(`PLAYER.passives[${i}].${key}`, value);
+    }
+  });
   positive('STAGGER.ms', battle.STAGGER.ms);
   positive('STAGGER.takes', battle.STAGGER.takes);
   zones('ZONES', content.zones);

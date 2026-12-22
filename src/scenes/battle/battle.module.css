@@ -111,7 +111,7 @@
   background: currentColor;
   outline: 1px solid #1c1c1c;
 }
-
+.atbCostHalf { width: 5px; }
 
 .atbShort { color: #ff6b6b; }
 

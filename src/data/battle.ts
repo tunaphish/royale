@@ -11,7 +11,7 @@ import type { ActionDef, Loadout, PassiveDef, PlayerTuning, ZoneDef } from '../m
  * The battle's version. Bump the patch number with every change to the battle
  * (the minor for a restructuring) and add its notes to `docs/living/battle-changelog.md`.
  */
-export const BATTLE_VERSION = '0.29.0';
+export const BATTLE_VERSION = '0.30.0';
 
 /** The patch notes, rendered on GitHub; the main menu links to them. */
 export const PATCH_NOTES_URL = 'https://github.com/tunaphish/royale/blob/main/docs/living/battle-changelog.md';
@@ -27,7 +27,7 @@ export const PLAYER: PlayerTuning = {
   // the crit zone at the centre of every enemy hit: an evade there is a crit
   attackCritWidth: 3,
   // each stance: 6 bars, one back every 6s (a slow trickle), twice as fast while it isn't the active one: spend a stance
-  // down, then switch while it comes back. As every HP bar starts, the first stance has 3, the others none
+  // down, then switch while it comes back. As every HP bar starts, every stance has 3
   atb: { bars: 6, refillMs: 6000, inactiveRate: 2, opening: 3 },
   // overspend a stance and every blow that hurts does double until it's back to empty
   exhaustedTakes: 2,
@@ -35,6 +35,13 @@ export const PLAYER: PlayerTuning = {
   block: { reduction: 6 },
   // the damage that breaks a cast, on either side, unless it sets its own: one Longsword Cut breaks the player's (the knight's casts set theirs)
   castThreshold: 12,
+  // each stance is better at its own job (`OPENING_LOADOUT`): 1, the buffer, evades to keep its casts; 2, the staggerer,
+  // casts Magic (8s → 6s); 3, the attacker, is for the Stagger (×3 → ×4)
+  passives: [
+    { description: 'Evades cost half.', evadeCost: 0.5 },
+    { description: 'Magic channels 33% faster.', magicSpeed: 4 / 3 },
+    { description: 'Staggered enemies take 4 times the damage, not 3.', staggerTakes: 4 },
+  ],
 };
 
 /** Stagger: the enemy with nothing left built on the ring stops for `ms` (its own `staggerMs` if it has one), taking `takes` times the damage. */

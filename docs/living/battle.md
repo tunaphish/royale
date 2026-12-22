@@ -21,7 +21,7 @@ The duel week calls it through `BattleData`.
 - **Crits stay;** passives are off in fights.
 - **No healing between HP bars:** a duel week's HP is the run's.
 - Tuning in `data/battle.ts`, enemies in `data/enemies/` (one file each, and a table of their techniques); rules in plain modules under `model/battle/`.
-- Not in it yet: stance passives, potions in fights, player-side Techniques other than Buff, the other enemies (shelved), a free passive between HP bars.
+- Not in it yet: potions in fights, player-side Techniques other than Buff, the other enemies (shelved), a free passive between HP bars.
 
 ## The ring
 
@@ -42,13 +42,14 @@ The duel week calls it through `BattleData`.
 
 ## Stances and ATB
 
-**Three stances, four slots each, a bar each** (`PLAYER.atb`: 6 bars, one every 6s). As each HP bar starts, the first stance (the active one) has 3 bars (`opening`), the others none.
+**Three stances, four slots each, a bar each** (`PLAYER.atb`: 6 bars, one every 6s). As each HP bar starts, every stance has 3 bars (`opening`).
 
 - **One stance is active:** its slots are the ones in the player's hands. **Swipe anywhere on the controls** (or tap a bar behind) to switch: free and instant, but **every cast under way is lost**, its bars too, Magic waiting to be fired included. A hold under way ends as the stance changes (a charge goes off where the indicator is), and a readied Deathblow is let go.
+- **Each stance has a passive** (`PLAYER.passives`), tied to the stance, whatever is in its slots: **1**, evades cost half (0.5 bars); **2**, Magic channels 33% faster (6s; not Techniques); **3**, a staggered enemy takes 4 times the damage while it's the active stance, not 3 (Magic fired from it too). Shown in the Loadout tab.
 - **The active stance refills at its rate, the others twice as fast** (`inactiveRate`). ATB is there to limit how long one stance can be leaned on, not to be maximized by switching. **Haste** speeds up all three.
 - **Channelling doesn't tie a stance up:** its other slots still work and it keeps refilling. Each slot channels one cast at a time.
 - **Overspending** a stance (paying more than its bar holds) takes it below empty: **it's exhausted** (red, EXHAUSTED) until it refills to empty, its slots doing nothing. **While any stance is exhausted, every blow that hurts does double** (`exhaustedTakes`). A hold that drains its stance below empty stops.
-- **Costs are whole bars, at least 1** (0 only for a hold that drains: Block, Sprint), drawn as bars on each slot, red while the stance is short of them.
+- **Costs are whole bars, at least 1** (0 only for a hold that drains: Block, Sprint; stance 1's passive makes its evades half a bar), drawn as bars on each slot, red while the stance is short of them.
 
 ## Actions (the player)
 
@@ -90,7 +91,7 @@ The duel week calls it through `BattleData`.
 
 ## Stagger
 
-**Break every Technique the enemy has built and it staggers** (`STAGGER` in `data/battle.ts`: 5s, ×3 damage; an enemy's own `staggerMs`):
+**Break every Technique the enemy has built and it staggers** (`STAGGER` in `data/battle.ts`: 5s, ×3 damage, ×4 from stance 3; an enemy's own `staggerMs`):
 
 - It stops: nothing announced, its hits taken off the ring. The announcement says **Staggered**.
 - **Every blow and Magic does triple** while it lasts: most of the player's damage is meant to land here.
@@ -112,7 +113,7 @@ The stage and the text are the world; the battle's UI is laid over it (`design.m
 
 1. **The enemy talks:** its story's knot for the HP bar coming (`EnemyDef.story`, `battle-<enemy>.ink`, knots `round_2`, `round_3`…) plays in the message box, and the player may answer. An enemy dressed as someone else plays `battle-rounds` instead.
 2. **It shows the technique it added:** the name types out at the top, it strikes its pose with the pick's sound and a burst (`REVEAL` in `battleLook.ts`). **A technique it drops isn't shown.**
-3. **The next HP bar starts by itself:** the first stance at 3 bars, the others empty, the player's HP and Techniques as they were.
+3. **The next HP bar starts by itself:** every stance at 3 bars, the player's HP and Techniques as they were.
 
 **The player has 60 HP**, carried across every HP bar.
 

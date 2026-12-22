@@ -88,7 +88,7 @@ export class Match {
     };
   }
 
-  /** Starts the next HP bar: the player's HP and Techniques carried in, the first stance's bar at its opening, the others empty. */
+  /** Starts the next HP bar: the player's HP and Techniques carried in, every stance's bar at its opening. */
   startRound(): Duel | null {
     if (this.phase !== 'between') return null;
     this.phase = 'round';

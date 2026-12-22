@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import story from '../story/story.module.css';
 import styles from './week.module.css';
 import hud from '../ui/hud.module.css';
+import { PLAYER } from '../../data/battle';
 import { WEEK_TEXT as T } from '../../data/week/text';
 import type { WeekViewModel } from '../../model/week/view';
 import { StoryBox, StageView } from '../story/StoryViews';
@@ -245,7 +246,7 @@ const Menu = observer(({ week, view }: ViewProps) => {
 });
 
 /**
- * The menu's Loadout tab: each stance's four slots in a row. Tap a slot to
+ * The menu's Loadout tab: each stance's passive and four slots in a row. Tap a slot to
  * pick it, then what goes in it (the basics and every active technique
  * owned, or nothing); tap it again to put it back down.
  */
@@ -255,7 +256,7 @@ const LoadoutTab = observer(({ week, view }: ViewProps) => {
     <>
       {view.loadout.stances.map((slots, stance) => (
         <div key={stance}>
-          <div className={styles.heading}>{T.menu.stance(stance)}</div>
+          <div className={styles.heading}>{T.menu.stance(stance)} <span className={styles.dim}>{PLAYER.passives[stance]?.description}</span></div>
           <div className={styles.loadoutRow}>
             {slots.map((action, slot) => {
               const on = picked?.stance === stance && picked.slot === slot;

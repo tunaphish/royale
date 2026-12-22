@@ -261,6 +261,8 @@ Dated, newest last. The owner plays; `/feature-5-playtest` logs it and iterates.
 - **Then (battle 0.27.0):** before the mage, the owner reviewed how enemies choose. Picked move by move at random, limits in seconds were only the soonest a move could come. Now enemies fight in authored strings with conditions, counted in strings, and pick by weight among those whose conditions are met. (A strict priority was built first: with a plate broken and a Buff up, the normal strings never came.)
 - **Then (battle 0.28.0):** the mage is back, reworked as pitched and approved: a test of interrupting, her wells as her Techniques, Reweave, Twincast in place of Quickcast. She casts even with no Technique up, since Magic is all she has. The third well made all three narrower (30°), so Meteor can always be reached twice.
 - **Then (battle 0.29.0):** the witch is back, reworked as pitched and approved: her curses are her Techniques, up from the start, so Magic isn't both cure and weapon. Muddle in place of Sealed (which could lock the player's only Magic), Jinx on Block's reduction, Rehex, and a Hexed Touch that respects Block.
+- **Then, asked directly (battle 0.29.1):** every stance starts an HP bar at 3 bars, not just the first.
+- **Then, asked directly (battle 0.30.0):** a passive a stance: half-price evades, Magic 33% faster, more Stagger damage (×4, the number chosen while building). Half a bar is the one exception to costs being whole bars.
 
 ## Decisions
 

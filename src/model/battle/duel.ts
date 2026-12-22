@@ -22,7 +22,7 @@ import { critArc, exponential, grownWidth, inArc, strikeAt, wardArc, wrapAngle, 
 import { nearestZone } from './zones';
 import { STAGGER } from '../../data/battle';
 import type { CurseKind } from './effects';
-import { STANCE_COUNT, type ActionDef, type BlowDef, type DuelRules, type HoldDef, type PlacedAction, type PlayerTechniqueEffect } from './types';
+import { STANCE_COUNT, type ActionDef, type BlowDef, type DuelRules, type HoldDef, type PlacedAction, type PlayerTechniqueEffect, type StancePassive } from './types';
 
 /** How wide Magic's mark is where it lands off every zone and every cast, in degrees: only a look. */
 const MAGIC_MARK = 16;
@@ -232,10 +232,10 @@ export class Duel {
   ) {
     const { player } = rules;
     this.health = startingHealth(setup.health, player.health);
-    // at the start of every HP bar: the first stance (the active one) with its opening bars, the others empty
-    this.stances = Array.from({ length: STANCE_COUNT }, (_, i) => {
+    // at the start of every HP bar: every stance with its opening bars
+    this.stances = Array.from({ length: STANCE_COUNT }, () => {
       const atb = new Atb(player.atb.bars, player.atb.refillMs);
-      atb.value = i === 0 ? Math.min(player.atb.opening, player.atb.bars) : 0;
+      atb.value = Math.min(player.atb.opening, player.atb.bars);
       return { atb };
     });
     this.techniques = [...(setup.techniques ?? [])];
@@ -314,7 +314,7 @@ export class Duel {
     const def = this.action(stance, slot);
     const { atb } = this.stances[stance];
     const mine = this.castIn(stance, slot);
-    const cost = def?.atb ?? 0;
+    const cost = def ? this.costOf(def) : 0;
     const readied = this.readied?.stance === stance && this.readied.slot === slot;
     return {
       kind: def ? kindOf(def) : null,
@@ -340,6 +340,16 @@ export class Duel {
   /** An action's Technique is up. */
   private isUp(def: PlacedAction): boolean {
     return def.use.kind === 'technique' && this.techniques.some((t) => t.name === def.name);
+  }
+
+  /** A stance's passive, if it has one. */
+  private passive(stance: number): StancePassive | undefined {
+    return this.rules.player.passives[stance];
+  }
+
+  /** What an action costs in its stance, in bars: an evade less where the stance's passive says so. */
+  private costOf({ stance, atb, use }: PlacedAction): number {
+    return use.kind === 'tap' && use.tap.kind === 'evade' ? atb * (this.passive(stance)?.evadeCost ?? 1) : atb;
   }
 
   /** A Technique that's up, or on its way from another slot: each goes up once, so there's nothing to cast. */
@@ -373,7 +383,7 @@ export class Duel {
     const { use } = def;
     switch (use.kind) {
       case 'tap':
-        this.pay(stance, def.atb, events);
+        this.pay(stance, this.costOf(def), events);
         if (use.tap.kind === 'evade') this.evade(angle, events);
         else this.blow(angle, use.tap.blow, false, events);
         return events;
@@ -391,7 +401,7 @@ export class Duel {
         return [{ kind: 'ready', stance, slot }];
       case 'magic':
       case 'technique':
-        return this.startCast(stance, slot, def, use.channelMs, use.threshold);
+        return this.startCast(stance, slot, def, use.channelMs / (use.kind === 'magic' ? this.passive(stance)?.magicSpeed ?? 1 : 1), use.threshold);
     }
   }
 
@@ -607,9 +617,9 @@ export class Duel {
     events.push({ kind: 'stagger', ms });
   }
 
-  /** What the enemy's HP takes of a blow now: more while it's staggered. */
+  /** What the enemy's HP takes of a blow now: more while it's staggered, by the active stance. */
   private get staggerTakes(): number {
-    return this.enemy.staggered ? STAGGER.takes : 1;
+    return this.enemy.staggered ? this.passive(this.active)?.staggerTakes ?? STAGGER.takes : 1;
   }
 
   /**

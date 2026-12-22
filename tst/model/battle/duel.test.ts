@@ -5,10 +5,10 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('../../../src/data/battle', async (importOriginal) => ({ ...(await importOriginal<object>()), ANNOUNCE_MS: 500 }));
 import { PLAYER, STAGGER } from '../../../src/data/battle';
 import { Duel, type PlayerTechnique } from '../../../src/model/battle/duel';
-import type { EnemyAttackDef } from '../../../src/model/battle/types';
+import type { EnemyAttackDef, PlacedAction, StancePassive } from '../../../src/model/battle/types';
 import {
   CHARGE, EVADE, BLOCK, ATTACK, MAGIC, DEATHBLOW, SPRINT, BUFF,
-  attack, enemy, technique, rules, duelWith, run, pick, press, release, tap, magicAt, kinds, announced, RESTING, POKE_EDGE, TEST_PLAYER } from './duelFixtures';
+  attack, enemy, technique, rules, duelWith, run, pick, press, release, tap, magicAt, kinds, announced, RESTING, POKE_EDGE, TEST_PLAYER, fill, type Fixture } from './duelFixtures';
 
 /** A Technique up, as Buff puts one. */
 const BUFFED: PlayerTechnique = { name: 'Buff', stance: 1, slot: 3, effect: { kind: 'damage', multiplier: 1.5 } };
@@ -22,9 +22,9 @@ const flare = (change: (a: EnemyAttackDef) => void = () => {}) => attack('Flare'
 const flaring = () => enemy((def) => (def.behavior.strings = [{ moves: [flare()] }]));
 
 describe('stances', () => {
-  it('start an HP bar with the first stance at its opening bars, the others empty, and refill, the active one at its rate, the others twice as fast', () => {
+  it('start an HP bar with every stance at its opening bars, and refill, the active one at its rate, the others twice as fast', () => {
     const fresh = new Duel(rules(), {}, () => 0);
-    expect(fresh.stances.map((s) => s.atb.value)).toEqual([TEST_PLAYER.atb.opening, 0, 0]);
+    expect(fresh.stances.map((s) => s.atb.value)).toEqual(Array(3).fill(TEST_PLAYER.atb.opening));
     const duel = duelWith({ empty: true });
     run(duel, 1400);
     expect(duel.stances[0].atb.value).toBeCloseTo(1400 / TEST_PLAYER.atb.refillMs, 5);
@@ -422,6 +422,57 @@ describe('the end of an HP bar', () => {
     expect(duel.flee()).toEqual([{ kind: 'end', result: 'fled' }]);
     expect(duel.casts).toEqual([]);
     expect(duel.tick(50)).toEqual([]);
+  });
+});
+
+describe("stances' passives", () => {
+  /** A duel whose three stances each have every passive given for them. */
+  const withPassives = (passives: StancePassive[], fixture: Fixture = {}) => {
+    const base = rules(fixture);
+    const duel = new Duel({ ...base, player: { ...base.player, passives } }, {}, () => 0);
+    fill(duel);
+    return duel;
+  };
+
+  it('an evade costs less in its stance alone, and says so', () => {
+    const cheap = withPassives([{ description: '', evadeCost: 0.5 }]);
+    expect(cheap.slotView(EVADE.stance, EVADE.slot).cost).toBe(0.5);
+    pick(cheap, EVADE);
+    press(cheap, 0);
+    expect(cheap.stances[0].atb.value).toBe(2.5);
+    const elsewhere = withPassives([{ description: '' }, { description: '', evadeCost: 0.5 }]);
+    expect(elsewhere.slotView(EVADE.stance, EVADE.slot).cost).toBe(1);
+    // nothing else is cheaper
+    expect(cheap.slotView(ATTACK.stance, ATTACK.slot).cost).toBe(ATTACK.atb);
+  });
+
+  it('Magic channels faster in its stance; Techniques as ever', () => {
+    const passives: StancePassive[] = [];
+    passives[MAGIC.stance] = { description: '', magicSpeed: 2 };
+    const duel = withPassives(passives, { foe: enemy((def) => (def.behavior.openingMs = [99999, 99999])) });
+    duel.switchStance(MAGIC.stance);
+    duel.pressSlot(MAGIC.slot, 0);
+    duel.pressSlot(BUFF.slot, 0);
+    run(duel, 250);
+    const channelMs = (def: PlacedAction) => (def.use.kind === 'magic' || def.use.kind === 'technique' ? def.use.channelMs : NaN);
+    expect(duel.slotView(MAGIC.stance, MAGIC.slot).channelling).toBeCloseTo(500 / channelMs(MAGIC), 5);
+    expect(duel.slotView(BUFF.stance, BUFF.slot).channelling).toBeCloseTo(250 / channelMs(BUFF), 5);
+  });
+
+  it('a staggered enemy takes more from its stance', () => {
+    const passives: StancePassive[] = [];
+    passives[ATTACK.stance] = { description: '', staggerTakes: 4 };
+    const duel = withPassives(passives, { techniques: [ONE_PLATE] });
+    magicAt(duel, 45);
+    fill(duel);
+    pick(duel, ATTACK);
+    expect(press(duel, RESTING)[0]).toMatchObject({ kind: 'strike', damage: 4 * 4, staggered: true });
+  });
+
+  it("the game's: half-price evades, Magic in 6s, Stagger times 4", () => {
+    expect(PLAYER.passives.map(({ evadeCost, magicSpeed, staggerTakes }) => [evadeCost, magicSpeed, staggerTakes])).toEqual([
+      [0.5, undefined, undefined], [undefined, 4 / 3, undefined], [undefined, undefined, 4],
+    ]);
   });
 });
 
