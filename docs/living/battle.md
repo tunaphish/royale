@@ -1,6 +1,6 @@
 # Battle: stances, casts and Stagger
 
-**Living doc:** the battle as it is, kept true with every patch. What changed, and when, is in [battle-changelog.md](battle-changelog.md). The stances rework is a proof of concept (`docs/features/007-stances.md`), against the knight only.
+**Living doc:** the battle as it is, kept true with every patch. What changed, and when, is in [battle-changelog.md](battle-changelog.md). The stances rework is a proof of concept (`docs/features/007-stances.md`), against the knight and the thief.
 
 The ring battle, built around one loop that runs both ways:
 
@@ -128,10 +128,10 @@ The stage and the text are the world; the battle's UI is laid over it (`design.m
 - **Passives** are always on: **thorns**, **armor**, **plate**, **haste**, **momentum**, **narrow**, **hone**, **echo**, **well**, **ward**, **curse**, **seep**.
 
 What the effects do. **What the enemy builds on the ring is its Techniques** (plate, thorns, armor, wells, sigils: effects with a `built` hook): Magic breaks them, and breaking the last one staggers it (see **Stagger**). The rest (hones, echo, haste, ward, momentum…) are always on and can't be broken.
-- **Thorns:** stretches of the ring placed each HP bar (`bands`, each `width` wide), at random spots that never overlap (`placeBands`: the ring split into equal sectors from a random start, one stretch in each, at least 15° apart), drawn as green spiked bands. Holding a slot (blocking, charging, sprinting) with the indicator over them hurts, every second; elsewhere they do nothing. **Magic inside one takes that stretch off for the HP bar.**
+- **Thorns:** stretches of the ring placed each HP bar (`bands`, each `width` wide), at random spots that never overlap (`placeBands`: the ring split into equal sectors from a random start, one stretch in each, at least 15° apart), drawn as green spiked bands. Holding a slot (blocking, charging, sprinting) with the indicator over them hurts, every second; elsewhere they do nothing. **Magic inside one takes that stretch off**, and a **replating** cast (the thief's Restring) lays one again, somewhere clear of the rest.
 - **Armor:** stretches of the ring placed each HP bar, apart like thorns; a blow that comes down inside one does its reduction less. Magic inside one takes it off. No enemy technique has it now.
 - **Plate:** some of the enemy's own zones, one set of them at random as each HP bar starts (`sets`, by zone), drawn as armor. A light blow there (under `heavyFrom`) does `takes` of its damage (rounded); a heavy one goes through whole; open zones take everything. Plate meets a blow before armor. **It's built, so it breaks:** the player's Magic takes it off the zone it lands on, and a **replating** cast (`replate`) puts it back. Each plated zone counts as one of the enemy's Techniques for **Stagger**.
-- **Replate** (on an attack, `replate`): its hits do no damage; each that lands uninterrupted plates one of the enemy's open zones, at random, up to as many as its set holds (`when: { plateOpen: true }` waits for one to be down). The knight's Replate.
+- **Replate** (on an attack, `replate`): its hits do no damage; each that lands uninterrupted plates one of the enemy's open zones, at random, up to as many as its set holds (`when: { plateOpen: true }` waits for one to be down). It puts back a stretch of thorns the same way. The knight's Replate, the thief's Restring.
 - **Hone:** the enemy's own plain attacks, by name, from the HP bar it's added: new hits in place of an attack's (one cut made two), or a change to every hit (place, width, wind-up, damage). A scripted upgrade.
 - **Echo:** the attacks it names (`attacks`) come again from the enemy's shadow, after them: the whole attack played over `delayMs` after its last blow, at a share of each hit's damage (`share`, rounded, at least 1), drawn dark, and turned round the ring (the indicator's way) by as far as the indicator runs in that time (`indicatorSpeed`) less `leadMs`, so the indicator, following on from each blow, gets to its shadow `leadMs` before it lands, clear of the attack: answered in turn. One hit becomes a pattern of two. It echoes the attack as honed, so it comes after hone in the loadout.
 - **Well:** stretches of the ring placed each HP bar, apart like thorns, drawn as teal bands. While the indicator is inside one it runs at a share of its speed (`multiplier`), whatever that speed is (a sprint, a charge, a Flurry). **Magic inside one takes it off for the HP bar.**
@@ -152,7 +152,7 @@ What the effects do. **What the enemy builds on the ring is its Techniques** (pl
 | Technique | Kind | Does |
 | --- | --- | --- |
 | **Trinity Edge** | active | The knight's three answers in one pattern: always in this order: a 12-damage cast 130° ahead, 40° wide (strike it twice, or block), a 12-damage cut 240° ahead (evade, with time to block after a miss), a 6-damage jab 26° ahead, reached a lap on (block, or a very hard evade), landing 1.2s, 2.15s and 2.45s after the arcs start out. |
-| **Hundred Cuts** | active | Two quick 11-damage cuts, 28° wide, in a run along the ring (0° and 30° from where it aims, 0.375s apart). |
+| **Hundred Cuts** | active | Two quick 11-damage cuts, 28° wide, in a run 240° and 270° ahead of the indicator, landing 2.1s and 2.48s after the arcs start out: two evades back to back, with half a second to block after a miss. |
 | **Crescent Cleave** | active | A 45-damage blow. |
 | **Oathblade** | active | A 36-damage blow with super armor. |
 | **Swallow Return** | active | A 27-damage turning cut. |
@@ -161,10 +161,11 @@ What the effects do. **What the enemy builds on the ring is its Techniques** (pl
 | **Vigil** | active | A counter stance (Riposte, 12). |
 | **Tea Time** | active | A heal: a slow mark away from the indicator; unless answered, it heals 14 (a guard doesn't stop it). |
 | **Razor Wire** | passive | Thorns on two 45° stretches, apart: 36 a second. |
+| **Barbed Wire** | passive | Razor Wire on three stretches: the thief's from her second HP bar. |
 | **Bristle** | passive | Thorns on two stretches, 40–80° wide: 24 a second. |
 | **Half-Plate** | passive | Plate on two zones (any two) as each HP bar starts, and after every Stagger: blows under 10 do half there. Magic breaks it, a zone at a time; break both to stagger her. |
 | **Heavy Plate** | passive | Half-Plate on three zones: the knight's from HP bar 2. |
-| **Sleight of Hand** | passive | Hone: each of the thief's attacks one blow longer: Hundred Cuts a third cut (60°, on the beat); Needle Jab a second jab further along the indicator's way (207° and 243°, landing 0.225s apart, each reached in its last 0.1s); Smoke Hex a second sigil (220°, 50° wide, 2.3s). |
+| **Sleight of Hand** | passive | Hone: each of the thief's attacks one blow longer: Hundred Cuts a third cut (300°, on the beat); Needle Jab a second jab further along the indicator's way (207° and 243°, landing 0.225s apart, each reached in its last 0.1s); Smoke Hex a second sigil (220°, 50° wide, 2.3s). |
 | **Shadow Partner** | passive | Echo, Hundred Cuts and Needle Jab only (not Smoke Hex): the attack again 0.9s after its last blow, at half damage, turned so the indicator, following on, gets to each shadow 0.2s before it lands. |
 | **Sharpened** | passive | Hone: Grip Jab lands in 0.75s (0.975s), 114° ahead (150°); Longsword Cut becomes two 12-damage cuts on a 0.45s beat, each placed like the baseline (over half a second to block after a missed evade); Sigil Flare 30° wide (40°). |
 | **Meteor** | active | The mage's: a 54-damage cast, 50° wide, 120° ahead of the indicator, landing in 4s. |
@@ -179,15 +180,18 @@ What the effects do. **What the enemy builds on the ring is its Techniques** (pl
 | **Razor Edge** | passive | Narrow: every hit 40% narrower. |
 | **Quickstep** | passive | Haste: everything 15% quicker. |
 
-### The knight (the stances proof of concept)
+### The knight and the thief (the stances proof of concept)
 
-**Only the knight is fought for now** (`ENEMIES`): the Battle list and every duel-week fight. The others (the thief, the mage, the witch, Rena, the beast) were built for the action button, some attacks only blockable, so they're set aside in `SHELVED_ENEMIES` with their techniques, to be reworked for stances. Their data and tests stay; Boot doesn't check them.
+**Only the knight and the thief are fought for now** (`ENEMIES`, the Battle list); every duel-week fight is the knight's. The others (the mage, the witch, Rena, the beast) were built for the action button, some attacks only blockable, so they're set aside in `SHELVED_ENEMIES` with their techniques, to be reworked for stances. Their data and tests stay; Boot doesn't check them.
 
 | Enemy | HP | Pacing | Rotation | Opens with | Between HP bars |
 | --- | --- | --- | --- | --- | --- |
 | **Knight** | 50 | strings: 3 actions back to back (0.1–0.25s apart); rests 4.5–5.5s; first acts at 1.5–2.5s | Grip Jab (6, 14° wide, 0.975s, 150° ahead of the indicator: reached in its last 0.08s), Longsword Cut (the baseline: 12, 28° wide, 2s, 214° ahead: the indicator is in it 1.25–1.43s in), Sigil Flare (her Magic: a 12-damage cast, 40° wide, 130° ahead, threshold 8, only once the player has had a Technique up for 8s, at most every 15s), Replate (a cast, no damage, 60° wide, 2s, threshold 4, only once a plate has been down for 12s, at most every 15s) | Half-Plate (two zones) | set: Sharpened, and Heavy Plate (three zones) for Half-Plate, for HP bar 2; Trinity Edge for HP bar 3 |
+| **Thief** | 50 | strings: 2 actions 0.4–0.7s apart; rests 4.5–5.5s; first acts at 4–5s | Hundred Cuts, Needle Jab (6, 16° wide, 0.975s, 148° ahead: reached in its last 0.1s), Smoke Hex (her Magic: a 10-damage cast, 50° wide, 1.8s, 140° ahead, threshold 8, only once the player has had a Technique up for 8s, at most every 15s), Restring (a cast, no damage, 60° wide, 2s, threshold 4, only once a stretch of wire has been down for 12s, at most every 15s) | Hundred Cuts, Razor Wire (two stretches) | set: Sleight of Hand, and Barbed Wire (three stretches) for Razor Wire, for HP bar 2; Shadow Partner for Sleight of Hand for HP bar 3 |
 
 **The knight is the baseline, the shoto:** a jack of all trades, there to test whether stances, casts and Stagger are fun. **Each of her attacks is a check of one answer:** Grip Jab, weak, quick and narrow, is a very hard evade or a cheap block; **Longsword Cut is the baseline attack**, placed so the indicator is through it over half a second before it lands: evade it, and block if that misses; **Sigil Flare** is her Magic, stopped by striking it (two Attacks); blocked, half still lands, and takes the player's oldest Technique; **Replate** puts back a plate Magic broke, struck once to stop it. **Her plates are her Techniques:** two in her first HP bar (Half-Plate), three from her second (Heavy Plate), broken one at a time by Magic; all broken, she staggers, and gets them all back after. Her HP bars are scripted: **Sharpened** for the second (the jab sooner, the cut twice, the sigil narrower), **Trinity Edge** for the third (strike, evade and block in one pattern). Her cadence is a quick string of three, then a long pause, which is where Attack and channelling fit.
+
+**The thief tests the player's ATB.** Every attack of hers is several blows, so evading them all empties a stance; **blocking is the cheap answer, and her wire punishes it** (about 10 HP a pass over a stretch while a slot is held). Breaking the wire with Magic makes blocking safe, and breaking all of it staggers her. Sleight of Hand and Shadow Partner are never up together: six blows of Hundred Cuts would cost a whole stance to evade.
 
 The main menu's **Battle** lists every enemy in `ENEMIES`, with its HP bars and HP. `?scene=Battle&enemy=knight` in dev.
 

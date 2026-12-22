@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { fullLoadout, Match } from '../../../src/model/battle/match';
 import { MATCH_CONTENT, OPENING_LOADOUT, PLAYER, TEST_LOADOUT } from '../../../src/data/battle';
-import { ENEMIES, SHELVED_ENEMIES } from '../../../src/data/enemies';
+import { ENEMIES } from '../../../src/data/enemies';
 import type { EnemyDef, Loadout } from '../../../src/model/battle/types';
 import type { PlayerTechnique } from '../../../src/model/battle/duel';
 
 /** A test enemy on the thief's base: three HP bars of 10 HP, two actives and two passives, picking from every technique. */
 const thief = (change: (def: EnemyDef) => void = () => {}): EnemyDef => {
-  const def: EnemyDef = { ...SHELVED_ENEMIES.thief, health: 10, rounds: 3, techniques: ['hundred-cuts', 'crescent-cleave', 'razor-edge', 'razor-wire'], behavior: { ...SHELVED_ENEMIES.thief.behavior, picks: {} } };
+  const def: EnemyDef = { ...ENEMIES.thief, health: 10, rounds: 3, techniques: ['hundred-cuts', 'crescent-cleave', 'razor-edge', 'razor-wire'], behavior: { ...ENEMIES.thief.behavior, picks: {} } };
   change(def);
   return def;
 };

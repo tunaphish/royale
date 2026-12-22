@@ -48,8 +48,9 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
     },
   },
   'hundred-cuts': {
-    // the thief's: two quick cuts in a run along one stretch of the ring, the second a little later (three once she's
-    // added Sleight of Hand)
+    // the thief's: two quick cuts in a run ahead of the indicator, which goes through them at 1.41–1.59s and
+    // 1.6–1.78s after the arcs start out: two evades back to back. They land at 2.1s and 2.48s, so a missed one leaves
+    // half a second to block (three cuts once she's added Sleight of Hand)
     name: 'Hundred Cuts', icon: '🗡️',
     description: 'Two quick cuts in a run along the ring.',
     counters: ['deathblow'],
@@ -57,9 +58,10 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
       kind: 'attack',
       attack: {
         name: 'Hundred Cuts',
+        aim: 'indicator',
         hits: [
-          { offset: 0, width: 28, windupMs: 1950, damage: 11 },
-          { offset: 30, width: 28, windupMs: 2325, damage: 11 },
+          { offset: 240, width: 28, windupMs: 1730, damage: 11 },
+          { offset: 270, width: 28, windupMs: 2105, damage: 11 },
         ],
       },
     },
@@ -138,12 +140,20 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
 
   // ---- passives: always on
   'razor-wire': {
-    // the thief's (the beast can pick it too): thorns on two 45° stretches of the ring, apart. Holding the button
-    // over them hurts a lot, so her strings, long to block, are better evaded
+    // the thief's (the beast can pick it too): thorns on two 45° stretches of the ring, apart. Holding a slot
+    // over them hurts a lot (10 a pass), so her strings, long to block, are better evaded, or the wire broken first.
+    // Each stretch is one of her Techniques: Magic breaks it, and with all broken she staggers
     name: 'Razor Wire', icon: '➰',
-    description: 'Wire on two stretches of the ring: holding the button over it hurts a lot.',
+    description: 'Wire on two stretches of the ring: holding a slot over it hurts a lot. Break both to stagger her.',
     counters: ['charge'],
     effect: { kind: 'thorns', damagePerSecond: 36, bands: 2, width: [45, 45] },
+  },
+  'barbed-wire': {
+    // the thief's from her second HP bar on, in place of Razor Wire: three stretches
+    name: 'Barbed Wire', icon: '➰',
+    description: 'Wire on three stretches of the ring: holding a slot over it hurts a lot. Break all three to stagger her.',
+    counters: ['charge'],
+    effect: { kind: 'thorns', damagePerSecond: 36, bands: 3, width: [45, 45] },
   },
   'half-plate': {
     // the knight's, for her first HP bar: two of her zones plated (any two) as it starts, and again when a Stagger is
@@ -193,9 +203,9 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
       attacks: {
         'Hundred Cuts': {
           hits: [
-            { offset: 0, width: 28, windupMs: 1950, damage: 11 },
-            { offset: 30, width: 28, windupMs: 2325, damage: 11 },
-            { offset: 60, width: 28, windupMs: 2700, damage: 11 },
+            { offset: 240, width: 28, windupMs: 1730, damage: 11 },
+            { offset: 270, width: 28, windupMs: 2105, damage: 11 },
+            { offset: 300, width: 28, windupMs: 2480, damage: 11 },
           ],
         },
         'Needle Jab': {
@@ -206,15 +216,15 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
         },
         'Smoke Hex': {
           hits: [
-            { offset: 140, width: 50, windupMs: 1800, damage: 10 },
-            { offset: 220, width: 50, windupMs: 2300, damage: 10 },
+            { offset: 140, width: 50, windupMs: 1800, damage: 10, threshold: 8 },
+            { offset: 220, width: 50, windupMs: 2300, damage: 10, threshold: 8 },
           ],
         },
       },
     },
   },
   'shadow-partner': {
-    // the thief's, added before round 3: her two physical attacks (not Smoke Hex) played over by her shadow at half
+    // the thief's, for her third HP bar, in place of Sleight of Hand: her two physical attacks (not Smoke Hex) played over by her shadow at half
     // damage, drawn dark: the whole attack again 0.9s after its last blow, turned round the ring by as far as the
     // indicator runs meanwhile (at 160°/s) less 0.2s, so the indicator, following on from each blow, gets to its
     // shadow 0.2s before it lands, clear of the attack.

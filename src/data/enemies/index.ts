@@ -14,9 +14,10 @@ import { WITCH } from './witch';
 
 export { ENEMY_TECHNIQUES } from './techniques';
 
-/** The enemies fights can be against: the knight alone, for the stances proof of concept (`docs/features/007-stances.md`). */
+/** The enemies fights can be against: the ones made for stances (`docs/features/007-stances.md`). */
 export const ENEMIES: Record<string, EnemyDef> = {
   knight: KNIGHT,
+  thief: THIEF,
 };
 
 /**
@@ -25,7 +26,6 @@ export const ENEMIES: Record<string, EnemyDef> = {
  * Kept, with their techniques, for the rework.
  */
 export const SHELVED_ENEMIES: Record<string, EnemyDef> = {
-  thief: THIEF,
   rena: RENA,
   beast: BEAST,
   mage: MAGE,

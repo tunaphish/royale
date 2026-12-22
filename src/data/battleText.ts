@@ -63,7 +63,7 @@ export const BATTLE_TEXT = {
     /** A curse put on: its name, by curse (its sigil on the ring). */
     curse: { leaden: 'LEADEN', sealed: 'SEALED', jinx: 'JINXED' },
     /** A replating cast landed. */
-    replate: 'plated',
+    replate: 'rebuilt',
     /** HP the enemy got back resting, shown when the rest is over. */
     enemyHealed: (hp: number) => `+${Math.round(hp)}`,
   },

@@ -202,6 +202,27 @@ describe("the enemy's techniques", () => {
     expect(duel.enemy.thornsAt(90)).toBe(0);
   });
 
+  it('a replating cast that lands lays back a stretch of thorns Magic broke, clear of the rest', () => {
+    const restring = attack('Restring', 0, (a) => {
+      a.cast = true;
+      a.replate = true;
+    });
+    const foe = enemy((def) => (def.behavior.rotation = [{ attack: restring, when: { plateOpen: true } }, { attack: attack('Poke') }]));
+    const duel = duelWith({ foe, techniques: [technique({ kind: 'thorns', damagePerSecond: 5, bands: 3, width: [45, 45] })] });
+    expect(announced(run(duel, 1100))).toEqual(['Poke']);
+    duel.enemy.sunder(duel.enemy.techniques[0].arcs[0].angle);
+    expect(duel.enemy.built).toBe(2);
+    expect(kinds(run(duel, 9000))).toContain('replate');
+    const { arcs } = duel.enemy.techniques[0];
+    expect(arcs).toHaveLength(3);
+    for (const [i, a] of arcs.entries()) {
+      for (const b of arcs.slice(i + 1)) {
+        const apart = Math.abs(a.angle - b.angle) % 360;
+        expect(Math.min(apart, 360 - apart)).toBeGreaterThanOrEqual(45 + 15);
+      }
+    }
+  });
+
   it('thorns hurt only while a slot is held over them', () => {
     const duel = duelWith({ techniques: [technique({ kind: 'thorns', damagePerSecond: 5, bands: 1, width: [1, 1] })] });
     duel.enemy.techniques[0].arcs = [{ angle: 0, width: 360 }];

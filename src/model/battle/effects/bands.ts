@@ -21,6 +21,17 @@ export const placeBands = (random: () => number, count: number, width: [number, 
   });
 };
 
+/** One more stretch, `width` degrees (a random amount in the range), at a random spot at least `BAND_GAP` from every other: null if there's no room. */
+export const placeBand = (random: () => number, arcs: readonly Arc[], width: [number, number]): Arc | null => {
+  const w = randomBetween(random, width);
+  const clear = (angle: number) => arcs.every((arc) => {
+    const apart = Math.abs(angle - arc.angle) % 360;
+    return Math.min(apart, 360 - apart) >= (w + arc.width) / 2 + BAND_GAP;
+  });
+  const spots = Array.from({ length: 360 }, (_, angle) => angle).filter(clear);
+  return spots.length > 0 ? { angle: spots[Math.min(spots.length - 1, Math.floor(random() * spots.length))], width: w } : null;
+};
+
 /** Magic at `angle`: the stretches it's in come down. What's left, and what broke (null: none was there). */
 export const breakBandsAt = (arcs: Arc[], angle: number): { left: Arc[]; broken: Arc[] | null } => {
   const broken = arcs.filter((arc) => inArc(angle, arc));

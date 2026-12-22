@@ -210,7 +210,8 @@ export interface EnemyAttackDef {
   cast?: boolean;
   /**
    * Replating: its hits do no damage; each that lands without being
-   * interrupted plates one of the enemy's open zones (its plate's, `effects/plate.ts`).
+   * interrupted puts back one thing Magic broke: a zone's plate
+   * (`effects/plate.ts`) or a stretch of thorns (`effects/thorns.ts`).
    */
   replate?: boolean;
 }
@@ -291,7 +292,7 @@ export interface MoveCondition {
   playerHpBelow?: number;
   /** Fewer than this many of its zones are plated. */
   platedBelow?: number;
-  /** A plate it can put back is down: fewer zones plated than its plate covers. */
+  /** Something it can put back is down: fewer zones plated than its plate covers, or fewer stretches of thorns than it lays. */
   plateOpen?: boolean;
   /** The player has (or hasn't) a Technique up: Magic is for a player with one. */
   playerTechniques?: boolean;

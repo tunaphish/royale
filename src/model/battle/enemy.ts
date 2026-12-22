@@ -332,7 +332,7 @@ export class Enemy {
     return this.fold(0, (sum, m, effect, ctx) => sum + (m.plated?.(effect, ctx) ?? 0));
   }
 
-  /** How many more zones its plate could cover now. */
+  /** How much it could put back now: zones its plate could cover, stretches of thorns it could lay. */
   get plateRoom(): number {
     return this.fold(0, (sum, m, effect, ctx) => sum + (m.room?.(effect, ctx) ?? 0));
   }
@@ -404,7 +404,7 @@ export class Enemy {
     return broken;
   }
 
-  /** A replating hit landed: the first of its techniques with an open zone plates it. The arc plated, or null. */
+  /** A replating hit landed: the first of its techniques with something down puts one back. Its arc, or null. */
   replate(): Arc | null {
     for (let i = 0; i < this.loadout.length; i++) {
       const arc = this.modules[i].replate?.(this.loadout[i].effect, this.contexts[i]);

@@ -2,6 +2,25 @@
 
 Patch notes for the battle (`docs/living/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.26.0 (2026-12-21)
+
+The thief is back, made for stances: many blows, a test of your ATB.
+
+**Added**
+- **The thief** in the Battle list. The duel week's fights are still the knight's.
+- **Restring** (hers): a cast that puts back a stretch of wire Magic broke, 60° wide, landing in 2s; one Attack stops it. Only once one has been down for 12s, at most every 15s.
+- **Barbed Wire** (hers, from her second HP bar): Razor Wire on three stretches.
+
+**Thief** (since she was last fought)
+- **Her wire is her Techniques:** Magic breaks a stretch, and breaking them all staggers her.
+- **Hundred Cuts:** at a random spot → 240° ahead of the indicator, landing at 2.1s and 2.48s. A missed evade leaves half a second to block. Sleight of Hand's third cut likewise.
+- **Smoke Hex:** threshold 12 → 8 (two Attacks). Only once you've had a Technique up for 8s, at most every 15s.
+- **Cadence:** 1–2 actions 1.2–1.6s apart, rests 6.5–8s → 2 actions 0.4–0.7s apart, rests 4.5–5.5s.
+- **Her third HP bar:** Shadow Partner added to Sleight of Hand → in its place.
+
+**Changed**
+- A plate or a stretch of wire put back pops up as "rebuilt" (was "plated").
+
 ## 0.25.1 (2026-12-21)
 
 **Knight**

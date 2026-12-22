@@ -257,6 +257,7 @@ Dated, newest last. The owner plays; `/feature-5-playtest` logs it and iterates.
   - Colors for stances, kinds of action, and a cast's three states.
   - Round 3: pitched, waiting for the owner; Trinity Edge stays until then.
 - **Then (battle 0.25.1):** after several pitches, the owner kept Trinity Edge, reordered: Sigil Flare, Longsword Cut, Grip Jab, every time.
+- **Then (battle 0.26.0):** the thief is back, reworked for stances, as pitched and approved: her wire as her Techniques, Restring, Smoke Hex with the knight's limits, steadier cuts, strings of two. The owner kept Shadow Partner as it was (half damage) and turned down Pickpocket (her Magic giving her the Technique it takes). She's in the Battle list; the duel week stays the knight's.
 
 ## Decisions
 

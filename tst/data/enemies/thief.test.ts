@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { PLAYER } from '../../../src/data/battle';
-import { SHELVED_ENEMIES as ENEMIES } from '../../../src/data/enemies';
+import { MATCH_CONTENT, OPENING_LOADOUT, PLAYER } from '../../../src/data/battle';
+import { ENEMIES } from '../../../src/data/enemies';
 import { ENEMY_TECHNIQUES } from '../../../src/data/enemies/techniques';
+import { Match } from '../../../src/model/battle/match';
 import { patternTimes } from '../../../src/model/battle/enemy';
 import { echoed } from '../../../src/model/battle/effects/echo';
 import { honed } from '../../../src/model/battle/effects/hone';
@@ -78,5 +79,34 @@ describe("the thief's Shadow Partner", () => {
     const hex = attackNamed('Smoke Hex');
     expect(echoed(shadow(), hex)).toBe(hex);
     expect(echoed(shadow(), honed(sleight(), hex)).hits.some((hit) => hit.shadow)).toBe(false);
+  });
+});
+
+describe("the thief's Hundred Cuts", () => {
+  it('leaves half a second to block after a missed evade, with Sleight of Hand or without', () => {
+    for (const attack of [attackNamed('Hundred Cuts'), honed(sleight(), attackNamed('Hundred Cuts'))]) {
+      evadeWindows(attack).forEach((window, i) => {
+        expect(window - (attack.hits[i].width / PLAYER.indicatorSpeed) * 1000).toBeGreaterThanOrEqual(500);
+      });
+    }
+  });
+});
+
+describe('the thief through her HP bars', () => {
+  it('has two stretches of wire, then three, and Shadow Partner in place of Sleight of Hand', () => {
+    const match = new Match(MATCH_CONTENT, ENEMIES.thief, OPENING_LOADOUT, {}, () => 0.5);
+    const fielded: string[][] = [];
+    const wire: number[] = [];
+    for (let bar = 1; bar <= 3; bar++) {
+      const duel = match.startRound()!;
+      fielded.push([...match.enemyLoadout]);
+      wire.push(duel.enemy.built);
+      duel.result = 'won';
+      match.endRound();
+    }
+    expect(wire).toEqual([2, 3, 3]);
+    expect(fielded[1]).toContain('sleight-of-hand');
+    expect(fielded[2]).toContain('shadow-partner');
+    expect(fielded[2]).not.toContain('sleight-of-hand');
   });
 });

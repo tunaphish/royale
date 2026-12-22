@@ -1,12 +1,14 @@
 import { inAnyArc } from '../zones';
-import { breakBandsAt, checkBands, placeBands } from './bands';
+import { breakBandsAt, checkBands, placeBand, placeBands } from './bands';
 import type { EnemyEffectModule } from './types';
 
 /**
  * Thorns on the ring: `bands` stretches, placed at random each round, apart
  * (`placeBands`), each `width` degrees (a random amount in the range). Holding the action button
  * (guarding, charging, sprinting) while the indicator is over them hurts,
- * `damagePerSecond`. Magic inside one takes that stretch off for the round.
+ * `damagePerSecond`. Magic inside one takes that stretch
+ * off; a replating hit (`EnemyAttackDef.replate`) lays one again, somewhere
+ * clear of the rest, up to `bands`.
  */
 export interface ThornsEffect {
   kind: 'thorns';
@@ -25,6 +27,13 @@ export const thorns: EnemyEffectModule<ThornsEffect> = {
     state.arcs = left;
     return broken;
   },
+  replate: (effect, { enemy, state }) => {
+    if (state.arcs.length >= effect.bands) return null;
+    const arc = placeBand(enemy.random, state.arcs, effect.width);
+    if (arc) state.arcs = [...state.arcs, arc];
+    return arc;
+  },
+  room: (effect, { state }) => Math.max(0, effect.bands - state.arcs.length),
   check: (effect, where, c) => {
     c.positive(`${where}.damagePerSecond`, effect.damagePerSecond);
     checkBands(where, effect.bands, effect.width, c);
