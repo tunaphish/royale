@@ -5,12 +5,13 @@ import type { EnemyAttackDef, EnemyDef, EnemyMove } from '../../model/battle/typ
 // evade out of reach
 const FROST_NEEDLE: EnemyAttackDef = { name: 'Frost Needle', aim: 'indicator', hits: [{ offset: 148, width: 16, windupMs: 975, damage: 6 }] };
 
-// her light Magic: one Attack stops it. The indicator gets into it 0.56s in, or by about 1s with wells on the way; it
-// lands at 1.5s
-const ARCANE_BOLT: EnemyAttackDef = { name: 'Arcane Bolt', aim: 'indicator', cast: true, hits: [{ offset: 110, width: 40, windupMs: 1500, damage: 10, threshold: 4 }] };
+// her light Magic: one Attack stops it. The indicator gets into it 0.56s in, or by about 1s with wells on the way. Her
+// casts all land at 5.7s: two full turns of the indicator (`CAST_LOOPS`) even slowed by every well
+const ARCANE_BOLT: EnemyAttackDef = { name: 'Arcane Bolt', aim: 'indicator', cast: true, hits: [{ offset: 110, width: 40, windupMs: 5700, damage: 10, threshold: 4 }] };
 
 // puts back a well Magic broke, as the knight's Replate: one Attack stops it, the indicator in it 0.53–0.91s in
-const REWEAVE: EnemyAttackDef = { name: 'Reweave', aim: 'indicator', cast: true, replate: true, hits: [{ offset: 115, width: 60, windupMs: 2000, damage: 0, threshold: 4 }] };
+// and again a turn later
+const REWEAVE: EnemyAttackDef = { name: 'Reweave', aim: 'indicator', cast: true, replate: true, hits: [{ offset: 115, width: 60, windupMs: 5700, damage: 0, threshold: 4 }] };
 
 // her signature, a huge, slow cast (`techniques.ts`)
 const METEOR: EnemyMove = { use: 'meteor' };

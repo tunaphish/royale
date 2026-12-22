@@ -216,6 +216,9 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
       const h = `${where} hit ${i + 1}`;
       if (!(hit.width > 0 && hit.width < 360)) fail(`${h}.width`, `must be over 0 and under 360 (is ${hit.width})`);
       positive(`${h}.windupMs`, hit.windupMs);
+      const loops = (hit.windupMs * player.indicatorSpeed) / 360000;
+      if ((hit.cast ?? def.cast) && loops < battle.CAST_LOOPS) fail(`${h}.windupMs`, `a cast takes at least ${battle.CAST_LOOPS} turns of the indicator to land (${hit.windupMs} is ${loops.toFixed(1)})`);
+      if (hit.showsMs !== undefined) positive(`${h}.showsMs`, hit.showsMs);
       notNegative(`${h}.damage`, hit.damage);
     });
     if (def.superArmor !== undefined && !(def.superArmor >= 0 && def.superArmor <= 1)) fail(`${where}.superArmor`, `must be 0 to 1 (is ${def.superArmor})`);
@@ -259,6 +262,7 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
     for (const plain of attacks) {
       if ((plain.aim ?? enemy.behavior.aim ?? 'random') !== 'indicator') continue;
       const forms = [plain, ...defs.flatMap((def) => (def.effect.kind === 'hone' && def.effect.attacks[plain.name] ? [honed(def.effect, plain)] : []))];
+      for (const form of forms) if (form !== plain && plain.hits.length > 0) attack(`${where} "${form.name}", honed`, form);
       for (const attack of forms) {
         evadeWindows(attack, player.indicatorSpeed).forEach((window, i) => {
           if (window <= 0) fail(`${where} "${attack.name}" hit ${i + 1}`, `can't be reached in time: the indicator gets to it ${Math.round(-window)}ms after it lands`);

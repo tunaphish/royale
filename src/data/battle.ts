@@ -11,7 +11,7 @@ import type { ActionDef, Loadout, PassiveDef, PlayerTuning, ZoneDef } from '../m
  * The battle's version. Bump the patch number with every change to the battle
  * (the minor for a restructuring) and add its notes to `docs/living/battle-changelog.md`.
  */
-export const BATTLE_VERSION = '0.30.0';
+export const BATTLE_VERSION = '0.31.0';
 
 /** The patch notes, rendered on GitHub; the main menu links to them. */
 export const PATCH_NOTES_URL = 'https://github.com/tunaphish/royale/blob/main/docs/living/battle-changelog.md';
@@ -46,6 +46,9 @@ export const PLAYER: PlayerTuning = {
 
 /** Stagger: the enemy with nothing left built on the ring stops for `ms` (its own `staggerMs` if it has one), taking `takes` times the damage. */
 export const STAGGER = { ms: 5000, takes: 3 };
+
+/** Every enemy cast takes at least this many full turns of the indicator, at its plain speed, to land (checked at Boot): time to get to it more than once. */
+export const CAST_LOOPS = 2;
 
 /** The enemy's four hit zones, at the ring's diagonals, each with a small crit band at its centre. */
 export const ZONES: ZoneDef[] = [

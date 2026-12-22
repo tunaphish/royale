@@ -37,10 +37,13 @@ describe("the knight's Trinity Edge", () => {
   const { attack } = effect;
   const { appears, beats, startsAt } = patternTimes(attack, 0, 1);
   const lands = beats.map((beat) => startsAt + beat);
-  /** When the indicator is in each arc, before it lands: the first pass after it appears. */
+  /** When each arc shows: with the rest, or its `showsMs` before it lands. */
+  const shows = attack.hits.map((hit, i) => Math.max(appears[i], lands[i] - (hit.showsMs ?? Infinity)));
+  /** When the indicator is in each arc, before it lands: the first pass after it shows. */
   const passes = attack.hits.map((hit, i) => {
     const at = (degrees: number) => (degrees / PLAYER.indicatorSpeed) * 1000;
-    const lap = at(hit.offset - hit.width / 2) < appears[i] ? 360 : 0;
+    let lap = 0;
+    while (at(lap + hit.offset - hit.width / 2) < shows[i]) lap += 360;
     return { from: at(lap + hit.offset - hit.width / 2), to: at(lap + hit.offset + hit.width / 2) };
   });
 
@@ -51,7 +54,10 @@ describe("the knight's Trinity Edge", () => {
 
   it('can be struck, then evaded with time to block, then blocked', () => {
     const [sigil, cut, jab] = passes;
-    expect(sigil.to).toBeLessThan(lands[0]);
+    // at least twice round before it lands, the cut and jab hidden until then
+    expect(sigil.to + 2250).toBeLessThan(lands[0]);
+    expect(shows[1]).toBeGreaterThanOrEqual(4500);
+    expect(shows[2]).toBeGreaterThanOrEqual(4500);
     // the sigil is over before the cut has to be evaded
     expect(cut.from).toBeGreaterThan(lands[0]);
     expect(lands[1] - cut.to).toBeGreaterThanOrEqual(500);

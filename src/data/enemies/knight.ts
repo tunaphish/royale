@@ -10,12 +10,13 @@ const GRIP_JAB: EnemyAttackDef = { name: 'Grip Jab', aim: 'indicator', hits: [{ 
 const LONGSWORD_CUT: EnemyAttackDef = { name: 'Longsword Cut', aim: 'indicator', hits: [{ offset: 214, width: 28, windupMs: 2000, damage: 12 }] };
 
 // her Magic: it can't be evaded, and if any of it gets past a block it disables the player's oldest Technique. Two
-// Attacks on its arc (or a crit) stop it: 40° wide, the indicator is in it for a quarter of a second, 0.69–0.94s in
-const SIGIL_FLARE: EnemyAttackDef = { name: 'Sigil Flare', aim: 'indicator', cast: true, hits: [{ offset: 130, width: 40, windupMs: 1500, damage: 12, threshold: 8 }] };
+// Attacks on its arc (or a crit) stop it: 40° wide, the indicator is in it for a quarter of a second a turn, twice (0.69–0.94s in, then 2.94–3.19s),
+// before it lands at 4.5s (`CAST_LOOPS`)
+const SIGIL_FLARE: EnemyAttackDef = { name: 'Sigil Flare', aim: 'indicator', cast: true, hits: [{ offset: 130, width: 40, windupMs: 4500, damage: 12, threshold: 8 }] };
 
 // building back what Magic broke: a cast that plates one open zone if it lands. One Attack on its wide arc stops it;
-// the indicator is in it 0.56–0.94s in
-const REPLATE: EnemyAttackDef = { name: 'Replate', aim: 'indicator', cast: true, replate: true, hits: [{ offset: 115, width: 60, windupMs: 2000, damage: 0, threshold: 4 }] };
+// the indicator is in it 0.53–0.91s in, and again a turn (2.25s) later
+const REPLATE: EnemyAttackDef = { name: 'Replate', aim: 'indicator', cast: true, replate: true, hits: [{ offset: 115, width: 60, windupMs: 4500, damage: 0, threshold: 4 }] };
 
 /**
  * The knight: the baseline, the shoto, a jack of all trades, and the one

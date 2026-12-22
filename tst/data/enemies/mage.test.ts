@@ -48,6 +48,15 @@ const worst = (attack: EnemyAttackDef, wellId: string, pass = 0): number => {
 };
 
 describe("the mage's casts, wherever her wells lie", () => {
+  it('take at least two full turns of the indicator to land, slowed by every well', () => {
+    const casts = [attackNamed('Arcane Bolt'), attackNamed('Reweave'), attackNamed('Meteor'), honed(twincast(), attackNamed('Arcane Bolt'))];
+    for (const cast of casts) {
+      // an arc right where the indicator starts: reached a second time two turns on
+      const atStart = { ...cast, hits: cast.hits.map((hit) => ({ ...hit, offset: hit.width / 2 })) };
+      for (const wells of ['gravity-well', 'gravity-field']) expect(worst(atStart, wells, 2), `${cast.name}, ${wells}`).toBeGreaterThan(0);
+    }
+  });
+
   it('leave time to strike an Arcane Bolt, each of them with Twincast', () => {
     expect(worst(attackNamed('Arcane Bolt'), 'gravity-well')).toBeGreaterThan(300);
     expect(worst(attackNamed('Arcane Bolt'), 'gravity-field')).toBeGreaterThan(300);

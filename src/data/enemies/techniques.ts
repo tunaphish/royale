@@ -17,9 +17,10 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
   // ---- signature attacks: in the enemy's strings, with its plain attacks
   'trinity-edge': {
     // the knight's, added for her third HP bar: her three attacks in one pattern, always in this order. Her sigil
-    // (strike it twice, 0.69–0.94s in, before it lands at 1.2s, or block it); her cut (evade it, 1.41–1.59s in; it lands
-    // at 2.15s, so there's time to block if that misses); her jab, a lap on (the indicator is in it only in its last
-    // 0.08s, landing at 2.45s: block it, or a very hard evade). Times at 160°/s, from when the arcs start out
+    // shows alone, landing at 5.7s (strike it twice, or block it). Her cut and jab show two turns of the indicator in
+    // (4.5s), so they can't be cleared early: the cut evaded 1.41–1.59s after that, landing 2.15s after (time to block
+    // if that misses); the jab, a lap on, shown a moment after the cut so the indicator has gone by, landing 2.45s
+    // after, the indicator in it only in its last 0.08s (block it, or a very hard evade). Times at 160°/s
     name: 'Trinity Edge', icon: '🔺',
     description: 'A sigil, a cut and a jab, one after another: strike, evade, block.',
     effect: {
@@ -28,22 +29,22 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
         name: 'Trinity Edge',
         aim: 'indicator',
         hits: [
-          { offset: 130, width: 40, windupMs: 710, damage: 12, cast: true, threshold: 8 },
-          { offset: 240, width: 28, windupMs: 1660, damage: 12 },
-          { offset: 26, width: 14, windupMs: 1960, damage: 6 },
+          { offset: 130, width: 40, windupMs: 5210, damage: 12, cast: true, threshold: 8 },
+          { offset: 240, width: 28, windupMs: 6160, showsMs: 2150, damage: 12 },
+          { offset: 26, width: 14, windupMs: 6460, showsMs: 2200, damage: 6 },
         ],
       },
     },
   },
   meteor: {
     // the mage's signature: a big, wide, slow cast ahead of the indicator, half the player's HP (60). At 160°/s the
-    // indicator gets into it 0.6s after it shows (through by 0.9s) and again 2.8–3.2s in, before it lands at 4s; her
-    // wells never slow it enough to miss that second pass. Three Attacks stop it (four on its ward, in Arcane Ward)
+    // indicator gets into it 0.6s after it shows (through by 0.9s) and again 2.8–3.2s in, before it lands at 5.7s:
+    // two full turns, even slowed by every well of hers. Three Attacks stop it (four on its ward, in Arcane Ward)
     name: 'Meteor', icon: '☄️',
     description: 'A huge, slow cast. Strike it before it lands.',
     effect: {
       kind: 'attack',
-      attack: { name: 'Meteor', aim: 'indicator', cast: true, hits: [{ offset: 120, width: 50, windupMs: 4000, damage: 30, threshold: 12 }] },
+      attack: { name: 'Meteor', aim: 'indicator', cast: true, hits: [{ offset: 120, width: 50, windupMs: 5700, damage: 30, threshold: 12 }] },
     },
   },
   'hundred-cuts': {
@@ -215,8 +216,8 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
         },
         'Smoke Hex': {
           hits: [
-            { offset: 140, width: 50, windupMs: 1800, damage: 10, threshold: 8 },
-            { offset: 220, width: 50, windupMs: 2300, damage: 10, threshold: 8 },
+            { offset: 140, width: 50, windupMs: 4500, damage: 10, threshold: 8 },
+            { offset: 220, width: 50, windupMs: 5000, damage: 10, threshold: 8 },
           ],
         },
       },
@@ -258,8 +259,8 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
       attacks: {
         'Arcane Bolt': {
           hits: [
-            { offset: 110, width: 40, windupMs: 1130, damage: 10, threshold: 4 },
-            { offset: 210, width: 40, windupMs: 1880, damage: 10, threshold: 4 },
+            { offset: 110, width: 40, windupMs: 5700, damage: 10, threshold: 4 },
+            { offset: 210, width: 40, windupMs: 6450, damage: 10, threshold: 4 },
           ],
         },
       },

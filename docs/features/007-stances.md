@@ -263,6 +263,7 @@ Dated, newest last. The owner plays; `/feature-5-playtest` logs it and iterates.
 - **Then (battle 0.29.0):** the witch is back, reworked as pitched and approved: her curses are her Techniques, up from the start, so Magic isn't both cure and weapon. Muddle in place of Sealed (which could lock the player's only Magic), Jinx on Block's reduction, Rehex, and a Hexed Touch that respects Block.
 - **Then, asked directly (battle 0.29.1):** every stance starts an HP bar at 3 bars, not just the first.
 - **Then, asked directly (battle 0.30.0):** a passive a stance: half-price evades, Magic 33% faster, more Stagger damage (×4, the number chosen while building). Half a bar is the one exception to costs being whole bars.
+- **Then, asked directly (battle 0.31.0):** every enemy cast takes at least two turns of the indicator to land. Trinity Edge's cut and jab stay hidden for the sigil's first two turns, to keep its order.
 
 ## Decisions
 

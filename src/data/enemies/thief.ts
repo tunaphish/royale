@@ -4,12 +4,13 @@ import type { EnemyAttackDef, EnemyDef, EnemyMove } from '../../model/battle/typ
 // 160°/s it's at 156° when it lands at 0.975s; the arc is 140–156°). A block stops all of it
 const NEEDLE_JAB: EnemyAttackDef = { name: 'Needle Jab', aim: 'indicator', hits: [{ offset: 148, width: 16, windupMs: 975, damage: 6 }] };
 
-// her Magic, an easy one to stop: wide and slow, the indicator passing through it 0.7–1.0s in; it lands at 1.8s. Two
-// Attacks (or a crit) stop it
-const SMOKE_HEX: EnemyAttackDef = { name: 'Smoke Hex', aim: 'indicator', cast: true, hits: [{ offset: 140, width: 50, windupMs: 1800, damage: 10, threshold: 8 }] };
+// her Magic, an easy one to stop: wide and slow, the indicator passing through it 0.7–1.0s in, and again a turn later; it lands
+// at 4.5s. Two Attacks (or a crit) stop it
+const SMOKE_HEX: EnemyAttackDef = { name: 'Smoke Hex', aim: 'indicator', cast: true, hits: [{ offset: 140, width: 50, windupMs: 4500, damage: 10, threshold: 8 }] };
 
 // puts back a stretch of wire Magic broke, as the knight's Replate: one Attack stops it, the indicator in it 0.53–0.91s in
-const RESTRING: EnemyAttackDef = { name: 'Restring', aim: 'indicator', cast: true, replate: true, hits: [{ offset: 115, width: 60, windupMs: 2000, damage: 0, threshold: 4 }] };
+// and again a turn later
+const RESTRING: EnemyAttackDef = { name: 'Restring', aim: 'indicator', cast: true, replate: true, hits: [{ offset: 115, width: 60, windupMs: 4500, damage: 0, threshold: 4 }] };
 
 // her signature, two or more cuts in a run (`techniques.ts`)
 const HUNDRED_CUTS: EnemyMove = { use: 'hundred-cuts' };

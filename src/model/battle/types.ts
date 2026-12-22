@@ -166,6 +166,8 @@ export interface HitDef {
   offset: number;
   width: number;
   windupMs: number;
+  /** Hidden until this long before it lands (a pattern's later hit, after a long one). Shown with the rest if left out. */
+  showsMs?: number;
   damage: number;
   /** Its crit zone's width, in degrees (at most the arc): the player's `attackCritWidth` if left out. */
   critWidth?: number;

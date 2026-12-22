@@ -191,8 +191,8 @@ export class Ring {
       g.beginPath();
       g.arc(this.x, this.y, this.radius, start, end);
       g.strokePath();
-      // its countdown, on its arc: a solid fill shrinking to its centre until it lands (a pattern's from when its last arc is out)
-      const left = width * countdownLeft(hit.pattern?.countsFrom ?? hit.revealAt, hit.landsAt, now);
+      // its countdown, on its arc: a solid fill shrinking to its centre until it lands (a pattern's from when its last arc is out, or it shows)
+      const left = width * countdownLeft(Math.max(hit.pattern?.countsFrom ?? 0, hit.revealAt), hit.landsAt, now);
       if (left > 0) {
         g.lineStyle(thickness, color, COUNTDOWN_ALPHA);
         g.beginPath();

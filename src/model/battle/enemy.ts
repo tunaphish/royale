@@ -66,7 +66,7 @@ export interface IncomingHit {
   counter: boolean;
   /** A heal: landing unanswered, it heals the enemy this much instead of hurting (0: it hurts). */
   heal: number;
-  /** When it shows on the ring: `shownAt`, or later for a draw (hidden until the last `hiddenMs`) or a pattern's later hits. */
+  /** When it shows on the ring: `shownAt`, or later for a draw (hidden until the last `hiddenMs`) or a pattern's later hits (its place in it, or its `showsMs`). */
   revealAt: number;
   /** A crit evade on it dazes the enemy this long (0: it doesn't). */
   dazeMs: number;
@@ -573,7 +573,7 @@ export class Enemy {
         superArmor: attack.superArmor ?? 0,
         counter,
         heal: attack.heal ?? 0,
-        revealAt: attack.hiddenMs ? Math.max(appearsAt, landsAt - attack.hiddenMs) : appearsAt,
+        revealAt: Math.max(appearsAt, landsAt - (attack.hiddenMs || Infinity), landsAt - (hit.showsMs ?? Infinity) * haste),
         dazeMs: attack.dazeMs ?? 0,
         turnAt: attack.turn ? this.clock + attack.turn.afterMs * haste : Infinity,
         turnBy: attack.turn?.by ?? 0,

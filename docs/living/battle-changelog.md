@@ -2,6 +2,21 @@
 
 Patch notes for the battle (`docs/living/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.31.0 (2026-12-22)
+
+Every enemy cast takes at least two turns of the indicator to land.
+
+**Changed**
+- **Knight:** Sigil Flare 1.5s → 4.5s, Replate 2s → 4.5s.
+- **Trinity Edge:** the sigil lands at 5.7s (1.2s). The cut and jab show 4.5s in, so they can't be evaded before then; their own timing is as it was.
+- **Thief:** Smoke Hex 1.8s → 4.5s (the second, with Sleight of Hand, 2.3s → 5s), Restring 2s → 4.5s.
+- **Mage:** Arcane Bolt 1.5s → 5.7s (Twincast's second 0.75s after), Reweave 2s → 5.7s, Meteor 4s → 5.7s. Longer than the rest so it's still two turns through all her wells.
+- **Witch:** Evil Eye 1.5s → 4.5s, Rehex 2s → 4.5s.
+
+**Added**
+- Boot fails on an enemy cast shorter than that (`CAST_LOOPS`), and checks honed attacks too.
+- A pattern's hit can stay hidden until shortly before it lands (`showsMs`).
+
 ## 0.30.0 (2026-12-22)
 
 Stances have passives.

@@ -8,13 +8,13 @@ const PINPRICK: EnemyAttackDef = { name: 'Pinprick', aim: 'indicator', hits: [{ 
 // pass leaves only blocking, with about a second to do it
 const WISP: EnemyAttackDef = { name: 'Wisp', aim: 'indicator', hits: [{ offset: 90, width: 20, windupMs: 1600, damage: 10 }] };
 
-// her Magic, the knight's Sigil Flare a little lighter: the indicator passes through it 0.69–0.94s in; it lands at
-// 1.5s. Two Attacks (or a crit) stop it
-const EVIL_EYE: EnemyAttackDef = { name: 'Evil Eye', aim: 'indicator', cast: true, hits: [{ offset: 130, width: 40, windupMs: 1500, damage: 10, threshold: 8 }] };
+// her Magic, the knight's Sigil Flare a little lighter: the indicator passes through it 0.69–0.94s in, and again a
+// turn later; it lands at 4.5s. Two Attacks (or a crit) stop it
+const EVIL_EYE: EnemyAttackDef = { name: 'Evil Eye', aim: 'indicator', cast: true, hits: [{ offset: 130, width: 40, windupMs: 4500, damage: 10, threshold: 8 }] };
 
 // puts back the curse that's been lifted longest, as the knight's Replate: one Attack stops it, the indicator in it
-// 0.53–0.91s in
-const REHEX: EnemyAttackDef = { name: 'Rehex', aim: 'indicator', cast: true, replate: true, hits: [{ offset: 115, width: 60, windupMs: 2000, damage: 0, threshold: 4 }] };
+// 0.53–0.91s in and again a turn later
+const REHEX: EnemyAttackDef = { name: 'Rehex', aim: 'indicator', cast: true, replate: true, hits: [{ offset: 115, width: 60, windupMs: 4500, damage: 0, threshold: 4 }] };
 
 /**
  * The witch: curses, a test of playing while weakened. Her curses are her
