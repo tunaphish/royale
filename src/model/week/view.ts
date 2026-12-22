@@ -52,10 +52,10 @@ export type WeekViewModel = {
   /** A won fight's spoils, one tap each. */
   rewards: { index: number; icon: string; label: string; note?: string; disabled: boolean }[];
   /** Technique cards to pick from (or one given, to take). */
-  cards: { id: string; name: string; description: string; kind: string }[];
+  cards: { id: string; name: string; description: string }[];
   shop: { title: string; items: { index: number; label: string; note: string; disabled: boolean }[] } | null;
   /** The menu's Build tab. */
-  techniques: { name: string; description: string; kind: string }[];
+  techniques: { name: string; description: string }[];
   /** The menu's Loadout tab: each stance's slots (the action's name, or null), and what can go in them. */
   loadout: {
     stances: ({ id: string; name: string } | null)[][];
@@ -180,7 +180,6 @@ export const weekView = (run: WeekRun, data: WeekData, { picked, cards = [], ico
       id,
       name: data.techniques[id].name,
       description: data.techniques[id].description,
-      kind: data.techniques[id].passive ? T.reward.passive : T.reward.active,
     })),
     shop: shopping
       ? {
@@ -194,7 +193,6 @@ export const weekView = (run: WeekRun, data: WeekData, { picked, cards = [], ico
     techniques: run.techniques.filter((id) => data.techniques[id]).map((id) => ({
       name: data.techniques[id]?.name ?? id,
       description: data.techniques[id]?.description ?? '',
-      kind: data.techniques[id]?.passive ? T.reward.passive : T.reward.active,
     })),
     loadout: {
       stances: run.stances.map((slots) => slots.map((id) => (id === null ? null : { id, name: actionOf(data, id).name }))),

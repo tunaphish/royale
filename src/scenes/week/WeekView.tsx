@@ -164,7 +164,7 @@ const Cards = observer(({ week, view }: ViewProps) => {
   return (
     <div className={styles.cardsBackdrop}>
       <div className={styles.cards}>
-        {view.cards.map(({ id, name, description, kind }, i) => (
+        {view.cards.map(({ id, name, description }, i) => (
           <motion.button
             key={id}
             className={styles.card}
@@ -174,7 +174,6 @@ const Cards = observer(({ week, view }: ViewProps) => {
             transition={{ type: 'spring', stiffness: 170, damping: 18, delay: i * 0.08 }}
           >
             <span className={styles.cardName}>{name}</span>
-            <span className={styles.cardKind}>{kind}</span>
             <span className={styles.cardText}>{description}</span>
             {mode === 'given' && <span className={styles.cardTake}>{T.reward.take}</span>}
           </motion.button>
@@ -233,8 +232,8 @@ const Menu = observer(({ week, view }: ViewProps) => {
         <>
           <div className={`${styles.entry} ${styles.dim}`}>{view.opponent}</div>
           <div className={styles.heading}>{T.menu.techniques}</div>
-          {view.techniques.map(({ name, description, kind }) => (
-            <div key={name} className={styles.entry}>{name} <span>({kind}) {description}</span></div>
+          {view.techniques.map(({ name, description }) => (
+            <div key={name} className={styles.entry}>{name} <span>{description}</span></div>
           ))}
         </>
       )}

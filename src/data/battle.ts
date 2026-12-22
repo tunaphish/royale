@@ -5,13 +5,13 @@
  * of the ring; speeds are degrees per second; times are ms.
  */
 import { ENEMY_TECHNIQUES } from './enemies/techniques';
-import type { ActionDef, Loadout, PassiveDef, PlayerTuning, ZoneDef } from '../model/battle/types';
+import type { ActionDef, Loadout, PlayerTuning, ZoneDef } from '../model/battle/types';
 
 /**
  * The battle's version. Bump the patch number with every change to the battle
  * (the minor for a restructuring) and add its notes to `docs/living/battle-changelog.md`.
  */
-export const BATTLE_VERSION = '0.31.0';
+export const BATTLE_VERSION = '0.31.2';
 
 /** The patch notes, rendered on GitHub; the main menu links to them. */
 export const PATCH_NOTES_URL = 'https://github.com/tunaphish/royale/blob/main/docs/living/battle-changelog.md';
@@ -159,17 +159,6 @@ export const TECHNIQUES: Record<string, ActionDef> = {
 
 /** Every action, by ID: the basics and the finds. */
 export const ACTIONS: Record<string, ActionDef> = { ...BASICS, ...TECHNIQUES };
-
-/**
- * Player passives, by ID. Off in fights for now; the duel week still deals
- * them as cards.
- */
-export const PASSIVES: Record<string, PassiveDef> = {
-  'iron-skin': { name: 'Iron Skin', icon: '🪨', description: 'Blows that hurt you do 2 less.', effect: { kind: 'armor', reduction: 2 } },
-  'quick-hands': { name: 'Quick Hands', icon: '⚡', description: 'Your ATB refills 20% faster.', effect: { kind: 'refill', multiplier: 1.2 } },
-  focus: { name: 'Focus', icon: '🎯', description: 'Crit bands are twice as wide, on openings and attacks.', effect: { kind: 'focus', multiplier: 2 } },
-  'second-wind': { name: 'Second Wind', icon: '🌬️', description: '8 HP back at the start of every round after the first.', effect: { kind: 'second-wind', heal: 8 } },
-};
 
 /**
  * The starting kit, a theme a stance: the first buffs (and evades to keep

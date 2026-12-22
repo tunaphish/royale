@@ -28,7 +28,7 @@ describe('save migrations', () => {
 
     const state = new SaveManager(storage).load('main');
 
-    expect(SAVE_VERSION).toBe(19);
+    expect(SAVE_VERSION).toBe(20);
     expect(state).toEqual({ gold: 12, stats: { nerve: 2 }, flags: { met_witch: true }, week: null });
   });
 
@@ -79,9 +79,25 @@ describe('save migrations', () => {
     storage.set('royale:save:main', JSON.stringify({ version: 18, savedAt: 0, state: { gold: 3, stats: {}, flags: {}, week } }));
     expect(new SaveManager(storage).load('main')?.week).toEqual({
       phase: 'week',
-      techniques: ['charge', 'iron-skin'],
+      techniques: ['charge'],
       stances: [['attack', 'evade', null, null], ['magic', 'block', 'buff', null], [null, null, null, null]],
     });
+  });
+
+  it("takes the passive cards out of a v19 week: owned, offered and in stock", () => {
+    const load = (pending: unknown) => {
+      const storage = memoryStorage();
+      const week = { phase: 'week', techniques: ['iron-skin', 'charge'], pending };
+      storage.set('royale:save:main', JSON.stringify({ version: 19, savedAt: 0, state: { gold: 3, stats: {}, flags: {}, week } }));
+      return new SaveManager(storage).load('main')?.week;
+    };
+    const gold = { kind: 'gold', amount: 5 };
+    expect(load(null)).toEqual({ phase: 'week', techniques: ['charge'], pending: null });
+    expect(load({ kind: 'reward', items: [gold, { kind: 'technique', offer: ['focus', 'sprint'] }] })?.pending)
+      .toEqual({ kind: 'reward', items: [gold, { kind: 'technique', offer: ['sprint'] }] });
+    expect(load({ kind: 'reward', items: [gold, { kind: 'technique', offer: ['focus', 'second-wind'] }] })?.pending).toEqual({ kind: 'reward', items: [gold] });
+    const potion = { kind: 'potion', id: 'salve', price: 50 };
+    expect(load({ kind: 'shop', stock: [{ kind: 'technique', id: 'quick-hands', price: 60 }, potion] })?.pending).toEqual({ kind: 'shop', stock: [potion] });
   });
 
   it('takes a v1 save all the way up', () => {

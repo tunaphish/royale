@@ -18,7 +18,7 @@ The duel week calls it through `BattleData`.
 - **A fight is HP bars** ("rounds" in code): the knight has 3, each 50 HP. Each is a duel on the ring from the enemy's full HP; the player's HP and Techniques carry across, the stances' bars start over. Losing any loses the fight; emptying the last wins it. Between them the enemy talks and its moveset changes: a mid-fight cutscene, nothing for the player to choose.
 - **Three stances of four slots,** each stance with its own ATB bar. Any action goes in any slot, the same action in more than one if wanted. Swipe between stances. **Each stance is played, then left:** the starting kit's are themed (buff, stagger, attack), and switching costs whatever is being cast.
 - **The loadout is set outside fights:** the duel week's Loadout tab (a test fight uses `TEST_LOADOUT`). No mana.
-- **Crits stay;** passives are off in fights.
+- **Crits stay.** The player's only passives are the stances' own (below).
 - **No healing between HP bars:** a duel week's HP is the run's.
 - Tuning in `data/battle.ts`, enemies in `data/enemies/` (one file each, and a table of their techniques); rules in plain modules under `model/battle/`.
 - Not in it yet: potions in fights, player-side Techniques other than Buff, the other enemies (shelved), a free passive between HP bars.
@@ -126,7 +126,7 @@ The stage and the text are the world; the battle's UI is laid over it (`design.m
     - **Checked only as it picks**, never partway: it finishes a string before it reacts to anything.
   - **Its pacing** (`pacing`): `gapMs` between a string's moves, `restMs` after each string. It first acts after `openingMs` (at once when it ambushes the player).
   - **Aim** (`aim`, or an attack's own), worked out as its arcs appear (after the announcement): `random`, `indicator` (where it is then), `away` (the far side of the ring), `last` (the zone the player last struck). Hits' offsets are from there, clockwise, the way the indicator runs.
-  - **Between HP bars** (`picks`): a set HP bar (`rounds`) can **add** a technique (shown), **drop** one (not shown) and add others without showing them (`also`); otherwise it adds one from its `pool` (every technique if left out), never one it has, at random by `weights`; picking by `counter`, three times as likely for each of the player's actions it answers (`EnemyTechniqueDef.counters`).
+  - **Between HP bars** (`picks`): a set HP bar (`rounds`) can **add** a technique (shown), **drop** one (not shown) and add others without showing them (`also`); otherwise it adds one from its `pool` (every technique if left out), never one it has, at random by `weights`.
 - **Actives** are in its strings: a **signature attack**, a **heal** (an attack whose hits heal it if they land unanswered), a **stance**, a **rest**.
 - **Passives** are always on: **thorns**, **armor**, **plate**, **haste**, **momentum**, **narrow**, **hone**, **echo**, **well**, **ward**, **curse**, **hex**.
 
@@ -221,7 +221,7 @@ The main menu's **Battle** lists every enemy in `ENEMIES`, with its HP bars and 
 **Enemy techniques** are `EnemyTechniqueDef`s, active or passive by their effect (`isActiveEffect`), data by ID. What they build on the ring has a `built` hook (how many of its arcs are up), which Stagger counts.
 
 **Where things are:**
-- **`data/battle.ts`**: `PLAYER` (health, indicator speed, `attackCritWidth`, `atb`, `exhaustedTakes`, `block`, `castThreshold`), `STAGGER`, `ZONES`, `BASICS`, `TECHNIQUES` (the finds), `ACTIONS`, `PASSIVES` (off in fights), `OPENING_LOADOUT`, `TEST_LOADOUT`, `MATCH_CONTENT` and `HIT_STOP_MS`.
+- **`data/battle.ts`**: `PLAYER` (health, indicator speed, `attackCritWidth`, `atb`, `exhaustedTakes`, `block`, `castThreshold`), `STAGGER`, `ZONES`, `BASICS`, `TECHNIQUES` (the finds), `ACTIONS`, `OPENING_LOADOUT`, `TEST_LOADOUT`, `MATCH_CONTENT` and `HIT_STOP_MS`.
 - **`data/enemies/`**: one file each (an `EnemyDef` with its `behavior`), `ENEMY_TECHNIQUES` (`techniques.ts`), and `ENEMIES` (fought), `SHELVED_ENEMIES` and `DRESSED_ROUND_STORY` (`index.ts`).
 - **`data/battleLook.ts`** how it looks and sounds; **`data/battleText.ts`** every word on screen (`BATTLE_TEXT`).
 - **`model/battle/`**, plain modules tested in `tst/model/battle/`:

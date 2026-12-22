@@ -23,7 +23,7 @@ export const localStorageStorage: SaveStorage = {
 };
 
 /** Bump this whenever GameStateData changes shape, and add a migration below. */
-export const SAVE_VERSION = 19;
+export const SAVE_VERSION = 20;
 
 /**
  * Upgrades a save from version N to N + 1. To change the save format:
@@ -120,6 +120,22 @@ const MIGRATIONS: Record<number, (state: any) => any> = {
     const stances = [['attack', 'evade', null, null], ['magic', 'block', 'buff', null], [null, null, null, null]];
     const techniques = (week.techniques ?? []).filter((id) => id !== 'triple-strike' && id !== 'flurry');
     return { ...state, week: { ...week, techniques, stances } };
+  },
+  // v20 removed the player's passive cards (battle 0.31.1): out of what a run owns, and any offer or stock waiting
+  19: (state) => {
+    type OldPending = { kind: string; items?: { kind: string; offer?: string[] }[]; stock?: { id: string }[] };
+    const week = state.week as { techniques?: string[]; pending?: OldPending | null } | null | undefined;
+    if (!week) return state;
+    const kept = (id: string) => !['iron-skin', 'quick-hands', 'focus', 'second-wind'].includes(id);
+    const next = { ...week, techniques: (week.techniques ?? []).filter(kept) };
+    if (week.pending?.items) {
+      const items = week.pending.items
+        .map((item) => (item.offer ? { ...item, offer: item.offer.filter(kept) } : item))
+        .filter((item) => !item.offer || item.offer.length > 0);
+      next.pending = { ...week.pending, items };
+    }
+    if (week.pending?.stock) next.pending = { ...week.pending, stock: week.pending.stock.filter(({ id }) => kept(id)) };
+    return { ...state, week: next };
   },
 };
 

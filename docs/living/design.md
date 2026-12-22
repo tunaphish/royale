@@ -65,7 +65,7 @@ The numbers and rules are in [004-duel-week.md](../features/004-duel-week.md); t
 
 You build toward beating one opponent:
 
-- **Techniques:** actions (and passives, off in fights for now), won as rewards and shown as cards. Your loadout (three stances of four slots) is built from the basics and the actions you own, in the menu's Loadout tab, between fights.
+- **Techniques:** actions, won as rewards and shown as cards. Your loadout (three stances of four slots) is built from the basics and the actions you own, in the menu's Loadout tab, between fights.
 - **Relics:** always on, varied effects.
 - **Potions:** at most 3, used between fights.
 - **Health:** carries from fight to fight across the week; what you bring into the duel.

@@ -2,6 +2,16 @@
 
 Patch notes for the battle (`docs/living/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.31.2 (2026-12-22)
+
+**Removed**
+- **Enemy techniques' `counters`,** and the `counter` pick style that read them (favouring what answers the player's loadout). Only Rena, shelved, picked that way: she now picks from her pool at random. No enemy in the Battle list changes.
+
+## 0.31.1 (2026-12-22)
+
+**Removed**
+- **The player's passive cards** (Iron Skin, Quick Hands, Focus, Second Wind): they did nothing in fights, but the duel week still dealt them. Relics, Techniques and the stances' passives do their job. Save v20 takes them out of a duel week's techniques, offers and shop stock.
+
 ## 0.31.0 (2026-12-22)
 
 Every enemy cast takes at least two turns of the indicator to land.

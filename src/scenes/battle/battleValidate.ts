@@ -1,7 +1,7 @@
 import * as battle from '../../data/battle';
 import * as enemies from '../../data/enemies';
 import * as look from '../../data/battleLook';
-import type { ActionDef, EnemyAttackDef, EnemyDef, EnemyTechniqueDef, Loadout, PassiveDef, PlayerTuning, ZoneDef } from '../../model/battle/types';
+import type { ActionDef, EnemyAttackDef, EnemyDef, EnemyTechniqueDef, Loadout, PlayerTuning, ZoneDef } from '../../model/battle/types';
 import { ACTIVE_EFFECTS, effectModule, type Checks } from '../../model/battle/effects';
 import { honed } from '../../model/battle/effects/hone';
 import { evadeWindows } from '../../model/battle/reach';
@@ -29,7 +29,6 @@ export interface BattleContent {
   techniques: Record<string, ActionDef>;
   /** The basics, by ID. */
   basics: Record<string, ActionDef>;
-  passives: Record<string, PassiveDef>;
   /** The loadouts the data starts fights on. */
   loadouts: Record<string, Loadout>;
   enemyTechniques: Record<string, EnemyTechniqueDef>;
@@ -49,7 +48,6 @@ export const BATTLE_CONTENT: BattleContent = {
   zones: battle.ZONES,
   techniques: battle.TECHNIQUES,
   basics: battle.BASICS,
-  passives: battle.PASSIVES,
   loadouts: { OPENING_LOADOUT: battle.OPENING_LOADOUT, TEST_LOADOUT: battle.TEST_LOADOUT },
   enemyTechniques: enemies.ENEMY_TECHNIQUES,
   enemies: enemies.ENEMIES,
@@ -182,11 +180,6 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
     if (id in content.techniques) fail(`BASICS.${id}`, 'is in TECHNIQUES too');
   }
   for (const [id, def] of Object.entries(content.techniques)) action(`TECHNIQUES.${id}`, def);
-  for (const [id, def] of Object.entries(content.passives)) {
-    const where = `PASSIVES.${id}`;
-    if (!def.icon) fail(`${where}.icon`, 'needs an icon');
-    if (!def.description.trim()) fail(`${where}.description`, 'needs a description: the pick shows it');
-  }
   // the loadouts: three stances of four slots, real actions
   for (const [name, loadout] of Object.entries(content.loadouts)) {
     if (loadout.stances.length !== STANCE_COUNT) fail(`${name}.stances`, `needs ${STANCE_COUNT} stances (has ${loadout.stances.length})`);
@@ -362,7 +355,6 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
     const t = `ENEMY_TECHNIQUES.${id}`;
     if (!technique.icon) fail(`${t}.icon`, 'needs an icon');
     if (!technique.description.trim()) fail(`${t}.description`, "needs a description: the enemy's list shows it");
-    for (const id of technique.counters ?? []) if (!content.techniques[id] && !content.basics[id] && !content.passives[id]) fail(`${t}.counters`, `no technique or passive "${id}" of the player's`);
     effectModule(technique.effect).check(technique.effect, t, checks);
   }
 

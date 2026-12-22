@@ -127,21 +127,6 @@ export interface PlacedAction extends ActionDef {
   slot: number;
 }
 
-/** What a player passive does. Passives are off in fights; the duel week still deals them as cards. */
-export type PassiveEffect =
-  | { kind: 'armor'; reduction: number }
-  | { kind: 'refill'; multiplier: number }
-  | { kind: 'focus'; multiplier: number }
-  | { kind: 'second-wind'; heal: number };
-
-/** A player passive (off in fights for now). */
-export interface PassiveDef {
-  name: string;
-  description: string;
-  icon: string;
-  effect: PassiveEffect;
-}
-
 /** The player's actions, by ID: `STANCE_COUNT` stances of `SLOT_COUNT` slots each, null for an empty slot. */
 export interface Loadout {
   stances: (string | null)[][];
@@ -243,8 +228,6 @@ export interface EnemyTechniqueDef {
   /** Shown while preparing, with its name. */
   icon: string;
   effect: EnemyEffect;
-  /** The player's techniques and passives it answers (IDs): an enemy picking by `counter` favours it against them. */
-  counters?: string[];
 }
 
 /** One move of a string: a plain attack, or one of the enemy's actives (by technique ID, or an active kind for the first of it). */
@@ -327,8 +310,6 @@ export interface PickRule {
   pool?: string[];
   /** How much it favours some, by ID: 1 for the rest. */
   weights?: Record<string, number>;
-  /** `counter`: it favours techniques that answer the player's loadout (`EnemyTechniqueDef.counters`), three times as much for each. `random` if left out. */
-  style?: 'random' | 'counter';
   /**
    * Set picks for some rounds, by the round they're for (`2`: before round
    * 2), in place of a random one: what it adds (shown), what it drops

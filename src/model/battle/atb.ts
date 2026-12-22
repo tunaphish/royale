@@ -17,7 +17,7 @@ export class Atb {
     readonly refillMs: number,
     /** Full at the start, else empty. */
     full = false,
-    /** How fast it refills, as a multiple (Quick Hands). */
+    /** How fast it refills, as a multiple. */
     readonly rate = 1,
   ) {
     this.value = full ? bars : 0;

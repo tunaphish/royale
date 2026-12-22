@@ -124,9 +124,8 @@ export class Match {
   /**
    * The enemy's picks before this HP bar, by its `picks`: a set pick (what
    * it adds, and what it drops), else one technique it doesn't have from its
-   * pool, at random by weight (and, picking by `counter`, three times as
-   * likely for each of the player's actions it answers). Only what it adds
-   * is told; what it drops it just stops using.
+   * pool, at random by weight. Only what it adds is told; what it drops it
+   * just stops using.
    */
   private enemyPicks(): void {
     const { enemyTechniques } = this.content;
@@ -145,13 +144,9 @@ export class Match {
     this.enemyPick = { id };
   }
 
-  /** One of `pool` at random, by the enemy's weights (and what it counters of the player's): null if it's empty. */
+  /** One of `pool` at random, by the enemy's weights: null if it's empty. */
   private pickFrom(pool: string[]): string | null {
-    const { picks } = this.enemy.behavior;
-    const theirs = new Set<string>(this.loadout.stances.flat().filter((id): id is string => !!id));
-    return pickWeighted(this.random, pool, (id) => {
-      const answers = picks.style === 'counter' ? (this.content.enemyTechniques[id].counters ?? []).filter((other) => theirs.has(other)).length : 0;
-      return (picks.weights?.[id] ?? 1) * 3 ** answers;
-    });
+    const { weights } = this.enemy.behavior.picks;
+    return pickWeighted(this.random, pool, (id) => weights?.[id] ?? 1);
   }
 }

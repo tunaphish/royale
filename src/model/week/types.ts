@@ -64,7 +64,7 @@ export type RewardItem =
   | { kind: 'gold'; amount: number }
   | { kind: 'potion'; id: string }
   | { kind: 'relic'; id: string }
-  /** Techniques or passives to pick one from. */
+  /** Techniques to pick one from. */
   | { kind: 'technique'; offer: string[] };
 
 /** What a won fight gives: a list the player takes from one at a time, then leaves (what's left is skipped). */
@@ -100,7 +100,7 @@ export type WeekRun = {
   hp: number;
   maxHp: number;
   gold: number;
-  /** Technique and passive IDs the player owns. */
+  /** Technique IDs the player owns. */
   techniques: string[];
   /** The player's loadout: three stances of four slots, action IDs (null: empty), set in the menu's Loadout tab. */
   stances: (string | null)[][];
@@ -126,7 +126,7 @@ export type WeekRun = {
 /** What a week reads besides the run: its content and tuning (`data/week`). */
 export type WeekData = {
   tuning: WeekTuning;
-  techniques: Record<string, { name: string; description: string; passive: boolean }>;
+  techniques: Record<string, { name: string; description: string }>;
   /** The actions every player has (Battle's basics): they can go in any stance's slots without being found. */
   basics: Record<string, { name: string; description: string }>;
   relics: Record<string, RelicDef>;

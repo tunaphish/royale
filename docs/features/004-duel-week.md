@@ -360,6 +360,7 @@ Earlier findings from play are under Decisions.
   - **Every fight is the knight** (`enemies.duel`, `training`, `sparring` and `fighters` are all `knight`): the other enemies are shelved until reworked. Students without a fight of their own spar as her, dressed as them.
   - **Rounds are HP bars:** training is one, sparring two, the duel three, as before. No potions in fights; no mana.
   - **Triple Strike and Flurry are gone** from the cards (save v19 takes them out of runs). Passives are still dealt as cards, though they do nothing in fights for now.
+- **2026-12-22 (battle 0.31.1):** passives are out of the technique cards, the shop and runs (save v20). Three techniques are left to find: Deathblow, Charge and Sprint. Cards no longer say "active" or "passive".
 
 ## Brain Dump
 - Holy shit. Everybody gets assigned a duel. And the preparation and training. You have a match on the upcoming Friday. And you spend the week finding out what they’re preparing to do. Or helping your friends with their duels. It can be an assigned grudge match. Friendly rivalry. Your ELO ranking can go up or down. Man fuck all this battle royale bullshit. 

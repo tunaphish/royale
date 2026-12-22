@@ -180,8 +180,7 @@ The battle keeps its shape (`docs/living/battle.md`, "Working on it"): rules in 
 - **Superseding 005 (dueling combat) and 006 (open guard):** wait until the proof of concept is approved.
 - **For the owner to review after the first build** (2026-12-21; each was settled by best judgement, see Decisions):
   - **Stagger is hard to reach.** Against the knight with the starting kit, plain damage (Attacks, interrupting her casts) empties an HP bar before four 6s Magic channels break all four plates, and Replate undoes progress. Levers: a shorter Magic channel (4s?), more HP a bar, a smaller damage share outside Stagger, Replate rarer.
-  - **The enemy's random and counter picks** are kept in the code (the knight's are set); only mana and preparing went.
-  - **Passives are still dealt as cards** in the duel week, though they do nothing in fights.
+  - **The enemy's random picks** are kept in the code (the knight's are set); only mana and preparing went.
   - **The other enemies are shelved** (`SHELVED_ENEMIES`), not deleted: their data, Boot checks aside, and tests stay for the rework.
   - **Swiping is on the stances' tabs, not the slots,** because taps fire on the press.
 
@@ -319,6 +318,8 @@ Dated, newest last, never rewritten. What was decided, and why; what was built d
   - **A reach check at Boot** (`model/battle/reach.ts`): every attack aimed at the indicator, honed or not, can be got to before it lands.
   - **The between-bars flow:** the first HP bar starts at once; between bars the talk and the reveal play, then the next starts by itself. The battle's menu opens only once the fight is over.
   - **The week:** `WeekRun.stances`, `setLoadoutSlot`, the Loadout tab first in the menu; save v19.
+- **2026-12-22 (battle 0.31.1):** the player's old passive cards (Iron Skin, Quick Hands, Focus, Second Wind) are deleted, not kept off: relics, Techniques and the stances' passives replace them.
+- **2026-12-22 (battle 0.31.2):** enemy techniques' `counters` and the `counter` pick style are deleted too: only shelved Rena used them, and she picks at random now.
 
 ## Brain dump
 

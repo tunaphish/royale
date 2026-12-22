@@ -53,7 +53,6 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
     // half a second to block (three cuts once she's added Sleight of Hand)
     name: 'Hundred Cuts', icon: '🗡️',
     description: 'Two quick cuts in a run along the ring.',
-    counters: ['deathblow'],
     effect: {
       kind: 'attack',
       attack: {
@@ -80,7 +79,6 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
     // and it still lands: evade it or block it
     name: 'Oathblade', icon: '⚔️',
     description: 'A heavy blow with super armor: light blows and charges go through at half damage and it still lands. Evade or block it.',
-    counters: ['charge'],
     effect: {
       kind: 'attack',
       attack: { name: 'Oathblade', superArmor: 0.5, hits: [{ offset: 0, width: 36, windupMs: 2100, damage: 36 }] },
@@ -134,7 +132,6 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
     // heals 14. Guarding doesn't stop it
     name: 'Tea Time', icon: '🍵',
     description: "Pours a cup of tea: a slow mark on the ring. Evade it, or she drinks it and heals. Guarding won't stop it.",
-    counters: ['charge'],
     effect: { kind: 'attack', attack: { name: 'Tea Time', heal: 14, aim: 'away', hits: [{ offset: -120, width: 30, windupMs: 2250, damage: 0 }] } },
   },
 
@@ -145,14 +142,12 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
     // Each stretch is one of her Techniques: Magic breaks it, and with all broken she staggers
     name: 'Razor Wire', icon: '➰',
     description: 'Wire on two stretches of the ring: holding a slot over it hurts a lot. Break both to stagger her.',
-    counters: ['charge'],
     effect: { kind: 'thorns', damagePerSecond: 36, bands: 2, width: [45, 45] },
   },
   'barbed-wire': {
     // the thief's from her second HP bar on, in place of Razor Wire: three stretches
     name: 'Barbed Wire', icon: '➰',
     description: 'Wire on three stretches of the ring: holding a slot over it hurts a lot. Break all three to stagger her.',
-    counters: ['charge'],
     effect: { kind: 'thorns', damagePerSecond: 36, bands: 3, width: [45, 45] },
   },
   'half-plate': {
@@ -238,7 +233,6 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
     // so a cast just past one is harder to reach. Her Techniques: Magic inside one takes it off, both off staggers her
     name: 'Gravity Well', icon: '🌀',
     description: 'Two stretches of the ring where your indicator slows to half speed. Break both to stagger her.',
-    counters: ['sprint'],
     effect: { kind: 'well', multiplier: 0.5, bands: 2, width: [40, 40] },
   },
   'gravity-field': {
@@ -246,7 +240,6 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
     // the indicator still comes round to every cast in time
     name: 'Gravity Field', icon: '🌌',
     description: 'Three stretches of the ring where your indicator slows to half speed. Break all three to stagger her.',
-    counters: ['sprint'],
     effect: { kind: 'well', multiplier: 0.5, bands: 3, width: [30, 30] },
   },
   twincast: {
@@ -285,7 +278,6 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
     // the witch's, from the start. Its sigil up, every ATB bar refills at 70%
     name: 'Leaden', icon: '⚓',
     description: 'A curse: your ATB refills 30% slower until Magic lifts its sigil. Lift every curse to stagger her.',
-    counters: ['quick-hands'],
     effect: { kind: 'curse', curse: { kind: 'leaden', refill: 0.7 }, width: 30 },
   },
   jinx: {
@@ -304,7 +296,6 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
     // every blow not cancelled speeds it up 10%, up to 3; cancelling one of its attacks resets it
     name: 'Momentum', icon: '🔥',
     description: 'Every blow that gets through speeds it up, up to 3 times. Cancelling one of its attacks resets it.',
-    counters: ['iron-skin'],
     effect: { kind: 'momentum', perStack: 0.1, maxStacks: 3 },
   },
   quickstep: {
@@ -323,7 +314,6 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
     // the beast's thorns, lighter than Razor Wire's but wider
     name: 'Bristle', icon: '🌵',
     description: 'Thorns on two wide stretches of the ring: holding the button over them hurts.',
-    counters: ['charge'],
     effect: { kind: 'thorns', damagePerSecond: 24, bands: 2, width: [40, 80] },
   },
 };

@@ -12,7 +12,7 @@ describe('Atb', () => {
     expect(new Atb(3, 2500, true).value).toBe(3);
   });
 
-  it('refills faster at a higher rate (Quick Hands)', () => {
+  it('refills faster at a higher rate', () => {
     const atb = new Atb(3, 2500, false, 1.2);
     atb.refill(2500);
     expect(atb.value).toBeCloseTo(1.2);

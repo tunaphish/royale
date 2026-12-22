@@ -421,7 +421,7 @@ export const drink = (run: WeekRun, data: WeekData, index: number): WeekEvent[] 
   }
 };
 
-/** Techniques and passives the player doesn't have yet. */
+/** Techniques the player doesn't have yet. */
 const unowned = (run: WeekRun, data: WeekData): string[] => Object.keys(data.techniques).filter((t) => !run.techniques.includes(t));
 
 const randomRelic = (run: WeekRun, data: WeekData, key: string): string | undefined =>
@@ -495,10 +495,10 @@ export const techniqueOffer = (run: WeekRun, data: WeekData): string[] =>
 export const takeTechnique = (run: WeekRun, data: WeekData, id: string): WeekEvent[] =>
   data.techniques[id] && !run.techniques.includes(id) ? [gainTechnique(run, id)] : [];
 
-/** The actions that can go in the loadout's slots: the basics, and every active technique owned. */
+/** The actions that can go in the loadout's slots: the basics, and every technique owned. */
 export const loadoutActions = (run: WeekRun, data: WeekData): string[] => [
   ...Object.keys(data.basics),
-  ...run.techniques.filter((id) => data.techniques[id] && !data.techniques[id].passive),
+  ...run.techniques.filter((id) => data.techniques[id]),
 ];
 
 /**

@@ -115,8 +115,8 @@ describe('a match', () => {
   });
 
   describe("the enemy's pick", () => {
-    const pickWith = (picks: EnemyDef['behavior']['picks'], roll = 0, loadout: Loadout = TEST_LOADOUT): string | undefined => {
-      const match = matchWith(thief((def) => (def.behavior.picks = picks)), loadout, {}, roll);
+    const pickWith = (picks: EnemyDef['behavior']['picks'], roll = 0): string | undefined => {
+      const match = matchWith(thief((def) => (def.behavior.picks = picks)), TEST_LOADOUT, {}, roll);
       winRound(match);
       return match.enemyPick?.id;
     };
@@ -129,13 +129,6 @@ describe('a match', () => {
     it('favours techniques by weight', () => {
       expect(pickWith({ pool: ['swallow-return', 'quickstep'] }, 0.5)).toBe('quickstep');
       expect(pickWith({ pool: ['swallow-return', 'quickstep'], weights: { 'swallow-return': 3 } }, 0.5)).toBe('swallow-return');
-    });
-
-    it("picking by counter, favours what answers the player's actions: three times for each", () => {
-      // a loadout with a charge: Bristle answers it (3 to 1), Quickstep nothing
-      const charging: Loadout = { stances: [['attack', 'charge', null, null], [null, null, null, null], [null, null, null, null]] };
-      expect(pickWith({ pool: ['quickstep', 'bristle'] }, 0.3, charging)).toBe('quickstep');
-      expect(pickWith({ pool: ['quickstep', 'bristle'], style: 'counter' }, 0.3, charging)).toBe('bristle');
     });
 
     it('takes a set pick for its HP bar, unless it has it', () => {

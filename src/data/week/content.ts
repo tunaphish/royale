@@ -1,4 +1,4 @@
-import { BASICS, OPENING_LOADOUT, PASSIVES, PLAYER, TECHNIQUES } from '../battle';
+import { BASICS, OPENING_LOADOUT, PLAYER, TECHNIQUES } from '../battle';
 import type { BoonDef, PotionDef, RelicDef, WeekData } from '../../model/week/types';
 
 /**
@@ -7,11 +7,8 @@ import type { BoonDef, PotionDef, RelicDef, WeekData } from '../../model/week/ty
  * students to spar with, who's fought, and the events.
  */
 
-/** Every technique and passive the player can own, from Battle's data. */
-export const WEEK_TECHNIQUES: WeekData['techniques'] = {
-  ...Object.fromEntries(Object.entries(TECHNIQUES).map(([id, t]) => [id, { name: t.name, description: t.description, passive: false }])),
-  ...Object.fromEntries(Object.entries(PASSIVES).map(([id, p]) => [id, { name: p.name, description: p.description, passive: true }])),
-};
+/** Every technique the player can find, from Battle's data. */
+export const WEEK_TECHNIQUES: WeekData['techniques'] = Object.fromEntries(Object.entries(TECHNIQUES).map(([id, t]) => [id, { name: t.name, description: t.description }]));
 
 /** The actions every player has, for the loadout: Battle's basics. */
 export const WEEK_BASICS: WeekData['basics'] = Object.fromEntries(Object.entries(BASICS).map(([id, b]) => [id, { name: b.name, description: b.description }]));

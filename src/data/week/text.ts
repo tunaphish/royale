@@ -42,8 +42,6 @@ export const WEEK_TEXT = {
     leave: 'Move on',
     skip: 'Skip',
     back: 'Back',
-    passive: 'passive',
-    active: 'active',
     /** Under a technique that was given, not picked. */
     take: 'Take',
   },

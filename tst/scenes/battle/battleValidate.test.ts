@@ -139,10 +139,6 @@ describe('checkBattleData', () => {
     expect(problems).toEqual([expect.stringContaining('TECHNIQUES.charge.use.hold.maxDamage')]);
   });
 
-  it('catches a passive with no icon', () => {
-    expect(problemsWith((c) => (c.passives['iron-skin'].icon = ''))).toEqual(['PASSIVES.iron-skin.icon: needs an icon']);
-  });
-
   it('catches a negative hit-stop', () => {
     expect(problemsWith((c) => (c.hitStop.crit = -1))).toEqual(['HIT_STOP_MS.crit: can\'t be negative (is -1)']);
   });
@@ -166,7 +162,6 @@ describe('checkBattleData', () => {
       const { behavior } = c.enemies.knight;
       behavior.strings.push({ moves: [{ use: 'nope' }] }, { moves: [{ use: 'stance' }], waits: 0, apart: 1.5, when: { hpBelow: 2 } }, { moves: [] });
       behavior.picks = { pool: ['nope'], weights: { quickstep: 0 }, rounds: { 1: { add: 'quickstep' }, 3: { add: 'nope' }, 2: {} } };
-      byId(c, 'quickstep').counters = ['nope'];
     });
     expect(problems).toEqual([
       'ENEMIES.knight.behavior.strings[6].moves[0].use: "nope" is neither a technique in ENEMY_TECHNIQUES nor an active kind (attack, stance, rest)',
@@ -179,7 +174,6 @@ describe('checkBattleData', () => {
       'ENEMIES.knight.behavior.picks.rounds.1: picks come before rounds 2 to 3',
       'ENEMIES.knight.behavior.picks.rounds.2: adds nothing and drops nothing',
       'ENEMIES.knight.behavior.picks.rounds.3: no technique "nope" in ENEMY_TECHNIQUES',
-      `ENEMY_TECHNIQUES.quickstep.counters: no technique or passive "nope" of the player's`,
     ]);
   });
 

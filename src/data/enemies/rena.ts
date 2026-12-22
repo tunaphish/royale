@@ -30,6 +30,6 @@ export const RENA: EnemyDef = {
       { moves: [{ use: 'tea-time' }], when: { hpBelow: 0.75 } },
     ],
     // the draw, always before the last round; otherwise what answers you
-    picks: { pool: ['iai', 'quickstep', 'vigil'], style: 'counter', rounds: { 3: { add: 'iai' } } },
+    picks: { pool: ['iai', 'quickstep', 'vigil'], rounds: { 3: { add: 'iai' } } },
   },
 };
