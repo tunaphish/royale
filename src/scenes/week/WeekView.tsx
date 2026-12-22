@@ -4,7 +4,6 @@ import { AnimatePresence, motion } from 'framer-motion';
 import story from '../story/story.module.css';
 import styles from './week.module.css';
 import hud from '../ui/hud.module.css';
-import { PLAYER } from '../../data/battle';
 import { WEEK_TEXT as T } from '../../data/week/text';
 import type { WeekViewModel } from '../../model/week/view';
 import { StoryBox, StageView } from '../story/StoryViews';
@@ -38,6 +37,7 @@ export const WeekView = observer(({ week }: Props): React.JSX.Element => {
         <div className={`${styles.overStage} ${hidden}`}>
           {view && (store.screen === 'pick' || store.calendarOpen) && <ScheduleModal week={week} view={view} />}
           {view && store.screen === 'reward' && store.menu === null && <SpoilsModal week={week} view={view} />}
+          {view && store.screen === 'stance' && <StanceCards week={week} view={view} />}
           {view && store.cards && <Cards week={week} view={view} />}
           <Popups week={week} />
         </div>
@@ -59,15 +59,6 @@ const BoxContent = observer(({ week, view }: ViewProps) => {
   if (store.screen === 'story') return <StoryBox player={week.player} />;
   if (store.menu) return <Menu week={week} view={view} />;
   switch (store.screen) {
-    case 'boon':
-      return (
-        <>
-          <Lines lines={[T.boon.title]} dim />
-          <ChoiceList>
-            {view.boons.map(({ id, label }) => <Choice key={id} onPick={() => week.pickBoon(id)}>{label}</Choice>)}
-          </ChoiceList>
-        </>
-      );
     case 'shop':
       return view.shop ? (
         <>
@@ -115,7 +106,7 @@ const CornerCalendar = observer(({ week }: Props) => {
   );
 });
 
-/** The duel master's schedule in its own modal: Join while picking a session, else Close. */
+/** The duel master's schedule in its own modal: Join while picking a session, Next to go on to the slot that's next, else Close. */
 const ScheduleModal = observer(({ week, view }: ViewProps) => {
   const picking = week.store.screen === 'pick';
   return (
@@ -124,7 +115,9 @@ const ScheduleModal = observer(({ week, view }: ViewProps) => {
         <div className={styles.modalTitle}>{view.calendar.title}</div>
         <Calendar week={week} calendar={view.calendar} picking={picking} />
         <div className={styles.modalActions}>
-          {picking ? (
+          {picking && view.calendar.canGo ? (
+            <button className={styles.primary} onClick={() => week.goOn()}>{T.calendar.next}</button>
+          ) : picking ? (
             <button className={styles.primary} disabled={!view.calendar.canJoin} onClick={() => week.join()}>{T.calendar.join}</button>
           ) : (
             <button className={styles.secondary} onClick={() => week.toggleCalendar()}>{T.calendar.close}</button>
@@ -158,6 +151,30 @@ const SpoilsModal = ({ week, view }: ViewProps) => (
   </div>
 );
 
+/** A card pulled down over the stage: a name and what it does. */
+const Card = ({ index, name, description, onPick, children }: { index: number; name: string; description: string; onPick: () => void; children?: React.ReactNode }) => (
+  <motion.button
+    className={styles.card}
+    onClick={onPick}
+    initial={{ y: '-120vh', rotate: (index - 1) * 6 }}
+    animate={{ y: 0, rotate: 0 }}
+    transition={{ type: 'spring', stiffness: 170, damping: 18, delay: index * 0.08 }}
+  >
+    <span className={styles.cardName}>{name}</span>
+    <span className={styles.cardText}>{description}</span>
+    {children}
+  </motion.button>
+);
+
+/** Sunday's named stances: one to take. */
+const StanceCards = ({ week, view }: ViewProps) => (
+  <div className={styles.cardsBackdrop}>
+    <div className={styles.cards}>
+      {view.stanceCards.map(({ id, name, description }, i) => <Card key={id} index={i} name={name} description={description} onPick={() => week.pickStance(id)} />)}
+    </div>
+  </div>
+);
+
 /** Technique cards pulled down over the stage: pick one (Back to the spoils, or Skip an event's), or take the one given. */
 const Cards = observer(({ week, view }: ViewProps) => {
   const mode = week.store.cards?.mode;
@@ -165,18 +182,9 @@ const Cards = observer(({ week, view }: ViewProps) => {
     <div className={styles.cardsBackdrop}>
       <div className={styles.cards}>
         {view.cards.map(({ id, name, description }, i) => (
-          <motion.button
-            key={id}
-            className={styles.card}
-            onClick={() => week.pickCard(id)}
-            initial={{ y: '-120vh', rotate: (i - 1) * 6 }}
-            animate={{ y: 0, rotate: 0 }}
-            transition={{ type: 'spring', stiffness: 170, damping: 18, delay: i * 0.08 }}
-          >
-            <span className={styles.cardName}>{name}</span>
-            <span className={styles.cardText}>{description}</span>
+          <Card key={`${i}-${id}`} index={i} name={name} description={description} onPick={() => week.pickCard(id)}>
             {mode === 'given' && <span className={styles.cardTake}>{T.reward.take}</span>}
-          </motion.button>
+          </Card>
         ))}
       </div>
       {mode !== 'given' && (
@@ -227,16 +235,7 @@ const Menu = observer(({ week, view }: ViewProps) => {
   return (
     <>
       <MenuTabs tabs={MENU_TABS} names={T.menu.tabs} current={tab} onPick={(id) => week.openMenu(id)} />
-      {tab === 'loadout' && <LoadoutTab week={week} view={view} />}
-      {tab === 'build' && (
-        <>
-          <div className={`${styles.entry} ${styles.dim}`}>{view.opponent}</div>
-          <div className={styles.heading}>{T.menu.techniques}</div>
-          {view.techniques.map(({ name, description }) => (
-            <div key={name} className={styles.entry}>{name} <span>{description}</span></div>
-          ))}
-        </>
-      )}
+      {tab === 'stances' && <StancesTab week={week} view={view} />}
       {tab === 'settings' && (
         <SettingsTab settings={week.session.settings} onChange={(changes) => week.updateSettings(changes)} quit={T.menu.quit} onQuit={() => week.quitToMenu()} />
       )}
@@ -244,44 +243,60 @@ const Menu = observer(({ week, view }: ViewProps) => {
   );
 });
 
+/** Each kind of action's color, and each stance's, as in a fight. */
+const KIND_COLORS = { attack: styles.kindAttack, defense: styles.kindDefense, magic: styles.kindMagic, technique: styles.kindTechnique };
+const STANCE_COLORS = [styles.stance1, styles.stance2, styles.stance3];
+
 /**
- * The menu's Loadout tab: each stance's passive and four slots in a row. Tap a slot to
- * pick it, then what goes in it (the basics and every active technique
- * owned, or nothing); tap it again to put it back down.
+ * The menu's Stances tab: the three stances side by side, each its slots two
+ * by two, where they are in a fight. Tap a slot to pick it up, then another
+ * to swap them, or a spare action to put it there. Tap a stance's name, then
+ * another's, to swap which is the named one. Below: what's picked up, or
+ * what the named stance does, and the spare actions.
  */
-const LoadoutTab = observer(({ week, view }: ViewProps) => {
-  const picked = week.store.loadoutSlot;
+const StancesTab = observer(({ week, view }: ViewProps) => {
+  const { held } = week.store;
+  const { stances, spare } = view.loadout;
+  const inHand = held && held.slot !== null ? stances[held.stance].slots[held.slot] : null;
+  const filling = held !== null && held.slot !== null;
   return (
     <>
-      {view.loadout.stances.map((slots, stance) => (
-        <div key={stance}>
-          <div className={styles.heading}>{T.menu.stance(stance)} <span className={styles.dim}>{PLAYER.passives[stance]?.description}</span></div>
-          <div className={styles.loadoutRow}>
-            {slots.map((action, slot) => {
-              const on = picked?.stance === stance && picked.slot === slot;
-              return (
+      <div className={styles.stances}>
+        {stances.map(({ name, slots }, stance) => (
+          <div key={stance} className={`${styles.stance} ${STANCE_COLORS[stance]}`}>
+            <button className={`${styles.stanceName} ${held?.stance === stance && held.slot === null ? styles.held : ''}`} onClick={() => week.hold(stance, null)}>
+              {name ?? T.menu.stance(stance)}
+            </button>
+            <div className={styles.stanceSlots}>
+              {slots.map((action, slot) => (
                 <button
                   key={slot}
-                  className={`${styles.loadoutSlot} ${action ? '' : styles.loadoutEmpty} ${on ? styles.loadoutPicked : ''}`}
-                  onClick={() => week.pickLoadoutSlot(stance, slot)}
+                  className={`${styles.stanceSlot} ${action ? KIND_COLORS[action.kind] : styles.stanceSlotEmpty} ${held?.stance === stance && held.slot === slot ? styles.held : ''}`}
+                  aria-label={action?.name ?? T.menu.empty}
+                  onClick={() => week.hold(stance, slot)}
                 >
-                  {action?.name ?? T.menu.empty}
+                  {action?.name}
                 </button>
-              );
-            })}
+              ))}
+            </div>
           </div>
-        </div>
-      ))}
-      {picked && (
+        ))}
+      </div>
+      {inHand ? (
+        <div className={styles.entry}>{inHand.name} <span>{inHand.description}</span></div>
+      ) : !filling && stances.map(({ name, description }) => name && <div key={name} className={styles.entry}>{name} <span>{description}</span></div>)}
+      {filling ? (
         <ChoiceList>
-          {view.loadout.actions.map(({ id, name, description }) => (
-            <Choice key={id} onPick={() => week.fillLoadoutSlot(id)}>
-              {name} <span className={styles.dim}>{description}</span>
+          {spare.map(({ id, name, description, copies }) => (
+            <Choice key={id} onPick={() => week.fillHeld(id)}>
+              {name}{T.menu.copies(copies)} <span className={styles.dim}>{description}</span>
             </Choice>
           ))}
-          <Choice onPick={() => week.fillLoadoutSlot(null)}>{T.menu.clear}</Choice>
+          {inHand && <Choice onPick={() => week.fillHeld(null)}>{T.menu.clear}</Choice>}
         </ChoiceList>
-      )}
+      ) : spare.map(({ id, name, description, copies }) => (
+        <div key={id} className={styles.entry}>{name}{T.menu.copies(copies)} <span>{description}</span></div>
+      ))}
     </>
   );
 });

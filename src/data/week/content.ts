@@ -1,17 +1,23 @@
-import { BASICS, OPENING_LOADOUT, PLAYER, TECHNIQUES } from '../battle';
-import type { BoonDef, PotionDef, RelicDef, WeekData } from '../../model/week/types';
+import { ACTIONS, OPENING_LOADOUT, PLAYER, STANCES } from '../battle';
+import { kindOf } from '../../model/battle/duel';
+import type { PotionDef, RelicDef, WeekData } from '../../model/week/types';
 
 /**
- * What a duel week is made of: techniques (Battle's, as cards), relics,
- * potions, Sunday's boons, the duel masters who post the schedule, the
+ * What a duel week is made of: actions and named stances (Battle's, as cards), relics,
+ * potions, the duel masters who post the schedule, the
  * students to spar with, who's fought, and the events.
  */
 
-/** Every technique the player can find, from Battle's data. */
-export const WEEK_TECHNIQUES: WeekData['techniques'] = Object.fromEntries(Object.entries(TECHNIQUES).map(([id, t]) => [id, { name: t.name, description: t.description }]));
+/** Every action the player can own, from Battle's data. */
+export const WEEK_TECHNIQUES: WeekData['techniques'] =
+  Object.fromEntries(Object.entries(ACTIONS).map(([id, action]) => [id, { name: action.name, description: action.description, kind: kindOf(action) }]));
 
-/** The actions every player has, for the loadout: Battle's basics. */
-export const WEEK_BASICS: WeekData['basics'] = Object.fromEntries(Object.entries(BASICS).map(([id, b]) => [id, { name: b.name, description: b.description }]));
+/** Where each named stance goes when it's picked: the starting stance (0 to 2) whose actions it suits. */
+const STANCE_HOMES: Record<keyof typeof STANCES, number> = { counter: 0, reckless: 0, execution: 0, arcane: 1, flow: 2, swift: 2 };
+
+/** The named stances, from Battle's data. */
+export const WEEK_STANCES: WeekData['stances'] =
+  Object.fromEntries(Object.entries(STANCES).map(([id, { name, description }]) => [id, { name, description, home: STANCE_HOMES[id] ?? 0 }]));
 
 /** Always on once picked up. The PoC's work outside fights; relics that change a fight wait for the new combat. */
 export const RELICS: Record<string, RelicDef> = {
@@ -31,15 +37,6 @@ export const POTIONS: Record<string, PotionDef> = {
   insight: { name: 'Draught of Insight', description: 'Two more techniques to pick from after your next fight.', effect: { kind: 'insight', extra: 2 } },
 };
 
-/** Sunday: one of three. */
-export const BOONS: Record<string, BoonDef> = {
-  vigor: { name: '+10 max HP', effect: { kind: 'maxHp', amount: 10 } },
-  relic: { name: 'A random relic', effect: { kind: 'relic' } },
-  purse: { name: '100 gold', effect: { kind: 'gold', amount: 100 } },
-  technique: { name: 'A random technique', effect: { kind: 'technique' } },
-  stock: { name: 'Fill your potion slots', effect: { kind: 'potions' } },
-};
-
 /** Assigned to the school for a week, one at a time; they post the schedule on Sunday. Only Lorn, for now. */
 export const DUEL_MASTERS: WeekData['masters'] = {
   lorn: { character: 'lorn', sunday: 'week-sunday' },
@@ -50,10 +47,9 @@ export const DEFAULT_ICONS = { relic: '💠', potion: '🧪' };
 
 export const WEEK_CONTENT: Omit<WeekData, 'tuning'> = {
   techniques: WEEK_TECHNIQUES,
-  basics: WEEK_BASICS,
+  stances: WEEK_STANCES,
   relics: RELICS,
   potions: POTIONS,
-  boons: BOONS,
   masters: DUEL_MASTERS,
   // characters with art, to spar with (never the opponent)
   students: ['mage', 'witch', 'rena', 'knight', 'thief'],
@@ -70,7 +66,8 @@ export const WEEK_CONTENT: Omit<WeekData, 'tuning'> = {
     'week-event-crossroads', 'week-event-letter', 'week-event-cellar', 'week-event-wager', 'week-event-brew',
     'week-event-fence', 'week-event-experiment', 'week-event-run', 'week-event-blood', 'week-event-veteran',
   ],
-  start: { hp: PLAYER.health, gold: 99, techniques: [], stances: OPENING_LOADOUT.stances },
+  // a little hurt already: health is something to spend slots on from the first day
+  start: { hp: 80, maxHp: PLAYER.health, gold: 99, stances: OPENING_LOADOUT.stances },
 };
 
 /** Where each part of the week plays: a place in `data/places.ts`, as `#place` takes it. */

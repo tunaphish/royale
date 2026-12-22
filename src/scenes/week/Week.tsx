@@ -14,8 +14,8 @@ import { ENEMIES } from '../../data/enemies';
 import { characterName } from '../../data/characters';
 import {
   addHp, addMaxHp, addPotion, addRelic, addRunGold, addTechnique, buy, choices, claimReward, drink, enter, finishStory, isOver, join,
-  leaveRewards, leaveShop, newWeekRun, nextSlot, nextStep, pickBoon, resolveFight, restSaturday, startDuel, takeTechnique, techniqueOffer,
-  setLoadoutSlot,
+  leaveRewards, leaveShop, newWeekRun, nextSlot, nextStep, pickStance, resolveFight, restSaturday, startDuel, takeTechnique, techniqueOffer,
+  setLoadoutSlot, swapLoadoutSlots, swapNamed,
 } from '../../model/week/run';
 import { newSeed } from '../../data/new-game';
 import type { WeekEvent, WeekFightOutcome, WeekRun } from '../../model/week/types';
@@ -71,6 +71,8 @@ export class Week extends Phaser.Scene {
 
   private song: SceneSong;
   private settling = false;
+  /** The player has said to go on to the next slot (`goOn`, or joining a session). */
+  private going = false;
   /** Answers the technique cards up, with the one picked (null: skipped, or taken when given). */
   private answerCards: ((id: string | null) => void) | null = null;
   private nextPopup = 0;
@@ -83,6 +85,7 @@ export class Week extends Phaser.Scene {
     this.exit = new SceneExit(this);
     this.store = new WeekStore(this.exit);
     this.settling = false;
+    this.going = false;
     this.answerCards = null;
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.session.save());
   }
@@ -147,20 +150,36 @@ export class Week extends Phaser.Scene {
     this.store.setMenu(tab);
   }
 
-  /** The Loadout tab: picks a slot to fill (tap it again to put it back down). */
-  pickLoadoutSlot(stance: number, slot: number): void {
-    const picked = this.store.loadoutSlot;
-    const again = picked?.stance === stance && picked.slot === slot;
+  /**
+   * The Stances tab: picks up a slot, or (`slot` null) which named stance one
+   * is. The same again puts it back down; another of its kind swaps the two.
+   */
+  hold(stance: number, slot: number | null): void {
+    const { held } = this.store;
+    const again = held?.stance === stance && held.slot === slot;
     this.sound.play(again ? 'menu-exit' : 'choice-select');
-    this.store.setLoadoutSlot(again ? null : { stance, slot });
+    if (!held || again || (held.slot === null) !== (slot === null)) {
+      this.store.setHeld(again ? null : { stance, slot });
+      return;
+    }
+    runInAction(() => (held.slot === null || slot === null
+      ? swapNamed(this.run, held.stance, stance)
+      : swapLoadoutSlots(this.run, { stance: held.stance, slot: held.slot }, { stance, slot })));
+    this.loadoutChanged();
   }
 
-  /** The Loadout tab: puts an action (or nothing) in the slot picked, and saves. */
-  fillLoadoutSlot(id: string | null): void {
-    const picked = this.store.loadoutSlot;
-    if (!picked || !setLoadoutSlot(this.run, WEEK, picked.stance, picked.slot, id)) return;
+  /** The Stances tab: puts a spare action in the slot picked up, or takes out what's in it. */
+  fillHeld(id: string | null): void {
+    const { held } = this.store;
+    if (!held || held.slot === null) return;
+    const at = { stance: held.stance, slot: held.slot };
+    if (!runInAction(() => setLoadoutSlot(this.run, at, id))) return;
     this.sound.play('choice-select');
-    this.store.setLoadoutSlot(null);
+    this.loadoutChanged();
+  }
+
+  private loadoutChanged(): void {
+    this.store.setHeld(null);
     this.session.save();
     this.sync();
   }
@@ -182,7 +201,15 @@ export class Week extends Phaser.Scene {
     this.sync();
   }
 
-  /** Joins the picked session; the rest of its slots play in order. */
+  /** On to the slot that's next: every slot waits for this, but the first of a session just joined. */
+  goOn(): void {
+    if (this.store.screen !== 'pick' || !this.store.view?.calendar.canGo) return;
+    this.sound.play('window-advance');
+    this.going = true;
+    void this.settle();
+  }
+
+  /** Joins the picked session, and plays its next slot; the rest play in order, each once the player goes on. */
   join(): void {
     const session = this.store.picked;
     if (this.store.screen !== 'pick' || !session) return;
@@ -190,17 +217,16 @@ export class Week extends Phaser.Scene {
     this.sound.play('window-advance');
     this.store.setPicked(null);
     this.session.save();
+    this.going = true;
     void this.settle();
   }
 
-  pickBoon(id: string): void {
-    if (this.store.screen !== 'boon') return;
-    this.sound.play('choice-select');
-    const events = runInAction(() => pickBoon(this.run, WEEK, id));
-    this.present(events);
-    this.store.setScreen('busy');
-    // a technique given shows as its card before the week goes on
-    void this.revealTechniques(events).then(() => this.settle());
+  /** Sunday: takes one of the named stances. */
+  pickStance(id: string): void {
+    if (this.store.screen !== 'stance' || !runInAction(() => pickStance(this.run, WEEK, id))) return;
+    this.sound.play('vow-made');
+    this.session.save();
+    void this.settle();
   }
 
   /** Takes one of the spoils; a technique opens its offer as cards instead. */
@@ -333,11 +359,12 @@ export class Week extends Phaser.Scene {
           this.store.setScreen('over');
           break;
         }
-        if (step === 'boon' || step === 'reward' || step === 'shop') {
+        if (step === 'stance' || step === 'reward' || step === 'shop') {
           this.store.setScreen(step);
           break;
         }
-        if (step === 'pick') {
+        // between slots the schedule comes up, to pick a session or to go on to what's next
+        if (step === 'pick' || (!this.going && (step === 'enter' || step === 'rest' || step === 'duel'))) {
           this.toSchedule();
           this.store.setCalendarOpen(false);
           this.store.setScreen('pick');
@@ -347,6 +374,7 @@ export class Week extends Phaser.Scene {
           await this.faceFight();
           break;
         }
+        this.going = false;
         if (step === 'story') await this.playPending();
         else if (step === 'enter') await this.enterSlot();
         else if (step === 'rest') {
@@ -399,8 +427,8 @@ export class Week extends Phaser.Scene {
   private toSchedule(): void {
     const last = this.run.played[this.run.played.length - 1];
     this.player.reset();
-    this.player.store.setPortrait(last ? null : { character: WEEK.masters[this.run.master]?.character ?? this.run.master });
-    this.player.showPlace(last ? WEEK_PLACES[last.activity] : WEEK_PLACES.schedule);
+    this.player.store.setPortrait(last || !WEEK.tuning.intro ? null : { character: WEEK.masters[this.run.master]?.character ?? this.run.master });
+    this.player.showPlace(this.run.rested ? WEEK_PLACES.infirmary : last ? WEEK_PLACES[last.activity] : WEEK_PLACES.schedule);
     this.song.resume();
   }
 
@@ -449,6 +477,7 @@ export class Week extends Phaser.Scene {
       maxHp: this.run.maxHp,
       rounds: fight.rounds,
       stances: this.run.stances.map((slots) => [...slots]),
+      named: [...this.run.named],
       place: WEEK_PLACES[fight.stakes],
       returnTo: 'Week',
       // the run's HUD stays on screen through the fight
@@ -511,7 +540,8 @@ export class Week extends Phaser.Scene {
       switch (event.kind) {
         case 'gold':
           this.store.pulseGold();
-          if (event.amount > 0) this.sound.play('choice-select');
+          // there's no gold sound of its own: the reward one
+          if (event.amount > 0) this.sound.play('vow-made');
           break;
         case 'heal':
         case 'maxHp':

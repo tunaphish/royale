@@ -28,13 +28,16 @@ export const WEEK_TEXT = {
     treasure: '🎁',
   } satisfies Record<Activity, string>,
   slotIcons: ['🌅', '☀️', '🌙'],
+  /** Saturday's afternoon on the calendar, with who it's against. */
+  duel: { icon: '👑', label: (name: string) => `The duel: ${name}` },
   calendar: {
     title: (master: string) => `${master}'s schedule`,
     open: 'Open the schedule',
     join: 'Join',
+    /** On to the next slot. */
+    next: 'Next',
     close: 'Close',
   },
-  boon: { title: 'A gift before the week starts. Pick one.' },
   reward: {
     title: 'Spoils',
     gold: (amount: number) => `${amount} gold`,
@@ -55,16 +58,17 @@ export const WEEK_TEXT = {
     kinds: { technique: 'technique', relic: 'relic', potion: 'potion' },
     leave: 'Leave',
   },
-  hud: { hp: 'HP', opponent: (name: string) => `Saturday: ${name}`, drink: 'Drink' },
+  hud: { hp: 'HP', drink: 'Drink' },
   menu: {
     open: 'Open the menu',
     close: 'Close the menu',
-    tabs: { loadout: 'Loadout', build: 'Build', settings: 'Settings' },
+    tabs: { stances: 'Stances', settings: 'Settings' },
     quit: 'Save and quit',
-    techniques: 'Techniques',
     stance: (n: number) => `Stance ${n + 1}`,
     empty: 'Empty',
-    clear: 'Leave it empty',
+    clear: 'Take it out',
+    /** Copies the player owns of an action that isn't in a slot, if more than one. */
+    copies: (n: number) => (n > 1 ? ` x${n}` : ''),
   },
   over: { menu: 'Back to the main menu' },
 };

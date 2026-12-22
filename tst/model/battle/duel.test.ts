@@ -5,10 +5,10 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('../../../src/data/battle', async (importOriginal) => ({ ...(await importOriginal<object>()), ANNOUNCE_MS: 500 }));
 import { PLAYER, STAGGER } from '../../../src/data/battle';
 import { Duel, type PlayerTechnique } from '../../../src/model/battle/duel';
-import type { EnemyAttackDef, PlacedAction, StancePassive } from '../../../src/model/battle/types';
+import type { EnemyAttackDef, PlacedAction, StanceDef } from '../../../src/model/battle/types';
 import {
   CHARGE, EVADE, BLOCK, ATTACK, MAGIC, DEATHBLOW, SPRINT, BUFF,
-  attack, enemy, technique, rules, duelWith, run, pick, press, release, tap, magicAt, kinds, announced, RESTING, POKE_EDGE, TEST_PLAYER, fill, type Fixture } from './duelFixtures';
+  attack, enemy, technique, rules, duelWith, run, pick, press, release, tap, magicAt, kinds, announced, RESTING, POKE_EDGE, POKE_CRIT, TEST_PLAYER, fill, type Fixture } from './duelFixtures';
 
 /** A Technique up, as Buff puts one. */
 const BUFFED: PlayerTechnique = { name: 'Buff', stance: 1, slot: 3, effect: { kind: 'damage', multiplier: 1.5 } };
@@ -425,31 +425,30 @@ describe('the end of an HP bar', () => {
   });
 });
 
-describe("stances' passives", () => {
-  /** A duel whose three stances each have every passive given for them. */
-  const withPassives = (passives: StancePassive[], fixture: Fixture = {}) => {
-    const base = rules(fixture);
-    const duel = new Duel({ ...base, player: { ...base.player, passives } }, {}, () => 0);
+describe('named stances', () => {
+  /** A duel whose three stances are the ones given, in order. */
+  const withStances = (stances: StanceDef[], fixture: Fixture = {}) => {
+    const duel = new Duel({ ...rules(fixture), stances }, {}, () => 0);
     fill(duel);
     return duel;
   };
 
   it('an evade costs less in its stance alone, and says so', () => {
-    const cheap = withPassives([{ description: '', evadeCost: 0.5 }]);
+    const cheap = withStances([{ name: '', description: '', evadeCost: 0.5 }]);
     expect(cheap.slotView(EVADE.stance, EVADE.slot).cost).toBe(0.5);
     pick(cheap, EVADE);
     press(cheap, 0);
     expect(cheap.stances[0].atb.value).toBe(2.5);
-    const elsewhere = withPassives([{ description: '' }, { description: '', evadeCost: 0.5 }]);
+    const elsewhere = withStances([{ name: '', description: '' }, { name: '', description: '', evadeCost: 0.5 }]);
     expect(elsewhere.slotView(EVADE.stance, EVADE.slot).cost).toBe(1);
     // nothing else is cheaper
     expect(cheap.slotView(ATTACK.stance, ATTACK.slot).cost).toBe(ATTACK.atb);
   });
 
   it('Magic channels faster in its stance; Techniques as ever', () => {
-    const passives: StancePassive[] = [];
-    passives[MAGIC.stance] = { description: '', magicSpeed: 2 };
-    const duel = withPassives(passives, { foe: enemy((def) => (def.behavior.openingMs = [99999, 99999])) });
+    const stances: StanceDef[] = [];
+    stances[MAGIC.stance] = { name: '', description: '', magicSpeed: 2 };
+    const duel = withStances(stances, { foe: enemy((def) => (def.behavior.openingMs = [99999, 99999])) });
     duel.switchStance(MAGIC.stance);
     duel.pressSlot(MAGIC.slot, 0);
     duel.pressSlot(BUFF.slot, 0);
@@ -460,19 +459,62 @@ describe("stances' passives", () => {
   });
 
   it('a staggered enemy takes more from its stance', () => {
-    const passives: StancePassive[] = [];
-    passives[ATTACK.stance] = { description: '', staggerTakes: 4 };
-    const duel = withPassives(passives, { techniques: [ONE_PLATE] });
+    const stances: StanceDef[] = [];
+    stances[ATTACK.stance] = { name: '', description: '', staggerTakes: 4 };
+    const duel = withStances(stances, { techniques: [ONE_PLATE] });
     magicAt(duel, 45);
     fill(duel);
     pick(duel, ATTACK);
     expect(press(duel, RESTING)[0]).toMatchObject({ kind: 'strike', damage: 4 * 4, staggered: true });
   });
 
-  it("the game's: half-price evades, Magic in 6s, Stagger times 4", () => {
-    expect(PLAYER.passives.map(({ evadeCost, magicSpeed, staggerTakes }) => [evadeCost, magicSpeed, staggerTakes])).toEqual([
-      [0.5, undefined, undefined], [undefined, 4 / 3, undefined], [undefined, undefined, 4],
-    ]);
+  it('Counter: a blocked hit makes the next attack to land do double, once, a miss keeping it', () => {
+    const duel = withStances([{ name: '', description: '', counter: 2 }]);
+    pick(duel, BLOCK);
+    run(duel, 1500);
+    press(duel, 0);
+    run(duel, 1050);
+    release(duel, 0);
+    expect(duel.slotView(ATTACK.stance, ATTACK.slot).primed).toBe(true);
+    expect(duel.slotView(EVADE.stance, EVADE.slot).primed).toBe(false);
+    fill(duel);
+    pick(duel, ATTACK);
+    expect(kinds(press(duel, 90))).toEqual(['miss']);
+    expect(press(duel, RESTING)[0]).toMatchObject({ kind: 'strike', damage: 8 });
+    expect(press(duel, RESTING)[0]).toMatchObject({ kind: 'strike', damage: 4 });
+  });
+
+  it('Counter: nothing without a block, or in a plain stance', () => {
+    const hurt = withStances([{ name: '', description: '', counter: 2 }]);
+    run(hurt, 2600);
+    expect(hurt.stances[0].primed).toBe(false);
+    const plain = duelWith();
+    pick(plain, BLOCK);
+    press(plain, 0);
+    run(plain, 2600);
+    expect(plain.stances[0].primed).toBe(false);
+  });
+
+  it('Flow: a crit evade gives back its bar, a plain one doesn’t', () => {
+    for (const [angle, bars] of [[POKE_CRIT, 3], [POKE_EDGE, 2]]) {
+      const duel = withStances([{ name: '', description: '', critEvadeAtb: 1 }]);
+      run(duel, 1600);
+      fill(duel);
+      pick(duel, EVADE);
+      press(duel, angle);
+      expect(duel.stances[0].atb.value).toBe(bars);
+    }
+  });
+
+  it('Reckless: more dealt and more taken, in it alone', () => {
+    const reckless = { name: '', description: '', deals: 1.5, takes: 1.5 };
+    const duel = withStances([reckless]);
+    pick(duel, ATTACK);
+    expect(press(duel, RESTING)[0]).toMatchObject({ kind: 'strike', damage: 6 });
+    expect(run(duel, 2600).find((e) => e.kind === 'hurt')).toMatchObject({ damage: 15 });
+    const away = withStances([reckless]);
+    away.switchStance(1);
+    expect(run(away, 2600).find((e) => e.kind === 'hurt')).toMatchObject({ damage: 10 });
   });
 });
 

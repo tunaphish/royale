@@ -272,7 +272,7 @@ const StanceBars = observer(({ battle }: { battle: Battle }): React.JSX.Element 
       {behind((active + 1) % stances.length, styles.stanceRight)}
       <div className={`${styles.stanceFront} ${front.exhausted ? styles.stanceExhausted : ''} ${front.channelling ? styles.stanceChannelling : ''} ${front.leaden ? styles.stanceLeaden : ''}`}>
         <AtbBar value={front.value} bars={front.bars} locked={front.exhausted} />
-        <span className={front.exhausted ? styles.lockedText : styles.stanceNumber}>{front.exhausted ? BATTLE_TEXT.hud.exhausted : BATTLE_TEXT.hud.stance(active)}</span>
+        <span className={front.exhausted ? styles.lockedText : styles.stanceNumber}>{front.exhausted ? BATTLE_TEXT.hud.exhausted : battle.store.stanceNames[active] ?? BATTLE_TEXT.hud.stance(active)}</span>
       </div>
     </div>
   );
@@ -290,7 +290,7 @@ const AtbCost = ({ atb, short = false, className = '' }: { atb: number; short?: 
  * color. Pressed, it does its action: a tap goes off, a hold runs while it's
  * held, a cast (hollow until it's cast) starts channelling, its slot filling
  * up, and Magic that's ready is lit solid and fires on the next tap. A readied Deathblow
- * glows gold; a curse on what it does edges it in the curse's color; a Technique that's up is dark with a green edge, and can't be pressed.
+ * glows gold, and so does an attack a block has made stronger (Counter); a curse on what it does edges it in the curse's color; a Technique that's up is dark with a green edge, and can't be pressed.
  */
 const SlotButton = observer((props: { battle: Battle; slot: number; fighting: boolean }): React.JSX.Element => {
   const { battle, slot: index, fighting } = props;
@@ -311,6 +311,7 @@ const SlotButton = observer((props: { battle: Battle; slot: number; fighting: bo
     exhausted ? styles.slotLocked : '',
     slot.curse && !slot.up ? styles.slotCursed : '',
     slot.up ? styles.slotUp : '',
+    slot.primed ? styles.slotPrimed : '',
   ].join(' ');
 
   return (

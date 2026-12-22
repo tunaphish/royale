@@ -5,16 +5,16 @@ import type { WeekViewModel } from '../../model/week/view';
  * Where the week is on screen, exactly one of:
  * - `busy`: things play out on their own; nothing to pick.
  * - `story`: a story is in the box.
- * - `boon`: Sunday's boons.
- * - `pick`: between sessions: the schedule's modal, to join one.
+ * - `stance`: Sunday's named stances, as cards.
+ * - `pick`: between slots: the schedule's modal, to join a session, or go on to the slot that's next.
  * - `reward`: after a won fight: the spoils' modal, one tap each.
  * - `cards`: a technique offer from the spoils, to pick one or go back.
  * - `shop`: at a shop.
  * - `over`: the run is won or lost.
  */
-export type Screen = 'busy' | 'story' | 'boon' | 'pick' | 'reward' | 'cards' | 'shop' | 'over';
+export type Screen = 'busy' | 'story' | 'stance' | 'pick' | 'reward' | 'cards' | 'shop' | 'over';
 
-export const MENU_TABS = ['loadout', 'build', 'settings'] as const;
+export const MENU_TABS = ['stances', 'settings'] as const;
 export type MenuTab = (typeof MENU_TABS)[number];
 
 /**
@@ -30,9 +30,9 @@ export type Popup = { id: number; text: string; kind: 'hurt' | 'heal' };
 export class WeekStore {
   screen: Screen = 'busy';
   menu: MenuTab | null = null;
-  lastTab: MenuTab = 'loadout';
-  /** The Loadout tab's slot picked to fill, by stance and slot. */
-  loadoutSlot: { stance: number; slot: number } | null = null;
+  lastTab: MenuTab = 'stances';
+  /** What's picked up on the Stances tab: a slot, or (`slot` null) which named stance one is. */
+  held: { stance: number; slot: number | null } | null = null;
   /** The session picked on the schedule, before joining. */
   picked: string | null = null;
   /** The schedule opened from the corner, outside `pick` (to look, not join). */
@@ -61,7 +61,7 @@ export class WeekStore {
 
   /** The player's move: the menu can open, and potions can be drunk. */
   get canPick(): boolean {
-    return ['boon', 'pick', 'reward', 'cards', 'shop'].includes(this.screen) && !this.shifting && !this.exit.leaving;
+    return ['stance', 'pick', 'reward', 'cards', 'shop'].includes(this.screen) && !this.shifting && !this.exit.leaving;
   }
 
   setScreen(screen: Screen): void {
@@ -72,11 +72,11 @@ export class WeekStore {
   setMenu(tab: MenuTab | null): void {
     this.menu = tab;
     if (tab) this.lastTab = tab;
-    this.loadoutSlot = null;
+    this.held = null;
   }
 
-  setLoadoutSlot(picked: { stance: number; slot: number } | null): void {
-    this.loadoutSlot = picked;
+  setHeld(held: { stance: number; slot: number | null } | null): void {
+    this.held = held;
   }
 
   setCards(cards: CardPrompt | null): void {

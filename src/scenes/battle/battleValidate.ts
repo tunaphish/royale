@@ -1,7 +1,7 @@
 import * as battle from '../../data/battle';
 import * as enemies from '../../data/enemies';
 import * as look from '../../data/battleLook';
-import type { ActionDef, EnemyAttackDef, EnemyDef, EnemyTechniqueDef, Loadout, PlayerTuning, ZoneDef } from '../../model/battle/types';
+import type { ActionDef, EnemyAttackDef, EnemyDef, EnemyTechniqueDef, Loadout, PlayerTuning, StanceDef, ZoneDef } from '../../model/battle/types';
 import { ACTIVE_EFFECTS, effectModule, type Checks } from '../../model/battle/effects';
 import { honed } from '../../model/battle/effects/hone';
 import { evadeWindows } from '../../model/battle/reach';
@@ -25,10 +25,10 @@ export interface BattleContent {
   player: PlayerTuning;
   /** The enemy's hit zones. */
   zones: ZoneDef[];
-  /** The actions the player finds, by ID. */
-  techniques: Record<string, ActionDef>;
-  /** The basics, by ID. */
-  basics: Record<string, ActionDef>;
+  /** The player's actions, by ID. */
+  actions: Record<string, ActionDef>;
+  /** The named stances, by ID. */
+  stances: Record<string, StanceDef>;
   /** The loadouts the data starts fights on. */
   loadouts: Record<string, Loadout>;
   enemyTechniques: Record<string, EnemyTechniqueDef>;
@@ -46,8 +46,8 @@ export interface BattleContent {
 export const BATTLE_CONTENT: BattleContent = {
   player: battle.PLAYER,
   zones: battle.ZONES,
-  techniques: battle.TECHNIQUES,
-  basics: battle.BASICS,
+  actions: battle.ACTIONS,
+  stances: battle.STANCES,
   loadouts: { OPENING_LOADOUT: battle.OPENING_LOADOUT, TEST_LOADOUT: battle.TEST_LOADOUT },
   enemyTechniques: enemies.ENEMY_TECHNIQUES,
   enemies: enemies.ENEMIES,
@@ -110,14 +110,13 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
   positive('PLAYER.exhaustedTakes', player.exhaustedTakes);
   notNegative('PLAYER.block.reduction', player.block.reduction);
   positive('PLAYER.castThreshold', player.castThreshold);
-  if (player.passives.length > STANCE_COUNT) fail('PLAYER.passives', `one a stance at most (${player.passives.length} for ${STANCE_COUNT})`);
-  player.passives.forEach((passive, i) => {
-    if (!passive.description.trim()) fail(`PLAYER.passives[${i}].description`, 'needs a description: the loadout shows it');
-    for (const key of ['evadeCost', 'magicSpeed', 'staggerTakes'] as const) {
-      const value = passive[key];
-      if (value !== undefined) positive(`PLAYER.passives[${i}].${key}`, value);
+  for (const [id, stance] of Object.entries(content.stances)) {
+    if (!stance.description.trim()) fail(`STANCES.${id}.description`, 'needs a description: the card and the menu show it');
+    for (const key of ['evadeCost', 'magicSpeed', 'staggerTakes', 'counter', 'critEvadeAtb', 'deals', 'takes'] as const) {
+      const value = stance[key];
+      if (value !== undefined) positive(`STANCES.${id}.${key}`, value);
     }
-  });
+  }
   positive('STAGGER.ms', battle.STAGGER.ms);
   positive('STAGGER.takes', battle.STAGGER.takes);
   zones('ZONES', content.zones);
@@ -175,18 +174,14 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
         return;
     }
   };
-  for (const [id, def] of Object.entries(content.basics)) {
-    action(`BASICS.${id}`, def);
-    if (id in content.techniques) fail(`BASICS.${id}`, 'is in TECHNIQUES too');
-  }
-  for (const [id, def] of Object.entries(content.techniques)) action(`TECHNIQUES.${id}`, def);
+  for (const [id, def] of Object.entries(content.actions)) action(`ACTIONS.${id}`, def);
   // the loadouts: three stances of four slots, real actions
   for (const [name, loadout] of Object.entries(content.loadouts)) {
     if (loadout.stances.length !== STANCE_COUNT) fail(`${name}.stances`, `needs ${STANCE_COUNT} stances (has ${loadout.stances.length})`);
     loadout.stances.forEach((slots, stance) => {
       if (slots.length !== SLOT_COUNT) fail(`${name}.stances[${stance}]`, `needs ${SLOT_COUNT} slots, null for an empty one (has ${slots.length})`);
       slots.forEach((id, slot) => {
-        if (id !== null && !content.techniques[id] && !content.basics[id]) fail(`${name}.stances[${stance}][${slot}]`, `no action "${id}" in TECHNIQUES or BASICS`);
+        if (id !== null && !content.actions[id]) fail(`${name}.stances[${stance}][${slot}]`, `no action "${id}" in ACTIONS`);
       });
     });
   }

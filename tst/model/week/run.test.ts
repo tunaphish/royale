@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { WEEK } from '../../../src/data/week';
 import {
-  addHp, buy, choices, claimReward, drink, endOf, enter, finishStory, join, leaveRewards, leaveShop, newWeekRun, nextSlot, nextStep, pickBoon, resolveFight,
-  restSaturday, sessionOf, startDuel, takeTechnique, techniqueOffer, loadoutActions, setLoadoutSlot,
+  addHp, buy, choices, claimReward, drink, endOf, enter, finishStory, join, leaveRewards, leaveShop, newWeekRun, nextSlot, nextStep, pickStance, resolveFight,
+  restSaturday, sessionOf, startDuel, takeTechnique, techniqueOffer, setLoadoutSlot, spareActions, swapLoadoutSlots, swapNamed,
 } from '../../../src/model/week/run';
 import { weekView } from '../../../src/model/week/view';
 import type { WeekRun } from '../../../src/model/week/types';
@@ -15,7 +15,7 @@ const playThrough = (run: WeekRun, pick: (options: ReturnType<typeof choices>) =
     steps.push(step);
     if (step === 'over') break;
     if (step === 'story') finishStory(run, WEEK);
-    else if (step === 'boon' && run.pending?.kind === 'boon') pickBoon(run, WEEK, run.pending.offer[0]);
+    else if (step === 'stance' && run.pending?.kind === 'stance') pickStance(run, WEEK, run.pending.offer[0]);
     else if (step === 'pick') join(run, pick(choices(run)));
     else if (step === 'enter') enter(run, WEEK);
     else if (step === 'fight') resolveFight(run, WEEK, { outcome: 'won', hp: run.hp });
@@ -28,18 +28,32 @@ const playThrough = (run: WeekRun, pick: (options: ReturnType<typeof choices>) =
 };
 
 describe('a duel week', () => {
-  it('opens on Sunday: the duel master and the reveal, then a boon', () => {
-    const run = newWeekRun(7, WEEK);
-    expect(WEEK.enemies.duel).toContain(run.opponent);
-    expect(Object.keys(WEEK.masters)).toContain(run.master);
+  it('opens on Sunday with three named stances to pick from; the pick goes to the stance it suits', () => {
+    const seen = new Set<string>();
+    for (let seed = 1; seed <= 40; seed++) {
+      const run = newWeekRun(seed, WEEK);
+      expect(WEEK.enemies.duel).toContain(run.opponent);
+      expect(nextStep(run)).toBe('stance');
+      expect(run).toMatchObject({ hp: 80, maxHp: 100, named: [null, null, null] });
+      const { offer } = run.pending as { offer: string[] };
+      expect(new Set(offer).size).toBe(3);
+      for (const id of offer) seen.add(id);
+      expect(pickStance(run, WEEK, 'nope')).toBe(false);
+      expect(pickStance(run, WEEK, offer[1])).toBe(true);
+      expect(run.named.filter(Boolean)).toEqual([offer[1]]);
+      expect(run.named[WEEK.stances[offer[1]].home]).toBe(offer[1]);
+      expect(run.phase).toBe('week');
+      expect(nextStep(run)).toBe('pick');
+    }
+    expect([...seen].sort()).toEqual(Object.keys(WEEK.stances).sort());
+  });
+
+  it('opens on the duel master’s story first, when the intro is on', () => {
+    const data = { ...WEEK, tuning: { ...WEEK.tuning, intro: true } };
+    const run = newWeekRun(7, data);
     expect(run.pending).toEqual({ kind: 'story', story: WEEK.masters[run.master].sunday });
-    expect(nextStep(run)).toBe('story');
-    finishStory(run, WEEK);
-    expect(nextStep(run)).toBe('boon');
-    pickBoon(run, WEEK, (run.pending as { offer: string[] }).offer[0]);
-    expect(run.phase).toBe('week');
-    expect(nextStep(run)).toBe('pick');
-    expect(choices(run).length).toBeGreaterThan(0);
+    finishStory(run, data);
+    expect(nextStep(run)).toBe('stance');
   });
 
   it('plays all fifteen slots, Saturday’s infirmary, then the duel', () => {
@@ -58,8 +72,7 @@ describe('a duel week', () => {
   /** A run on Monday morning, past Sunday. */
   const monday = (seed: number): WeekRun => {
     const run = newWeekRun(seed, WEEK);
-    finishStory(run, WEEK);
-    pickBoon(run, WEEK, (run.pending as { offer: string[] }).offer[0]);
+    pickStance(run, WEEK, (run.pending as { offer: string[] }).offer[0]);
     return run;
   };
 
@@ -137,7 +150,6 @@ describe('a duel week', () => {
     const index = spoils().length - 1;
     const offer = (spoils()[index] as unknown as { offer: string[] }).offer;
     expect(offer).toHaveLength(3);
-    for (const id of offer) expect(run.techniques).not.toContain(id);
     // a technique needs one of its offer
     expect(claimReward(run, WEEK, index)).toEqual([]);
     expect(claimReward(run, WEEK, index, 'nope')).toEqual([]);
@@ -213,7 +225,7 @@ describe('a duel week', () => {
     run.pending = { kind: 'shop', stock: [{ kind: 'potion', id: 'draught', price: 60 }, { kind: 'relic', id: 'mended-gauntlet', price: 200 }] };
     buy(run, WEEK, 1);
     expect(run.relics).toContain('mended-gauntlet');
-    expect(run.maxHp).toBe(WEEK.start.hp + 10);
+    expect(run.maxHp).toBe(WEEK.start.maxHp + 10);
     buy(run, WEEK, 0);
     expect(run.potions).toEqual(['draught']);
     expect(run.gold).toBe(740);
@@ -251,28 +263,65 @@ describe('a duel week', () => {
     }
   });
 
-  it('offers techniques the player does not have, and takes the one picked', () => {
+  it('offers actions the player has too, and gives another copy', () => {
+    const offered = new Set<string>();
+    for (let seed = 1; seed <= 40; seed++) {
+      const offer = techniqueOffer(newWeekRun(seed, WEEK), WEEK);
+      expect(offer).toHaveLength(WEEK.tuning.offer);
+      expect(new Set(offer).size).toBe(offer.length);
+      for (const id of offer) offered.add(id);
+    }
+    expect([...offered].sort()).toEqual(Object.keys(WEEK.techniques).sort());
     const run = newWeekRun(5, WEEK);
-    const offer = techniqueOffer(run, WEEK);
-    expect(offer).toHaveLength(WEEK.tuning.offer);
-    for (const id of offer) expect(run.techniques).not.toContain(id);
-    expect(takeTechnique(run, WEEK, offer[1])).toEqual([{ kind: 'got', what: 'technique', id: offer[1] }]);
-    expect(run.techniques).toContain(offer[1]);
-    expect(takeTechnique(run, WEEK, offer[1])).toEqual([]);
+    expect(takeTechnique(run, WEEK, 'attack')).toEqual([{ kind: 'got', what: 'technique', id: 'attack' }]);
+    expect(takeTechnique(run, WEEK, 'attack')).toHaveLength(1);
+    expect(run.techniques.filter((id) => id === 'attack')).toHaveLength(3);
+    expect(spareActions(run)).toEqual(['attack', 'attack']);
+  });
+
+  it('shows Saturday on the calendar, and what’s next to go on to', () => {
+    const run = monday(3);
+    const cells = () => weekView(run, WEEK, { picked: null, icons: { relic: '', potion: '' }, name: (id) => id }).calendar;
+    expect(cells().rows).toHaveLength(17);
+    expect(cells().canGo).toBe(false);
+    join(run, choices(run)[0].id);
+    expect(cells().canGo).toBe(true);
+    expect(cells().cells.filter((c) => c.next)).toMatchObject([{ slot: 0, session: run.session }]);
+    run.played = Array.from({ length: 15 }, () => ({ activity: 'event' as const, session: 'before' }));
+    run.session = null;
+    run.phase = 'saturday';
+    expect(cells().cells.filter((c) => c.next).map((c) => c.slot)).toEqual([15]);
+    restSaturday(run, WEEK);
+    expect(cells().cells.filter((c) => c.next)).toMatchObject([{ slot: 16, note: run.opponent }]);
   });
 });
 
 describe('the loadout', () => {
-  it('starts on the starting kit, and takes only the basics and the techniques owned, in any slot, twice if wanted', () => {
+  it('starts on the starting kit, what repeats in the same slot each time, and nothing spare', () => {
     const run = newWeekRun(1, WEEK);
-    expect(run.stances).toEqual([['buff', 'haste', 'block', 'evade'], ['magic', 'magic', 'evade', null], ['attack', 'magic', 'evade', 'block']]);
-    expect(loadoutActions(run, WEEK)).toEqual(['attack', 'evade', 'block', 'magic', 'buff', 'haste']);
-    expect(setLoadoutSlot(run, WEEK, 2, 0, 'evade')).toBe(true);
-    expect(setLoadoutSlot(run, WEEK, 2, 1, 'charge')).toBe(false);
-    run.techniques.push('charge');
-    expect(setLoadoutSlot(run, WEEK, 2, 1, 'charge')).toBe(true);
-    expect(setLoadoutSlot(run, WEEK, 0, 0, null)).toBe(true);
-    expect(setLoadoutSlot(run, WEEK, 3, 0, 'evade')).toBe(false);
-    expect(run.stances).toEqual([[null, 'haste', 'block', 'evade'], ['magic', 'magic', 'evade', null], ['evade', 'charge', 'evade', 'block']]);
+    expect(run.stances).toEqual([['attack', null, 'block', null], ['magic', null, null, 'evade'], ['buff', null, null, 'evade']]);
+    expect(spareActions(run)).toEqual([]);
+  });
+
+  it('fills a slot only with a spare copy, and frees what it takes out', () => {
+    const run = newWeekRun(1, WEEK);
+    const at = { stance: 0, slot: 1 };
+    expect(setLoadoutSlot(run, at, 'evade')).toBe(false);
+    run.techniques.push('evade');
+    expect(setLoadoutSlot(run, at, 'evade')).toBe(true);
+    expect(setLoadoutSlot(run, { stance: 1, slot: 1 }, 'evade')).toBe(false);
+    expect(setLoadoutSlot(run, at, null)).toBe(true);
+    expect(spareActions(run)).toEqual(['evade']);
+    expect(setLoadoutSlot(run, { stance: 3, slot: 0 }, 'evade')).toBe(false);
+  });
+
+  it('swaps slots across stances, and which stance is the named one', () => {
+    const run = newWeekRun(1, WEEK);
+    expect(swapLoadoutSlots(run, { stance: 0, slot: 0 }, { stance: 1, slot: 1 })).toBe(true);
+    expect(run.stances.slice(0, 2)).toEqual([[null, null, 'block', null], ['magic', 'attack', null, 'evade']]);
+    run.named = ['counter', null, null];
+    expect(swapNamed(run, 0, 2)).toBe(true);
+    expect(run.named).toEqual([null, null, 'counter']);
+    expect(swapNamed(run, 0, 3)).toBe(false);
   });
 });

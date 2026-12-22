@@ -1,3 +1,5 @@
+import type { ActionKind } from '../battle/duel';
+
 /**
  * The duel week (`docs/features/004-duel-week.md`): a Slay the Spire–style run through one
  * school week on the duel master's schedule, toward Saturday's duel. Everything here is plain data, so the
@@ -36,7 +38,9 @@ export type ScheduleTuning = {
   /** The fewest sessions running wherever one ends: what the player picks between. */
   options: number;
   /** Weights for rolled activities. */
-  weights: Record<Exclude<Activity, 'treasure'>, number>;
+  weights: Record<Exclude<Activity, 'treasure' | 'shop'>, number>;
+  /** Shops in the whole schedule, in slots of their own picked at random. */
+  shops: number;
   /** Activities set before the roll, by slot, whatever covers it. */
   fixed: Record<number, Activity>;
   /** Slots before this have no elites or infirmary. */
@@ -81,10 +85,10 @@ export type WeekShop = { kind: 'shop'; stock: ShopItem[] };
 /** A story to play: an event, Sunday's reveal. */
 export type WeekStory = { kind: 'story'; story: string };
 
-/** Sunday's boons, one to pick. */
-export type WeekBoon = { kind: 'boon'; offer: string[] };
+/** Sunday's named stances, one to pick (keys in `STANCES`). */
+export type WeekStanceOffer = { kind: 'stance'; offer: string[] };
 
-export type WeekPending = WeekFight | WeekReward | WeekShop | WeekStory | WeekBoon;
+export type WeekPending = WeekFight | WeekReward | WeekShop | WeekStory | WeekStanceOffer;
 
 /** Where the run is. */
 export type WeekPhase = 'sunday' | 'week' | 'saturday' | 'won' | 'lost';
@@ -101,10 +105,12 @@ export type WeekRun = {
   hp: number;
   maxHp: number;
   gold: number;
-  /** Technique IDs the player owns. */
+  /** Every action the player owns, by ID, a copy each: in a slot, or spare. */
   techniques: string[];
-  /** The player's loadout: three stances of four slots, action IDs (null: empty), set in the menu's Loadout tab. */
+  /** The player's loadout: three stances of four slots, action IDs (null: empty), each filled by a copy they own; set in the menu's Stances tab. */
   stances: (string | null)[][];
+  /** The named stance each of the three is (keys in `STANCES`), or null for a plain one. */
+  named: (string | null)[];
   relics: string[];
   /** Potion IDs; at most `potionSlots`. */
   potions: string[];
@@ -127,12 +133,12 @@ export type WeekRun = {
 /** What a week reads besides the run: its content and tuning (`data/week`). */
 export type WeekData = {
   tuning: WeekTuning;
-  techniques: Record<string, { name: string; description: string }>;
-  /** The actions every player has (Battle's basics): they can go in any stance's slots without being found. */
-  basics: Record<string, { name: string; description: string }>;
+  /** Every action, dealt as cards: the same one can be offered, and owned, again and again. */
+  techniques: Record<string, { name: string; description: string; kind: ActionKind }>;
+  /** Every named stance. `home`: which of the three it goes to when it's picked (it can be moved). */
+  stances: Record<string, { name: string; description: string; home: number }>;
   relics: Record<string, RelicDef>;
   potions: Record<string, PotionDef>;
-  boons: Record<string, BoonDef>;
   /** Who can be the week's duel master: their character, and the Sunday story that introduces them. */
   masters: Record<string, { character: string; sunday: string }>;
   /** Students who can be sparred with (character keys): one with a fight of its own (`ENEMIES`) fights as itself. */
@@ -146,10 +152,15 @@ export type WeekData = {
   fighters: string[];
   /** Event stories. */
   events: string[];
-  start: { hp: number; gold: number; techniques: string[]; stances: (string | null)[][] };
+  /** The loadout is every action the player starts with. */
+  start: { hp: number; maxHp: number; gold: number; stances: (string | null)[][] };
 };
 
 export type WeekTuning = {
+  /** Sunday opens on the duel master's story; without it, straight on the stances to pick from. */
+  intro: boolean;
+  /** Named stances offered on Sunday. */
+  stanceOffer: number;
   schedule: ScheduleTuning;
   potionSlots: number;
   gold: { training: [number, number]; elite: [number, number] };
@@ -189,16 +200,6 @@ export type PotionEffect =
 
 /** `icon` is what the HUD shows (a default if left out). */
 export type PotionDef = { name: string; description: string; effect: PotionEffect; icon?: string };
-
-/** What a Sunday boon gives. */
-export type BoonEffect =
-  | { kind: 'maxHp'; amount: number }
-  | { kind: 'relic' }
-  | { kind: 'gold'; amount: number }
-  | { kind: 'technique' }
-  | { kind: 'potions' };
-
-export type BoonDef = { name: string; effect: BoonEffect };
 
 /** Battle's word on a fight, handed back to the week (`returnTo`). */
 export type WeekFightOutcome = { outcome: 'won' | 'lost' | 'fled'; hp: number };

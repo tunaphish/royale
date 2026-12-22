@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fullLoadout, Match } from '../../../src/model/battle/match';
-import { MATCH_CONTENT, OPENING_LOADOUT, PLAYER, TEST_LOADOUT } from '../../../src/data/battle';
+import { MATCH_CONTENT, OPENING_LOADOUT, PLAYER, STANCES, TEST_LOADOUT } from '../../../src/data/battle';
 import { ENEMIES } from '../../../src/data/enemies';
 import type { EnemyDef, Loadout } from '../../../src/model/battle/types';
 import type { PlayerTechnique } from '../../../src/model/battle/duel';
@@ -29,9 +29,9 @@ describe('a match', () => {
     expect(match.phase).toBe('between');
     expect(match.round).toBe(1);
     expect(match.health).toBe(PLAYER.health);
-    expect(match.actionIn(0, 0)?.name).toBe('Buff');
+    expect(match.actionIn(0, 0)?.name).toBe('Attack');
     expect(match.actionIn(1, 0)?.name).toBe('Magic');
-    expect(match.actionIn(1, 3)).toBeNull();
+    expect(match.actionIn(1, 1)).toBeNull();
   });
 
   it('starts with the HP it was given', () => {
@@ -41,16 +41,23 @@ describe('a match', () => {
   it('makes a loadout whole: three stances of four, unknown actions taken out, duplicates kept', () => {
     expect(fullLoadout({ stances: [['attack', 'nope'], ['attack']] }, MATCH_CONTENT.actions)).toEqual({
       stances: [['attack', null, null, null], ['attack', null, null, null], [null, null, null, null]],
+      named: [null, null, null],
     });
   });
 
   it('plays each action in its stance and slot', () => {
     const actions = matchWith(thief(), TEST_LOADOUT).rules().actions;
     expect(actions.map((a) => [a.name, a.stance, a.slot])).toEqual([
-      ['Buff', 0, 0], ['Haste', 0, 1], ['Block', 0, 2], ['Evade', 0, 3],
-      ['Magic', 1, 0], ['Magic', 1, 1], ['Evade', 1, 2],
-      ['Attack', 2, 0], ['Magic', 2, 1], ['Evade', 2, 2], ['Block', 2, 3],
+      ['Attack', 0, 0], ['Block', 0, 2],
+      ['Magic', 1, 0], ['Evade', 1, 3],
+      ['Buff', 2, 0], ['Evade', 2, 3],
     ]);
+  });
+
+  it('starts on plain stances, and plays a named one where it is', () => {
+    expect(matchWith().rules().stances).toEqual([null, null, null]);
+    const { stances } = matchWith(thief(), { ...OPENING_LOADOUT, named: [null, 'arcane'] }).rules();
+    expect(stances).toEqual([null, STANCES.arcane, null]);
   });
 
   it("plays each HP bar as a duel, the enemy at full HP, the player's HP and Techniques carried, every stance's bar at its opening", () => {

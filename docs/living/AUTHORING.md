@@ -253,7 +253,7 @@ In a duel week (`docs/features/004-duel-week.md`), these change the run. Outside
 | `hp()`, `max_hp()` | The run's HP and max HP |
 | `~ add_hp(-5)` | Heals or hurts (never below 1) |
 | `~ add_max_hp(5)` | Raises max HP, and HP with it |
-| `~ add_technique("")` | A random technique the player doesn't have; or name one (`"sunder"`) |
+| `~ add_technique("")` | A random technique, maybe another copy of one they have; or name one (`"magic"`) |
 | `~ add_relic("")` | A random relic; or name one (`src/data/week/content.ts`) |
 | `~ add_potion("")` | A random potion, if there's a free slot; or name one |
 | `~ pick_technique()` | Technique cards to pick one from (or skip), as after a fight; the story waits for the pick |
@@ -295,10 +295,10 @@ choice, the outcome is a smaller line below it, in game terms.
   `src/data/week/content.ts`) play when the player reaches an event
   in a session. Open with `#place <location>`, then offer a choice whose
   rewards are the week's functions above, each with its `<outcome>`. Their results show in the game's UI as they happen.
-- **`week-sunday`** plays on Sunday, before the boon: the week's duel master
+- **`week-sunday`** is off for now (`intro` in `src/data/week/tuning.ts`). It plays on Sunday, before the stances to pick from: the week's duel master
   (Lorn, for now; each duel master names their Sunday story in
   `DUEL_MASTERS`) introduces himself, and who the player duels on Saturday is
-  `them`. He posts the schedule after the boon.
+  `them`. He posts the schedule after the pick.
 - **`week-news`** says what's happening, a knot each, played in the box on
   the stage as it is: `training`, `elite`, `duel` (before a fight; `them` is
   the opponent), `infirmary`, `treasure`, `no_events`, `saturday`, and `won`

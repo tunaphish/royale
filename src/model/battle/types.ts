@@ -10,9 +10,10 @@ export const SLOT_COUNT = 4;
 /** How many stances the player has: each with its own slots and its own ATB bar. */
 export const STANCE_COUNT = 3;
 
-/** What a stance is better at, whatever is in its slots. What it leaves out is as usual. */
-export interface StancePassive {
-  /** Shown in the loadout. */
+/** A named stance (`STANCES`): what it's better at, whatever is in its slots. What it leaves out is as usual. */
+export interface StanceDef {
+  name: string;
+  /** What it does, for the player picking it: a line, in plain words. */
   description: string;
   /** Evades from it cost this many times their bars. */
   evadeCost?: number;
@@ -20,6 +21,14 @@ export interface StancePassive {
   magicSpeed?: number;
   /** A staggered enemy takes this many times the damage from it, in place of `STAGGER.takes`. */
   staggerTakes?: number;
+  /** After blocking a hit in it, the next attack from it that lands does this many times its damage. */
+  counter?: number;
+  /** A crit evade in it gives back this many bars. */
+  critEvadeAtb?: number;
+  /** The player deals this many times the damage from it. */
+  deals?: number;
+  /** Blows that hurt do this many times the damage while it's the active stance. */
+  takes?: number;
 }
 
 /** Everything about the player's side that isn't an action. */
@@ -47,8 +56,6 @@ export interface PlayerTuning {
   block: { reduction: number };
   /** A cast's threshold if it doesn't set its own: the damage that breaks it. The enemy's too. */
   castThreshold: number;
-  /** Each stance's passive, by stance (none: it has none). */
-  passives: StancePassive[];
 }
 
 /** A blow: on a hit zone, it deals damage. It passes through attacks' arcs, to the zones under them. */
@@ -130,6 +137,8 @@ export interface PlacedAction extends ActionDef {
 /** The player's actions, by ID: `STANCE_COUNT` stances of `SLOT_COUNT` slots each, null for an empty slot. */
 export interface Loadout {
   stances: (string | null)[][];
+  /** The named stance (`STANCES`) each of the three is, by ID; null, or left out, for a plain one. */
+  named?: (string | null)[];
 }
 
 /**
@@ -357,6 +366,8 @@ export interface DuelRules {
   zones: ZoneDef[];
   /** The player's actions, each in its stance and slot; slots without one are empty. */
   actions: PlacedAction[];
+  /** What each stance is, if it's a named one. */
+  stances?: (StanceDef | null)[];
   enemy: EnemyDef;
   /** The enemy's techniques this HP bar. */
   enemyTechniques: EnemyTechniqueDef[];

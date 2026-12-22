@@ -320,6 +320,7 @@ Dated, newest last, never rewritten. What was decided, and why; what was built d
   - **The week:** `WeekRun.stances`, `setLoadoutSlot`, the Loadout tab first in the menu; save v19.
 - **2026-12-22 (battle 0.31.1):** the player's old passive cards (Iron Skin, Quick Hands, Focus, Second Wind) are deleted, not kept off: relics, Techniques and the stances' passives replace them.
 - **2026-12-22 (battle 0.31.2):** enemy techniques' `counters` and the `counter` pick style are deleted too: only shelved Rena used them, and she picks at random now.
+- **2026-12-22 (battle 0.32.0):** the starting stances have no passives, and hold two actions each. Passives are on named stances, one picked at a week's start; every action can be found, a copy a slot. The Loadout tab is the Stances tab.
 
 ## Brain dump
 

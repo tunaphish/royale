@@ -16,8 +16,9 @@ const CELL_CLASS: Record<CalendarCell['state'], string> = {
  * The duel master's schedule, top to bottom: a row per slot (Monday Morning
  * to Friday Evening: the day's letter, then the time of day's icon), then a
  * column per session running at once. A session is a block of its activities'
- * icons down the rows it covers; what the player has played is gold. While
- * `picking`, tapping a session that can be joined picks it (again: unpicks).
+ * icons down the rows it covers; what the player has played is gold. Saturday's
+ * infirmary and duel run under them all. While `picking`, tapping a session that
+ * can be joined picks it (again: unpicks), and tapping what's next goes on to it.
  */
 export const Calendar = observer(({ week, calendar, picking }: { week: Week; calendar: WeekViewModel['calendar']; picking: boolean }) => {
   const { columns, rows, cells } = calendar;
@@ -42,19 +43,22 @@ export const Calendar = observer(({ week, calendar, picking }: { week: Week; cal
           );
         })}
         {cells.map((cell) => {
-          const tappable = picking && (cell.state === 'choice' || cell.state === 'picked');
+          const { session, next } = cell;
+          const go = picking && next ? () => week.goOn() : picking && session && (cell.state === 'choice' || cell.state === 'picked') ? () => week.pickSession(session) : undefined;
           const className = [
             styles.cell,
             CELL_CLASS[cell.state],
             cell.first ? styles.cellFirst : '',
             cell.last ? styles.cellLast : '',
+            picking && next ? styles.cellNext : '',
             rows[cell.slot]?.when === 'past' ? styles.past : '',
           ].join(' ');
-          const style = { gridRow: cell.slot + 1, gridColumn: 3 + cell.column };
-          return tappable ? (
-            <button key={`${cell.session}-${cell.slot}`} className={className} style={style} aria-label={cell.label} title={cell.label} onClick={() => week.pickSession(cell.session)}>{cell.icon}</button>
+          const style = { gridRow: cell.slot + 1, gridColumn: `${3 + cell.column} / span ${cell.span}` };
+          const inside = <>{cell.icon}{cell.note && <span className={styles.cellNote}>{cell.note}</span>}</>;
+          return go ? (
+            <button key={`${cell.session}-${cell.slot}`} className={className} style={style} aria-label={cell.label} title={cell.label} onClick={go}>{inside}</button>
           ) : (
-            <div key={`${cell.session}-${cell.slot}`} className={className} style={style} role="img" aria-label={cell.label} title={cell.label}>{cell.icon}</div>
+            <div key={`${cell.session}-${cell.slot}`} className={className} style={style} role="img" aria-label={cell.label} title={cell.label}>{inside}</div>
           );
         })}
       </div>

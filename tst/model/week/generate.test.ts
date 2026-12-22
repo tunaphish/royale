@@ -43,10 +43,20 @@ describe('generateWeek', () => {
   it('never runs two of the same elite, infirmary or shop at once, so a fork is a real choice', () => {
     for (const week of weeks) {
       for (let slot = 0; slot < tuning.slots; slot++) {
-        const special = week.sessions.map((s) => s.activities[slot - s.start]).filter((a) => ['elite', 'infirmary', 'shop'].includes(a));
+        const special = week.sessions.map((s) => s.activities[slot - s.start]).filter((a) => a === 'elite' || a === 'infirmary' || a === 'shop');
         expect(new Set(special).size).toBe(special.length);
       }
     }
+  });
+
+  it('has the tuned number of shops in the whole week, spread over it', () => {
+    const slots = new Set<number>();
+    for (const week of weeks) {
+      const at = week.sessions.flatMap((s) => s.activities.flatMap((a, i) => (a === 'shop' ? [s.start + i] : [])));
+      expect(at).toHaveLength(tuning.shops);
+      for (const slot of at) slots.add(slot);
+    }
+    expect(slots.size).toBe(tuning.slots - Object.keys(tuning.fixed).length);
   });
 
   it('throws on tuning no schedule can fit', () => {

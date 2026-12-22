@@ -26,7 +26,7 @@ It's a Slay the Spire–style run drawn as a calendar: the week's duel master po
 
 ```mermaid
 flowchart LR
-    SUN["<b>Sunday</b><br/>the duel master<br/>who you're dueling<br/>pick 1 of 3 boons<br/>the schedule"]
+    SUN["<b>Sunday</b><br/>pick 1 of 3 stances<br/>the schedule, and who<br/>you're dueling"]
     subgraph WEEK["Monday–Friday: 15 slots, morning to evening"]
         direction TB
         C1["Join a session<br/>its activities play in order"]
@@ -57,18 +57,19 @@ flowchart LR
 
 The numbers and rules are in [004-duel-week.md](../features/004-duel-week.md); this is the shape.
 
-- **Sunday:** the week's duel master is introduced, the opponent is revealed, you pick 1 of 3 boons, and the duel master posts the schedule.
-- **Monday–Friday:** three slots a day, every one in a session you've joined.
+- **Sunday:** you pick 1 of 3 named stances, then the schedule comes up, Saturday's opponent on it. The duel master's introduction is off for now (`tuning.intro`), until the week has a story around it.
+- **Monday–Friday:** three slots a day, every one in a session you've joined. Between slots you're back at the schedule, and go on when you choose to, even when there's one way to go.
 - **Saturday:** the infirmary in the morning, always; the duel in the afternoon. There's no Saturday evening.
 
 ## Your build
 
 You build toward beating one opponent:
 
-- **Techniques:** actions, won as rewards and shown as cards. Your loadout (three stances of four slots) is built from the basics and the actions you own, in the menu's Loadout tab, between fights.
+- **Stances:** three, of four slots each. They start plain; a named one has a passive (Counter, Flow, Reckless…). The first is picked on Sunday.
+- **Actions:** won as rewards and shown as cards, the same one again and again. Each copy fills one slot, in any stance. You start with six, half the slots; they're arranged in the menu's Stances tab, between fights.
 - **Relics:** always on, varied effects.
 - **Potions:** at most 3, used between fights.
-- **Health:** carries from fight to fight across the week; what you bring into the duel.
+- **Health:** 100 at most, 80 on Sunday; carries from fight to fight across the week; what you bring into the duel.
 - **Gold:** won in fights, spent at shops.
 
 ## Activities
@@ -79,7 +80,7 @@ Every slot is one activity:
 - **Sparring** (an elite): a harder fight against another student, two HP bars. As training, plus a relic.
 - **Event:** a situation with choices (ink). Anything can come of it.
 - **Treasure:** a relic, midweek, always.
-- **Shop:** spend gold on techniques, relics, potions.
+- **Shop:** three in the whole schedule. Spend gold on techniques, relics, potions.
 - **Infirmary:** heal (maybe upgrade a technique instead).
 - **The duel:** three HP bars against the opponent.
 

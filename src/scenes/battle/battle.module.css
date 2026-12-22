@@ -195,6 +195,12 @@
 }
 .slotUp .slotFill { background: #1f3326; }
 
+/* an attack that does more after a block (Counter): a steady gold edge */
+.slotPrimed {
+  border: 2px solid #ffd25e;
+  box-shadow: 0 0 12px 2px rgba(255, 210, 94, 0.8);
+}
+
 
 /*
  * The player's hands: the bottom row of the story grid (the stage behind it,

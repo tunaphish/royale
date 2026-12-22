@@ -87,7 +87,7 @@ export class BattleStage {
     this.ring = new Ring(scene);
     // a light that follows the indicator, in the place's mood
     this.fx.setMood(mood, { fade: 0 });
-    this.indicatorLight = this.fx.addLight({ x: 0, y: 0, color: '#ffe8c0', intensity: 1.6, radius: 360, height: 0.2 });
+    this.indicatorLight = this.fx.addLight({ x: 0, y: 0, color: '#ffe8c0', intensity: 0.8, radius: 360, height: 0.2 });
     this.voicebox = new Voicebox(scene);
     this.voicebox.voice = resolveVoice(enemy.character);
     this.title = {

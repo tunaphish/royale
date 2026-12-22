@@ -5,13 +5,13 @@
  * of the ring; speeds are degrees per second; times are ms.
  */
 import { ENEMY_TECHNIQUES } from './enemies/techniques';
-import type { ActionDef, Loadout, PlayerTuning, ZoneDef } from '../model/battle/types';
+import type { ActionDef, Loadout, PlayerTuning, StanceDef, ZoneDef } from '../model/battle/types';
 
 /**
  * The battle's version. Bump the patch number with every change to the battle
  * (the minor for a restructuring) and add its notes to `docs/living/battle-changelog.md`.
  */
-export const BATTLE_VERSION = '0.31.2';
+export const BATTLE_VERSION = '0.32.0';
 
 /** The patch notes, rendered on GitHub; the main menu links to them. */
 export const PATCH_NOTES_URL = 'https://github.com/tunaphish/royale/blob/main/docs/living/battle-changelog.md';
@@ -22,7 +22,7 @@ export const PATCH_NOTES_URL = 'https://github.com/tunaphish/royale/blob/main/do
  * duel week's HP is the run's).
  */
 export const PLAYER: PlayerTuning = {
-  health: 60,
+  health: 100,
   indicatorSpeed: 160,
   // the crit zone at the centre of every enemy hit: an evade there is a crit
   attackCritWidth: 3,
@@ -35,13 +35,19 @@ export const PLAYER: PlayerTuning = {
   block: { reduction: 6 },
   // the damage that breaks a cast, on either side, unless it sets its own: one Longsword Cut breaks the player's (the knight's casts set theirs)
   castThreshold: 12,
-  // each stance is better at its own job (`OPENING_LOADOUT`): 1, the buffer, evades to keep its casts; 2, the staggerer,
-  // casts Magic (8s → 6s); 3, the attacker, is for the Stagger (×3 → ×4)
-  passives: [
-    { description: 'Evades cost half.', evadeCost: 0.5 },
-    { description: 'Magic channels 33% faster.', magicSpeed: 4 / 3 },
-    { description: 'Staggered enemies take 4 times the damage, not 3.', staggerTakes: 4 },
-  ],
+};
+
+/**
+ * The named stances, by ID: one of the player's three can be one, whatever
+ * is in its slots. The three they start with are plain; a duel week opens on a pick of these.
+ */
+export const STANCES: Record<string, StanceDef> = {
+  counter: { name: 'Counter', description: 'After you block a hit, your next attack to land does double.', counter: 2 },
+  flow: { name: 'Flow', description: 'A crit evade gives back 1 bar.', critEvadeAtb: 1 },
+  reckless: { name: 'Reckless', description: 'You deal 50% more damage, and take 50% more.', deals: 1.5, takes: 1.5 },
+  swift: { name: 'Swift', description: 'Evades cost half.', evadeCost: 0.5 },
+  arcane: { name: 'Arcane', description: 'Magic channels 33% faster.', magicSpeed: 4 / 3 },
+  execution: { name: 'Execution', description: 'Staggered enemies take 4 times the damage, not 3.', staggerTakes: 4 },
 };
 
 /** Stagger: the enemy with nothing left built on the ring stops for `ms` (its own `staggerMs` if it has one), taking `takes` times the damage. */
@@ -73,14 +79,11 @@ export const ANNOUNCE_MS = 1000;
 export const ARC_APPEAR_MS = 120;
 export const ARC_GROW_MS = 250;
 
-/** The player's HP: a duel week's run starts with it. */
-export const PLAYER_HEALTH = PLAYER.health;
-
 /**
- * The basics, by ID: always on offer for any slot, whatever the player owns,
- * and never dealt as finds. The starting kit is all of them (`OPENING_LOADOUT`).
+ * Every action, by ID. A duel week deals them as cards, the same one again
+ * and again: each copy the player owns fills one slot, of any stance.
  */
-export const BASICS: Record<string, ActionDef> = {
+export const ACTIONS: Record<string, ActionDef> = {
   attack: {
     name: 'Attack',
     description: 'A light blow.',
@@ -124,13 +127,6 @@ export const BASICS: Record<string, ActionDef> = {
     atb: 1,
     use: { kind: 'technique', channelMs: 5000, effect: { kind: 'haste', multiplier: 1.5 } },
   },
-};
-
-/**
- * The actions the player finds, by ID: what a duel week deals as cards, and
- * owns once picked. Any action goes in any slot of any stance.
- */
-export const TECHNIQUES: Record<string, ActionDef> = {
   deathblow: {
     // tap to ready (the indicator slows), tap again to strike: crits only, hard
     name: 'Deathblow',
@@ -157,19 +153,16 @@ export const TECHNIQUES: Record<string, ActionDef> = {
   },
 };
 
-/** Every action, by ID: the basics and the finds. */
-export const ACTIONS: Record<string, ActionDef> = { ...BASICS, ...TECHNIQUES };
-
 /**
- * The starting kit, a theme a stance: the first buffs (and evades to keep
- * its casts), the second staggers (two Magics at once), the third attacks,
- * and is the all-rounder: the one to be in when the enemy staggers.
+ * The starting kit: three plain stances, two actions each. An action in more
+ * than one sits in the same slot in each (Block bottom left, Evade bottom
+ * right; slots go left to right, top row first), so a thumb learns one place for it.
  */
 export const OPENING_LOADOUT: Loadout = {
   stances: [
-    ['buff', 'haste', 'block', 'evade'],
-    ['magic', 'magic', 'evade', null],
-    ['attack', 'magic', 'evade', 'block'],
+    ['attack', null, 'block', null],
+    ['magic', null, null, 'evade'],
+    ['buff', null, null, 'evade'],
   ],
 };
 
@@ -181,6 +174,7 @@ export const MATCH_CONTENT = {
   player: PLAYER,
   zones: ZONES,
   actions: ACTIONS,
+  stances: STANCES,
   enemyTechniques: ENEMY_TECHNIQUES,
 };
 

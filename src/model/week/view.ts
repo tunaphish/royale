@@ -1,5 +1,6 @@
 import { WEEK_TEXT as T } from '../../data/week/text';
-import { canBuy, canClaim, choices, endOf, loadoutActions, nextSlot, sessionOf } from './run';
+import { canBuy, canClaim, choices, endOf, nextSlot, sessionOf, spareActions } from './run';
+import type { ActionKind } from '../battle/duel';
 import type { Session, WeekData, WeekRun } from './types';
 
 /**
@@ -9,13 +10,20 @@ import type { Session, WeekData, WeekRun } from './types';
 
 /** One slot of a session on the calendar: a cell in its session's column, on that slot's row. */
 export type CalendarCell = {
-  session: string;
+  /** Its session, or null on Saturday: the infirmary and the duel are everyone's. */
+  session: string | null;
   /** Its column: sessions running at once sit side by side. */
   column: number;
+  /** How many columns it covers: a session's one; all of them on Saturday. */
+  span: number;
   slot: number;
   /** The activity there: its icon, and its name for screen readers. */
   icon: string;
   label: string;
+  /** Words beside the icon: only the duel's, who it's against. */
+  note?: string;
+  /** What's next, already decided: tap it to go on. */
+  next: boolean;
   /** The session's first and last slot: the block's ends. */
   first: boolean;
   last: boolean;
@@ -40,10 +48,12 @@ export type CalendarRow = {
 /** A relic or potion as the HUD and the spoils show it. */
 export type ItemView = { key: string; name: string; description: string; icon: string };
 
+/** An action in a slot (null: an empty one). */
+export type ActionView = { id: string; name: string; description: string; kind: ActionKind } | null;
+
 export type WeekViewModel = {
   hp: number;
   maxHp: number;
-  opponent: string;
   /** The HUD: gold, potions, relics. */
   bag: { gold: number; potions: ItemView[]; potionSlots: number; relics: ItemView[] };
   /** The duel master's schedule, in its own modal: a row per slot, a column per session running at once. */
@@ -54,26 +64,26 @@ export type WeekViewModel = {
     cells: CalendarCell[];
     /** A session is picked and can be joined. */
     canJoin: boolean;
+    /** What's next is decided (the session's next slot, Saturday's): on to it, or not yet. */
+    canGo: boolean;
   };
-  boons: { id: string; label: string }[];
+  /** Sunday's named stances to pick from, as cards. */
+  stanceCards: { id: string; name: string; description: string }[];
   /** A won fight's spoils, one tap each. */
   rewards: { index: number; icon: string; label: string; note?: string; disabled: boolean }[];
   /** Technique cards to pick from (or one given, to take). */
   cards: { id: string; name: string; description: string }[];
   shop: { title: string; items: { index: number; label: string; note: string; disabled: boolean }[] } | null;
-  /** The menu's Build tab. */
-  techniques: { name: string; description: string }[];
-  /** The menu's Loadout tab: each stance's slots (the action's name, or null), and what can go in them. */
+  /** The menu's Stances tab: the three stances, and the actions owned that aren't in one. */
   loadout: {
-    stances: ({ id: string; name: string } | null)[][];
-    actions: { id: string; name: string; description: string }[];
+    stances: { name: string | null; description: string | null; slots: ActionView[] }[];
+    spare: (NonNullable<ActionView> & { copies: number })[];
   };
 };
 
-/** An action by ID, a basic or a technique: its name and description. */
-const actionOf = (data: WeekData, id: string): { name: string; description: string } => {
-  const def = data.basics[id] ?? data.techniques[id];
-  return { name: def?.name ?? id, description: def?.description ?? '' };
+const actionView = (data: WeekData, id: string): NonNullable<ActionView> => {
+  const def = data.techniques[id];
+  return { id, name: def?.name ?? id, description: def?.description ?? '', kind: def?.kind ?? 'attack' };
 };
 
 /** "Monday Morning" for a slot of the week; Saturday's are after it. */
@@ -93,13 +103,17 @@ const columnsOf = (sessions: Session[]): Record<string, number> => {
   return out;
 };
 
+/** The slot next on the calendar: Saturday morning, then its afternoon, after Friday evening. */
+const calendarNow = (run: WeekRun): number => nextSlot(run) + (run.rested ? 1 : 0);
+
 const rowsOf = (run: WeekRun, data: WeekData): CalendarRow[] => {
-  const now = nextSlot(run);
-  return Array.from({ length: data.tuning.schedule.slots }, (_, slot) => ({
+  const now = calendarNow(run);
+  // Saturday's morning and afternoon too
+  return Array.from({ length: data.tuning.schedule.slots + 2 }, (_, slot) => ({
     label: slotName(slot),
-    day: slot % T.slots.length === 0 ? T.days[slot / T.slots.length][0] : '',
+    day: slot % T.slots.length === 0 ? (T.days[slot / T.slots.length] ?? T.saturday)[0] : '',
     icon: T.slotIcons[slot % T.slots.length],
-    when: slot < now ? 'past' : slot === now && run.phase === 'week' ? 'now' : 'ahead',
+    when: slot < now ? 'past' : slot === now && run.phase !== 'sunday' ? 'now' : 'ahead',
   }));
 };
 
@@ -135,10 +149,20 @@ export const weekView = (run: WeekRun, data: WeekData, { picked, cards = [], ico
     return 'other';
   };
 
+  const width = Math.max(1, ...Object.values(columns).map((c) => c + 1));
+  const { slots } = data.tuning.schedule;
+  const saturday = [
+    { icon: T.activityIcons.infirmary, label: T.activities.infirmary },
+    { icon: T.duel.icon, label: T.duel.label(name(run.opponent)), note: name(run.opponent) },
+  ].map((cell, i): CalendarCell => {
+    const next = run.phase === 'saturday' && !run.pending && calendarNow(run) === slots + i;
+    return { ...cell, session: null, column: 0, span: width, slot: slots + i, first: i === 0, last: i === 1, next, state: next ? 'joined' : i === 0 && run.rested ? 'attended' : 'other' };
+  });
+  const spare = spareActions(run);
+
   return {
     hp: run.hp,
     maxHp: run.maxHp,
-    opponent: T.hud.opponent(name(run.opponent)),
     bag: {
       gold: run.gold,
       potions: run.potions.map((id, index) => potionView(data, id, index, icons.potion)),
@@ -147,21 +171,24 @@ export const weekView = (run: WeekRun, data: WeekData, { picked, cards = [], ico
     },
     calendar: {
       title: T.calendar.title(name(master?.character ?? run.master)),
-      columns: Math.max(1, ...Object.values(columns).map((c) => c + 1)),
+      columns: width,
       rows: rowsOf(run, data),
-      cells: run.schedule.sessions.flatMap((session) => session.activities.map((activity, i) => ({
+      cells: [...run.schedule.sessions.flatMap((session) => session.activities.map((activity, i) => ({
         session: session.id,
         column: columns[session.id],
+        span: 1,
+        next: session.id === run.session && session.start + i === now,
         slot: session.start + i,
         icon: T.activityIcons[activity],
         label: T.activities[activity],
         first: i === 0,
         last: i === session.activities.length - 1,
         state: stateOf(session, session.start + i),
-      }))),
+      }))), ...saturday],
+      canGo: !run.pending && (!!run.session || run.phase === 'saturday'),
       canJoin: !!pickedSession && joinable.has(pickedSession.id),
     },
-    boons: pending?.kind === 'boon' ? pending.offer.map((id) => ({ id, label: data.boons[id]?.name ?? id })) : [],
+    stanceCards: pending?.kind === 'stance' ? pending.offer.map((id) => ({ id, name: data.stances[id].name, description: data.stances[id].description })) : [],
     rewards: pending?.kind === 'reward'
       ? pending.items.map((item, index) => {
         switch (item.kind) {
@@ -195,13 +222,12 @@ export const weekView = (run: WeekRun, data: WeekData, { picked, cards = [], ico
         }),
       }
       : null,
-    techniques: run.techniques.filter((id) => data.techniques[id]).map((id) => ({
-      name: data.techniques[id]?.name ?? id,
-      description: data.techniques[id]?.description ?? '',
-    })),
     loadout: {
-      stances: run.stances.map((slots) => slots.map((id) => (id === null ? null : { id, name: actionOf(data, id).name }))),
-      actions: loadoutActions(run, data).map((id) => ({ id, ...actionOf(data, id) })),
+      stances: run.stances.map((slots, i) => {
+        const named = run.named[i] ? data.stances[run.named[i]] : undefined;
+        return { name: named?.name ?? null, description: named?.description ?? null, slots: slots.map((id) => (id === null ? null : actionView(data, id))) };
+      }),
+      spare: [...new Set(spare)].map((id) => ({ ...actionView(data, id), copies: spare.filter((s) => s === id).length })),
     },
   };
 };

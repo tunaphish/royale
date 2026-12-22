@@ -30,6 +30,9 @@ export interface RingHit {
 }
 
 const ZONE_COLOR = 0xfdfcfa;
+/** Behind each hit zone and the indicator: a dark edge, so they read over pale art under the indicator's light. */
+const ZONE_EDGE = 0x140a10;
+const ZONE_WIDTH = 10;
 /** A hit's countdown: a fill over its arc, this solid. */
 const COUNTDOWN_ALPHA = 0.85;
 const CRIT_COLOR = 0xf2b134;
@@ -225,13 +228,17 @@ export class Ring {
     const a = toRadians(indicator);
     const cos = Math.cos(a);
     const sin = Math.sin(a);
-    g.lineStyle(3, INDICATOR_COLOR, 1);
-    g.lineBetween(
-      this.x + cos * (this.radius - 16),
-      this.y + sin * (this.radius - 16),
-      this.x + cos * (this.radius + 22),
-      this.y + sin * (this.radius + 22),
+    const line = (from: number, to: number) => g.lineBetween(
+      this.x + cos * (this.radius + from), this.y + sin * (this.radius + from),
+      this.x + cos * (this.radius + to), this.y + sin * (this.radius + to),
     );
+    // its dark edge, so it shows over the zones and pale art
+    g.lineStyle(8, ZONE_EDGE, 0.9);
+    line(-19, 25);
+    g.fillStyle(ZONE_EDGE, 0.9);
+    g.fillCircle(this.x + cos * this.radius, this.y + sin * this.radius, 8);
+    g.lineStyle(3, INDICATOR_COLOR, 1);
+    line(-16, 22);
     g.fillStyle(INDICATOR_COLOR, 1);
     g.fillCircle(this.x + cos * this.radius, this.y + sin * this.radius, 5);
   }
@@ -287,13 +294,20 @@ export class Ring {
 
     // the enemy's open zones, each with its crit band at its centre
     for (const zone of this.look?.zones ?? []) {
-      g.lineStyle(8, ZONE_COLOR, 0.7);
+      const from = toRadians(zone.angle - zone.width / 2);
+      const to = toRadians(zone.angle + zone.width / 2);
+      const edge = 2 / this.radius;
+      g.lineStyle(ZONE_WIDTH + 4, ZONE_EDGE, 0.8);
       g.beginPath();
-      g.arc(this.x, this.y, this.radius, toRadians(zone.angle - zone.width / 2), toRadians(zone.angle + zone.width / 2));
+      g.arc(this.x, this.y, this.radius, from - edge, to + edge);
+      g.strokePath();
+      g.lineStyle(ZONE_WIDTH, ZONE_COLOR, 0.95);
+      g.beginPath();
+      g.arc(this.x, this.y, this.radius, from, to);
       g.strokePath();
       if (zone.critWidth <= 0) continue;
       const crit = critArc(zone);
-      g.lineStyle(8, CRIT_COLOR, 1);
+      g.lineStyle(ZONE_WIDTH, CRIT_COLOR, 1);
       g.beginPath();
       g.arc(this.x, this.y, this.radius, toRadians(crit.angle - crit.width / 2), toRadians(crit.angle + crit.width / 2));
       g.strokePath();

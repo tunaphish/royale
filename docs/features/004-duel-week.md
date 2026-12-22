@@ -374,6 +374,16 @@ Earlier findings from play are under Decisions.
 
 - **2026-12-22, more events:** half of every week was training, so sessions looked alike. Events are 37% of rolls (were 22%) and training 38% (was 53%). Six more placeholder events (`week-event-brew`, `-fence`, `-experiment`, `-run`, `-blood`, `-veteran`) make ten, so a run seldom runs out of them.
 
+- **2026-12-22, a smaller start, and a stop between slots** (from the owner):
+  - **Three shops in the whole schedule** (`tuning.schedule.shops`), in slots picked at random: never two in the same slot, nor back to back in a session. They're no longer rolled.
+  - **Between slots the schedule comes back up,** and the player goes on to what's next (Next, or tapping its cell), even with one way to go. Saturday's infirmary and duel are on the calendar too, with who the duel is against.
+  - **Sunday is a pick of 1 of 3 named stances** (`STANCES`), in place of the boons. It goes to the starting stance it suits and can be moved. Lorn's intro is skipped (`tuning.intro`), its story kept.
+  - **Actions are copies.** `WeekRun.techniques` holds every copy owned, the starting six included; each fills one slot, and offers can repeat what's owned. There are no free basics.
+  - **The menu's tabs are Stances and Settings.** Stances shows all three two by two, as in a fight: tap a slot, then another to swap, or a spare action to place it; tap two stances' names to swap which is the named one. Build is gone (its opponent is on the calendar).
+  - **HP:** 80 of 100 on Sunday (was 60 of 60). Enemies and heals weren't changed to match.
+  - **Gold plays the reward sound** (`vow-made`): there's no gold sound.
+  - **Save v22** drops runs on the old kit.
+
 ## Brain Dump
 - Holy shit. Everybody gets assigned a duel. And the preparation and training. You have a match on the upcoming Friday. And you spend the week finding out what they’re preparing to do. Or helping your friends with their duels. It can be an assigned grudge match. Friendly rivalry. Your ELO ranking can go up or down. Man fuck all this battle royale bullshit. 
 	- You still have all the anime drama. Making bets. Someone asks you to make a bet on who’s going to win between mage and witch. They’re angry at each other. Blah blah blah. 

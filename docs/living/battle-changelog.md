@@ -2,6 +2,22 @@
 
 Patch notes for the battle (`docs/living/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.32.0 (2026-12-22)
+
+Named stances, and a smaller start.
+
+**Added**
+- **Named stances** (`STANCES`): Counter, Flow and Reckless are new; Swift, Arcane and Execution are the three passives there were. A stance's name shows on its bar.
+- An attack Counter has made stronger glows gold.
+
+**Changed**
+- **The three starting stances are plain,** and hold two actions each: Attack and Block; Magic and Evade; Buff and Evade. Evade is always bottom right and Block bottom left. (Was 11 actions, a passive on each stance.)
+- **Player HP** 60 → 100. A duel week starts at 80.
+- **The ring reads better over pale art:** hit zones are solid, thicker and dark-edged, the indicator has a dark edge, and its light is half as bright (1.6 → 0.8).
+
+**Removed**
+- `PLAYER.passives`, and the split between `BASICS` and `TECHNIQUES`: every action is in `ACTIONS`, and any can be found.
+
 ## 0.31.2 (2026-12-22)
 
 **Removed**

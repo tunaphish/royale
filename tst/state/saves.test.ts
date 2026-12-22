@@ -28,7 +28,7 @@ describe('save migrations', () => {
 
     const state = new SaveManager(storage).load('main');
 
-    expect(SAVE_VERSION).toBe(21);
+    expect(SAVE_VERSION).toBe(22);
     expect(state).toEqual({ gold: 12, stats: { nerve: 2 }, flags: { met_witch: true }, week: null });
   });
 
@@ -66,6 +66,12 @@ describe('save migrations', () => {
     const storage = memoryStorage();
     storage.set('royale:save:main', JSON.stringify({ version: 20, savedAt: 0, state: { gold: 3, stats: {}, flags: { met_witch: true }, week: { phase: 'week' } } }));
     expect(new SaveManager(storage).load('main')).toEqual({ gold: 3, stats: {}, flags: { met_witch: true }, week: null });
+  });
+
+  it('drops a v21 week, on the old starting kit', () => {
+    const storage = memoryStorage();
+    storage.set('royale:save:main', JSON.stringify({ version: 21, savedAt: 0, state: { gold: 3, stats: {}, flags: {}, week: { phase: 'week' } } }));
+    expect(new SaveManager(storage).load('main')).toEqual({ gold: 3, stats: {}, flags: {}, week: null });
   });
 
   it('takes a v1 save all the way up', () => {

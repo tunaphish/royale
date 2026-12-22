@@ -12,7 +12,8 @@ import type { Activity, ScheduleTuning, WeekSchedule } from './types';
  * 1. Lay camps along a few lanes, each lane a row of camps one after another,
  *    sometimes with an empty slot between. Lay them again until every place
  *    a camp ends is a real fork (`forksWell`).
- * 2. Roll the camps' activities from weights, with the fixed slots and rules.
+ * 2. Put the week's shops in slots picked at random, then roll the rest of the
+ *    camps' activities from weights, with the fixed slots and rules.
  */
 
 /** A repeatable stream of rolls in [0, 1) from a seed (mulberry32). */
@@ -27,7 +28,7 @@ export const rolls = (seed: number): (() => number) => {
 };
 
 /** Activities that can't follow themselves, nor run in two camps at once. */
-const SPECIAL: ReadonlySet<Activity> = new Set(['elite', 'infirmary', 'shop']);
+const SPECIAL: ReadonlySet<Activity> = new Set(['elite', 'infirmary']);
 
 /** A camp before its activities: its first slot and its last. */
 type Span = { lane: number; start: number; end: number };
@@ -39,13 +40,14 @@ const TRIES = 2000;
 export const generateWeek = (seed: number, tuning: ScheduleTuning): WeekSchedule => {
   const roll = rolls(seed);
   const spans = layCamps(tuning, roll);
+  const shops = placeShops(spans, tuning, roll);
   const activities: Activity[][] = spans.map(() => []);
   // slot by slot, so a camp's roll knows what the camps beside it hold
   for (let slot = 0; slot < tuning.slots; slot++) {
     const beside: Activity[] = [];
     spans.forEach((span, i) => {
       if (slot < span.start || slot > span.end) return;
-      const activity = rollActivity(slot, activities[i][activities[i].length - 1] ?? null, beside, tuning, roll);
+      const activity = shops.has(`${i}:${slot}`) ? 'shop' : rollActivity(slot, activities[i][activities[i].length - 1] ?? null, beside, tuning, roll);
       activities[i].push(activity);
       beside.push(activity);
     });
@@ -93,7 +95,23 @@ const forksWell = (spans: Span[], { slots, options }: ScheduleTuning): boolean =
 };
 
 /**
- * Step 2: the fixed slot's activity, or a weighted roll rerolled while it
+ * Step 2, first: the week's shops, as `camp:slot`, anywhere but the fixed
+ * slots: never two in the same slot, nor one after another in a camp.
+ */
+const placeShops = (spans: Span[], tuning: ScheduleTuning, roll: () => number): Set<string> => {
+  const free = spans.flatMap(({ start, end }, camp) =>
+    Array.from({ length: end - start + 1 }, (_, i) => ({ camp, slot: start + i }))).filter(({ slot }) => !tuning.fixed[slot]);
+  const shops: typeof free = [];
+  while (shops.length < tuning.shops && free.length > 0) {
+    const [pick] = free.splice(Math.floor(roll() * free.length), 1);
+    if (shops.some((s) => s.slot === pick.slot || (s.camp === pick.camp && Math.abs(s.slot - pick.slot) === 1))) continue;
+    shops.push(pick);
+  }
+  return new Set(shops.map(({ camp, slot }) => `${camp}:${slot}`));
+};
+
+/**
+ * Step 2, the rest: the fixed slot's activity, or a weighted roll rerolled while it
  * breaks a rule. `before` is what the camp holds just before it, `beside`
  * what the camps running alongside hold in the same slot.
  */

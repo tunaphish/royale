@@ -15,11 +15,11 @@ const step = (fraction: number): number => Math.round(Math.min(1, Math.max(0, fr
 /** ATB shown to a fiftieth of a bar: smooth to the eye, few re-renders. */
 const stepAtb = (value: number): number => Math.round(value * 50) / 50;
 
-const emptySlot = (): SlotView => ({ kind: null, ready: false, channelling: 0, cast: false, readied: false, holding: false, up: false, cost: 0, short: false, curse: null });
+const emptySlot = (): SlotView => ({ kind: null, ready: false, channelling: 0, cast: false, readied: false, holding: false, up: false, cost: 0, short: false, curse: null, primed: false });
 const emptyStance = (): StanceView => ({ value: 0, bars: 6, exhausted: false, channelling: false, leaden: false });
 
 const sameSlot = (a: SlotView, b: SlotView): boolean =>
-  a.kind === b.kind && a.ready === b.ready && a.channelling === b.channelling && a.cast === b.cast && a.readied === b.readied && a.holding === b.holding && a.up === b.up && a.cost === b.cost && a.short === b.short && a.curse === b.curse;
+  a.kind === b.kind && a.ready === b.ready && a.channelling === b.channelling && a.cast === b.cast && a.readied === b.readied && a.holding === b.holding && a.up === b.up && a.cost === b.cost && a.short === b.short && a.curse === b.curse && a.primed === b.primed;
 
 const sameStance = (a: StanceView, b: StanceView): boolean => a.value === b.value && a.bars === b.bars && a.exhausted === b.exhausted && a.channelling === b.channelling && a.leaden === b.leaden;
 
@@ -59,6 +59,8 @@ export class BattleStore {
   stances: StanceView[] = Array.from({ length: STANCE_COUNT }, emptyStance);
   /** What's in every slot, by stance, by name (null: empty); set once a fight. */
   names: (string | null)[][] = [];
+  /** Each stance's name, if it's a named one. */
+  stanceNames: (string | null)[] = [];
   /** The active stance's slots, as they look now. */
   slots: SlotView[] = Array.from({ length: SLOT_COUNT }, emptySlot);
   /** The enemy is staggered. */
@@ -126,8 +128,9 @@ export class BattleStore {
     this.rounds = rounds;
   }
 
-  setNames(names: (string | null)[][]): void {
+  setNames(names: (string | null)[][], stanceNames: (string | null)[]): void {
     this.names = names;
+    this.stanceNames = stanceNames;
   }
 
   setActive(active: number): void {

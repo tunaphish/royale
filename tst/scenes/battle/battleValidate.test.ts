@@ -58,7 +58,7 @@ describe('checkBattleData', () => {
 
   it('catches a loadout with an action that isn\'t there, or the wrong number of stances or slots', () => {
     expect(problemsWith((c) => (c.loadouts.OPENING_LOADOUT.stances[0] = ['attack', 'attack', 'nope', null]))).toEqual([
-      'OPENING_LOADOUT.stances[0][2]: no action "nope" in TECHNIQUES or BASICS',
+      'OPENING_LOADOUT.stances[0][2]: no action "nope" in ACTIONS',
     ]);
     expect(problemsWith((c) => (c.loadouts.TEST_LOADOUT.stances[1] = ['attack']))).toEqual(['TEST_LOADOUT.stances[1]: needs 4 slots, null for an empty one (has 1)']);
     expect(problemsWith((c) => c.loadouts.OPENING_LOADOUT.stances.pop())).toEqual(['OPENING_LOADOUT.stances: needs 3 stances (has 2)']);
@@ -66,19 +66,19 @@ describe('checkBattleData', () => {
 
   it('catches a sprint with no drain, a drain with no hold, and costs past the whole bar or in pieces', () => {
     const problems = problemsWith((c) => {
-      delete c.techniques.sprint.atbPerSecond;
-      c.basics.attack.atbPerSecond = 1;
-      c.techniques.deathblow.atb = 7;
-      c.basics.magic.atb = 0.3;
+      delete c.actions.sprint.atbPerSecond;
+      c.actions.attack.atbPerSecond = 1;
+      c.actions.deathblow.atb = 7;
+      c.actions.magic.atb = 0.3;
       c.player.atb.refillMs = 0;
     });
     expect(problems).toEqual([
       'PLAYER.atb.refillMs: must be > 0 (is 0)',
-      'BASICS.attack.atbPerSecond: drains while held, but it has no hold',
-      'BASICS.magic.atb: must be whole bars, at least 1 (0 only for a hold that drains) (is 0.3)',
-      'TECHNIQUES.deathblow.atb: 7 is more than the whole bar (6)',
-      'TECHNIQUES.sprint.atb: must be whole bars, at least 1 (0 only for a hold that drains) (is 0)',
-      'TECHNIQUES.sprint.atbPerSecond: a sprint needs a drain, or it runs forever',
+      'ACTIONS.attack.atbPerSecond: drains while held, but it has no hold',
+      'ACTIONS.magic.atb: must be whole bars, at least 1 (0 only for a hold that drains) (is 0.3)',
+      'ACTIONS.deathblow.atb: 7 is more than the whole bar (6)',
+      'ACTIONS.sprint.atb: must be whole bars, at least 1 (0 only for a hold that drains) (is 0)',
+      'ACTIONS.sprint.atbPerSecond: a sprint needs a drain, or it runs forever',
     ]);
   });
 
@@ -101,13 +101,13 @@ describe('checkBattleData', () => {
     const problems = problemsWith((c) => {
       c.player.castThreshold = 0;
       c.player.exhaustedTakes = -1;
-      const magic = c.basics.magic.use;
+      const magic = c.actions.magic.use;
       if (magic.kind === 'magic') magic.channelMs = 0;
     });
     expect(problems).toEqual([
       'PLAYER.exhaustedTakes: must be > 0 (is -1)',
       'PLAYER.castThreshold: must be > 0 (is 0)',
-      'BASICS.magic.use.channelMs: must be > 0 (is 0)',
+      'ACTIONS.magic.use.channelMs: must be > 0 (is 0)',
     ]);
   });
 
@@ -128,15 +128,15 @@ describe('checkBattleData', () => {
   });
 
   it('catches an action with no description', () => {
-    expect(problemsWith((c) => (c.techniques.deathblow.description = ' '))).toEqual(['TECHNIQUES.deathblow.description: needs a description: the loadout shows it']);
+    expect(problemsWith((c) => (c.actions.deathblow.description = ' '))).toEqual(['ACTIONS.deathblow.description: needs a description: the loadout shows it']);
   });
 
   it('catches a charge out of range', () => {
     const problems = problemsWith((c) => {
-      const { use } = c.techniques.charge;
+      const { use } = c.actions.charge;
       if (use.kind === 'hold' && use.hold.kind === 'charge') use.hold.maxDamage = 1;
     });
-    expect(problems).toEqual([expect.stringContaining('TECHNIQUES.charge.use.hold.maxDamage')]);
+    expect(problems).toEqual([expect.stringContaining('ACTIONS.charge.use.hold.maxDamage')]);
   });
 
   it('catches a negative hit-stop', () => {

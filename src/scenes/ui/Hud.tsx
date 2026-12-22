@@ -95,13 +95,14 @@ export const Hud = ({ hp, bag, menu, hpKey, hpClassName, goldKey, fresh, onDrink
         <div className={styles.relics}>{bag.relics.map((relic, i) => icon(relic, i, 'relic'))}</div>
       )}
       <div className={styles.hud}>
-        <div key={hpKey} className={`${styles.hp} ${hpClassName ?? ''}`} aria-label={`${hp.label} ${hp.value}/${hp.max}`}>
+        {/* both keys are counters: prefixed, or two that match leave a second bar behind */}
+        <div key={`hp-${hpKey}`} className={`${styles.hp} ${hpClassName ?? ''}`} aria-label={`${hp.label} ${hp.value}/${hp.max}`}>
           <span className={styles.track}>
             <span className={styles.fill} style={{ width: `${share}%` }} />
           </span>
           <span>{hp.value}/{hp.max}</span>
         </div>
-        {bag && <span key={goldKey} className={`${styles.gold} ${goldKey ? styles.goldPulse : ''}`}>{bag.gold}g</span>}
+        {bag && <span key={`gold-${goldKey}`} className={`${styles.gold} ${goldKey ? styles.goldPulse : ''}`}>{bag.gold}g</span>}
         {bag && (
           <span className={styles.potions}>
             {bag.potions.map((potion, i) => icon(potion, i, 'potion'))}

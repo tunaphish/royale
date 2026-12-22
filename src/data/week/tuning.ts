@@ -5,6 +5,9 @@ import type { WeekTuning } from '../../model/week/types';
  * Spire's Act 1, from memory: check them before tuning around them.
  */
 export const WEEK_TUNING: WeekTuning = {
+  // off for now: Lorn's intro (`week-sunday.ink`) comes back once the week has a story around it
+  intro: false,
+  stanceOffer: 3,
   /** The duel master's schedule: sessions laid along lanes, forking where they end (`generate.ts`). Starting points for play. */
   schedule: {
     slots: 15,
@@ -16,7 +19,8 @@ export const WEEK_TUNING: WeekTuning = {
     gap: 0.2,
     options: 2,
     // more events and fewer fights than StS (22 and 53), so sessions differ
-    weights: { event: 37, infirmary: 12, elite: 8, shop: 5, training: 38 },
+    weights: { event: 37, infirmary: 12, elite: 8, training: 38 },
+    shops: 3,
     // Monday morning is training, Wednesday afternoon treasure (StS's floors 1 and 9)
     fixed: { 0: 'training', 7: 'treasure' },
     safeSlots: 5,

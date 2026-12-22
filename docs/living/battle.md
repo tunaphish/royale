@@ -16,9 +16,9 @@ The duel week calls it through `BattleData`.
 ## Scope
 
 - **A fight is HP bars** ("rounds" in code): the knight has 3, each 50 HP. Each is a duel on the ring from the enemy's full HP; the player's HP and Techniques carry across, the stances' bars start over. Losing any loses the fight; emptying the last wins it. Between them the enemy talks and its moveset changes: a mid-fight cutscene, nothing for the player to choose.
-- **Three stances of four slots,** each stance with its own ATB bar. Any action goes in any slot, the same action in more than one if wanted. Swipe between stances. **Each stance is played, then left:** the starting kit's are themed (buff, stagger, attack), and switching costs whatever is being cast.
-- **The loadout is set outside fights:** the duel week's Loadout tab (a test fight uses `TEST_LOADOUT`). No mana.
-- **Crits stay.** The player's only passives are the stances' own (below).
+- **Three stances of four slots,** each stance with its own ATB bar. Any action goes in any slot, the same action in more than one if wanted. Swipe between stances. **Each stance is played, then left:** switching costs whatever is being cast.
+- **The loadout is set outside fights:** the duel week's Stances tab (a test fight uses `TEST_LOADOUT`). No mana.
+- **Crits stay.** The player's only passives are the named stances' (below).
 - **No healing between HP bars:** a duel week's HP is the run's.
 - Tuning in `data/battle.ts`, enemies in `data/enemies/` (one file each, and a table of their techniques); rules in plain modules under `model/battle/`.
 - Not in it yet: potions in fights, player-side Techniques other than Buff, the other enemies (shelved), a free passive between HP bars.
@@ -45,11 +45,17 @@ The duel week calls it through `BattleData`.
 **Three stances, four slots each, a bar each** (`PLAYER.atb`: 6 bars, one every 6s). As each HP bar starts, every stance has 3 bars (`opening`).
 
 - **One stance is active:** its slots are the ones in the player's hands. **Swipe anywhere on the controls** (or tap a bar behind) to switch: free and instant, but **every cast under way is lost**, its bars too, Magic waiting to be fired included. A hold under way ends as the stance changes (a charge goes off where the indicator is), and a readied Deathblow is let go.
-- **Each stance has a passive** (`PLAYER.passives`), tied to the stance, whatever is in its slots: **1**, evades cost half (0.5 bars); **2**, Magic channels 33% faster (6s; not Techniques); **3**, a staggered enemy takes 4 times the damage while it's the active stance, not 3 (Magic fired from it too). Shown in the Loadout tab.
+- **A stance can be a named one** (`STANCES`, by ID; `Loadout.named`), with a passive that works whatever is in its slots, while it's the active stance. The starting three are plain; a duel week opens on a pick of 1 of 3. Its name shows on its bar and in the Stances tab.
+  - **Counter:** after blocking a hit in it, the next attack from it to land does double (its attacks glow gold until then; a miss keeps it).
+  - **Flow:** a crit evade gives back 1 bar.
+  - **Reckless:** deals 50% more, takes 50% more.
+  - **Swift:** evades cost half (0.5 bars).
+  - **Arcane:** Magic channels 33% faster (6s; not Techniques).
+  - **Execution:** a staggered enemy takes 4 times the damage, not 3 (Magic fired from it too).
 - **The active stance refills at its rate, the others twice as fast** (`inactiveRate`). ATB is there to limit how long one stance can be leaned on, not to be maximized by switching. **Haste** speeds up all three.
 - **Channelling doesn't tie a stance up:** its other slots still work and it keeps refilling. Each slot channels one cast at a time.
 - **Overspending** a stance (paying more than its bar holds) takes it below empty: **it's exhausted** (red, EXHAUSTED) until it refills to empty, its slots doing nothing. **While any stance is exhausted, every blow that hurts does double** (`exhaustedTakes`). A hold that drains its stance below empty stops.
-- **Costs are whole bars, at least 1** (0 only for a hold that drains: Block, Sprint; stance 1's passive makes its evades half a bar), drawn as bars on each slot, red while the stance is short of them.
+- **Costs are whole bars, at least 1** (0 only for a hold that drains: Block, Sprint; Swift makes its evades half a bar), drawn as bars on each slot, red while the stance is short of them.
 
 ## Actions (the player)
 
@@ -78,7 +84,7 @@ The duel week calls it through `BattleData`.
 | **Charge** | 1 when let go, 0.5 a second held | Hold to charge (3.5s to full), let go to strike: 3–15 (+4 on a crit), building exponentially; the indicator speeds up the same way, 160 to 360°/s. |
 | **Sprint** | 0, 1 a second | Hold: the indicator at 300°/s. |
 
-**The starting kit** (`OPENING_LOADOUT`): a theme a stance. **1, the buffer:** Buff, Haste, Block, Evade. **2, the staggerer:** Magic, Magic, Evade. **3, the attacker and all-rounder:** Attack, Magic, Evade, Block. The plan it's built for: buff up first, evading to keep the casts; stagger her with the two Magics; switch to the attacker for the Stagger. A test fight (`TEST_LOADOUT`) uses the same.
+**The starting kit** (`OPENING_LOADOUT`): three plain stances, two actions each. **1:** Attack, Block. **2:** Magic, Evade. **3:** Buff, Evade. What repeats sits in the same slot each time: Evade bottom right, Block bottom left. The rest is empty, to fill with what a week deals: each copy of an action owned fills one slot. A test fight (`TEST_LOADOUT`) uses the same.
 
 ## Casts
 
@@ -115,7 +121,7 @@ The stage and the text are the world; the battle's UI is laid over it (`design.m
 2. **It shows the technique it added:** the name types out at the top, it strikes its pose with the pick's sound and a burst (`REVEAL` in `battleLook.ts`). **A technique it drops isn't shown.**
 3. **The next HP bar starts by itself:** every stance at 3 bars, the player's HP and Techniques as they were.
 
-**The player has 60 HP**, carried across every HP bar.
+**The player has 100 HP** (a duel week starts them at 80), carried across every HP bar.
 
 ## The enemy
 
@@ -221,7 +227,7 @@ The main menu's **Battle** lists every enemy in `ENEMIES`, with its HP bars and 
 **Enemy techniques** are `EnemyTechniqueDef`s, active or passive by their effect (`isActiveEffect`), data by ID. What they build on the ring has a `built` hook (how many of its arcs are up), which Stagger counts.
 
 **Where things are:**
-- **`data/battle.ts`**: `PLAYER` (health, indicator speed, `attackCritWidth`, `atb`, `exhaustedTakes`, `block`, `castThreshold`), `STAGGER`, `ZONES`, `BASICS`, `TECHNIQUES` (the finds), `ACTIONS`, `OPENING_LOADOUT`, `TEST_LOADOUT`, `MATCH_CONTENT` and `HIT_STOP_MS`.
+- **`data/battle.ts`**: `PLAYER` (health, indicator speed, `attackCritWidth`, `atb`, `exhaustedTakes`, `block`, `castThreshold`), `STAGGER`, `ZONES`, `STANCES` (the named stances), `ACTIONS`, `OPENING_LOADOUT`, `TEST_LOADOUT`, `MATCH_CONTENT` and `HIT_STOP_MS`.
 - **`data/enemies/`**: one file each (an `EnemyDef` with its `behavior`), `ENEMY_TECHNIQUES` (`techniques.ts`), and `ENEMIES` (fought), `SHELVED_ENEMIES` and `DRESSED_ROUND_STORY` (`index.ts`).
 - **`data/battleLook.ts`** how it looks and sounds; **`data/battleText.ts`** every word on screen (`BATTLE_TEXT`).
 - **`model/battle/`**, plain modules tested in `tst/model/battle/`:
