@@ -39,12 +39,12 @@ export const ENEMY_TECHNIQUES: Record<string, EnemyTechniqueDef> = {
   meteor: {
     // the mage's signature: a big, wide, slow cast ahead of the indicator, half the player's HP (60). At 160°/s the
     // indicator gets into it 0.6s after it shows (through by 0.9s) and again 2.8–3.2s in, before it lands at 5.7s:
-    // two full turns, even slowed by every well of hers. Three Attacks stop it (four on its ward, in Arcane Ward)
+    // two full turns, even slowed by every well of hers. Four Attacks stop it, or two Disrupts (one more on its ward, in Arcane Ward)
     name: 'Meteor', icon: '☄️',
     description: 'A huge, slow cast. Strike it before it lands.',
     effect: {
       kind: 'attack',
-      attack: { name: 'Meteor', aim: 'indicator', cast: true, hits: [{ offset: 120, width: 50, windupMs: 5700, damage: 30, threshold: 12 }] },
+      attack: { name: 'Meteor', aim: 'indicator', cast: true, hits: [{ offset: 120, width: 50, windupMs: 5700, damage: 30, threshold: 16 }] },
     },
   },
   'hundred-cuts': {

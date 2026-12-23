@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 // these tests are timed against a half-second announcement, whatever the game's is
 vi.mock('../../../src/data/battle', async (importOriginal) => ({ ...(await importOriginal<object>()), ANNOUNCE_MS: 500 }));
-import { PLAYER, STAGGER } from '../../../src/data/battle';
+import { ACTIONS, PLAYER, STAGGER } from '../../../src/data/battle';
+import { ENEMY_TECHNIQUES } from '../../../src/data/enemies/techniques';
 import { Duel, type PlayerTechnique } from '../../../src/model/battle/duel';
 import type { EnemyAttackDef, PlacedAction, StanceDef } from '../../../src/model/battle/types';
 import {
@@ -515,6 +516,359 @@ describe('named stances', () => {
     const away = withStances([reckless]);
     away.switchStance(1);
     expect(run(away, 2600).find((e) => e.kind === 'hurt')).toMatchObject({ damage: 10 });
+  });
+});
+
+describe('Disrupt', () => {
+  const DISRUPT: PlacedAction = { ...ACTIONS.disrupt, stance: 0, slot: 3 };
+  const casting = (threshold: number) => enemy((def) => (def.behavior.strings = [{ moves: [flare((a) => (a.hits[0].threshold = threshold))] }]));
+
+  it('counts for 8 toward a cast, whatever it does to the enemy', () => {
+    const duel = duelWith({ foe: casting(8), actions: [DISRUPT], setup: { techniques: [BUFFED] } });
+    run(duel, 1600);
+    pick(duel, DISRUPT);
+    const events = press(duel, 0);
+    expect(kinds(events)).toEqual(['interrupt', 'strike']);
+    expect(events[1]).toMatchObject({ damage: 3 });
+  });
+
+  it("takes two to stop Meteor, upgraded and with Buff up too", () => {
+    const meteor = ENEMY_TECHNIQUES.meteor.effect;
+    const threshold = meteor.kind === 'attack' ? meteor.attack.hits[0].threshold! : NaN;
+    for (const id of ['disrupt', 'disrupt+']) {
+      const action: PlacedAction = { ...ACTIONS[id], stance: 0, slot: 3 };
+      const duel = duelWith({ foe: casting(threshold), actions: [action], setup: { techniques: [BUFFED] } });
+      run(duel, 1600);
+      pick(duel, action);
+      expect(kinds(press(duel, 0))).toEqual(['cast-hit', 'strike']);
+      expect(kinds(press(duel, 0))).toEqual(['interrupt', 'strike']);
+    }
+  });
+});
+
+describe('Cadence', () => {
+  const CADENCE: PlacedAction = { ...ACTIONS.cadence, stance: 0, slot: 3 };
+  const start = () => {
+    const duel = duelWith({ actions: [CADENCE, ATTACK] });
+    pick(duel, CADENCE);
+    return duel;
+  };
+  /** Strikes at `angle`, the indicator there, with a bar to pay for it. */
+  const hit = (duel: Duel, angle: number) => {
+    fill(duel);
+    duel.indicator = angle;
+    const strike = press(duel, angle).find((e) => e.kind === 'strike');
+    return strike?.kind === 'strike' ? strike.damage : null;
+  };
+  // clear of the crit bands
+  const [A, B, C, D] = [45, 135, 225, 315].map((angle) => angle + 6);
+
+  it('doubles for each zone struck in a row, going round, then starts over', () => {
+    const duel = start();
+    expect([A, B, C, D, A].map((angle) => hit(duel, angle))).toEqual([2, 4, 8, 16, 2]);
+    expect(duel.slotView(0, CADENCE.slot)).toMatchObject({ chainOf: 4, chain: 1 });
+  });
+
+  it('starts over on a miss, on the same zone again, and on one skipped', () => {
+    const missed = start();
+    hit(missed, A);
+    expect(hit(missed, 90)).toBeNull();
+    expect(hit(missed, B)).toBe(2);
+    const again = start();
+    hit(again, A);
+    expect(hit(again, A)).toBe(2);
+    const skipped = start();
+    hit(skipped, A);
+    expect(hit(skipped, C)).toBe(2);
+  });
+
+  it('starts over once the next zone goes by unstruck, but waits on a press still being told from a swipe', () => {
+    const duel = start();
+    hit(duel, A);
+    // just past the next zone's end
+    duel.indicator = 144;
+    duel.awaitingPress = true;
+    run(duel, 50);
+    expect(duel.chain).not.toBeNull();
+    duel.awaitingPress = false;
+    run(duel, 50);
+    expect(duel.chain).toBeNull();
+  });
+
+  it('holds as the indicator runs on to the next zone', () => {
+    const duel = start();
+    hit(duel, A);
+    run(duel, 500);
+    expect(duel.indicator).toBeGreaterThan(124);
+    fill(duel);
+    expect(press(duel, duel.indicator).find((e) => e.kind === 'strike')).toMatchObject({ damage: 4 });
+  });
+});
+
+describe('Pin', () => {
+  it('makes the Stagger it brings longer; other Magic does not', () => {
+    const PIN: PlacedAction = { ...MAGIC, use: { kind: 'magic', channelMs: 1000, damage: 4, staggerMs: 3000 } };
+    const staggerMs = (magic: PlacedAction) => {
+      const duel = duelWith({ techniques: [ONE_PLATE], actions: [magic] });
+      const stagger = magicAt(duel, 45).find((e) => e.kind === 'stagger');
+      return stagger?.kind === 'stagger' ? stagger.ms : null;
+    };
+    expect(staggerMs(MAGIC)).toBe(STAGGER.ms);
+    expect(staggerMs(PIN)).toBe(STAGGER.ms + 3000);
+  });
+});
+
+describe('Ward', () => {
+  const WARD: PlacedAction = { ...ACTIONS.ward, stance: 1, slot: 0, use: { kind: 'magic', channelMs: 100, damage: 0, wards: true } };
+  const WARDED_BLOCK: PlacedAction = { ...BLOCK, stance: 1 };
+  const warded = (fixture: Fixture = {}) => {
+    const duel = duelWith({ actions: [WARD, WARDED_BLOCK, EVADE], ...fixture });
+    pick(duel, WARD);
+    press(duel, 0);
+    // it goes up by itself
+    expect(kinds(run(duel, 150))).toEqual(['ward']);
+    expect(duel.casts).toEqual([]);
+    return duel;
+  };
+
+  it('stops the next hit whole, once; the enemy is untouched', () => {
+    const duel = warded();
+    expect(duel.enemy.health).toBe(duel.enemy.def.health);
+    const first = run(duel, 2600);
+    expect(kinds(first)).toContain('warded');
+    expect(kinds(first)).not.toContain('hurt');
+    expect(kinds(run(duel, 7000))).toContain('hurt');
+  });
+
+  it("stops enemy Magic, which then takes no Technique", () => {
+    const duel = warded({ foe: flaring(), setup: { techniques: [BUFFED] } });
+    expect(kinds(run(duel, 2600))).toContain('warded');
+    expect(duel.techniques).toHaveLength(1);
+  });
+
+  it('stays up through a blow Block stops whole', () => {
+    const duel = warded({ foe: enemy((def) => (def.behavior.strings = [{ moves: [attack('Jab', PLAYER.block.reduction)] }])) });
+    run(duel, 2000);
+    pick(duel, WARDED_BLOCK);
+    press(duel, 0);
+    expect(run(duel, 700).find((e) => e.kind === 'hurt')).toMatchObject({ damage: 0 });
+    expect(duel.ward).not.toBeNull();
+  });
+
+  it('goes up once, and is lost on a switch of stance', () => {
+    const duel = warded();
+    expect(duel.slotView(1, 0)).toMatchObject({ up: true, ready: false });
+    expect(press(duel, 0)).toEqual([]);
+    expect(kinds(duel.switchStance(0))).toEqual(['fizzle', 'switch']);
+    expect(duel.ward).toBeNull();
+  });
+});
+
+describe('Absorb', () => {
+  it('takes a little off each hit, and gives a bar back for it', () => {
+    const ABSORB: PlacedAction = { ...ACTIONS.absorb, stance: 0, slot: 2 };
+    const duel = duelWith({ actions: [ABSORB] });
+    run(duel, 2300);
+    duel.stances[0].atb.value = 1;
+    pick(duel, ABSORB);
+    press(duel, 0);
+    expect(run(duel, 300).find((e) => e.kind === 'hurt')).toMatchObject({ damage: 7, blocked: true });
+    // a bar back, less what holding it took
+    expect(duel.stances[0].atb.value).toBeGreaterThan(1.7);
+  });
+});
+
+describe('Quake and Comet', () => {
+  const three = technique({ kind: 'plate', sets: [[0, 1, 2]], heavyFrom: 20, takes: 0.5 }, 'Plate');
+  const as = (id: string): PlacedAction => ({ ...ACTIONS[id], stance: MAGIC.stance, slot: MAGIC.slot });
+
+  it('Quake breaks everything the enemy built, wherever it lands, and staggers it', () => {
+    const duel = duelWith({ techniques: [three], actions: [as('quake')] });
+    const events = magicAt(duel, 315);
+    expect(kinds(events)).toEqual(['magic', 'stagger']);
+    expect(events[0]).toMatchObject({ arcs: [{ angle: 45 }, { angle: 135 }, { angle: 225 }] });
+    expect(duel.enemy.built).toBe(0);
+    run(duel, STAGGER.ms + 50);
+    expect(duel.enemy.built).toBe(3);
+  });
+
+  it('Comet hits hard and breaks nothing; into a Stagger, three times as hard', () => {
+    const duel = duelWith({ techniques: [ONE_PLATE], actions: [as('comet')] });
+    expect(magicAt(duel, 45)[0]).toMatchObject({ kind: 'magic', damage: 14, arcs: [] });
+    expect(duel.enemy.built).toBe(1);
+    duel.enemy.stagger(duel.clock, 5000);
+    expect(magicAt(duel, 45)[0]).toMatchObject({ damage: 14 * STAGGER.takes });
+  });
+});
+
+describe('Decoy, Keen Edge and Thorns', () => {
+  const up = (id: string): PlayerTechnique => {
+    const { name, use } = ACTIONS[id];
+    if (use.kind !== 'technique') throw new Error(`${id} is no Technique`);
+    return { name, stance: 2, slot: 0, effect: use.effect };
+  };
+
+  it('enemy Magic takes Decoy before older Techniques, then the oldest', () => {
+    const duel = duelWith({ foe: flaring(), setup: { techniques: [BUFFED, up('thorns'), up('decoy')] } });
+    const lost = run(duel, 10000).flatMap((e) => (e.kind === 'disable' ? [e.name] : []));
+    expect(lost).toEqual(['Decoy', 'Buff']);
+  });
+
+  it('Keen Edge widens every crit band, hits on the ring too, until it is taken', () => {
+    const KEEN: PlacedAction = { ...ACTIONS['keen-edge'], stance: 1, slot: 0, use: { kind: 'technique', channelMs: 100, effect: { kind: 'crits', multiplier: 3 } } };
+    const duel = duelWith({ actions: [KEEN, ATTACK, EVADE] });
+    run(duel, 1600);
+    const wide = duel.hits[0].critWidth;
+    pick(duel, KEEN);
+    press(duel, 0);
+    run(duel, 150);
+    expect(duel.hits[0].critWidth).toBe(wide * 3);
+    expect(duel.enemy.zones.map((zone) => zone.critWidth)).toEqual([9, 9, 9, 9]);
+    pick(duel, EVADE);
+    expect(press(duel, 4)[0]).toMatchObject({ kind: 'evade', crit: true });
+    pick(duel, ATTACK);
+    expect(press(duel, 139).find((e) => e.kind === 'strike')).toMatchObject({ crit: true });
+
+    const taken = duelWith({ foe: flaring(), setup: { techniques: [up('keen-edge')] } });
+    expect(taken.enemy.zones[0].critWidth).toBe(9);
+    run(taken, 2600);
+    expect(taken.techniques).toEqual([]);
+    expect(taken.enemy.zones[0].critWidth).toBe(3);
+  });
+
+  it('Thorns hurts the enemy for a hit that lands, blocked too, not an evaded one', () => {
+    const lostTo = (act: (duel: Duel) => void) => {
+      const duel = duelWith({ setup: { techniques: [up('thorns')] } });
+      run(duel, 2000);
+      act(duel);
+      run(duel, 600);
+      return duel.enemy.def.health - duel.enemy.health;
+    };
+    expect(lostTo(() => {})).toBe(2);
+    expect(lostTo((duel) => (pick(duel, BLOCK), press(duel, 90)))).toBe(2);
+    expect(lostTo((duel) => (pick(duel, EVADE), press(duel, POKE_EDGE)))).toBe(0);
+  });
+
+  it('Thorns can win the HP bar, but not with a hit that takes the player down', () => {
+    const end = (health: number) => {
+      const duel = duelWith({ setup: { techniques: [up('thorns')], health } });
+      duel.enemy.health = 2;
+      run(duel, 2600);
+      return duel.result;
+    };
+    expect(end(100)).toBe('won');
+    expect(end(5)).toBe('lost');
+  });
+});
+
+describe('Conduit', () => {
+  const CONDUIT: PlacedAction = { ...ACTIONS.conduit, stance: 1, slot: 1 };
+  const SLOW: PlacedAction = { ...MAGIC, use: { kind: 'magic', channelMs: 5000, damage: 8 } };
+  const channelling = () => {
+    const duel = duelWith({ actions: [SLOW, CONDUIT] });
+    pick(duel, SLOW);
+    press(duel, 0);
+    pick(duel, CONDUIT);
+    return duel;
+  };
+
+  it('brings every cast 2s further along when it lands', () => {
+    const duel = channelling();
+    expect(kinds(press(duel, RESTING))).toEqual(['strike', 'quicken']);
+    expect(duel.slotView(1, SLOW.slot).channelling).toBeCloseTo(0.4, 5);
+    fill(duel);
+    press(duel, RESTING);
+    expect(kinds(run(duel, 950))).not.toContain('cast-ready');
+    expect(kinds(run(duel, 100))).toContain('cast-ready');
+  });
+
+  it('does nothing for them on a miss', () => {
+    const duel = channelling();
+    expect(kinds(press(duel, 90))).toEqual(['miss']);
+    expect(duel.slotView(1, SLOW.slot).channelling).toBe(0);
+  });
+});
+
+describe('Crack', () => {
+  const CRACK: PlacedAction = { ...ACTIONS.crack, stance: 0, slot: 3 };
+  const two = technique({ kind: 'plate', sets: [[0, 2]], heavyFrom: 20, takes: 0.5 }, 'Plate');
+
+  it('breaks one thing on a crit, there or the nearest, the last of them staggering the enemy', () => {
+    const duel = duelWith({ techniques: [two], actions: [CRACK] });
+    pick(duel, CRACK);
+    expect(kinds(press(duel, RESTING))).toEqual(['strike']);
+    expect(duel.enemy.built).toBe(2);
+    fill(duel);
+    // the open zone at 315: 45 and 225 are as near, so one goes
+    expect(kinds(press(duel, 315))).toEqual(['strike', 'crack']);
+    expect(duel.enemy.built).toBe(1);
+    fill(duel);
+    expect(kinds(press(duel, 225))).toEqual(['strike', 'crack', 'stagger']);
+  });
+
+  it('just hurts an enemy with nothing built', () => {
+    const duel = duelWith({ actions: [CRACK] });
+    pick(duel, CRACK);
+    expect(kinds(press(duel, 135))).toEqual(['strike']);
+  });
+});
+
+describe('Burnout and Poison', () => {
+  const BURNOUT: PlacedAction = { ...ACTIONS.burnout, stance: 0, slot: 3 };
+  const DECOY: PlayerTechnique = { name: 'Decoy', stance: 2, slot: 0, effect: { kind: 'decoy' } };
+  const POISON: PlayerTechnique = { name: 'Poison', stance: 2, slot: 1, effect: { kind: 'poison', damage: 1, everyMs: 2000 } };
+
+  it('Burnout does 6 for each Technique, and uses them all up', () => {
+    const duel = duelWith({ actions: [BURNOUT], setup: { techniques: [DECOY, POISON] } });
+    pick(duel, BURNOUT);
+    const events = press(duel, RESTING);
+    expect(events[0]).toMatchObject({ kind: 'strike', damage: 12 });
+    expect(events[1]).toEqual({ kind: 'burnout', count: 2 });
+    expect(duel.techniques).toEqual([]);
+  });
+
+  it('Burnout loses them on a miss too, and does nothing, for nothing, without one', () => {
+    const duel = duelWith({ actions: [BURNOUT], setup: { techniques: [DECOY] } });
+    pick(duel, BURNOUT);
+    expect(kinds(press(duel, 90))).toEqual(['miss', 'burnout']);
+    expect(duel.techniques).toEqual([]);
+    const { value } = duel.stances[0].atb;
+    expect(duel.slotView(0, 3).ready).toBe(false);
+    expect(press(duel, RESTING)).toEqual([]);
+    expect(duel.stances[0].atb.value).toBe(value);
+  });
+
+  it('Poison takes 1 HP every 2s, and can win the HP bar', () => {
+    const duel = duelWith({ setup: { techniques: [POISON] } });
+    run(duel, 6000);
+    expect(duel.enemy.def.health - duel.enemy.health).toBe(3);
+    duel.enemy.health = 1;
+    run(duel, 2000);
+    expect(duel.result).toBe('won');
+  });
+});
+
+describe('a sprint let go', () => {
+  const DODGING: PlacedAction = { ...ACTIONS.sprint, stance: 0, slot: 2 };
+  const sprinting = () => {
+    const duel = duelWith({ actions: [DODGING] });
+    run(duel, 1600);
+    pick(duel, DODGING);
+    press(duel, 0);
+    return duel;
+  };
+
+  it("in an attack's arc dodges it, for a bar", () => {
+    const duel = sprinting();
+    expect(kinds(release(duel, POKE_EDGE))).toEqual(['hold-end', 'evade']);
+    expect(duel.stances[0].atb.value).toBe(2);
+    expect(kinds(run(duel, 1000))).not.toContain('hurt');
+  });
+
+  it('anywhere else just stops, for nothing', () => {
+    const duel = sprinting();
+    expect(kinds(release(duel, 90))).toEqual(['hold-end']);
+    expect(duel.stances[0].atb.value).toBe(3);
   });
 });
 

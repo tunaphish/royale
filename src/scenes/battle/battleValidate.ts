@@ -1,7 +1,7 @@
 import * as battle from '../../data/battle';
 import * as enemies from '../../data/enemies';
 import * as look from '../../data/battleLook';
-import type { ActionDef, EnemyAttackDef, EnemyDef, EnemyTechniqueDef, InjuryDef, Loadout, PlayerTuning, StanceDef, ZoneDef } from '../../model/battle/types';
+import type { ActionDef, BlowDef, EnemyAttackDef, EnemyDef, EnemyTechniqueDef, InjuryDef, Loadout, PlayerTuning, StanceDef, ZoneDef } from '../../model/battle/types';
 import { ACTIVE_EFFECTS, effectModule, type Checks } from '../../model/battle/effects';
 import { honed } from '../../model/battle/effects/hone';
 import { evadeWindows } from '../../model/battle/reach';
@@ -133,9 +133,11 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
   if (content.zones.length === 0) fail('ZONES', 'needs at least one: there would be nothing to hit');
 
   /** A blow's damage: none negative. */
-  const blow = (where: string, def: { damage: number; critDamage: number }) => {
+  const blow = (where: string, def: BlowDef) => {
     notNegative(`${where}.damage`, def.damage);
     notNegative(`${where}.critDamage`, def.critDamage);
+    if (def.castDamage !== undefined) positive(`${where}.castDamage`, def.castDamage);
+    if (def.quickens !== undefined) positive(`${where}.quickens`, def.quickens);
   };
   /** An action: its costs in whole bars, and what it does in range. */
   const action = (where: string, def: ActionDef) => {
@@ -152,7 +154,12 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
     switch (use.kind) {
       case 'tap':
         if (use.tap.kind === 'blow') blow(`${where}.use.tap.blow`, use.tap.blow);
-        else if (use.tap.refund !== undefined) notNegative(`${where}.use.tap.refund`, use.tap.refund);
+        else if (use.tap.kind === 'burnout') blow(`${where}.use.tap`, use.tap);
+        else if (use.tap.kind === 'cadence') {
+          if (use.tap.damage.length < 2) fail(`${where}.use.tap.damage`, 'needs at least two blows, or there is nothing to build');
+          use.tap.damage.forEach((damage, i) => notNegative(`${where}.use.tap.damage[${i}]`, damage));
+          notNegative(`${where}.use.tap.critBonus`, use.tap.critBonus);
+        } else if (use.tap.refund !== undefined) notNegative(`${where}.use.tap.refund`, use.tap.refund);
         return;
       case 'hold':
         if (use.hold.kind === 'charge') {
@@ -165,9 +172,11 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
         }
         if (use.hold.kind === 'sprint') {
           positive(`${where}.use.hold.indicatorSpeed`, use.hold.indicatorSpeed);
+          if (use.hold.evadeAtb !== undefined) positive(`${where}.use.hold.evadeAtb`, use.hold.evadeAtb);
           if (!(def.atbPerSecond! > 0)) fail(`${where}.atbPerSecond`, 'a sprint needs a drain, or it runs forever');
         }
         if (use.hold.kind === 'block' && use.hold.reduction !== undefined) notNegative(`${where}.use.hold.reduction`, use.hold.reduction);
+        if (use.hold.kind === 'block' && use.hold.gives !== undefined) positive(`${where}.use.hold.gives`, use.hold.gives);
         if (use.hold.kind === 'block' && !(def.atbPerSecond! > 0)) fail(`${where}.atbPerSecond`, 'Block needs a drain, or it holds forever');
         return;
       case 'ready':
@@ -177,11 +186,14 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
       case 'magic':
         positive(`${where}.use.channelMs`, use.channelMs);
         notNegative(`${where}.use.damage`, use.damage);
+        if (use.staggerMs !== undefined) positive(`${where}.use.staggerMs`, use.staggerMs);
         if (use.threshold !== undefined) positive(`${where}.use.threshold`, use.threshold);
         return;
       case 'technique':
         positive(`${where}.use.channelMs`, use.channelMs);
-        positive(`${where}.use.effect.multiplier`, use.effect.multiplier);
+        if ('multiplier' in use.effect) positive(`${where}.use.effect.multiplier`, use.effect.multiplier);
+        if ('damage' in use.effect) positive(`${where}.use.effect.damage`, use.effect.damage);
+        if (use.effect.kind === 'poison') positive(`${where}.use.effect.everyMs`, use.effect.everyMs);
         if (use.threshold !== undefined) positive(`${where}.use.threshold`, use.threshold);
         return;
     }

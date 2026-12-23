@@ -87,41 +87,66 @@ export interface BlowDef {
   critDamage: number;
   /** Lands only on a crit band; anywhere else it misses. */
   critOnly?: boolean;
+  /** What it counts as toward a cast's threshold, whatever makes the player's blows stronger (Disrupt); its damage if left out. */
+  castDamage?: number;
+  /** Landing, it takes this many ms off every cast the player is channelling (Conduit). */
+  quickens?: number;
+  /** Landing as a crit, it breaks one thing the enemy built: what's there, else the nearest (Crack). */
+  cracks?: boolean;
 }
 
 /** What a tap does. */
 export type TapDef =
   | { kind: 'blow'; blow: BlowDef }
   /** Evade: inside an enemy hit's arc it dodges that hit (not a cast), giving back `refund` bars; outside one, a miss. */
-  | { kind: 'evade'; refund?: number };
+  | { kind: 'evade'; refund?: number }
+  /**
+   * Cadence: a blow that does more for each zone struck in a row, going round
+   * the ring: `damage`, blow by blow (`critBonus` more on a crit). After the
+   * last, a miss, a zone let go by or a switch of stance, it starts over.
+   */
+  | { kind: 'cadence'; damage: number[]; critBonus: number }
+  /** Burnout: a blow of `damage` (`critDamage` on a crit) for each of the player's Techniques up, all of them gone, landing or not. Nothing without one. */
+  | { kind: 'burnout'; damage: number; critDamage: number };
 
 /** What a hold does, for as long as it's held. */
 export type HoldDef =
-  /** Block: every blow that lands does `reduction` less (`PlayerTuning.block`'s if left out). */
-  | { kind: 'block'; reduction?: number }
+  /** Block: every blow that lands does `reduction` less (`PlayerTuning.block`'s if left out), and gives back `gives` bars (Absorb; none if left out). */
+  | { kind: 'block'; reduction?: number; gives?: number }
   /**
    * A charge: let go, a blow where the indicator is, from `damage` to
    * `maxDamage`, building exponentially over `chargeMs`; the indicator speeds
    * up the same way, to `maxIndicatorSpeed`.
    */
   | { kind: 'charge'; chargeMs: number; damage: number; maxDamage: number; critBonus: number; maxIndicatorSpeed: number }
-  /** A sprint: the indicator goes at `indicatorSpeed` while it's held. */
-  | { kind: 'sprint'; indicatorSpeed: number };
+  /** A sprint: the indicator goes at `indicatorSpeed` while it's held. Let go inside an enemy hit's arc, it dodges that hit for `evadeAtb` bars (it doesn't if left out). */
+  | { kind: 'sprint'; indicatorSpeed: number; evadeAtb?: number };
 
 /** What a player Technique does while it's up. */
 export type PlayerTechniqueEffect =
   /** The player's damage (blows and Magic) is this many times as much: each one up multiplies. */
   | { kind: 'damage'; multiplier: number }
   /** Every stance's bar refills this many times as fast: each one up multiplies. */
-  | { kind: 'haste'; multiplier: number };
+  | { kind: 'haste'; multiplier: number }
+  /** Every crit band is this many times as wide, at most its arc: the enemy's zones', and its hits' (for evades). */
+  | { kind: 'crits'; multiplier: number }
+  /** Enemy Magic takes it before any other, however new it is. */
+  | { kind: 'decoy' }
+  /** Every hit that lands on the player, blocked or not, does this much back to the enemy. */
+  | { kind: 'thorns'; damage: number }
+  /** The enemy loses `damage` HP every `everyMs`. */
+  | { kind: 'poison'; damage: number; everyMs: number };
 
 /**
  * How an action is used, from its slot:
  * - `tap`: it goes off as the slot goes down (Attack, Evade).
  * - `hold`: it runs while the slot is held (Block, Charge, Sprint).
  * - `ready`: the first tap readies it (the indicator at `indicatorSpeed`), the next strikes (Deathblow).
- * - `magic`: tapped, it channels for `channelMs`, locking its stance; cast, a tap of its slot fires it where the indicator is.
- * - `technique`: tapped, it channels for `channelMs`, locking its stance; cast, it's up until enemy Magic disables it.
+ * - `magic`: tapped, it channels for `channelMs`; cast, a tap of its slot fires it where the indicator is. If it breaks the last
+ *   thing the enemy built, the Stagger lasts `staggerMs` longer (Pin). `breaks`: what it breaks of the enemy's
+ *   (what's built where it lands, if left out): `all` of it (Quake), or `nothing` (Comet). `wards`: it isn't fired but goes up as it's
+ *   cast, and the next hit to get through to the player does nothing (Ward), until the stance is switched.
+ * - `technique`: tapped, it channels for `channelMs`; cast, it's up until enemy Magic disables it.
  *
  * A cast (`magic`, `technique`) breaks once the damage that reaches the
  * player while it channels (or waits to be fired) comes to its `threshold`
@@ -131,7 +156,7 @@ export type ActionUse =
   | { kind: 'tap'; tap: TapDef }
   | { kind: 'hold'; hold: HoldDef }
   | { kind: 'ready'; blow: BlowDef; indicatorSpeed: number }
-  | { kind: 'magic'; channelMs: number; damage: number; threshold?: number }
+  | { kind: 'magic'; channelMs: number; damage: number; threshold?: number; staggerMs?: number; breaks?: 'all' | 'nothing'; wards?: boolean }
   | { kind: 'technique'; channelMs: number; effect: PlayerTechniqueEffect; threshold?: number };
 
 /**

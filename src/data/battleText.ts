@@ -37,6 +37,11 @@ export const BATTLE_TEXT = {
     evade: (crit: boolean) => `${crit ? 'CRIT ' : ''}EVADE`,
     /** A blow blocked. */
     blocked: 'blocked',
+    /** Crack breaking something the enemy built. */
+    crack: 'CRACK',
+    /** The player's Ward going up, and a hit meeting it. */
+    ward: 'WARD',
+    warded: 'warded',
     /** A blow that hurt. */
     hurt: (damage: number) => `-${Math.round(damage)}`,
     thorns: 'thorns!',

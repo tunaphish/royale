@@ -1,4 +1,4 @@
-import { ANNOUNCE_MS, STAGGER } from '../../data/battle';
+import { ANNOUNCE_MS } from '../../data/battle';
 import { BATTLE_TEXT } from '../../data/battleText';
 import type { Duel } from './duel';
 import type { CurseKind } from './effects';
@@ -97,7 +97,7 @@ export function announcementOf(duel: Duel, letterMs: number, into: Announcement)
   if (enemy.staggeredUntil !== null) {
     into.name = BATTLE_TEXT.staggered;
     into.kind = 'stance';
-    at = enemy.staggeredUntil - (duel.rules.enemy.staggerMs ?? STAGGER.ms);
+    at = enemy.staggeredAt;
   }
   if (enemy.announced && !into.name) {
     into.name = enemy.announced.attack.name;

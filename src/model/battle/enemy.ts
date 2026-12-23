@@ -8,7 +8,7 @@
  */
 import { BLOW_ORDER, effectModule, isActiveEffect, type Blow, type CurseKind, type EffectContext, type EnemyEffect, type EnemyEffectModule } from './effects';
 import { ANNOUNCE_MS, ARC_APPEAR_MS, ARC_GROW_MS } from '../../data/battle';
-import { wrapAngle, type Arc, type Zone } from './ring';
+import { angleBetween, wrapAngle, type Arc, type Zone } from './ring';
 import { pickWeighted, randomBetween } from './random';
 import { placeZones } from './zones';
 import type { Aim, EnemyAttackDef, EnemyDef, EnemyTechniqueDef, MoveCondition, StringDef, ZoneDef } from './types';
@@ -55,6 +55,8 @@ export interface IncomingHit {
   damage: number;
   /** Its crit zone's width, at the centre of its arc: a defensive tap there is a crit. */
   critWidth: number;
+  /** Its crit zone's width before anything widens it (`Enemy.widenCrits`). */
+  plainCritWidth: number;
   shownAt: number;
   landsAt: number;
   /** Cancelled by the player: drawn no more, lands harmlessly. */
@@ -173,7 +175,7 @@ export class Enemy {
   /** One per technique this round, in its order. */
   readonly techniques: EnemyTechniqueState[];
   /** Its hit zones: the four at the ring's diagonals. */
-  readonly zones: Zone[];
+  zones: Zone[];
   /** An announced attack whose hits aren't on the ring yet, and where it aims. */
   announced: { attack: EnemyAttackDef; at: number; hitsAt: number } | null = null;
   /** A stance taken: announced, then up for a while (`effects/stance.ts`). */
@@ -188,6 +190,8 @@ export class Enemy {
   sees: EnemySees = { indicator: 0, holding: false, health: 1, techniques: false };
   /** Staggered until then (battle time), or null: it does nothing, and takes more. */
   staggeredUntil: number | null = null;
+  /** When its last Stagger began. */
+  staggeredAt = 0;
   /** Goes up whenever what its techniques have on the ring changes mid-round (plate broken or put back), so the ring redraws. */
   lookVersion = 0;
   /** When it next acts, in battle time. */
@@ -202,7 +206,7 @@ export class Enemy {
   private nextHitId = 0;
   /** The techniques Magic has broken something of, by index, a place for each time, oldest first. */
   private readonly down: number[] = [];
-  private readonly critScale: number;
+  private critScale: number;
   private readonly castThreshold: number;
   /** Each technique's module and what its hooks are handed, made once. */
   private readonly modules: Module[];
@@ -213,7 +217,7 @@ export class Enemy {
   constructor(
     readonly def: EnemyDef,
     /** Its hit zones. */
-    zones: readonly ZoneDef[],
+    private readonly zoneDefs: readonly ZoneDef[],
     /** Its techniques this round. */
     readonly loadout: readonly EnemyTechniqueDef[],
     /** The crit zone at the centre of each hit's arc, in degrees. */
@@ -226,7 +230,7 @@ export class Enemy {
     this.health = def.health;
     this.critScale = start.critScale ?? 1;
     this.castThreshold = start.castThreshold ?? 1;
-    this.zones = placeZones(zones, 0, this.critScale);
+    this.zones = placeZones(zoneDefs, 0, this.critScale);
     this.modules = loadout.map((technique) => effectModule(technique.effect));
     this.techniques = loadout.map(() => ({ arcs: [] }));
     this.contexts = loadout.map((def, index) => ({ enemy: this, index, def, state: this.techniques[index] }));
@@ -414,6 +418,30 @@ export class Enemy {
     return broken;
   }
 
+  /** Everything it has built comes down at once (Quake). The arcs taken off the ring. */
+  sunderAll(): Arc[] {
+    return this.techniques.flatMap((_, i) => (this.modules[i].built ? [...this.techniques[i].arcs] : [])).flatMap((arc) => this.sunder(arc.angle));
+  }
+
+  /** The nearest thing it has built to `angle` (one there, if there is) comes down (Crack). The arcs taken off the ring: none with nothing built. */
+  sunderNearest(angle: number): Arc[] {
+    const away = (arc: Arc) => Math.max(0, angleBetween(angle, arc.angle) - arc.width / 2);
+    let nearest: Arc | null = null;
+    this.techniques.forEach((technique, i) => {
+      if (!this.modules[i].built) return;
+      for (const arc of technique.arcs) if (!nearest || away(arc) < away(nearest)) nearest = arc;
+    });
+    return nearest ? this.sunder((nearest as Arc).angle) : [];
+  }
+
+  /** Crit bands are `scale` times as wide from now on, at most their arc: its zones', and those of `hits` on the ring and to come. */
+  widenCrits(scale: number, hits: readonly IncomingHit[]): void {
+    if (scale === this.critScale) return;
+    this.critScale = scale;
+    this.zones = placeZones(this.zoneDefs, 0, scale);
+    for (const hit of hits) hit.critWidth = Math.min(hit.width, hit.plainCritWidth * scale);
+  }
+
   /**
    * A replating hit landed (or a hexing one): one thing Magic broke goes back,
    * of the technique that's had something down longest. Its arc, and the
@@ -439,6 +467,7 @@ export class Enemy {
 
   /** Staggered at `clock` for `ms`: whatever it had announced or under way is called off. */
   stagger(clock: number, ms: number): void {
+    this.staggeredAt = clock;
     this.staggeredUntil = clock + ms;
     this.stop();
   }
@@ -566,6 +595,7 @@ export class Enemy {
         width,
         damage: hit.damage,
         critWidth: Math.min(width, (hit.critWidth ?? this.critWidth) * this.critScale),
+        plainCritWidth: hit.critWidth ?? this.critWidth,
         shownAt: this.clock,
         landsAt,
         answered: false,

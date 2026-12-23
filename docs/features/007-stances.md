@@ -322,6 +322,10 @@ Dated, newest last, never rewritten. What was decided, and why; what was built d
 - **2026-12-22 (battle 0.31.2):** enemy techniques' `counters` and the `counter` pick style are deleted too: only shelved Rena used them, and she picks at random now.
 - **2026-12-22 (battle 0.32.0):** the starting stances have no passives, and hold two actions each. Passives are on named stances, one picked at a week's start; every action can be found, a copy a slot. The Loadout tab is the Stances tab.
 - **2026-12-22 (battle 0.33.0):** every action has an upgrade, and injuries fill a slot and weaken their stance. In a duel week, actions are committed to their slots and stances are owned, three equipped at a time ([004](004-duel-week.md)).
+- **2026-12-22 (battle 0.34.0):** new actions, pitched and picked by the owner. Disrupt, Cadence (made to ramp faster), Absorb; Pin and Ward made Magic; Sprint dodges on release. Turned down: Finale (one blow for the whole bar), which Charge covers better, with more risk. Calls made while building: Meteor's threshold 12 → 16, so no single Disrupt stops it; a sprint's dodge costs 1 bar, only if it dodges, or it would replace Evade; Cadence starts over after its fourth blow.
+- **2026-12-22 (battle 0.35.0):** the rest of the pitches, answered by the owner. Built: Quake, Comet, Decoy, Keen Edge (3 bars, pitched at 2) and Thorns; Ward goes up by itself. Turned down: Deflect, Backstep, Lull. Spark (a quicker Magic) is questioned: what is it for beside Magic? Enemy Magic still takes the oldest Technique; Decoy is the one exception. Basics stay as likely as any other action in rewards.
+- **2026-12-22 (battle 0.36.0):** a second round of pitches, answered by the owner. Built: Conduit (only when it lands), Burnout, Poison, Crack (the one blow that breaks what the enemy built, on a crit). Turned down: Guarded Strike, Spark.
+- **2026-12-22 (battle 0.36.1):** the owner's rule: basics can be replaced, so a found action may be plainly better than the basic it stands in for. Cadence stays as it is (hard to do); Poison and Thorns do less.
 
 ## Brain dump
 

@@ -18,11 +18,11 @@
  */
 import { Atb } from './atb';
 import { Enemy, type EnemyEvent, type EnemySees, type IncomingHit } from './enemy';
-import { critArc, exponential, grownWidth, inArc, strikeAt, wardArc, wrapAngle, type Arc, type Zone } from './ring';
+import { angleFrom, critArc, exponential, grownWidth, inArc, strikeAt, wardArc, wrapAngle, type Arc, type Zone } from './ring';
 import { nearestZone } from './zones';
 import { STAGGER } from '../../data/battle';
 import type { CurseKind } from './effects';
-import { STANCE_COUNT, type ActionDef, type BlowDef, type DuelRules, type HoldDef, type InjuryDef, type PlacedAction, type PlayerTechniqueEffect, type StanceDef } from './types';
+import { STANCE_COUNT, type ActionDef, type ActionUse, type BlowDef, type DuelRules, type HoldDef, type InjuryDef, type PlacedAction, type PlayerTechniqueEffect, type StanceDef, type TapDef } from './types';
 
 /** How wide Magic's mark is where it lands off every zone and every cast, in degrees: only a look. */
 const MAGIC_MARK = 16;
@@ -103,6 +103,9 @@ export interface SlotView {
   curse: CurseKind | null;
   /** An attack that does more if it lands: its stance blocked a hit (`StanceDef.counter`). */
   primed: boolean;
+  /** Cadence: how many blows it takes to go all the way (0 for any other action), and how many have landed in a row. */
+  chainOf: number;
+  chain: number;
 }
 
 /** How a stance looks. */
@@ -148,7 +151,7 @@ export type DuelEvent =
   | { kind: 'technique'; stance: number; slot: number; name: string }
   /** Damage came to a cast's threshold: it's broken, its bars gone. */
   | { kind: 'fizzle'; stance: number; slot: number }
-  /** Enemy Magic disabled the player's oldest Technique. */
+  /** Enemy Magic disabled one of the player's Techniques: their Decoy, else the oldest. */
   | { kind: 'disable'; name: string; stance: number; slot: number }
   /**
    * Magic landed (`at`: the zone it hit, the cast it struck, or where it
@@ -164,6 +167,20 @@ export type DuelEvent =
   | { kind: 'enemy-heal'; hit: IncomingHit; heal: number }
   /** A blow landed on the player: `damage` taken, after a block (`blocked`), and doubled while exhausted. */
   | { kind: 'hurt'; hit: IncomingHit; damage: number; blocked: boolean }
+  /** The player's Ward went up: the next hit to get through does nothing. */
+  | { kind: 'ward' }
+  /** Conduit landed: every cast channelling is `ms` further along. */
+  | { kind: 'quicken'; ms: number }
+  /** Crack landed on a crit: these arcs of what the enemy built off the ring. */
+  | { kind: 'crack'; arcs: Arc[] }
+  /** Burnout used up the player's Techniques, `count` of them. */
+  | { kind: 'burnout'; count: number }
+  /** The player's Poison took `damage` off the enemy. */
+  | { kind: 'poison'; damage: number }
+  /** The player's Thorns did `damage` back for a hit that landed. */
+  | { kind: 'thorns-back'; hit: IncomingHit; damage: number }
+  /** A hit met the player's Ward: it did nothing, and the Ward is gone. */
+  | { kind: 'warded'; hit: IncomingHit }
   /** A hold began: Block, a charge, a sprint. */
   | { kind: 'block' }
   | { kind: 'charge' }
@@ -214,6 +231,12 @@ export class Duel {
   casts: Cast[] = [];
   /** The player's Techniques up, oldest first. */
   techniques: PlayerTechnique[];
+  /** The player's Ward up, and the slot it was cast from: the next hit to get through does nothing. Lost on a switch of stance. */
+  ward: { stance: number; slot: number } | null = null;
+  /** How long the player's Poison has run since it last hurt, in ms. */
+  private poisoned = 0;
+  /** Cadence under way: how many zones in a row it has struck, and the zone (by index) that comes next. */
+  chain: { landed: number; next: number } | null = null;
   /** A finger is down, and not yet known to be a press or a swipe: blows due now wait a moment, so an evade in time still counts. */
   awaitingPress = false;
   /** Holding over thorns, last frame: the event is sent as it comes over them. */
@@ -246,6 +269,7 @@ export class Duel {
     this.enemy = new Enemy(rules.enemy, rules.zones, rules.enemyTechniques, player.attackCritWidth, random, {
       attacksAtOnce: setup.ambush === 'them',
       castThreshold: player.castThreshold,
+      critScale: this.crits,
     }, rules.enemyTechniqueIds);
   }
 
@@ -281,6 +305,11 @@ export class Duel {
   /** How much faster every stance's bar refills: every Haste up, multiplied together. */
   get haste(): number {
     return this.techniques.reduce((m, t) => (t.effect.kind === 'haste' ? m * t.effect.multiplier : m), 1);
+  }
+
+  /** How many times as wide every crit band is: every Keen Edge up, multiplied together. */
+  private get crits(): number {
+    return this.techniques.reduce((m, t) => (t.effect.kind === 'crits' ? m * t.effect.multiplier : m), 1);
   }
 
   /** How fast the indicator goes: its own speed (`ownSpeed`), slowed while it's in one of the enemy's wells. */
@@ -322,7 +351,7 @@ export class Duel {
     const readied = this.readied?.stance === stance && this.readied.slot === slot;
     return {
       kind: def ? kindOf(def) : null,
-      ready: !!def && !this.result && !this.taken(def) && (mine ? mine.ready : !atb.locked),
+      ready: !!def && !this.result && (mine ? mine.ready : !this.taken(def) && !this.unfuelled(def) && !atb.locked),
       channelling: mine && !mine.ready ? Math.min(1, (this.clock - mine.startedAt) / (mine.readyAt - mine.startedAt)) : 0,
       cast: !!mine?.ready,
       readied,
@@ -333,6 +362,8 @@ export class Duel {
       short: !mine && !atb.covers(cost),
       curse: def ? this.curseOn(def) : null,
       primed: !!def && this.stances[stance].primed && kindOf(def) === 'attack',
+      chainOf: def?.use.kind === 'tap' && def.use.tap.kind === 'cadence' ? def.use.tap.damage.length : 0,
+      chain: def?.use.kind === 'tap' && def.use.tap.kind === 'cadence' ? this.chain?.landed ?? 0 : 0,
     };
   }
 
@@ -342,8 +373,9 @@ export class Duel {
     return { value: atb.value, bars: atb.bars, exhausted: atb.locked, channelling: this.casts.some((c) => c.stance === stance), leaden: this.leaden };
   }
 
-  /** An action's Technique is up (upgraded or not: Buff and Buff+ don't stack). */
+  /** An action's Technique is up (upgraded or not: Buff and Buff+ don't stack), or its Ward. */
   private isUp({ use }: PlacedAction): boolean {
+    if (use.kind === 'magic') return !!use.wards && this.ward !== null;
     return use.kind === 'technique' && this.techniques.some((t) => t.effect.kind === use.effect.kind);
   }
 
@@ -362,10 +394,16 @@ export class Duel {
     return use.kind === 'tap' && use.tap.kind === 'evade' ? atb * (this.named(stance)?.evadeCost ?? 1) : atb;
   }
 
-  /** A Technique that's up, or on its way from another slot: each goes up once, so there's nothing to cast. */
+  /** A Technique (or Ward) that's up, or on its way from another slot: each goes up once, so there's nothing to cast. */
   private taken(def: PlacedAction): boolean {
     const { use } = def;
+    if (use.kind === 'magic' && use.wards && this.casts.some((c) => c.def.use.kind === 'magic' && c.def.use.wards)) return true;
     return this.isUp(def) || (use.kind === 'technique' && this.casts.some((c) => c.def.use.kind === 'technique' && c.def.use.effect.kind === use.effect.kind));
+  }
+
+  /** Burnout with no Technique up to use: there's nothing to press. */
+  private unfuelled({ use }: PlacedAction): boolean {
+    return use.kind === 'tap' && use.tap.kind === 'burnout' && this.techniques.length === 0;
   }
 
   /** The cast under way in a slot, if any. */
@@ -388,7 +426,7 @@ export class Duel {
     const { atb } = this.stances[stance];
     const cast = this.castIn(stance, slot);
     if (cast) return cast.ready && def.use.kind === 'magic' ? this.fire(cast, angle) : [];
-    if (this.taken(def)) return [];
+    if (this.taken(def) || this.unfuelled(def)) return [];
     if (atb.locked) return [{ kind: 'locked', stance }];
     const events: DuelEvent[] = [];
     const { use } = def;
@@ -396,6 +434,8 @@ export class Duel {
       case 'tap':
         this.pay(stance, this.costOf(def), events);
         if (use.tap.kind === 'evade') this.evade(angle, use.tap.refund ?? 0, events);
+        else if (use.tap.kind === 'cadence') this.cadence(angle, use.tap, events);
+        else if (use.tap.kind === 'burnout') this.burnout(angle, use.tap, events);
         else this.blow(angle, use.tap.blow, false, events);
         return events;
       case 'hold':
@@ -416,16 +456,22 @@ export class Duel {
     }
   }
 
-  /** A slot was let go, with the indicator at `angle`: a hold under way on it ends (a charge goes off). */
+  /** A slot was let go, with the indicator at `angle`: a hold under way on it ends (a charge goes off, a sprint dodges what it's in). */
   releaseSlot(slot: number, angle: number): DuelEvent[] {
     const hold = this.hold;
     if (!hold || hold.slot !== slot || hold.stance !== this.active || this.result) return [];
-    return this.endHold(angle);
+    const events = this.endHold(angle);
+    // only a sprint that dodges something pays: let go anywhere else, it just stops
+    if (hold.def.kind === 'sprint' && hold.def.evadeAtb !== undefined && this.hitAt(angle)) {
+      this.pay(hold.stance, hold.def.evadeAtb * (this.named(hold.stance)?.evadeCost ?? 1), events);
+      this.evade(angle, 0, events);
+    }
+    return events;
   }
 
   /**
    * Switched to another stance: every cast under way is lost, its bars gone
-   * (Magic waiting to be fired too); a hold under way ends (a charge goes off
+   * (Magic waiting to be fired too, and a Ward that's up); a hold under way ends (a charge goes off
    * where the indicator is), a readied blow is let go.
    */
   switchStance(stance: number): DuelEvent[] {
@@ -434,7 +480,10 @@ export class Duel {
     // a charge going off may have ended the HP bar
     if (this.result) return events;
     for (const cast of this.casts) events.push({ kind: 'fizzle', stance: cast.stance, slot: cast.slot });
+    if (this.ward) events.push({ kind: 'fizzle', ...this.ward });
     this.casts = [];
+    this.ward = null;
+    this.chain = null;
     this.readied = null;
     this.active = stance;
     events.push({ kind: 'switch', stance });
@@ -457,7 +506,10 @@ export class Duel {
     this.indicator = wrapAngle(this.indicator + this.indicatorSpeed * seconds);
 
     this.refill(ms);
+    this.updateChain();
     this.updateCasts(ms, events);
+    this.updatePoison(ms, events);
+    if (this.result) return events;
     this.updateTurns(events);
     this.updateHold(seconds, events);
     this.sees.indicator = this.indicator;
@@ -482,7 +534,14 @@ export class Duel {
     });
   }
 
-  /** Casts channel (slower under Muddle). Those done: Magic waits to be fired; a Technique goes up. */
+  /** Cadence starts over once the zone it was to strike next has gone by (unless a press there is still being told from a swipe). */
+  private updateChain(): void {
+    if (!this.chain || this.awaitingPress) return;
+    const next = this.enemy.zones[this.chain.next];
+    if (angleFrom(this.indicator, next.angle) > next.width / 2) this.chain = null;
+  }
+
+  /** Casts channel (slower under Muddle). Those done: Magic waits to be fired; a Technique, or a Ward, goes up. */
   private updateCasts(ms: number, events: DuelEvent[]): void {
     // slowed, a cast only gets a share of the time that passes: the rest puts it back
     const lost = ms * (1 - 1 / this.enemy.channel);
@@ -493,15 +552,36 @@ export class Duel {
       }
       if (cast.ready || this.clock < cast.readyAt) continue;
       const { use } = cast.def;
+      if (use.kind === 'magic' && use.wards) {
+        this.casts = this.casts.filter((c) => c !== cast);
+        this.ward = { stance: cast.stance, slot: cast.slot };
+        events.push({ kind: 'ward' });
+        continue;
+      }
       if (use.kind === 'technique') {
         this.casts = this.casts.filter((c) => c !== cast);
         this.techniques.push({ name: cast.def.name, stance: cast.stance, slot: cast.slot, effect: use.effect });
+        this.enemy.widenCrits(this.crits, this.hits);
         events.push({ kind: 'technique', stance: cast.stance, slot: cast.slot, name: cast.def.name });
         continue;
       }
       cast.ready = true;
       events.push({ kind: 'cast-ready', stance: cast.stance, slot: cast.slot });
     }
+  }
+
+  /** The player's Poison: a little off the enemy, over and over, for as long as it's up. */
+  private updatePoison(ms: number, events: DuelEvent[]): void {
+    const effect = this.techniques.find((t) => t.effect.kind === 'poison')?.effect;
+    if (effect?.kind !== 'poison') {
+      this.poisoned = 0;
+      return;
+    }
+    this.poisoned += ms;
+    if (this.poisoned < effect.everyMs) return;
+    this.poisoned -= effect.everyMs;
+    events.push({ kind: 'poison', damage: effect.damage });
+    this.damageEnemy(effect.damage, events);
   }
 
   /** Turning cuts jump round the ring when their time comes. */
@@ -597,7 +677,7 @@ export class Duel {
   private fire(cast: Cast, angle: number): DuelEvent[] {
     const events: DuelEvent[] = [];
     this.casts = this.casts.filter((c) => c !== cast);
-    if (cast.def.use.kind === 'magic') this.magic(angle, cast.def.use.damage, events);
+    if (cast.def.use.kind === 'magic') this.magic(angle, cast.def.use, events);
     return events;
   }
 
@@ -606,23 +686,24 @@ export class Duel {
    * straight to the enemy's HP, past its defences; on a cast's arc it counts
    * toward the cast's threshold, as a blow does; and it breaks what the enemy
    * built there (plate, thorns, armor, a well, a sigil). Breaking the last of
-   * what the enemy built staggers it.
+   * what the enemy built staggers it, `staggerMs` more than usual. Some
+   * breaks everything the enemy built, wherever it lands, or nothing (`breaks`).
    */
-  private magic(angle: number, base: number, events: DuelEvent[]): void {
+  private magic(angle: number, { damage: base, staggerMs = 0, breaks }: Extract<ActionUse, { kind: 'magic' }>, events: DuelEvent[]): void {
     const power = Math.round(base * this.power);
     const cast = this.castHitAt(angle, power, events);
     const struck = strikeAt(angle, this.enemy.zones);
     const at = struck ? { angle: struck.zone.angle, width: struck.zone.width } : { angle, width: cast?.width ?? MAGIC_MARK };
-    const arcs = this.enemy.sunder(angle);
+    const arcs = breaks === 'nothing' ? [] : breaks === 'all' ? this.enemy.sunderAll() : this.enemy.sunder(angle);
     const damage = Math.min(power * this.staggerTakes, this.enemy.health);
     events.push({ kind: 'magic', arcs, damage, at });
     this.damageEnemy(damage, events);
-    if (!this.result && arcs.length > 0 && this.enemy.built === 0 && !this.enemy.staggered) this.stagger(events);
+    if (!this.result && arcs.length > 0 && this.enemy.built === 0 && !this.enemy.staggered) this.stagger(staggerMs, events);
   }
 
-  /** The enemy staggers: it stops, everything it had coming is called off, and it takes more until it's over. */
-  private stagger(events: DuelEvent[]): void {
-    const ms = this.rules.enemy.staggerMs ?? STAGGER.ms;
+  /** The enemy staggers, `longer` ms more than its own time: it stops, everything it had coming is called off, and it takes more until it's over. */
+  private stagger(longer: number, events: DuelEvent[]): void {
+    const ms = (this.rules.enemy.staggerMs ?? STAGGER.ms) + longer;
     this.enemy.stagger(this.clock, ms);
     this.hits = [];
     events.push({ kind: 'stagger', ms });
@@ -681,7 +762,7 @@ export class Duel {
     const stance = this.stances[this.active];
     const counter = stance.primed ? this.named(this.active)?.counter ?? 1 : 1;
     const base = Math.round((struck?.crit ? blow.critDamage : blow.damage) * this.power * counter);
-    const cast = blow.critOnly && misses ? null : this.castHitAt(angle, base, events);
+    const cast = blow.critOnly && misses ? null : this.castHitAt(angle, blow.castDamage ?? base, events);
     // a miss keeps it for the next
     if (!misses || cast) stance.primed = false;
     const armored = this.hitAt(angle, 'superArmored');
@@ -693,10 +774,46 @@ export class Duel {
       }
       // on a cast's arc, it lands anyway: shown where it came down, on the cast's arc
       const nearest = nearestZone(angle, this.enemy.zones);
-      if (nearest) this.strikeZone(nearest, angle, damage, false, charged, events, { built, halved: !!armored, at: { angle, width: cast.width } });
+      if (nearest && this.strikeZone(nearest, angle, damage, false, charged, events, { built, halved: !!armored, at: { angle, width: cast.width } })) this.landed(blow, angle, false, events);
       return;
     }
-    this.strikeZone(struck.zone, angle, damage, struck.crit, charged, events, { built, halved: !!armored });
+    if (this.strikeZone(struck.zone, angle, damage, struck.crit, charged, events, { built, halved: !!armored })) this.landed(blow, angle, struck.crit, events);
+  }
+
+  /** Cadence at `angle`: on the zone next round from its last, its next blow, harder; anywhere else, its first. */
+  private cadence(angle: number, { damage, critBonus }: Extract<TapDef, { kind: 'cadence' }>, events: DuelEvent[]): void {
+    const { zones } = this.enemy;
+    const at = zones.findIndex((zone) => inArc(angle, zone));
+    const landed = this.chain && this.chain.next === at ? Math.min(this.chain.landed, damage.length - 1) : 0;
+    this.chain = at >= 0 && landed + 1 < damage.length ? { landed: landed + 1, next: (at + 1) % zones.length } : null;
+    this.blow(angle, { damage: damage[landed], critDamage: damage[landed] + critBonus }, false, events);
+  }
+
+  /** Burnout at `angle`: every Technique up makes the blow harder (a Buff's own share too), and all of them are gone, landing or not. */
+  private burnout(angle: number, { damage, critDamage }: Extract<TapDef, { kind: 'burnout' }>, events: DuelEvent[]): void {
+    const count = this.techniques.length;
+    this.blow(angle, { damage: damage * count, critDamage: critDamage * count }, false, events);
+    this.techniques = [];
+    this.enemy.widenCrits(this.crits, this.hits);
+    events.push({ kind: 'burnout', count });
+  }
+
+  /** A blow landed: what it does besides hurting (Conduit, Crack). */
+  private landed(blow: BlowDef, angle: number, crit: boolean, events: DuelEvent[]): void {
+    if (this.result) return;
+    const channelling = this.casts.filter((cast) => !cast.ready);
+    if (blow.quickens && channelling.length > 0) {
+      for (const cast of channelling) {
+        cast.startedAt -= blow.quickens;
+        cast.readyAt -= blow.quickens;
+      }
+      events.push({ kind: 'quicken', ms: blow.quickens });
+    }
+    if (!blow.cracks || !crit) return;
+    const arcs = this.enemy.sunderNearest(angle);
+    if (arcs.length === 0) return;
+    events.push({ kind: 'crack', arcs });
+    if (this.enemy.built === 0 && !this.enemy.staggered) this.stagger(0, events);
   }
 
   /** An evade: inside an enemy hit's arc (not a cast's) it dodges that hit; outside one, a miss. */
@@ -722,6 +839,7 @@ export class Duel {
    * enemy strikes back there (one counter on the ring at a time), unless it's
    * a charge built to the stance's `breakCharge`. Otherwise: its damage less
    * any armor where it came down, more while the enemy is staggered.
+   * Returns whether it landed (it wasn't parried).
    */
   private strikeZone(
     zone: Zone,
@@ -731,7 +849,7 @@ export class Duel {
     charged: boolean,
     events: DuelEvent[],
     { built = 0, halved = false, at }: { built?: number; halved?: boolean; at?: Arc } = {},
-  ): void {
+  ): boolean {
     // `at`: where it's shown, if not on the zone (a blow on a cast's arc off every zone)
     const arc = at ?? (crit ? critArc(zone) : zone);
     const met = this.enemy.meetBlow({
@@ -747,12 +865,13 @@ export class Duel {
       events.push(event);
       if (event.kind === 'hits') this.hits.push(...event.hits);
     }
-    if (met.stopped) return;
+    if (met.stopped) return false;
     const staggered = this.enemy.staggered;
     const dealt = (damage - met.armored) * this.staggerTakes;
     events.push({ kind: 'strike', crit, damage: dealt, arc: { angle: arc.angle, width: arc.width }, charged, halved, armored: met.armored, staggered });
     events.push(...this.enemy.afterStrike(this.clock));
     this.damageEnemy(dealt, events);
+    return true;
   }
 
   /**
@@ -817,17 +936,37 @@ export class Duel {
     const blocked = block !== null;
     const reduction = Math.round((block?.reduction ?? this.rules.player.block.reduction) * this.injured(this.active, 'block'));
     const through = blocked ? Math.max(0, hit.damage - reduction * this.enemy.blockTakes) : hit.damage;
+    // Absorb: every hit it takes gives some of its bar back
+    if (block?.gives) this.stances[this.active].atb.refund(block.gives);
+    // the player's Ward: what would have got through doesn't (a blow Block stops whole leaves it up)
+    if (this.ward && through > 0) {
+      this.ward = null;
+      if (blocked && this.named(this.active)?.counter) this.stances[this.active].primed = true;
+      events.push({ kind: 'warded', hit });
+      this.thornsBack(hit, events);
+      return;
+    }
     const damage = this.hurt(through, events);
     if (damage > 0) this.lastBlow = damage;
     this.enemy.hitLanded();
     if (blocked && this.named(this.active)?.counter) this.stances[this.active].primed = true;
     events.push({ kind: 'hurt', hit, damage, blocked });
     this.chipCasts(through, events);
+    this.thornsBack(hit, events);
+    if (this.result) return;
     if (hit.cast && through > 0) {
       this.disable(events);
       // Hexed Touch: it puts back something of the enemy's too
       if (this.enemy.hexes && this.enemy.plateRoom > 0) this.replate(hit, events);
     }
+  }
+
+  /** The player's Thorns: a hit that landed (blocked, warded or not) hurts the enemy back, unless it took the player down. */
+  private thornsBack(hit: IncomingHit, events: DuelEvent[]): void {
+    const back = this.techniques.reduce((sum, t) => (t.effect.kind === 'thorns' ? sum + t.effect.damage : sum), 0);
+    if (back === 0 || this.health <= 0) return;
+    events.push({ kind: 'thorns-back', hit, damage: back });
+    this.damageEnemy(back, events);
   }
 
   /** Damage reached the player: it counts toward every cast's threshold, and those it comes to break. */
@@ -841,10 +980,13 @@ export class Duel {
     }
   }
 
-  /** Enemy Magic landed: the player's oldest Technique is disabled. */
+  /** Enemy Magic landed: one of the player's Techniques is disabled, their Decoy if it's up, else the oldest. */
   private disable(events: DuelEvent[]): void {
-    const oldest = this.techniques.shift();
-    if (oldest) events.push({ kind: 'disable', name: oldest.name, stance: oldest.stance, slot: oldest.slot });
+    const lost = this.techniques.find((t) => t.effect.kind === 'decoy') ?? this.techniques[0];
+    if (!lost) return;
+    this.techniques = this.techniques.filter((t) => t !== lost);
+    this.enemy.widenCrits(this.crits, this.hits);
+    events.push({ kind: 'disable', name: lost.name, stance: lost.stance, slot: lost.slot });
   }
 
   /** One thing Magic broke goes back on the ring (none: nothing was down). */
@@ -866,6 +1008,8 @@ export class Duel {
     this.hold = null;
     this.readied = null;
     this.casts = [];
+    this.ward = null;
+    this.chain = null;
     this.enemy.stop();
     this.hits = [];
     return [{ kind: 'end', result }];

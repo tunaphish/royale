@@ -115,6 +115,18 @@
 
 .atbShort { color: #ff6b6b; }
 
+/* Cadence: a mark a blow, each taller than the last, lit as they land in a row */
+.chain {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 3px;
+}
+.chain > span { width: 5px; height: 4px; background: rgba(0, 0, 0, 0.45); }
+.chain > span:nth-child(2) { height: 6px; }
+.chain > span:nth-child(3) { height: 9px; }
+.chain > span:nth-child(4) { height: 13px; }
+.chain > .chainLit { background: #ffd25e; box-shadow: 0 0 5px #ffd25e; }
+
 .slot[aria-disabled='true'] { cursor: default; }
 .slotFull { color: var(--paper-offwhite); border-color: var(--kind); }
 

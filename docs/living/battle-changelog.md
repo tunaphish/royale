@@ -2,6 +2,59 @@
 
 Patch notes for the battle (`docs/living/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.36.1 (2026-12-22)
+
+**Nerf**
+- **Poison:** 1 HP every 2s → 3s (upgraded 1.5s → 2s).
+- **Thorns:** 3 back → 2 (upgraded 5 → 3). Together they emptied the knight's HP bars without the player attacking.
+
+## 0.36.0 (2026-12-22)
+
+Four more actions.
+
+**Added**
+- **Conduit** (1 bar): 2 damage (4 on a crit); if it lands, everything you're channelling is 2s further along. Upgraded: 3s.
+- **Crack** (2 bars): 4 damage (8 on a crit); on a crit it also breaks the nearest thing the enemy built. Upgraded: 8 (16).
+- **Burnout** (1 bar): uses up every Technique you have up for 6 damage each (9 on a crit), a miss losing them too. Upgraded: 9 (13).
+- **Poison** (2 bars): a Technique; the enemy loses 1 HP every 2s. Upgraded: every 1.5s.
+
+**Changed**
+- **A test fight's** empty slots hold these four, Quake and Keen Edge.
+
+## 0.35.0 (2026-12-22)
+
+More actions: two for Stagger, three Techniques.
+
+**Added**
+- **Quake** (3 bars): Magic, channelled 12s, 4 damage, breaking everything the enemy built at once. Upgraded: 9s.
+- **Comet** (3 bars): Magic, channelled 10s, 14 damage, breaking nothing. Upgraded: 19.
+- **Decoy** (1 bar): a Technique, channelled 3s; enemy Magic takes it before any other. Upgraded: 1.5s.
+- **Keen Edge** (3 bars): a Technique; every crit band 3 times as wide, enemy hits' too. Upgraded: 5 times.
+- **Thorns** (2 bars): a Technique; every hit that lands on you, blocked or not, does 3 back. Upgraded: 5.
+
+**Changed**
+- **Ward** goes up by itself once it's channelled (was a tap to raise it).
+- **A test fight's** empty slots hold these five and Ward.
+
+**Fixed**
+- "Staggered" shows from the start of a Stagger Pin made longer (it was blank for the extra time first).
+
+## 0.34.0 (2026-12-22)
+
+New actions, each with a job of its own.
+
+**Added**
+- **Disrupt** (1 bar): 2 damage (4 on a crit), but always 8 toward a cast's threshold. Upgraded: 12.
+- **Cadence** (1 bar): 2, 4, 8, then 16 damage for each zone struck in a row, going round (4 more on a crit), then it starts over; so do a miss, a zone skipped and a switch of stance. Marks on its slot show how far it is. Upgraded: 3, 6, 12, 24.
+- **Pin** (2 bars): Magic; if it's what staggers the enemy, the Stagger lasts 3s longer (5s → 8s). Upgraded: 5s longer.
+- **Ward** (2 bars): Magic, channelled 5s; fired, the next hit to get through does nothing, enemy Magic included. One at a time, lost on a switch of stance. Upgraded: 3s.
+- **Absorb** (1 bar a second, held): 3 off every blow, and 1 bar back for each that lands. Upgraded: 5 off.
+
+**Changed**
+- **Sprint** let go inside an attack's arc dodges it, for 1 bar (nothing if there's nothing to dodge).
+- **Meteor:** threshold 12 → 16 (three Attacks → four, or two Disrupts).
+- **A test fight** has the starting kit with these, and Sprint, in its empty slots.
+
 ## 0.33.0 (2026-12-22)
 
 Upgraded actions, and injuries.

@@ -78,6 +78,8 @@ const hitStopFor = (event: DuelEvent): number => {
       return HIT_STOP_MS.evade;
     case 'hurt':
       return event.blocked ? HIT_STOP_MS.blocked : HIT_STOP_MS.hurt;
+    case 'warded':
+      return HIT_STOP_MS.blocked;
     case 'daze':
       return HIT_STOP_MS.daze;
     case 'stagger':

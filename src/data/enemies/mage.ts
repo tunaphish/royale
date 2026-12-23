@@ -19,7 +19,7 @@ const METEOR: EnemyMove = { use: 'meteor' };
 /**
  * The mage: magic, a test of interrupting. Magic can't be evaded, so most of
  * what she does is struck in time, or blocked at the cost of a Technique.
- * Meteor (half the player's HP, three Attacks to stop), Arcane Bolt (one
+ * Meteor (half the player's HP, four Attacks to stop, or two Disrupts), Arcane Bolt (one
  * stops it), Frost Needle (her only attack: a very hard evade, a cheap block)
  * and Reweave (puts back a well). Her Gravity Wells slow the indicator on the
  * way to her casts, and are her Techniques: all of them broken, she staggers.

@@ -341,6 +341,33 @@ export class BattleStage {
         // a blow Block only took some off still hurts, and says how much
         this.takeHit(event.hit, event.damage === 0, event.damage === 0 ? BATTLE_TEXT.popup.blocked : BATTLE_TEXT.popup.hurt(event.damage));
         return;
+      case 'ward':
+        // the slot shows it's up
+        this.scene.sound.play(SOUNDS.guard);
+        this.popup(BATTLE_TEXT.popup.ward, 'parry');
+        return;
+      case 'quicken':
+      case 'burnout':
+        // the slots show it (the casts' fills jump; the Techniques go out): a sound says it
+        this.scene.sound.play(event.kind === 'quicken' ? SOUNDS.cast : SOUNDS.fizzle);
+        return;
+      case 'crack':
+        for (const arc of event.arcs) this.ring.flash(arc.angle, arc.width, FLASH.plate, clock);
+        this.scene.sound.play(SOUNDS.enemyBroken);
+        this.popup(BATTLE_TEXT.popup.crack, 'broken');
+        return;
+      case 'poison':
+        // quiet: it comes every couple of seconds
+        this.popup(BATTLE_TEXT.popup.damage(event.damage, false, 0), 'heal', this.ringCentre());
+        return;
+      case 'thorns-back':
+        // on the enemy, not the arc: the hurt's own popup is there
+        this.shakeFor(STRIKE_JUICE.hit);
+        this.popup(BATTLE_TEXT.popup.damage(event.damage, false, 0), 'avoid', this.ringCentre());
+        return;
+      case 'warded':
+        this.takeHit(event.hit, true, BATTLE_TEXT.popup.warded);
+        return;
       case 'block':
         this.scene.sound.play(SOUNDS.guard);
         return;

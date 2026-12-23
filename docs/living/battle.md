@@ -66,11 +66,11 @@ The duel week calls it through `BattleData`.
 
 | Use | How | Actions |
 | --- | --- | --- |
-| **Tap** | Goes off where the indicator was as the finger went down. | Attack, Evade |
-| **Hold** | Runs while the slot is held; ends when it's let go (or the stance switches). | Block, Charge, Sprint |
+| **Tap** | Goes off where the indicator was as the finger went down. | Attack, Disrupt, Cadence, Conduit, Crack, Burnout, Evade |
+| **Hold** | Runs while the slot is held; ends when it's let go (or the stance switches). | Block, Absorb, Charge, Sprint |
 | **Ready** | A tap readies it, the next tap uses it. | Deathblow |
-| **Magic** | A tap channels it; once cast, the next tap fires it at the indicator. | Magic |
-| **Technique** | A tap channels it; once channelled, it's up until enemy Magic disables it. | Buff, Haste |
+| **Magic** | A tap channels it; once cast, the next tap fires it at the indicator (Ward goes up by itself). | Magic, Pin, Quake, Comet, Ward |
+| **Technique** | A tap channels it; once channelled, it's up until enemy Magic disables it. | Buff, Haste, Decoy, Keen Edge, Thorns, Poison |
 
 | Basic | ATB | What it does |
 | --- | --- | --- |
@@ -85,7 +85,21 @@ The duel week calls it through `BattleData`.
 | --- | --- | --- |
 | **Deathblow** | 2, when it strikes | Tap to ready (the indicator at 80°/s), tap again to strike: 21 on a zone's crit band; anywhere else a miss. |
 | **Charge** | 1 when let go, 0.5 a second held | Hold to charge (3.5s to full), let go to strike: 3–15 (+4 on a crit), building exponentially; the indicator speeds up the same way, 160 to 360°/s. |
-| **Sprint** | 0, 1 a second | Hold: the indicator at 300°/s. |
+| **Sprint** | 0, 1 a second | Hold: the indicator at 300°/s. Let go inside an attack's arc, it dodges it as Evade does, for 1 bar; anywhere else it just stops, for nothing. (Cut off by a switch or an empty bar, it doesn't dodge.) |
+| **Disrupt** | 1 | For casts: a blow of 2 (4 on a crit) that always counts for 8 toward a cast's threshold, whatever makes blows stronger. One stops any cast fought now but Meteor (two). |
+| **Cadence** | 1 | A blow that doubles for each zone struck in a row, going round: 2, 4, 8, 16 (+4 on a crit), then over again. A miss, a zone skipped or gone by, and a switch of stance start it over. Marks on its slot show how far it is. |
+| **Pin** | 2 | Magic (8s, 4). If it's what staggers the enemy, the Stagger lasts 3s longer: worth keeping for the last Technique. |
+| **Ward** | 2 | Magic (5s) that isn't fired: it goes up by itself as it's cast. The next hit that would get through does nothing, enemy Magic included (no Technique lost). A blow Block stops whole leaves it up. One at a time; its slot shows it's up; lost on a switch of stance, or with the HP bar. |
+| **Absorb** | 0, 1 a second held | A weaker Block: 3 off every blow, and 1 bar back for each that lands. HP for ATB, best against many small blows. |
+| **Quake** | 3 | Magic (12s, 4) that breaks everything the enemy built at once, wherever it lands: a Stagger from one slot, if nothing spoils the channel. |
+| **Comet** | 3 | Magic (10s, 14) that breaks nothing (it still counts toward a cast it lands on). Held ready for a Stagger, it does 42. |
+| **Decoy** | 1 | A Technique (3s): enemy Magic takes it before any other, however new it is. It also draws out the Magic enemies only cast at a player with a Technique up. |
+| **Keen Edge** | 3 | A Technique (5s): every crit band 3 times as wide (3° → 9°), the zones' and those of enemy hits (crit evades). |
+| **Thorns** | 2 | A Technique (5s): every hit that lands on the player, blocked or warded too, does 2 back. It can win the HP bar, but not with the hit that takes the player down. |
+| **Conduit** | 1 | A blow of 2 (4 on a crit) that, if it lands, takes 2s off everything channelling. |
+| **Crack** | 2 | A blow of 4 (8). On a crit it breaks one thing the enemy built, what's there or else the nearest: the only blow that breaks what only Magic could. |
+| **Burnout** | 1 | A blow of 6 (9) for each of the player's Techniques up (a Buff's share still counts); all of them are used up, even on a miss. With none up, it can't be pressed. |
+| **Poison** | 2 | A Technique (5s): the enemy loses 1 HP every 3s, no more in a Stagger. It can win the HP bar. |
 
 **Every action has an upgrade** (`UPGRADES`; its ID is the action's with a `+`, its name too), at the same cost:
 
@@ -101,7 +115,7 @@ The duel week calls it through `BattleData`.
 | **Charge+** | Up to 20 (+4 on a crit) |
 | **Sprint+** | Drains half a bar a second |
 
-**The starting kit** (`OPENING_LOADOUT`): three plain stances, two actions each. **1:** Attack, Block. **2:** Magic, Evade. **3:** Buff, Evade. What repeats sits in the same slot each time: Evade bottom right, Block bottom left. The rest is empty, to fill with what a week deals, each for good. A test fight (`TEST_LOADOUT`) uses the same.
+**The starting kit** (`OPENING_LOADOUT`): three plain stances, two actions each. **1:** Attack, Block. **2:** Magic, Evade. **3:** Buff, Evade. What repeats sits in the same slot each time: Evade bottom right, Block bottom left. The rest is empty, to fill with what a week deals, each for good. A test fight (`TEST_LOADOUT`) has the same, its empty slots filled with the newest actions.
 
 ## Casts
 
@@ -109,7 +123,7 @@ The duel week calls it through `BattleData`.
 
 - **The player's:** Magic and Techniques are channelled in their slot (the slot fills with its color, the bar glows violet), as many at once as the stance has slots for; switching stance loses them all. They pay their bars as they start (overspending exhausts the stance, the cast going on); the stance's other slots stay free. **All damage that gets through to the player counts toward every cast under way** (channelling, or Magic cast and waiting); at its threshold (`PLAYER.castThreshold`, 12: one Longsword Cut) the cast **fizzles**, its bars gone. Evading keeps a cast clean, and so does blocking a light blow; a blocked big one still counts for what spills over: **defense is what lets casting happen.**
 - **The enemy's:** every cast takes **at least two turns of the indicator** to land (`CAST_LOOPS`, checked at Boot: 4.5s at its plain speed; the mage's 5.7s, two turns even through all her wells). A cast is drawn violet, with no crit zone, and can't be evaded, only blocked or interrupted. **Blows on its arc count toward its threshold** (its own `threshold`, else 12; the knight's sigils 8: two Attacks, one crit), and reaching it **interrupts it**. Each blow lands as well, on the zone under it, or plain where it came down off every zone. A **ward** covers part of a cast's arc (see the enemy's effects).
-- **The enemy's Magic** is a cast that hurts: when any of it gets through it **disables the player's oldest Technique** (blocked whole, it doesn't). Blocking takes its flat amount off, as off any blow; interrupting stops it. Enemies cast it only while the player has a Technique up (`when: { playerTechniques: true }`).
+- **The enemy's Magic** is a cast that hurts: when any of it gets through it **disables the player's Decoy if it's up, else their oldest Technique** (blocked whole, it doesn't). Blocking takes its flat amount off, as off any blow; interrupting stops it. Enemies cast it only while the player has a Technique up (`when: { playerTechniques: true }`).
 - **Player Techniques** show on their slot while up (dark, a green edge), and can't be cast again until enemy Magic takes them. They carry across HP bars.
 
 ## Stagger
@@ -194,7 +208,7 @@ What the effects do. **What the enemy builds on the ring is its Techniques** (pl
 | **Sleight of Hand** | passive | Hone: each of the thief's attacks one blow longer: Hundred Cuts a third cut (300°, on the beat); Needle Jab a second jab further along the indicator's way (207° and 243°, landing 0.225s apart, each reached in its last 0.1s); Smoke Hex a second sigil (220°, 50° wide, 5s). |
 | **Shadow Partner** | passive | Echo, Hundred Cuts and Needle Jab only (not Smoke Hex): the attack again 0.9s after its last blow, at half damage, turned so the indicator, following on, gets to each shadow 0.2s before it lands. |
 | **Sharpened** | passive | Hone: Grip Jab lands in 0.75s (0.975s), 114° ahead (150°); Longsword Cut becomes two 12-damage cuts on a 0.45s beat, each placed like the baseline (over half a second to block after a missed evade); Sigil Flare 30° wide (40°). |
-| **Meteor** | active | The mage's: a 30-damage cast, 50° wide, 120° ahead of the indicator, landing in 5.7s, threshold 12. |
+| **Meteor** | active | The mage's: a 30-damage cast, 50° wide, 120° ahead of the indicator, landing in 5.7s, threshold 16 (four Attacks, or two Disrupts). |
 | **Gravity Well** | passive | Wells on two 40° stretches, apart: the indicator at half speed in them. Magic takes one off. |
 | **Twincast** | passive | Hone: the mage's Arcane Bolt twice, at 110° and 210°, 0.75s apart. |
 | **Gravity Field** | passive | Gravity Well on three stretches, 30° each: the mage's from her second HP bar. |
@@ -239,7 +253,7 @@ The main menu's **Battle** lists every enemy in `ENEMIES`, with its HP bars and 
 
 ## How it's built
 
-**One shape for every player action:** an `ActionDef` (`model/battle/types.ts`): a name, a description, `atb` (and `atbPerSecond` for holds), and a `use`: `tap` (a blow, or evade), `hold` (block, charge, sprint), `ready` (a blow readied first, with its indicator speed), `magic` (a channel and its damage) or `technique` (a channel and its effect; `damage` multiplies the player's blows). A `PlacedAction` is one in a stance's slot. Casts can set their own `threshold`.
+**One shape for every player action:** an `ActionDef` (`model/battle/types.ts`): a name, a description, `atb` (and `atbPerSecond` for holds), and a `use`: `tap` (a blow, Cadence, Burnout, or evade), `hold` (block, charge, sprint), `ready` (a blow readied first, with its indicator speed), `magic` (a channel and its damage) or `technique` (a channel and its effect; `damage` multiplies the player's blows). A `PlacedAction` is one in a stance's slot. Casts can set their own `threshold`.
 
 **Enemy techniques** are `EnemyTechniqueDef`s, active or passive by their effect (`isActiveEffect`), data by ID. What they build on the ring has a `built` hook (how many of its arcs are up), which Stagger counts.
 
@@ -280,11 +294,12 @@ Battle → moments (events) → BattleStage
 - **Actions changing the indicator's speed is the point:** each one is its own rhythm.
 - **No limbs, four fixed zones** (0.11.0). **No clashes** (0.12.0): blows pass through attacks.
 - **Every attack can be evaded** (0.23.0): the ones once only blockable are very hard evades now. Block is the cheap answer to quick, weak blows.
-- **Steel answers what the enemy swings; magic breaks what it builds.** **Magic always hits** (0.20.1): where it lands is a choice of what to break, not a test of aim. Nothing of the player's goes on the ring.
+- **Steel answers what the enemy swings; magic breaks what it builds.** Crack is the one exception (0.36.0): it takes a crit. **Magic always hits** (0.20.1): where it lands is a choice of what to break, not a test of aim. Nothing of the player's goes on the ring.
 - **Countdowns are on the arcs** (0.14.2). **Enemy attacks with several hits are patterns** (0.14.0).
 - **Enemies fight in written strings** (0.27.0), so a player can learn their rhythm, with conditions counted in strings. Before, each move was picked at random (0.11.0), later with waits and cooldowns in seconds (0.25.0): those were only the soonest a move could come, and single moves in any order had no rhythm to learn. Which string comes is still luck, by weight: a strict priority made it certain, but the normal strings never came while a plate was broken and a Technique was up.
 - **The enemy's picks are random or set for now**; its adds are shown, its drops aren't. The knight's are set.
 
+- **Basics are meant to be replaced** (0.36.1): Attack, Block, Evade, Magic and Buff are what a week starts with, not what a build ends with. An action found later may simply be better than the basic it stands in for, above all if it's harder to use (Cadence over Attack). Don't hold finds down to keep a basic worth its slot.
 - **Stances are played, not danced between** (0.24.0): switching loses the casts under way, and each stance has a job.
 - **Block takes a flat amount off** (0.24.0): it answers jabs whole, big attacks only in part, so those are worth evading.
 

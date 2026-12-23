@@ -290,7 +290,7 @@ const AtbCost = ({ atb, short = false, className = '' }: { atb: number; short?: 
  * color. Pressed, it does its action: a tap goes off, a hold runs while it's
  * held, a cast (hollow until it's cast) starts channelling, its slot filling
  * up, and Magic that's ready is lit solid and fires on the next tap. A readied Deathblow
- * glows gold, and so does an attack a block has made stronger (Counter); a curse on what it does edges it in the curse's color; a Technique that's up is dark with a green edge, and can't be pressed; one with an injury in it is dull red, and can't be either.
+ * glows gold, and so does an attack a block has made stronger (Counter); Cadence's rising marks light for each zone struck in a row; a curse on what it does edges it in the curse's color; a Technique that's up is dark with a green edge, and can't be pressed; one with an injury in it is dull red, and can't be either.
  */
 const SlotButton = observer((props: { battle: Battle; slot: number; fighting: boolean }): React.JSX.Element => {
   const { battle, slot: index, fighting } = props;
@@ -328,6 +328,11 @@ const SlotButton = observer((props: { battle: Battle; slot: number; fighting: bo
       {name && <span className={styles.slotFill} />}
       {slot.channelling > 0 && <span className={styles.slotCasting} style={{ transform: `scaleX(${slot.channelling})` }} />}
       <span className={styles.slotName}>{injury ?? name}</span>
+      {slot.chainOf > 0 && (
+        <span className={`${styles.slotCost} ${styles.chain}`} aria-label={`${slot.chain} in a row`}>
+          {Array.from({ length: slot.chainOf }, (_, i) => <span key={i} className={i < slot.chain ? styles.chainLit : ''} />)}
+        </span>
+      )}
       {name && <AtbCost atb={slot.cost} short={slot.short} className={styles.slotCost} />}
     </button>
   );

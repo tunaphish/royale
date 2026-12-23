@@ -47,7 +47,7 @@ describe('a match', () => {
   });
 
   it('plays each action in its stance and slot', () => {
-    const actions = matchWith(thief(), TEST_LOADOUT).rules().actions;
+    const actions = matchWith(thief(), OPENING_LOADOUT).rules().actions;
     expect(actions.map((a) => [a.name, a.stance, a.slot])).toEqual([
       ['Attack', 0, 0], ['Block', 0, 2],
       ['Magic', 1, 0], ['Evade', 1, 3],
