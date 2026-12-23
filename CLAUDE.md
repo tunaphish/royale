@@ -107,6 +107,7 @@ Each system's rules live in its own living doc, not here. **Before working on on
 | Working on | Read |
 |---|---|
 | Stories, tags, text effects, ink functions, voices, `scenes/story/` | `docs/living/ink.md` (writers: `docs/living/AUTHORING.md`) |
+| Art for a character rig (`data/rigs.ts`, `images/parts/`) | `docs/living/RIG_ART.md` (what to draw, AI prompts), `scripts/normal-maps/README.md` |
 | FX, lights, moods, lit art, the FX lab (`src/fx/`) | `docs/living/fx.md` |
 | The battle (`model/battle/`, `data/battle.ts`, `data/enemies/`, `scenes/battle/`) | `docs/living/battle.md` ("Working on it"); the stances proof of concept: `docs/features/007-stances.md` (building) |
 | The duel week (`scenes/week/`, `model/week/`, `data/week/`), Battle's inputs | `docs/features/004-duel-week.md` (building) |
