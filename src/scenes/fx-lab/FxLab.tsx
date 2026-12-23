@@ -7,13 +7,18 @@ import type { FxHandle } from '../../fx/FxHandle';
 import type { LitMaterial } from '../../fx/LitMaterial';
 import { DEPTH } from '../../fx/types';
 import { FX } from '../../data/fx';
+import { FRAMING } from '../../data/framing';
 import { LIGHTING } from '../../data/lighting';
-import { FxLabStore, settingsToMood } from './fxLabStore';
+import { missingParts, RIGS } from '../../data/rigs';
+import { Rig } from '../../stage/Rig';
+import { CLOSE_UP } from '../../stage/Stage';
+import { FxLabStore, settingsToMood, STILL_ART } from './fxLabStore';
 import { FxLabView } from './FxLabView';
 import { fxEntrySource } from './toSource';
 import { addCrt, removeCrt, type CrtFilter } from '../../fx/crt';
 
-const SPRITE_KEY = 'characters/rena';
+/** The still art's pixel, in texture pixels. Close-ups use the game's own, as in a story. */
+const STILL_PIXEL = 6;
 const FOREGROUND_KEY = 'layers/sakura';
 /** The foreground is drawn this much larger than the portrait so parallax never shows its edges. */
 const FOREGROUND_OVERSCAN = 1.08;
@@ -28,11 +33,11 @@ const sceneConfig: Phaser.Types.Scenes.SettingsConfig = {
 /** Pause between replays of a one-shot FX. */
 const REPLAY_GAP_MS = 700;
 
-type FxLabData = { fx?: string; mood?: string };
+type FxLabData = { fx?: string; mood?: string; art?: string };
 
 /**
  * Dev tool for tuning FX and lighting on real art. Open with
- * `?scene=FxLab`, optionally `&fx=<id>&mood=<id>`.
+ * `?scene=FxLab`, optionally `&fx=<id>&mood=<id>&art=<image in images/characters>`.
  *
  * - fx tab: pick an FX from data/fx.ts and edit a copy of it live (it restarts
  *   on every change), see the light map and point slots, then "copy definition"
@@ -41,6 +46,8 @@ type FxLabData = { fx?: string; mood?: string };
  * - lighting tab: moods (the scene's darkness) from data/lighting.ts and the
  *   materials' settings. A test light follows the pointer; turn it off to see
  *   only the FX's lights.
+ * - rig tab: the character's moving parts (data/rigs.ts), each left to run or
+ *   held on a frame, and how they breathe.
  *
  * L toggles the light map.
  */
@@ -48,6 +55,7 @@ export class FxLab extends Phaser.Scene {
   reactOverlay: ReactOverlay;
   fx: FxSystem;
   store: FxLabStore;
+  private character?: { sprite: Phaser.GameObjects.Image; material: LitMaterial; rig?: Rig };
   private foreground: Phaser.GameObjects.Image;
   /** Where the foreground sits with no parallax. */
   private foregroundHome = new Phaser.Math.Vector2();
@@ -65,6 +73,8 @@ export class FxLab extends Phaser.Scene {
     this.store = new FxLabStore();
     this.handle = undefined;
     this.crtFilter = undefined;
+    this.character = undefined;
+    if (data.art) this.store.setArt(data.art);
     if (data.fx) {
       if (data.fx in FX) this.store.selectFx(data.fx);
       else console.warn(`[FxLab] no FX "${data.fx}" in data/fx.ts`);
@@ -82,14 +92,14 @@ export class FxLab extends Phaser.Scene {
   create(): void {
     const { width, height } = this.scale;
 
-    if (!this.textures.exists(SPRITE_KEY)) console.warn(`[FxLab] no image "${SPRITE_KEY}" in src/assets/images; update SPRITE_KEY`);
-    const sprite = this.add.image(width / 2, height / 2, SPRITE_KEY).setDepth(DEPTH.characters);
-    const scale = Math.min(width / sprite.width, height / sprite.height);
-    sprite.setScale(scale);
-    const portrait = this.fx.lit(sprite);
+    if (!this.textures.exists(`characters/${this.store.art}`)) {
+      console.warn(`[FxLab] no image "${this.store.art}" in src/assets/images/characters`);
+      this.store.setArt(STILL_ART);
+    }
+    this.showArt(this.store.art);
 
     this.foreground = this.add.image(width / 2, height / 2, FOREGROUND_KEY).setDepth(DEPTH.foreground);
-    this.foreground.setDisplaySize(sprite.displayWidth * FOREGROUND_OVERSCAN, sprite.displayHeight * FOREGROUND_OVERSCAN);
+    this.foreground.setScale(Math.max(width / this.foreground.width, height / this.foreground.height) * FOREGROUND_OVERSCAN);
     this.foregroundHome.set(this.foreground.x, this.foreground.y);
     const petals = this.fx.lit(this.foreground, { material: 'backlit' });
     petals.shader.enableFilters();
@@ -108,13 +118,16 @@ export class FxLab extends Phaser.Scene {
 
     const stopSync = autorun(() => {
       const s = this.store.settings;
+      // read so a change of art lights the new one
+      void this.store.art;
+      const { sprite, material: portrait } = this.character!;
       this.syncMaterial(portrait, sprite, s.lit);
       this.syncMaterial(petals, this.foreground, this.store.foreground.on && s.lit);
       portrait.useNormalMap = this.store.normalMap;
       portrait.pixelSize = this.store.grid.size;
       portrait.gridOffset = [this.store.grid.offsetX, this.store.grid.offsetY];
       // The petals share the portrait's art-pixel size on screen.
-      petals.pixelSize = (this.store.grid.size * scale) / (this.foreground.displayWidth / this.foreground.width);
+      petals.pixelSize = (this.store.grid.size * sprite.scaleX) / (this.foreground.displayWidth / this.foreground.width);
 
       this.fx.setMood(settingsToMood(s));
       this.syncKey(key, s.key);
@@ -129,6 +142,7 @@ export class FxLab extends Phaser.Scene {
     this.events.once('shutdown', () => {
       stopSync();
       stopForegroundSync();
+      this.character?.rig?.destroy();
     });
 
     this.slotOverlay = this.add.graphics().setDepth(DEPTH.top + 2);
@@ -159,6 +173,34 @@ export class FxLab extends Phaser.Scene {
     this.restartFx();
 
     this.reactOverlay.create(<FxLabView scene={this} />, this);
+  }
+
+  /** Puts a character on stage: a close-up as it stands in a story, moving if it has a rig; other art fits the screen. */
+  showArt(art: string): void {
+    const old = this.character;
+    if (old) {
+      this.fx.unlit(old.material);
+      old.rig?.destroy();
+      old.sprite.destroy();
+    }
+    const { width, height } = this.scale;
+    const sprite = this.add.image(width / 2, height / 2, `characters/${art}`).setDepth(DEPTH.characters);
+    const framing = FRAMING[art];
+    if (framing) {
+      const { face, crown, chin } = framing;
+      sprite.setOrigin(face.x / sprite.width, face.y / sprite.height)
+        .setScale((height * CLOSE_UP.head) / (chin - crown))
+        .setPosition(width / 2, height * CLOSE_UP.face);
+    } else {
+      sprite.setScale(Math.min(width / sprite.width, height / sprite.height));
+    }
+    const material = this.fx.lit(sprite);
+    const def = RIGS[art];
+    const missing = def ? missingParts(art, def, (key) => this.textures.exists(key)) : [];
+    if (missing.length > 0) console.warn(`[FxLab] ${art} can't move: no ${missing.join(', ')} in src/assets/images`);
+    this.character = { sprite, material, rig: def && missing.length === 0 ? new Rig(this, art, def, material) : undefined };
+    this.store.setGrid('size', framing ? this.fx.artPixel / sprite.scaleX : STILL_PIXEL);
+    this.store.setArt(art);
   }
 
   /** Shows an image through its lit material, or plain (unlit). */
@@ -214,7 +256,9 @@ export class FxLab extends Phaser.Scene {
     });
   }
 
-  update(time: number): void {
+  update(time: number, delta: number): void {
+    const { hold, swayMs, breath, glow } = this.store.rig;
+    this.character?.rig?.step(delta, { talking: true, breath, hold, swayMs, glow });
     if (time - this.statsAt > 250) {
       this.statsAt = time;
       this.store.setStats({ ...this.fx.stats });

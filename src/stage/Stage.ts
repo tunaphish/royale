@@ -3,6 +3,7 @@ import { FRAMING, type Framing } from '../data/framing';
 import type { FxSystem } from '../fx/FxSystem';
 import type { LitMaterial } from '../fx/LitMaterial';
 import { DEPTH } from '../fx/types';
+import { BREATHS, type BreathId } from '../data/breathing';
 import { missingParts, RIGS } from '../data/rigs';
 import { Rig } from './Rig';
 
@@ -35,7 +36,7 @@ const BLEED = {
  * tall the head is, crown to chin, and how far down the face is. The battle's
  * ring is centred on the same spot (`ringGeometry` in `model/battle/view.ts`).
  */
-const CLOSE_UP = { head: 0.33, face: 0.35625 } as const;
+export const CLOSE_UP = { head: 0.33, face: 0.35625 } as const;
 /** Parallax spring, matching the feel of the old framer-motion spring. */
 const SPRING = { stiffness: 120, damping: 20 };
 /**
@@ -86,6 +87,8 @@ export class Stage {
   private background?: Layer;
   private portrait?: Layer & { portrait: Portrait; framing?: Framing; rig?: Rig };
   private talking = false;
+  private breath: BreathId = 'calm';
+  private glow = 0;
   private foreground?: Layer;
   private foregroundKey: string | null = null;
   private foregroundBacklit = false;
@@ -174,6 +177,8 @@ export class Stage {
   }
 
   setPortrait(portrait: Portrait | null): void {
+    // someone else breathes their own way; another picture of the same character carries on
+    if (portrait?.character !== this.portrait?.portrait.character) this.breath = 'calm';
     this.removeLayer(this.portrait);
     this.portrait?.rig?.destroy();
     this.portrait = undefined;
@@ -205,6 +210,16 @@ export class Stage {
   /** The character on stage is saying something right now: their mouth moves, if it can. */
   setTalking(talking: boolean): void {
     this.talking = talking;
+  }
+
+  /** How much the eyes of the character on stage should glow, 0 to 1 (`data/eyeGlow.ts`), if their art can. */
+  setGlow(glow: number): void {
+    this.glow = glow;
+  }
+
+  /** How the character on stage breathes (`data/breathing.ts`), if their art can, until someone else takes their place. */
+  setBreath(breath: BreathId): void {
+    this.breath = breath;
   }
 
   /**
@@ -372,7 +387,7 @@ export class Stage {
       this.offset.y += this.velocity.y * dt;
     }
     this.place();
-    this.portrait?.rig?.step(delta, this.talking);
+    this.portrait?.rig?.step(delta, { talking: this.talking, breath: BREATHS[this.breath], glow: this.glow });
   }
 
   private destroy(): void {

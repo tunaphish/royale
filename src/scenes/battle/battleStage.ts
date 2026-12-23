@@ -2,6 +2,8 @@ import * as Phaser from 'phaser';
 import type { FxSystem, SceneLight } from '../../fx/FxSystem';
 import { DEPTH } from '../../fx/types';
 import type { Stage } from '../../stage/Stage';
+import { FIGHT_BREATH } from '../../data/breathing';
+import { CAST_GLOW_FROM } from '../../data/eyeGlow';
 import {
   BATTLE_MOOD,
   CAST_JUICE,
@@ -27,6 +29,7 @@ import { BATTLE_TEXT } from '../../data/battleText';
 import type { DuelEvent, IncomingHit } from '../../model/battle/duel';
 import type { Arc } from '../../model/battle/ring';
 import type { EnemyDef, EnemyTechniqueDef } from '../../model/battle/types';
+import { castChannel } from '../../model/battle/view';
 import { resolveVoice, Voicebox } from '../story/Voicebox';
 import type { BattleStore } from './battleStore';
 import { Ring } from './Ring';
@@ -134,7 +137,23 @@ export class BattleStage {
     this.placeLight(this.indicatorLight, store.indicator);
     this.shakeEnemy();
     this.blipAnnouncement();
+    this.breathe();
+    this.glowEyes();
     this.drawTitle();
+  }
+
+  /** The enemy's eyes glow while it channels a cast, brighter as it nears. Nothing else on the stage changes. */
+  private glowEyes(): void {
+    const { ringHits, clock, phase } = this.store;
+    const channel = phase === 'round' ? castChannel(ringHits, clock) : null;
+    this.stage.setGlow(channel === null ? 0 : CAST_GLOW_FROM + (1 - CAST_GLOW_FROM) * channel);
+  }
+
+  /** The enemy tires as it's hurt, and gasps while it's staggered. */
+  private breathe(): void {
+    const { staggered, enemyHealth, enemyMaxHealth } = this.store;
+    const tired = enemyMaxHealth > 0 && enemyHealth <= enemyMaxHealth * FIGHT_BREATH.tired;
+    this.stage.setBreath(staggered ? 'heavy' : tired ? 'deep' : 'calm');
   }
 
   /** The enemy's name and its health bar under it, at the top of the stage (`TITLE`). */

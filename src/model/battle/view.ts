@@ -130,6 +130,20 @@ export function announcementOf(duel: Duel, letterMs: number, into: Announcement)
   return into;
 }
 
+/** What `castChannel` needs of a hit. */
+type Channelled = { cast: boolean; shadow: boolean; answered: boolean; landed: boolean; revealAt: number; landsAt: number };
+
+/** How far the enemy's own cast on the ring is, 0 to 1 (the furthest, if it has several), or null when it isn't casting. */
+export function castChannel(hits: readonly Channelled[], clock: number): number | null {
+  let furthest: number | null = null;
+  for (const hit of hits) {
+    if (!hit.cast || hit.shadow || hit.answered || hit.landed || clock < hit.revealAt) continue;
+    const share = Math.min(1, (clock - hit.revealAt) / Math.max(1, hit.landsAt - hit.revealAt));
+    if (furthest === null || share > furthest) furthest = share;
+  }
+  return furthest;
+}
+
 /** The pattern whose hits are still coming, if any. */
 const patternHit = (duel: Duel) => duel.hits.find((hit) => hit.pattern && !hit.answered && !hit.landed)?.pattern ?? null;
 

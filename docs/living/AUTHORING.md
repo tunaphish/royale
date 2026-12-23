@@ -99,6 +99,7 @@ Two words remove things, always the same way:
 | `#bg none` | Removes the background. |
 | `#enter <character> [emotion]` | Puts a character on stage, from `images/characters/`. `#enter thief angry` shows `thief-angry.png`. |
 | `#enter none` | The character leaves the stage. |
+| `#breath <calm\|deep\|heavy\|none>` | How the character on stage breathes: `calm` (how everyone starts), `deep` (a sigh, nerves, relief), `heavy` (out of breath) or `none`. It lasts until you change it or someone else enters, so put it after `#enter`. Only art set up for it breathes (`rena-test-2` so far). |
 | `#foreground <key> [backlit]` | An image over everything, e.g. leaves: `#foreground layers/sakura`. `backlit` lights it from behind. It can also be a web address, written with escaped slashes: `#foreground https:\/\/example.com/leaves.png`. |
 | `#foreground none` | Removes the foreground. |
 | `#still <key>` | A still for a big moment, from `images/stills/`: `#still witch-2`. It fades in over the character, is lit like them (a `<key>_n.png` normal map next to it is used), and hides the character and foreground while it's up. |

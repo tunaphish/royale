@@ -1,3 +1,4 @@
+import { BREATHS, type BreathId } from '../data/breathing';
 import type { Duration, StagePoint } from '../fx/types';
 
 /**
@@ -44,6 +45,8 @@ export type Transition = (typeof TRANSITIONS)[number];
 export type StageCommand =
   | { kind: 'bg'; background: string | null }
   | { kind: 'enter'; portrait: { character: string; emotion?: string } | null }
+  /** How the character on stage breathes, until someone else takes their place. */
+  | { kind: 'breath'; breath: BreathId }
   | { kind: 'foreground'; foreground: string | null; backlit: boolean }
   | { kind: 'still'; still: string | null }
   | { kind: 'fx'; id: string; duration?: Duration; at?: FxPlace }
@@ -97,6 +100,7 @@ export type TagResult =
 const USAGE: Record<string, string> = {
   bg: '#bg <background|none>',
   enter: '#enter <character> [emotion], #enter them (a royale storylet\'s student), or #enter none',
+  breath: `#breath <${Object.keys(BREATHS).join('|')}>`,
   foreground: '#foreground <key|none> [backlit]',
   still: '#still <key|none>',
   fx: '#fx <id> [ms|infinite] [at <character> [face|chest|feet] | at <spot> | at <x> <y>], #fx <id> stop, or #fx stop',
@@ -152,6 +156,11 @@ export function parseTag(tag: string, assets: TagAssets): TagResult {
       const file = `${character}${emotion ? `-${emotion}` : ''}`;
       if (!assets.image(`characters/${file}`)) return problem(`no image "${file}" in images/characters`);
       return { command: { kind: 'enter', portrait: { character, emotion } } };
+    }
+
+    case 'breath': {
+      if (!count(1) || !Object.hasOwn(BREATHS, args[0])) return problem('needs one kind of breath');
+      return { command: { kind: 'breath', breath: args[0] as BreathId } };
     }
 
     case 'foreground': {

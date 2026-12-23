@@ -423,6 +423,9 @@ export class StoryPlayer {
         store.setPortrait(portrait);
         break;
       }
+      case 'breath':
+        this.stage.setBreath(command.breath);
+        break;
       case 'foreground':
         store.setForeground(command.foreground, command.backlit);
         break;

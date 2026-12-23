@@ -23,14 +23,36 @@ export const RIG_FRAMES = {
  */
 export const SHAPED_PARTS: readonly RigPart[] = ['bangs'];
 
-export type RigDef = Partial<Record<RigPart, { x: number; y: number }>>;
+/**
+ * Where a breath lifts the art, as rows of it from the top, in its own pixels:
+ * nothing moves above `from` or below `to`, and everything between `top` and
+ * `bottom` moves the whole way. `pixel` is the size of one drawn pixel, so rows
+ * move by whole ones.
+ */
+export type ChestDef = { from: number; top: number; bottom: number; to: number; pixel: number };
+
+export type RigDef = Partial<Record<RigPart, { x: number; y: number }>> & {
+  chest?: ChestDef;
+  /** Eyes that can glow (`data/eyeGlow.ts`): where `parts/<art>/glow.png` and `glow-half.png` go. */
+  glow?: { x: number; y: number };
+};
 
 /** By image in `images/characters/`. Art that isn't here is a still picture. */
 export const RIGS: Record<string, RigDef> = {
-  'rena-test-2': { eyes: { x: 372, y: 372 }, mouth: { x: 477, y: 522 }, bangs: { x: 423, y: 366 } },
+  'rena-test-2': {
+    eyes: { x: 372, y: 372 },
+    mouth: { x: 477, y: 522 },
+    // off for now, its frames kept: bangs: { x: 423, y: 366 },
+    // from under her chin to the bottom of her sash
+    chest: { from: 627, top: 780, bottom: 990, to: 1220, pixel: 3 },
+    glow: { x: 390, y: 375 },
+  },
 };
 
 export const partKey = (art: string, part: RigPart, frame: string): string => `parts/${art}/${part}-${frame}`;
+
+/** The light on and around glowing eyes, painted on black by scripts/normal-maps/glow.py. `half`: with their lids half down. */
+export const glowKey = (art: string, half = false): string => `parts/${art}/glow${half ? '-half' : ''}`;
 
 /** The images a rig needs that aren't there, for a warning. */
 export const missingParts = (art: string, def: RigDef, exists: (key: string) => boolean): string[] =>
@@ -39,4 +61,5 @@ export const missingParts = (art: string, def: RigDef, exists: (key: string) => 
       const key = partKey(art, part, frame);
       return SHAPED_PARTS.includes(part) ? [key, `${key}_n`] : [key];
     }))
+    .concat(def.glow ? [glowKey(art), glowKey(art, true)] : [])
     .filter((key) => !exists(key));

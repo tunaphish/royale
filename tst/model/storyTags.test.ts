@@ -39,6 +39,12 @@ describe('parseTag: pictures', () => {
     expect(problem('bg forrest')).toContain('no image "forrest" in images/backgrounds');
   });
 
+  it('sets how the character breathes', () => {
+    expect(command('breath heavy')).toEqual({ kind: 'breath', breath: 'heavy' });
+    expect(problem('breath toString')).toContain('needs one kind of breath');
+    expect(problem('breath')).toContain('#breath <none|calm|deep|heavy>');
+  });
+
   it('enters a character, with an emotion, and clears the stage', () => {
     expect(command('enter rena')).toEqual({ kind: 'enter', portrait: { character: 'rena', emotion: undefined } });
     expect(command('enter thief angry')).toEqual({ kind: 'enter', portrait: { character: 'thief', emotion: 'angry' } });

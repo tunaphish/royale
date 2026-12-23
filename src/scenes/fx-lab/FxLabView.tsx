@@ -4,6 +4,7 @@ import type { FxLab } from './FxLab';
 import { PRESETS } from './fxLabStore';
 import { ColorRow, Slider, Toggle } from './controls';
 import { FxEditor } from './FxEditor';
+import { RigPanel } from './RigPanel';
 import type { CrtSettings } from '../../fx/crt';
 import styles from './fxlab.module.css';
 
@@ -107,13 +108,16 @@ export const FxLabView = observer(({ scene }: { scene: FxLab }) => {
         <span className={styles.tabs}>
           <Toggle on={store.tab === 'fx'} onClick={() => store.setTab('fx')}>fx</Toggle>
           <Toggle on={store.tab === 'lighting'} onClick={() => store.setTab('lighting')}>lighting</Toggle>
+          <Toggle on={store.tab === 'rig'} onClick={() => store.setTab('rig')}>rig</Toggle>
         </span>
         <span className={styles.buttons}>
           <button className={styles.off} onClick={() => scene.leave()}>main menu</button>
           <button className={styles.off} onClick={() => store.setPanelOpen(false)}>hide</button>
         </span>
       </div>
-      {store.tab === 'fx' ? <FxEditor scene={scene} /> : <LightingPanel scene={scene} />}
+      {store.tab === 'fx' && <FxEditor scene={scene} />}
+      {store.tab === 'lighting' && <LightingPanel scene={scene} />}
+      {store.tab === 'rig' && <RigPanel scene={scene} />}
     </div>
   );
 });

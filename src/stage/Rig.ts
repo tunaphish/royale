@@ -1,9 +1,25 @@
 import * as Phaser from 'phaser';
-import { partKey, RIG_PARTS, SHAPED_PARTS, type RigDef, type RigPart } from '../data/rigs';
+import { glowKey, partKey, RIG_PARTS, SHAPED_PARTS, type RigDef, type RigPart } from '../data/rigs';
 import type { LitMaterial } from '../fx/LitMaterial';
+import type { BreathDef } from '../data/breathing';
 import { Blink } from './blink';
+import { Breath } from './breath';
+import { Glow } from './glow';
 import { Mouth } from './mouth';
 import { Sway } from './sway';
+
+/** What a rig is told each frame. */
+export type RigInput = {
+  /** They're saying something right now. */
+  talking: boolean;
+  breath: BreathDef;
+  /** How much their eyes glow, 0 to 1. Blinking covers it. */
+  glow?: number;
+  /** Parts kept on one frame (null: the picture's own) instead of moving by themselves. */
+  hold?: Partial<Record<RigPart, string | null>>;
+  /** How long each frame of the hair's sway is up. Default: `SWAY_MS`. */
+  swayMs?: number;
+};
 
 /** Stamps from the top left, reused so drawing allocates nothing. */
 const TOP_LEFT = { originX: 0, originY: 0 };
@@ -15,6 +31,7 @@ let made = 0;
  * the art. Parts don't know about each other, so any mix of frames works. It's
  * only redrawn when a frame changes. Parts that change its shape (hair) are drawn
  * into a copy of its normal map the same way, so the light moves with them.
+ * Breathing isn't drawn: the material shifts rows of the art as it lights it.
  */
 export class Rig {
   private readonly texture: Phaser.Textures.DynamicTexture;
@@ -25,8 +42,10 @@ export class Rig {
   private readonly blink = new Blink();
   private readonly mouth = new Mouth();
   private readonly bangs = new Sway();
+  private readonly breath = new Breath();
+  private readonly glow = new Glow();
 
-  constructor(private scene: Phaser.Scene, private art: string, private def: RigDef, material: LitMaterial) {
+  constructor(private scene: Phaser.Scene, private art: string, private def: RigDef, private material: LitMaterial) {
     const { width, height } = scene.textures.getFrame(`characters/${art}`);
     // not rounded to even sizes: it has to match the art and its normal map
     const key = `rig/${art}/${made++}`;
@@ -36,15 +55,37 @@ export class Rig {
     }
     this.draw(true);
     material.setArt(key, this.normals?.key);
+    if (def.chest) {
+      const { from, top, bottom, to, pixel } = def.chest;
+      material.breath.rows = [from, top, bottom, to];
+      material.breath.pixel = pixel;
+    }
+    if (def.glow) {
+      material.setGlow(glowKey(art), def.glow.x, def.glow.y);
+    }
   }
 
-  /** `talking`: they're saying something right now. */
-  step(ms: number, talking: boolean): void {
+  step(ms: number, { talking, breath, hold = {}, swayMs, glow = 0 }: RigInput): void {
+    if (this.def.chest) this.material.breath.lift = this.breath.step(ms, breath) * this.def.chest.pixel;
     const eyes = this.blink.step(ms);
     const mouth = this.mouth.step(ms, talking);
-    const painted = [this.set('eyes', eyes === 'open' ? undefined : eyes), this.set('mouth', mouth === 'closed' ? undefined : mouth)];
-    const shaped = this.set('bangs', this.bangs.step(ms));
-    if (shaped || painted.includes(true)) this.draw(shaped);
+    const now: Record<RigPart, string | null> = {
+      eyes: eyes === 'open' ? null : eyes,
+      mouth: mouth === 'closed' ? null : mouth,
+      bangs: this.bangs.step(ms, swayMs),
+      ...hold,
+    };
+    const changed = RIG_PARTS.filter((part) => this.set(part, now[part]));
+    if (this.def.glow) this.shine(this.glow.step(ms, glow), changed.includes('eyes'));
+    if (changed.length > 0) this.draw(changed.some((part) => SHAPED_PARTS.includes(part)));
+  }
+
+  /** Lights the eyes, by how far down the lids are (`blinked`: they just moved): half cuts them short, closed hides them. */
+  private shine(level: number, blinked: boolean): void {
+    const { x, y } = this.def.glow!;
+    const lids = this.frames.get('eyes');
+    if (blinked) this.material.setGlow(glowKey(this.art, lids === 'half'), x, y);
+    this.material.glow = lids === 'closed' ? 0 : level;
   }
 
   destroy(): void {
@@ -53,8 +94,8 @@ export class Rig {
   }
 
   /** Returns whether that changed what's drawn. */
-  private set(part: RigPart, frame: string | undefined): boolean {
-    if (!this.def[part] || this.frames.get(part) === frame) return false;
+  private set(part: RigPart, frame: string | null): boolean {
+    if (!this.def[part] || (this.frames.get(part) ?? null) === frame) return false;
     if (frame) this.frames.set(part, frame);
     else this.frames.delete(part);
     return true;

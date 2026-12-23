@@ -21,7 +21,7 @@ Dev-only URL params (ignored in production builds):
   the scene's data: `?scene=Dialogue&storyKey=final-battle` (`SCENE_DEFAULTS` in `Boot.tsx` fills in data a scene needs).
 - `?newgame` — start a fresh game instead of loading the save. Works in any build.
 - `?scene=` runs load and save the `dev-test` slot (`DEV_TEST_SLOT` in `GameSession`), never the real save. `?scene=…&newgame` resets that slot.
-- `?scene=FxLab` — the FX lab, for tuning FX and lighting: `?scene=FxLab&fx=campfire&mood=night`.
+- `?scene=FxLab` — the FX lab, for tuning FX, lighting and character rigs: `?scene=FxLab&fx=campfire&mood=night&art=rena-test-2`.
 - `?scene=Week` — a duel week run (`docs/features/004-duel-week.md`; one is started if the slot has none). `&newgame` starts over.
 - `window.royale` (dev builds, `src/devHook.ts`): the game from the console or scripts. `royale.scene('Week')`, `royale.session()`, `await royale.skipStory()` plays the current story through, taking first choices.
 

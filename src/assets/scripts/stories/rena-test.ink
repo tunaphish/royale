@@ -14,8 +14,10 @@ rena: The candles are nearly out.
 rena: Sit. I'll bring you something warm.
 #place town
 #enter rena test-2
+#breath deep
 rena: It's getting late, isn't it?
 #light night 500
 #fx moonlight
-rena: Walk me home?
+#breath heavy
+rena: I ran the whole way here. Walk me home?
 -> END

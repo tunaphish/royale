@@ -1,7 +1,10 @@
 import { makeAutoObservable } from 'mobx';
+import { BREATHS, type BreathDef } from '../../data/breathing';
 import { FX } from '../../data/fx';
 import { LIGHTING } from '../../data/lighting';
+import { RIGS, type RigPart } from '../../data/rigs';
 import { DEFAULT_CRT, type CrtSettings } from '../../fx/crt';
+import { SWAY_MS } from '../../stage/sway';
 import type { Flicker, FxDef, FxQuality, LightingMood } from '../../fx/types';
 
 /** The lab's own light, which follows the pointer. Lights in scenes come from FX (light layers). */
@@ -84,7 +87,19 @@ const lookOf = ({ ambient, bands, bandSoftness }: LightingSettings) => JSON.stri
 /** A path into an FX definition, e.g. `['layers', 0, 'light', 'radius']`. */
 export type DraftPath = (string | number)[];
 
-export type LabTab = 'fx' | 'lighting';
+export type LabTab = 'fx' | 'lighting' | 'rig';
+
+/** The lab's art without moving parts. */
+export const STILL_ART = 'rena';
+
+/** How the rig moves: `hold` keeps a part on one frame (null: the picture's own). */
+export interface RigSettings {
+  hold: Partial<Record<RigPart, string | null>>;
+  swayMs: number;
+  breath: BreathDef;
+  /** How much the eyes glow, 0 to 1. */
+  glow: number;
+}
 
 const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value));
 
@@ -121,6 +136,10 @@ export class FxLabStore {
   crtOn = false;
   crt: CrtSettings = { ...DEFAULT_CRT };
   panelOpen = true;
+  /** The character shown, an image in `images/characters/`. */
+  art: string = Object.keys(RIGS)[0] ?? STILL_ART;
+  /** Mouth shut at first: talking without a stop gets in the way of tuning. */
+  rig: RigSettings = { hold: { mouth: null }, swayMs: SWAY_MS, breath: { ...BREATHS.calm }, glow: 0 };
 
   constructor() {
     makeAutoObservable(this);
@@ -223,6 +242,28 @@ export class FxLabStore {
 
   applyPreset(name: string) {
     this.settings = copy(moodToSettings(PRESETS[name], this.settings));
+  }
+
+  setArt(art: string) {
+    this.art = art;
+  }
+
+  /** Keeps a part on a frame (null: the picture's own), or lets it move by itself again (undefined). */
+  holdPart(part: RigPart, frame: string | null | undefined) {
+    if (frame === undefined) delete this.rig.hold[part];
+    else this.rig.hold[part] = frame;
+  }
+
+  setSwayMs(ms: number) {
+    this.rig.swayMs = ms;
+  }
+
+  setGlow(glow: number) {
+    this.rig.glow = glow;
+  }
+
+  setBreath(breath: BreathDef) {
+    this.rig.breath = { ...breath };
   }
 
   setPanelOpen(open: boolean) {

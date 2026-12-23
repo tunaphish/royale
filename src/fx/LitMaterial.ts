@@ -45,6 +45,13 @@ export class LitMaterial {
   /** Draw with the normal map. Off lights the art as if flat, to compare. */
   useNormalMap = true;
   visible = true;
+  /** Rows of the art lifted by a breath (`data/rigs.ts`), and how far now, in texture pixels. Front only. */
+  readonly breath = { rows: [0, 1, 2, 3], pixel: 1, lift: 0 };
+
+  /** How strongly the art gives off its own light (`setGlow`), 0 to 1. Front only. */
+  glow = 0;
+  private glowMap?: { key: string; rect: number[] };
+  private artKey: string;
 
   private readonly rect = [0, 0, 1, 1];
   private readonly texSize: [number, number];
@@ -60,6 +67,7 @@ export class LitMaterial {
     this.pixelSize = options.pixelSize;
     this.gridOffset = options.gridOffset ?? [0, 0];
     this.backlit = { ...DEFAULT_BACKLIT, ...options.backlit };
+    this.artKey = textureKey;
     this.texSize = [source.frame.width, source.frame.height];
 
     const textures = this.kind === 'front'
@@ -93,9 +101,21 @@ export class LitMaterial {
    */
   setArt(textureKey: string, normalMap = this.normalMap): void {
     this.normalMap = normalMap;
+    this.artKey = textureKey;
+    this.bindTextures();
+  }
+
+  /** Light the art gives off, painted on black, with its top left at (`x`, `y`) on the art. `glow` turns it up. Front only. */
+  setGlow(textureKey: string, x: number, y: number): void {
+    const { width, height } = this.source.scene.textures.getFrame(textureKey);
+    this.glowMap = { key: textureKey, rect: [x, y, width, height] };
+    this.bindTextures();
+  }
+
+  private bindTextures(): void {
     this.shader.setTextures(this.kind === 'front'
-      ? [textureKey, this.normalMap ?? '__DEFAULT', this.fx.lightMapKey]
-      : [textureKey, this.fx.lightMapKey]);
+      ? [this.artKey, this.normalMap ?? '__DEFAULT', this.fx.lightMapKey, ...(this.glowMap ? [this.glowMap.key] : [])]
+      : [this.artKey, this.fx.lightMapKey]);
   }
 
   /** Copies the source image's place on screen. `FxSystem` calls this every frame. */
@@ -126,6 +146,13 @@ export class LitMaterial {
     setUniform('uGridOffset', this.gridOffset);
     setUniform('uAlpha', this.source.alpha);
     if (this.kind === 'front') {
+      // without a glow the sampler has to point at something: the art
+      setUniform('uGlowMap', this.glowMap ? 3 : 0);
+      setUniform('uGlow', this.glowMap ? this.glow : 0);
+      if (this.glowMap) setUniform('uGlowRect', this.glowMap.rect);
+      setUniform('uBreathRows', this.breath.rows);
+      setUniform('uBreathPixel', this.breath.pixel);
+      setUniform('uBreathLift', this.breath.lift);
       setUniform('uUseNormalMap', this.normalMap && this.useNormalMap ? 1 : 0);
       // Lights behind the characters only rim layers at their depth or in front.
       setUniform('uInFront', this.source.depth >= DEPTH.characters ? 1 : 0);

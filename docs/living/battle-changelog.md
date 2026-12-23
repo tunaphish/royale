@@ -2,6 +2,19 @@
 
 Patch notes for the battle (`docs/living/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.36.10 (2026-12-23)
+
+**Added**
+- **Enemies whose art can move** have eyes ringed with light, open at the top, with a faint glow around them, while they channel a cast, a little brighter as it nears landing, that go out when it's interrupted or lands. A blink covers the light.
+
+**Removed**
+- **Swaying bangs**, for now.
+
+## 0.36.9 (2026-12-23)
+
+**Added**
+- **Enemies whose art can move** breathe: calmly at first, deeper from half health, and hard while staggered.
+
 ## 0.36.8 (2026-12-23)
 
 **Added**
