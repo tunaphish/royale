@@ -87,8 +87,8 @@ export class LitMaterial {
   }
 
   /**
-   * Draws another texture in the same place, lit with the same normal map: a
-   * frame of the same art (a blink). It has to be the same size.
+   * Draws another texture in the same place, lit with the same normal map: the
+   * same art with its parts moved (`stage/Rig.ts`). It has to be the same size.
    */
   setArt(textureKey: string): void {
     this.shader.setTextures(this.kind === 'front'

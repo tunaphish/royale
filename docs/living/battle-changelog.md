@@ -2,6 +2,11 @@
 
 Patch notes for the battle (`docs/living/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.36.7 (2026-12-23)
+
+**Added**
+- **Enemies whose art can move** say their attacks: the mouth moves as the name types out.
+
 ## 0.36.6 (2026-12-23)
 
 **Changed**

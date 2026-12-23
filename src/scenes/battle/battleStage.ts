@@ -179,10 +179,11 @@ export class BattleStage {
     image.y += Phaser.Math.FloatBetween(-0.4, 0.4) * strength;
   }
 
-  /** A blip in the enemy's voice for each letter of the announcement as it types out. */
+  /** A blip in the enemy's voice for each letter of the announcement as it types out, and their mouth moves with it. */
   private blipAnnouncement(): void {
     const { enemyAction: name, announceRevealed: revealed } = this.store;
     if (name !== this.blipped.name) this.blipped = { name, letters: 0 };
+    this.stage.setTalking(name !== null && revealed < name.length);
     if (!name || revealed <= this.blipped.letters) return;
     this.voicebox.blip(name[revealed - 1]);
     this.blipped.letters = revealed;

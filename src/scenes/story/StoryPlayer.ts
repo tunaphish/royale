@@ -466,7 +466,7 @@ export class StoryPlayer {
         store.setMessage({ ...line, speaker: command.speaker });
         // characters speak in their own voice; the player and narration in the player's
         const speaker = command.speaker === PLAYER_SPEAKER ? null : command.speaker;
-        this.startTyping(line, resolveVoice(command.voice ?? speaker ?? 'player'));
+        this.startTyping(line, resolveVoice(command.voice ?? speaker ?? 'player'), speaker);
         break;
       }
       case 'choices':
@@ -534,9 +534,13 @@ export class StoryPlayer {
     this.runningFx.delete(id);
   }
 
-  /** Types a line out one letter at a time; `finishTyping` shows the rest at once. */
-  private startTyping(line: Line, voice: string | null): void {
+  /**
+   * Types a line out one letter at a time; `finishTyping` shows the rest at once.
+   * If `speaker` is on stage, their mouth moves with the letters and rests at the pauses.
+   */
+  private startTyping(line: Line, voice: string | null, speaker: string | null): void {
     this.typingTimer?.remove();
+    this.stage.setTalking(false);
     this.voicebox.voice = voice;
     const text = plainText(line.nodes);
     if (text.length === 0) {
@@ -554,7 +558,10 @@ export class StoryPlayer {
       }
       this.store.setRevealed(revealed);
       this.voicebox.blip(text[revealed - 1]);
-      this.typingTimer = this.scene.time.delayedCall(letterDelay(text, revealed, this.textSpeed), typeNext);
+      const delay = letterDelay(text, revealed, this.textSpeed);
+      const pausing = delay > LETTER_MS / this.textSpeed || /[.…]/.test(text[revealed - 1]);
+      this.stage.setTalking(!pausing && speaker !== null && this.stage.characterImage(speaker) !== undefined);
+      this.typingTimer = this.scene.time.delayedCall(delay, typeNext);
     };
     this.typingTimer = this.scene.time.delayedCall(LETTER_MS / this.textSpeed, typeNext);
   }
@@ -567,6 +574,7 @@ export class StoryPlayer {
   private finishTyping(): void {
     this.typingTimer?.remove();
     this.typingTimer = undefined;
+    this.stage.setTalking(false);
     this.store.setTyping(null);
   }
 
