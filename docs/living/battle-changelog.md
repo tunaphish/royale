@@ -2,6 +2,11 @@
 
 Patch notes for the battle (`docs/living/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.36.13 (2026-12-23)
+
+**Added**
+- **An enemy that heals** has big, blocky green crosses flash up over the stage, throwing hard steps of green light, gone in about a second (`heal`). Only Rena's Tea Time heals, and she isn't fought yet.
+
 ## 0.36.12 (2026-12-23)
 
 **Changed**

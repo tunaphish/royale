@@ -7,6 +7,8 @@ import { patternLight, patternTextureKey } from './patterns';
  */
 const BUILTINS = {
   cross: drawCross,
+  /** A blockier cross with thick arms, in flat steps of brightness instead of a soft halo. */
+  star: drawStar,
   square: drawSquare,
   orb: drawOrb,
   /** A small leaf, lying sideways with its stem on the left. Tint it any color. */
@@ -82,6 +84,24 @@ function drawCross(textures: Phaser.Textures.TextureManager, key: string) {
     cell(7 - d, 7, alpha);
     cell(7 + d, 7, alpha);
   });
+  texture.refresh();
+}
+
+function drawStar(textures: Phaser.Textures.TextureManager, key: string) {
+  const { texture, cell } = canvas(textures, key, 13, true);
+  const c = 6;
+  for (let y = 0; y < 13; y++) {
+    for (let x = 0; x < 13; x++) {
+      const dx = Math.abs(x - c);
+      const dy = Math.abs(y - c);
+      const long = Math.max(dx, dy);
+      const across = Math.min(dx, dy);
+      // the core and thick arms, their thin tips, then two flat diamonds of glow
+      const solid = (across <= 1 && long <= 2) || (across === 0 && long <= 4);
+      const alpha = solid ? 1 : across === 0 || (across === 1 && long <= 3) ? 0.6 : dx + dy <= 4 ? 0.35 : dx + dy <= 6 ? 0.15 : 0;
+      cell(x, y, alpha);
+    }
+  }
   texture.refresh();
 }
 

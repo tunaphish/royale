@@ -69,6 +69,9 @@ export const DEFEND_JUICE: Record<'parry' | 'evade' | 'sweep', Juice> = {
 /** The enemy picking a technique between rounds: an FX at the ring's top. */
 export const CAST_JUICE: Juice = { fx: 'rank-up' };
 
+/** The enemy healing: green crosses flash up over the whole stage. */
+export const HEAL_JUICE: Juice = { fx: 'heal' };
+
 /** One-off sounds, by what plays them. */
 export const SOUNDS = {
   /** A blow that found nothing. */

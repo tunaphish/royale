@@ -93,7 +93,7 @@ const PATTERN_OPTIONAL: Partial<PatternLayerDef> = {
 };
 
 const CHOICES: Record<string, string[]> = {
-  fade: ['in-out', 'in', 'out', 'none'],
+  fade: ['in-out', 'in', 'out', 'flash', 'none'],
   blend: ['add', 'normal'],
   depth: ['behind', 'front', 'top'],
   mode: ['map', 'point'],
@@ -134,7 +134,7 @@ const NEW_LAYERS: Record<string, LayerDef> = {
 
 /** Extra fields nested objects can gain. */
 const NESTED_OPTIONAL: Record<string, Record<string, unknown>> = {
-  light: { height: 0.15, priority: 1, flicker: { amount: 0.2, speed: 2 } },
+  light: { height: 0.15, priority: 1, flicker: { amount: 0.2, speed: 2 }, bands: 2 },
   velocity: { x: [-20, 20], y: [-40, -10] },
 };
 

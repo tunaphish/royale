@@ -24,7 +24,8 @@ export const ENEMIES: Record<string, EnemyDef> = {
 
 /**
  * Enemies set aside until they're reworked for stances: their attacks were
- * built for the action button (some only blockable), so they aren't fought.
+ * built for the action button (some only blockable), so they aren't fought,
+ * except in dev builds by URL (`?scene=Battle&enemy=rena`).
  * Kept, with their techniques, for the rework.
  */
 export const SHELVED_ENEMIES: Record<string, EnemyDef> = {

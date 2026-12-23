@@ -128,6 +128,42 @@ export const FX: Record<string, FxDef> = {
     ],
   },
 
+  /** Healing: big, blocky green crosses flash in over the whole stage, throw hard steps of green light, shoot up and are gone in about a second. */
+  heal: {
+    duration: 600,
+    layers: [
+      {
+        kind: 'particles',
+        sprite: 'builtin:star',
+        area: 'stage',
+        rate: 30,
+        lifespan: [350, 650],
+        velocity: { x: [-15, 15], y: [-240, -120] },
+        size: [1, 1.7],
+        colors: ['#1fff4b'],
+        fade: 'flash',
+        glow: 0.4,
+        maxAlive: 40,
+        light: { mode: 'map', radius: 110, strength: 0.45 },
+      },
+      {
+        // the big ones, which light the scene; nearly pure green, so however many overlap they never add up to white
+        kind: 'particles',
+        sprite: 'builtin:star',
+        area: 'stage',
+        rate: 10,
+        lifespan: [450, 700],
+        velocity: { x: [-10, 10], y: [-170, -90] },
+        size: [2.6, 3.8],
+        colors: ['#0aff32'],
+        fade: 'flash',
+        glow: 0.6,
+        maxAlive: 8,
+        light: { mode: 'point', radius: 340, strength: 1.4, height: 0.3, priority: 2, bands: 2 },
+      },
+    ],
+  },
+
   /** A few pink and gold music notes rise from a character. Play it `at <character> face`; they spread around the head. */
   'bond-note': {
     duration: 1600,

@@ -147,6 +147,10 @@ export class FxHandle {
         channels(particle.tint, c);
         c.point = light.mode === 'point';
         c.priority = light.priority ?? 1;
+        if (light.bands !== undefined) {
+          c.bands = light.bands;
+          c.bandSoftness = 0;
+        }
       };
     }
     this.emitters.push(entry);

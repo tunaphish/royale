@@ -60,6 +60,7 @@ export const BATTLE_CONTENT: BattleContent = {
     ...Object.fromEntries(Object.entries(look.HURT_JUICE).map(([k, v]) => [`HURT_JUICE.${k}`, v])),
     ...Object.fromEntries(Object.entries(look.DEFEND_JUICE).map(([k, v]) => [`DEFEND_JUICE.${k}`, v])),
     CAST_JUICE: look.CAST_JUICE,
+    HEAL_JUICE: look.HEAL_JUICE,
     STAGGER_JUICE: look.STAGGER_JUICE,
   },
   hitStop: battle.HIT_STOP_MS,

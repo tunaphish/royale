@@ -21,6 +21,7 @@ const FADES: Record<NonNullable<ParticleLayerDef['fade']>, (t: number) => number
   'in-out': (t) => Math.sin(Math.PI * t),
   in: (t) => Math.min(t * 4, 1),
   out: (t) => 1 - t,
+  flash: (t) => (t < 0.12 ? t / 0.12 : 1 - (t - 0.12) / 0.88),
   none: () => 1,
 };
 

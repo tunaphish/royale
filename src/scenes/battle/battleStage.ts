@@ -11,6 +11,7 @@ import {
   CURSE_COLORS,
   DEFEND_JUICE,
   FLASH,
+  HEAL_JUICE,
   HURT_JUICE,
   HIT_FLARE,
   HURT_FACE_MS,
@@ -303,7 +304,7 @@ export class BattleStage {
         if (event.interrupted) {
           this.scene.sound.play(SOUNDS.enemyBroken);
           this.popup(BATTLE_TEXT.popup.interrupted(event.name), 'broken');
-        } else if (event.healed >= 1) this.popup(BATTLE_TEXT.popup.enemyHealed(event.healed), 'heal', this.ringCentre());
+        } else this.enemyHeals(event.healed);
         return;
       case 'interrupt':
         this.ring.flash(event.hit.angle, event.hit.width, FLASH.interrupt, clock);
@@ -359,7 +360,7 @@ export class BattleStage {
         return;
       case 'enemy-heal':
         this.scene.sound.play(SOUNDS.rest);
-        if (event.heal >= 1) this.popup(BATTLE_TEXT.popup.enemyHealed(event.heal), 'heal', this.ringCentre());
+        this.enemyHeals(event.heal);
         return;
       case 'turn':
         // the cut doubles back: a flash where it was and where it is now
@@ -477,6 +478,13 @@ export class BattleStage {
     this.juice(juice, this.ring.placeAt(arc.angle, 0));
     this.shakeFor(juice);
     this.stage.hurt(big ? HURT_FACE_MS.big : HURT_FACE_MS.hit);
+  }
+
+  /** The enemy gets HP back: the heal's FX, and how much. Nothing if it was at full health. */
+  private enemyHeals(amount: number): void {
+    if (amount < 1) return;
+    this.juice(HEAL_JUICE, this.ringCentre());
+    this.popup(BATTLE_TEXT.popup.enemyHealed(amount), 'heal', this.ringCentre());
   }
 
   /** Answering an attack (a parry, an evade): its arc flashes, an FX where it would have landed, the word there. */

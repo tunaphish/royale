@@ -61,6 +61,8 @@ export interface LightDef {
   /** Multiplies brightness when competing for point slots. Default 1. */
   priority?: number;
   flicker?: Flicker;
+  /** Light steps of its own, hard-edged, in place of the mood's: 2 is two flat rings. `point` only, while it has a slot. */
+  bands?: number;
 }
 
 /**
@@ -105,8 +107,8 @@ export interface ParticleLayerDef {
   wind?: Range;
   /** Side-to-side drift, like embers in warm air. */
   sway?: Sway;
-  /** Default `'in-out'`. */
-  fade?: 'in-out' | 'in' | 'out' | 'none';
+  /** Default `'in-out'`. `'flash'` is bright almost at once, then fades. */
+  fade?: 'in-out' | 'in' | 'out' | 'flash' | 'none';
   colors: ColorChoice[];
   /** `'add'` (default) glows; `'normal'` is for solid things like leaves. */
   blend?: 'add' | 'normal';

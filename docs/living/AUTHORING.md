@@ -208,6 +208,7 @@ Options combine: `#fx heal-burst 800 at thief`.
 | Effect | What it is |
 | --- | --- |
 | `green-motes` | Green and gold sparkles drifting up over the whole stage, until stopped. |
+| `heal` | Healing: big, blocky green crosses flash in over the whole stage, throw hard steps of green light, shoot up and are gone in about a second. |
 | `bond-note` | A few pink and gold music notes rise from a character. Play it `at <character> face`; they spread around the head. |
 | `stat-note` | Blue music notes rise from a character, or the middle of the stage. |
 | `rank-up` | A moment with a character: gold sparkles burst out around them, with a warm glow. |

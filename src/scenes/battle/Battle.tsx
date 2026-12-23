@@ -11,7 +11,7 @@ import type { FxSystem } from '../../fx/FxSystem';
 import { Stage } from '../../stage/Stage';
 import { HIT_STOP_MS, MATCH_CONTENT, TEST_LOADOUT } from '../../data/battle';
 import { narrowContent, narrowEnemy } from '../../model/battle/narrow';
-import { DRESSED_ROUND_STORY, ENEMIES } from '../../data/enemies';
+import { DRESSED_ROUND_STORY, ENEMIES, SHELVED_ENEMIES } from '../../data/enemies';
 import type { Duel, DuelEvent } from '../../model/battle/duel';
 import { Match } from '../../model/battle/match';
 import { SLOT_COUNT, STANCE_COUNT, type EnemyDef } from '../../model/battle/types';
@@ -38,7 +38,7 @@ const sceneConfig: Phaser.Types.Scenes.SettingsConfig = {
  * come as strings, so numbers and flags are read loosely.
  */
 export type BattleData = {
-  /** A key in `ENEMIES`. */
+  /** A key in `ENEMIES` (or, in dev builds, `SHELVED_ENEMIES`). */
   enemy?: string;
   /** A character the enemy is dressed as: their name and art on its moves (a duel week's cast, for now). */
   dressAs?: string;
@@ -148,8 +148,10 @@ export class Battle extends Phaser.Scene {
   }
 
   init(data: BattleData): void {
-    const enemy = ENEMIES[data.enemy ?? 'knight'];
-    if (!enemy) throw new Error(`[Battle] no enemy "${data.enemy}" in data/battle.ts`);
+    const id = data.enemy ?? 'knight';
+    // dev builds can fight the shelved ones too (`?scene=Battle&enemy=rena`), to try effects on them
+    const enemy = ENEMIES[id] ?? (import.meta.env.DEV ? SHELVED_ENEMIES[id] : undefined);
+    if (!enemy) throw new Error(`[Battle] no enemy "${id}" in data/enemies`);
     this.enemy = data.dressAs ? { ...enemy, name: characterName(data.dressAs), character: data.dressAs } : enemy;
     this.enemy = narrowEnemy(this.enemy, { rounds: Number(data.rounds) || undefined });
     this.setup = data;

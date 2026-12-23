@@ -240,7 +240,7 @@ What the effects do. **What the enemy builds on the ring is its Techniques** (pl
 
 **The witch tests playing while weakened.** Her curses are her Techniques, on the player from the start, so Magic has one job: lifting a curse frees the player of it *and* brings her Stagger closer, and the choice is which goes first. They used to be put on by her hits, which made Magic both a cure and a weapon at 8s a cast.
 
-The main menu's **Battle** lists every enemy in `ENEMIES`, with its HP bars and HP. `?scene=Battle&enemy=knight` in dev.
+The main menu's **Battle** lists every enemy in `ENEMIES`, with its HP bars and HP. `?scene=Battle&enemy=knight` in dev, where the shelved ones can be fought too, as they are (not reworked, nor checked at Boot): `&enemy=rena`, for trying effects on her rig.
 
 ## Inputs (`BattleData`)
 
