@@ -134,4 +134,20 @@ describe('point slots', () => {
     expect(bySteps).toContainEqual([1, 0.5, 1]);
     expect(uniforms.intensity.slice(2).every((i) => i === 0)).toBe(true);
   });
+
+  it('marks a rim-only light apart from one that lights the background too', () => {
+    const pool = new CandidatePool();
+    const rim = pool.next();
+    pointLightCandidate({ color: '#ffffff', intensity: 1, radius: 100, height: 0.2 }, 0, 0, 0, 0, rim);
+    rim.behind = true;
+    rim.rimOnly = true;
+    assignSlots(pool, 8);
+
+    const uniforms = newPointUniforms();
+    packPointUniforms(pool, uniforms, mood);
+    expect(uniforms.behind[0]).toBe(2);
+    // a pooled candidate is reused: it doesn't stay rim-only
+    pool.reset();
+    expect(pool.next().rimOnly).toBe(false);
+  });
 });

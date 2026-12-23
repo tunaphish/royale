@@ -22,6 +22,8 @@ export interface LightCandidate {
   point: boolean;
   /** Between the background and the characters: only rims characters. See `LightLayerDef.behind`. */
   behind: boolean;
+  /** Behind, and leaves the background unlit. See `LightLayerDef.rimOnly`. */
+  rimOnly: boolean;
   /** Light steps and step edge for this light; -1 uses the mood's. */
   bands: number;
   bandSoftness: number;
@@ -34,7 +36,7 @@ export interface LightCandidate {
 
 export const newCandidate = (): LightCandidate => ({
   x: 0, y: 0, z: 0, radius: 1, intensity: 0, r: 0, g: 0, b: 0,
-  point: false, behind: false, bands: -1, bandSoftness: -1, pinned: false, priority: 1, inSlot: false,
+  point: false, behind: false, rimOnly: false, bands: -1, bandSoftness: -1, pinned: false, priority: 1, inSlot: false,
 });
 
 /** Grows as needed and is reused every frame. */
@@ -47,6 +49,7 @@ export class CandidatePool {
     const candidate = this.items[this.count++];
     candidate.pinned = false;
     candidate.behind = false;
+    candidate.rimOnly = false;
     candidate.bands = -1;
     candidate.bandSoftness = -1;
     candidate.priority = 1;
@@ -96,7 +99,7 @@ export interface PointUniforms {
   color: number[];
   radius: number[];
   intensity: number[];
-  /** 1 for lights behind the characters, else 0. */
+  /** 1 for lights behind the characters, 2 for those that only rim them, else 0. */
   behind: number[];
   /** Each light's steps and step edge, the mood's filled in where a light has none. */
   bands: number[];
@@ -128,7 +131,7 @@ export function packPointUniforms(pool: CandidatePool, out: PointUniforms, mood:
     out.color[slot * 3 + 2] = c.b;
     out.radius[slot] = Math.max(c.radius, 1);
     out.intensity[slot] = c.intensity;
-    out.behind[slot] = c.behind ? 1 : 0;
+    out.behind[slot] = c.behind ? (c.rimOnly ? 2 : 1) : 0;
     out.bands[slot] = c.bands >= 0 ? c.bands : mood.bands;
     out.bandSoftness[slot] = c.bandSoftness >= 0 ? c.bandSoftness : mood.bandSoftness;
     slot++;

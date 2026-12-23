@@ -5,24 +5,50 @@
  * a moment freezes the battle is `HIT_STOP_MS` there. `BattleStage` reads this.
  */
 
-/** A juice entry: an FX where it happens, maybe a sound, maybe a shake (`shakePx` at its strongest, fading over `shakeMs`). */
+/** A juice entry: maybe an FX where it happens, maybe a sound, maybe a shake (`shakePx` at its strongest, fading over `shakeMs`). */
 export interface Juice {
-  fx: string;
+  fx?: string;
   sound?: string;
   shakePx?: number;
   shakeMs?: number;
 }
 
 /**
- * What a landed blow looks like: an FX from `data/fx.ts` played where it hit,
- * and the enemy shaking (`shakePx` at its strongest, fading
+ * What a landed blow looks like, besides its light (`HIT_LIGHT`): no sparks,
+ * just the enemy shaking (`shakePx` at its strongest, fading
  * out over `shakeMs`). `charged` is a charge's blow.
  */
 export const STRIKE_JUICE: Record<'hit' | 'crit' | 'charged', Juice> = {
-  hit: { fx: 'strike-spark', shakePx: 6, shakeMs: 220 },
-  crit: { fx: 'crit-burst', shakePx: 14, shakeMs: 380 },
-  charged: { fx: 'crit-burst', shakePx: 18, shakeMs: 420 },
+  hit: { shakePx: 6, shakeMs: 220 },
+  crit: { fx: 'crit-jolt', shakePx: 14, shakeMs: 380 },
+  charged: { fx: 'crit-jolt', shakePx: 18, shakeMs: 420 },
 };
+
+/** The light behind the enemy in every fight, outlining it: an FX from `data/fx.ts`. */
+export const RIM_FX = 'rim-light';
+
+/** The mood every fight is in (`data/lighting.ts`), wherever it is: the enemy mostly in shadow. */
+export const BATTLE_MOOD = 'duel';
+
+/**
+ * The light that follows the indicator, sweeping over the enemy. Its intensity
+ * stays under 2/3, so with the mood's three steps it only ever reaches the
+ * middle one: the bright one is a hit's (`HIT_LIGHT`).
+ */
+export const INDICATOR_LIGHT = { color: '#ffe0c0', intensity: 0.62, radius: 380, height: 0.25 } as const;
+
+/**
+ * The light a blow leaves where it landed on the ring: full for `holdMs`, then
+ * fading over `fadeMs`, with a flare on the ring. `big` is a crit's, a
+ * charge's or Magic's.
+ */
+export const HIT_LIGHT = {
+  color: '#ffc896',
+  radius: 460,
+  height: 0.25,
+  hit: { intensity: 1.35, holdMs: 180, fadeMs: 520 },
+  big: { intensity: 1.8, holdMs: 280, fadeMs: 720 },
+} as const;
 
 /** What getting hit looks and sounds like: an FX where the blow lands, a sound. */
 export const HURT_JUICE: Record<'hurt' | 'blocked', Juice> = {
@@ -87,8 +113,8 @@ export const SOUNDS = {
   curse: 'restriction-violated',
 };
 
-/** Sunder: a clash on the zone it hit, the enemy shaken (and a flash where the plate came off). */
-export const SUNDER_JUICE: Juice = { fx: 'parry-clash', sound: 'bomb', shakePx: 12, shakeMs: 350 };
+/** Magic landing: the enemy shaken (and a flash where the plate came off). */
+export const SUNDER_JUICE: Juice = { sound: 'bomb', shakePx: 12, shakeMs: 350 };
 
 /** A crit on a draw: petals scatter where it was cut off, and the enemy reels. */
 export const STAGGER_JUICE: Juice = { fx: 'petal-burst', sound: 'bomb', shakePx: 16, shakeMs: 450 };

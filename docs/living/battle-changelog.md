@@ -2,6 +2,15 @@
 
 Patch notes for the battle (`docs/living/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.36.2 (2026-12-23)
+
+**Changed**
+- **Fights are dark:** the enemy stands in shadow, wherever the fight is, with a thin outline from the top right. The indicator half-lights them as it goes round.
+- **A blow that lands** leaves a strong light where it hit, which holds and then fades; longer and brighter on a crit, a charge or Magic.
+
+**Removed**
+- The sparks when a blow lands, and a crit's burst and white flash.
+
 ## 0.36.1 (2026-12-22)
 
 **Nerf**

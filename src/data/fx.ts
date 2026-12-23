@@ -49,6 +49,12 @@ export const FX: Record<string, FxDef> = {
     layers: [{ kind: 'light', color: '#7f9fff', intensity: 1.3, radius: 750, height: 0.35, offset: [0.28, -0.4], behind: true }],
   },
 
+  /** Pale, cool light from behind, high on the right: a thin outline on the edges facing it, the background left dark. Every battle has it. */
+  'rim-light': {
+    duration: 'infinite',
+    layers: [{ kind: 'light', color: '#cfe0ff', intensity: 0.8, radius: 620, height: 0.2, offset: [0.42, -0.45], behind: true, rimOnly: true }],
+  },
+
   /** Pink and cyan signs, one in front, one to the upper right. */
   'neon-signs': {
     duration: 'infinite',
@@ -305,6 +311,12 @@ export const FX: Record<string, FxDef> = {
       { kind: 'shake', time: 220, intensity: 0.014 },
       { kind: 'flash', time: 120, color: '#fff2c8' },
     ],
+  },
+
+  /** A hard, short shake and nothing else: a crit landing in battle, where the light does the rest. */
+  'crit-jolt': {
+    duration: 220,
+    layers: [{ kind: 'shake', time: 220, intensity: 0.014 }],
   },
 
   /**

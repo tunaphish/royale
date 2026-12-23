@@ -179,6 +179,8 @@ export interface LightLayerDef extends PointLightDef {
    * slots than there are, it may light everything like a normal light.
    */
   behind?: boolean;
+  /** With `behind`: only the rim. The background isn't lit. */
+  rimOnly?: boolean;
   motion?: LightMotion;
   /** Light steps for this light only. Default: the mood's. */
   bands?: number;

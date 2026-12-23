@@ -53,6 +53,11 @@ const THORN_STEP = 6;
 const STANCE_COLOR = 0x8fb8de;
 const TRACK_COLOR = 0xfdfcfa;
 const INDICATOR_COLOR = 0xf7f6f2;
+/** The flare a landed blow leaves on the ring: a soft glow (widest first), and rays, long and short in turn. */
+const FLARE_COLOR = 0xffe8c0;
+const FLARE_GLOW = [{ radius: 26, alpha: 0.12 }, { radius: 18, alpha: 0.18 }, { radius: 11, alpha: 0.35 }] as const;
+const FLARE_RAYS = 8;
+const FLARE_RAY = { long: 30, short: 16 } as const;
 /** The guard drawn around the ring while guarding: block's blue, a band this wide, pulsing this often. */
 const GUARD_COLOR = 0x4ea8de;
 const GUARD_WIDTH = 26;
@@ -241,6 +246,25 @@ export class Ring {
     line(-16, 22);
     g.fillStyle(INDICATOR_COLOR, 1);
     g.fillCircle(this.x + cos * this.radius, this.y + sin * this.radius, 5);
+  }
+
+  /** The flare where a blow landed, over the ring; `left` (1 to 0) is how much of it is left. Call after `draw`, which clears it. */
+  drawFlare(angle: number, left: number): void {
+    if (left <= 0) return;
+    const g = this.live;
+    const at = toRadians(angle);
+    const x = this.x + Math.cos(at) * this.radius;
+    const y = this.y + Math.sin(at) * this.radius;
+    for (const { radius, alpha } of FLARE_GLOW) {
+      g.fillStyle(FLARE_COLOR, alpha * left);
+      g.fillCircle(x, y, radius);
+    }
+    g.lineStyle(2, FLARE_COLOR, left);
+    for (let i = 0; i < FLARE_RAYS; i++) {
+      const a = at + (i / FLARE_RAYS) * Math.PI * 2;
+      const length = (i % 2 === 0 ? FLARE_RAY.long : FLARE_RAY.short) * (0.5 + 0.5 * left);
+      g.lineBetween(x + Math.cos(a) * 5, y + Math.sin(a) * 5, x + Math.cos(a) * length, y + Math.sin(a) * length);
+    }
   }
 
   private drawZones(): void {

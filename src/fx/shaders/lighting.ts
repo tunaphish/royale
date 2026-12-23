@@ -39,7 +39,7 @@ uniform vec3 uLightPos[POINT_SLOTS];
 uniform vec3 uLightColor[POINT_SLOTS];
 uniform float uLightRadius[POINT_SLOTS];
 uniform float uLightIntensity[POINT_SLOTS];
-// 1 for lights between the background and the characters (see LightLayerDef.behind).
+// 1 for lights between the background and the characters (see LightLayerDef.behind), 2 for those that only rim (rimOnly).
 uniform float uLightBehind[POINT_SLOTS];
 // Each light's steps and step edge (the mood's when a light has none of its own).
 uniform float uLightBands[POINT_SLOTS];

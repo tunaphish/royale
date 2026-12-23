@@ -212,7 +212,7 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
 
   // juice
   for (const [name, juice] of Object.entries(content.juice)) {
-    if (!fx.has(juice.fx)) fail(`${name}.fx`, `no FX "${juice.fx}" in data/fx.ts`);
+    if (juice.fx && !fx.has(juice.fx)) fail(`${name}.fx`, `no FX "${juice.fx}" in data/fx.ts`);
     if (juice.sound !== undefined) sound(`${name}.sound`, juice.sound);
     if (juice.shakePx !== undefined) notNegative(`${name}.shakePx`, juice.shakePx);
     if (juice.shakeMs !== undefined) positive(`${name}.shakeMs`, juice.shakeMs);

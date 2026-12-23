@@ -169,6 +169,7 @@ export class Battle extends Phaser.Scene {
 
   create(): void {
     this.stage = new Stage(this, this.fx);
+    // the place's art only: a fight has its own light (`BATTLE_MOOD`), so the enemy is in shadow wherever it is
     const look = this.setup.place ? placeLook(this.setup.place) : undefined;
     // the story player owns what's on the stage, as in every story scene; the battle's stage poses on top of it
     const story = new StoryStore();
@@ -191,9 +192,7 @@ export class Battle extends Phaser.Scene {
     this.store.reset();
     this.store.setEnemy(this.enemy.name, this.enemy.health, this.enemy.health);
     this.store.setAnnounceStyle(this.enemy.announceStyle ?? 'plain');
-    this.battleStage = new BattleStage(this, this.fx, this.stage, this.store, this.enemy, !!this.setup.dressAs, look?.mood ?? 'dim');
-    // the place's own lights, as the story stage shows them (they stop with the scene)
-    for (const id of look?.fx ?? []) this.fx.play(id, { duration: 'infinite' });
+    this.battleStage = new BattleStage(this, this.fx, this.stage, this.store, this.enemy, !!this.setup.dressAs);
     this.syncLoadout();
     this.store.setHealth(this.match.health, this.match.content.player.health);
 

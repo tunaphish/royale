@@ -228,6 +228,7 @@ export class FxHandle {
       if (layer.motion) applyMotion(layer.motion, width, height, timeSeconds, c);
       c.intensity *= fade;
       c.behind = layer.behind ?? false;
+      c.rimOnly = layer.rimOnly ?? false;
       c.bands = layer.bands ?? -1;
       c.bandSoftness = layer.bandSoftness ?? -1;
     }

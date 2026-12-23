@@ -7,6 +7,7 @@ import { LIGHTING_HEADER } from './lighting';
  *
  * Lights behind the characters (uLightBehind) light layers behind them as usual;
  * on layers in front of them (uInFront) they only add a rim on edges facing the light.
+ * Rim-only ones (uLightBehind 2) skip the layers behind.
  */
 export const FRONT_FRAG = `${LIGHTING_HEADER}
 uniform sampler2D uNormal;
@@ -45,6 +46,7 @@ void main () {
   float alphaHere = alphaAt(cell);
   for (int i = 0; i < POINT_SLOTS; i++) {
     if (uLightIntensity[i] <= 0.0) continue;
+    if (uLightBehind[i] > 1.5 && uInFront < 0.5) continue;
     vec3 toLight = uLightPos[i] - vec3(screen, 0.0);
     // Screen y points down; normal maps point up.
     toLight.y = -toLight.y;
