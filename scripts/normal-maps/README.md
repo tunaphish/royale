@@ -1,0 +1,32 @@
+# Close-up normal maps
+
+How `rena-test-2_n.png` was made, and how to make the next one. `portrait.py` rebuilds it exactly.
+
+## The look
+
+A face is **three flat tones**: dark, middle, bright, with hard edges.
+
+- **The middle tone is one clean piece** over the nose, mouth and chin.
+- **The nose, mouth and eyes have no shape of their own.** They're only what's painted. Planes for the nose were tried: at this size they're a dark square on her face.
+- **The shadow's edge curves down the cheek**, leaning out toward the jaw.
+- **Hair breaks along the painted strands**, not in straight lines.
+
+Two things make it: the map, and the light. `INDICATOR_LIGHT` has `bands: 2` (with the shadow, three tones). With the mood's three bands there's a fourth tone, and an edge down the middle of the face.
+
+## Making one for a new character
+
+1. **Measure the art's pixel** (`pixel`: how many image pixels one drawn pixel is; Rena's is 3) and add her to `src/data/framing.ts`.
+2. **Copy `rena-test-2.json`** to `<name>.json` and fill it in. Everything but `pixel`, `face` and `scale` is in drawn pixels, and all but `origin` is measured from `origin`, the top left of a 128 x 128 box around the face:
+   - `face`: the same as in `framing.ts`. `scale`: game pixels per image pixel (`CLOSE_UP.head` x 800 / (chin - crown)).
+   - `faceOutline`: around the face, bangs included. Only skin and the eyes inside it count as face.
+   - `faceInner`: the part with no hair over it, where dark pixels (mouth, nose) are face too.
+   - `eyes`: rows of `[y, first x, last x]` over the eyes and lashes, closed ones included, so blinks share the map.
+   - `betweenEyes`, `tilt`: the middle of the face, and how far the eye line leans, in degrees.
+   - `headCentre`, `headRadius`, `neck`, `strandsTo` (how far down hair follows its strands), `skin` (least red and green that count as skin).
+3. **Make the base map**, for hair, clothes and body: `--small small.png` writes the art at half its drawn size. Run that through Sprite Fusion's normal map tool (free; `create_normal_map`, `opengl`, strength 1.5) and save the result as `<name>.base.png`. Full size catches every line and lights in specks.
+4. **Preview** with `--preview p.png`: the light from the right, left, lower right and above, with the game's own maths.
+5. **`--write`**, then look at it in a fight and in dialogue.
+
+## What to turn
+
+In `face_normal`: `far` is where the dark side starts and `near` where the bright cheek starts, both from the middle of the face; a smaller `near` is a bigger bright patch. `ny` is up and down: its last value (-.3) is how dark the chin goes under a light from above. For hair, `.34` twice in `build`: the head's roundness, and how much strands break the edge.

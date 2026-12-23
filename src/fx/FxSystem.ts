@@ -27,6 +27,8 @@ export interface SceneLight extends PointLightDef {
   y: number;
   /** Turn off without removing. */
   on: boolean;
+  /** Light steps for this light only. Default: the mood's. */
+  bands?: number;
 }
 
 /**
@@ -249,7 +251,10 @@ export class FxSystem extends Phaser.Plugins.ScenePlugin {
     this.ambient[1] = this.rgb.g;
     this.ambient[2] = this.rgb.b;
     this.sceneLights.forEach((light, i) => {
-      if (light.on) pointLightCandidate(light, light.x, light.y, seconds, 100 + i * 17.3, pool.next());
+      if (!light.on) return;
+      const candidate = pool.next();
+      pointLightCandidate(light, light.x, light.y, seconds, 100 + i * 17.3, candidate);
+      candidate.bands = light.bands ?? -1;
     });
     for (const handle of this.handles) handle.collectLights(pool, seconds, width, height);
     const stamps = this.stamps;

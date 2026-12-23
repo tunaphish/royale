@@ -31,11 +31,11 @@ export const RIM_FX = 'rim-light';
 export const BATTLE_MOOD = 'duel';
 
 /**
- * The light that follows the indicator, sweeping over the enemy: bright enough
- * to reach all of the mood's three steps, so it carves out the face as it
- * goes round. Blows don't add to it.
+ * The light that follows the indicator, sweeping over the enemy, in two
+ * steps: with the shadow, a face is three flat tones (dark, lit, bright) that
+ * turn as it goes round. Blows don't add to it.
  */
-export const INDICATOR_LIGHT = { color: '#ffc896', intensity: 1.35, radius: 460, height: 0.25 } as const;
+export const INDICATOR_LIGHT = { color: '#ffc896', intensity: 1.35, radius: 460, height: 0.25, bands: 2 } as const;
 
 /**
  * The flare a blow leaves on the ring where it landed: full for `holdMs`, then

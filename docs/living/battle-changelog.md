@@ -2,6 +2,11 @@
 
 Patch notes for the battle (`docs/living/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.36.6 (2026-12-23)
+
+**Changed**
+- **The indicator's light** falls in two steps instead of three, so with the shadow, the enemy is three flat tones.
+
 ## 0.36.5 (2026-12-23)
 
 **Changed**

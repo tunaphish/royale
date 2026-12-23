@@ -86,6 +86,16 @@ export class LitMaterial {
     this.sync();
   }
 
+  /**
+   * Draws another texture in the same place, lit with the same normal map: a
+   * frame of the same art (a blink). It has to be the same size.
+   */
+  setArt(textureKey: string): void {
+    this.shader.setTextures(this.kind === 'front'
+      ? [textureKey, this.normalMap ?? '__DEFAULT', this.fx.lightMapKey]
+      : [textureKey, this.fx.lightMapKey]);
+  }
+
   /** Copies the source image's place on screen. `FxSystem` calls this every frame. */
   sync(): void {
     const { source, shader } = this;

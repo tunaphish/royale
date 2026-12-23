@@ -3,6 +3,7 @@ import { FRAMING, type Framing } from '../data/framing';
 import type { FxSystem } from '../fx/FxSystem';
 import type { LitMaterial } from '../fx/LitMaterial';
 import { DEPTH } from '../fx/types';
+import { Blink, type Eyes } from './blink';
 
 /** The stage's area, in game pixels. */
 export interface StageRect {
@@ -45,6 +46,13 @@ export const STAGE_COLOR = { r: 0x1c, g: 0x1c, b: 0x1c } as const;
 const PORTRAIT_FADE_MS = 300;
 const STILL_FADE_MS = 300;
 
+/** A portrait's blinking: the texture for each way its eyes can be, and which is up. */
+interface Blinking {
+  blink: Blink;
+  art: Record<Eyes, string>;
+  eyes: Eyes;
+}
+
 export interface Portrait {
   character: string;
   emotion?: string;
@@ -82,7 +90,7 @@ export class Stage {
   /** Game pixels per CSS pixel. Caps portrait size like an `<img>`'s natural size did. */
   private cssToGame = 1;
   private background?: Layer;
-  private portrait?: Layer & { portrait: Portrait; framing?: Framing };
+  private portrait?: Layer & { portrait: Portrait; framing?: Framing; blinking?: Blinking };
   private foreground?: Layer;
   private foregroundKey: string | null = null;
   private foregroundBacklit = false;
@@ -179,11 +187,27 @@ export class Stage {
     const texture = `characters/${art}`;
     if (!this.exists(texture, `#enter ${character}${emotion ? ` ${emotion}` : ''}`)) return;
     const layer = this.addLayer(texture, DEPTH.characters);
-    this.portrait = { ...layer, portrait, framing: FRAMING[art] };
+    this.portrait = { ...layer, portrait, framing: FRAMING[art], blinking: this.blinking(art) };
     this.updateCovered();
     layer.image.setAlpha(0);
     this.scene.tweens.add({ targets: layer.image, alpha: 1, duration: PORTRAIT_FADE_MS });
     this.layout();
+  }
+
+  /** Art blinks if it has both frames in `images/blinks/`: `<art>-half` and `<art>-closed`. */
+  private blinking(art: string): Blinking | undefined {
+    const frames = { open: `characters/${art}`, half: `blinks/${art}-half`, closed: `blinks/${art}-closed` };
+    if (!this.scene.textures.exists(frames.half) || !this.scene.textures.exists(frames.closed)) return undefined;
+    return { blink: new Blink(), art: frames, eyes: 'open' };
+  }
+
+  private stepBlink(delta: number): void {
+    const { blinking, material } = this.portrait ?? {};
+    if (!blinking || !material) return;
+    const eyes = blinking.blink.step(delta);
+    if (eyes === blinking.eyes) return;
+    blinking.eyes = eyes;
+    material.setArt(blinking.art[eyes]);
   }
 
   /**
@@ -351,6 +375,7 @@ export class Stage {
       this.offset.y += this.velocity.y * dt;
     }
     this.place();
+    this.stepBlink(delta);
   }
 
   private destroy(): void {
