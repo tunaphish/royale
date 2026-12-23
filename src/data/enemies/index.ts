@@ -14,22 +14,25 @@ import { WITCH } from './witch';
 
 export { ENEMY_TECHNIQUES } from './techniques';
 
-/** The enemies fights can be against: the ones made for stances (`docs/features/007-stances.md`). */
+/**
+ * The enemies fights can be against: the ones made for stances (`docs/features/007-stances.md`), and
+ * Rena, who isn't reworked for them yet: she's here for her rig and the effects tried on it.
+ */
 export const ENEMIES: Record<string, EnemyDef> = {
   knight: KNIGHT,
   thief: THIEF,
   mage: MAGE,
   witch: WITCH,
+  rena: RENA,
 };
 
 /**
  * Enemies set aside until they're reworked for stances: their attacks were
  * built for the action button (some only blockable), so they aren't fought,
- * except in dev builds by URL (`?scene=Battle&enemy=rena`).
+ * except in dev builds by URL (`?scene=Battle&enemy=beast`).
  * Kept, with their techniques, for the rework.
  */
 export const SHELVED_ENEMIES: Record<string, EnemyDef> = {
-  rena: RENA,
   beast: BEAST,
 };
 

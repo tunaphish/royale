@@ -223,7 +223,7 @@ What the effects do. **What the enemy builds on the ring is its Techniques** (pl
 
 ### The knight, the thief, the mage and the witch (the stances proof of concept)
 
-**Only the knight, the thief, the mage and the witch are fought for now** (`ENEMIES`, the Battle list); every duel-week fight is the knight's. The others (Rena, the beast) were built for the action button, some attacks only blockable, so they're set aside in `SHELVED_ENEMIES` with their techniques, to be reworked for stances. Their data and tests stay; Boot doesn't check them.
+**Only the knight, the thief, the mage, the witch and Rena are fought for now** (`ENEMIES`, the Battle list); every duel-week fight is the knight's. Rena isn't reworked for stances yet: she's there for her rig and the effects tried on it, with her old moves. The beast was built for the action button, some attacks only blockable, so it's set aside in `SHELVED_ENEMIES` with its techniques, to be reworked. Its data and tests stay; Boot doesn't check it.
 
 | Enemy | HP | Pacing | Strings and moves | Opens with | Between HP bars |
 | --- | --- | --- | --- | --- | --- |
@@ -240,7 +240,7 @@ What the effects do. **What the enemy builds on the ring is its Techniques** (pl
 
 **The witch tests playing while weakened.** Her curses are her Techniques, on the player from the start, so Magic has one job: lifting a curse frees the player of it *and* brings her Stagger closer, and the choice is which goes first. They used to be put on by her hits, which made Magic both a cure and a weapon at 8s a cast.
 
-The main menu's **Battle** lists every enemy in `ENEMIES`, with its HP bars and HP. `?scene=Battle&enemy=knight` in dev, where the shelved ones can be fought too, as they are (not reworked, nor checked at Boot): `&enemy=rena`, for trying effects on her rig.
+The main menu's **Battle** lists every enemy in `ENEMIES`, with its HP bars and HP. `?scene=Battle&enemy=knight` in dev, where the shelved ones can be fought too, as they are (not reworked, nor checked at Boot): `&enemy=beast`.
 
 ## Inputs (`BattleData`)
 

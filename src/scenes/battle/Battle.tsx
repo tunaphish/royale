@@ -152,7 +152,7 @@ export class Battle extends Phaser.Scene {
 
   init(data: BattleData): void {
     const id = data.enemy ?? 'knight';
-    // dev builds can fight the shelved ones too (`?scene=Battle&enemy=rena`), to try effects on them
+    // dev builds can fight the shelved ones too (`?scene=Battle&enemy=beast`), to try effects on them
     const enemy = ENEMIES[id] ?? (import.meta.env.DEV ? SHELVED_ENEMIES[id] : undefined);
     if (!enemy) throw new Error(`[Battle] no enemy "${id}" in data/enemies`);
     this.enemy = data.dressAs ? { ...enemy, name: characterName(data.dressAs), character: data.dressAs } : enemy;

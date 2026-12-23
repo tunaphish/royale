@@ -23,7 +23,7 @@ export const RENA: EnemyDef = {
     // one move a string, for now: her strings are written when she comes back
     strings: [
       // the draw meets you where you are
-      { moves: [{ name: 'Draw Cut', aim: 'indicator', hits: [{ offset: -120, width: 26, windupMs: 1200, damage: 12 }] }] },
+      { moves: [{ name: 'Draw Cut', aim: 'indicator', hits: [{ offset: -120, width: 26, windupMs: 1500, damage: 12 }] }] },
       // two cuts on the same arc, half a second apart: answer twice
       { moves: [{ name: 'Kesa Slash', hits: [{ offset: 0, width: 28, windupMs: 1500, damage: 11 }, { offset: 0, width: 28, windupMs: 1875, damage: 11 }] }] },
       // tea once she's been hurt

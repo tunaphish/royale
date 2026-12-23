@@ -2,6 +2,14 @@
 
 Patch notes for the battle (`docs/living/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.36.19 (2026-12-23)
+
+**Added**
+- **Rena is in the main menu's Battle list,** in every build. She still fights with her old moves, not reworked for stances.
+
+**Changed**
+- **Rena's Draw Cut** lands after 1.5s (was 1.2s): the indicator couldn't get to it in time.
+
 ## 0.36.18 (2026-12-23)
 
 **Added**
