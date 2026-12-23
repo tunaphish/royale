@@ -2,6 +2,19 @@
 
 Patch notes for the battle (`docs/living/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.36.18 (2026-12-23)
+
+**Added**
+- **Leaves close to the viewer** frame every fight, out of focus and swaying a little. They're in shadow until the ring's light or an effect passes behind them and catches their edges. They hold still with reduced motion.
+
+**Changed**
+- **The enemy's name and HP bar** sit a little lower, so the enemy's head covers part of the bar, as the leaves do. Attack names move down with them.
+
+## 0.36.17 (2026-12-23)
+
+**Changed**
+- **A test fight** has Charge in place of Crack.
+
 ## 0.36.16 (2026-12-23)
 
 **Changed**

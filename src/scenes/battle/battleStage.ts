@@ -5,6 +5,7 @@ import { addImpact, type ImpactFilter } from '../../fx/impact';
 import { ImpactState } from '../../fx/impactMotion';
 import { LensState } from '../../fx/lensMotion';
 import { DEPTH } from '../../fx/types';
+import { Leaves } from '../../stage/Leaves';
 import type { Stage } from '../../stage/Stage';
 import { FIGHT_BREATH } from '../../data/rigs/breathing';
 import { CAST_GLOW_FROM } from '../../data/rigs/eyeGlow';
@@ -15,6 +16,7 @@ import {
   SUNDER_JUICE,
   CURSE_COLORS,
   DEFEND_JUICE,
+  FIGHT_LEAVES,
   FLASH,
   HEAL_JUICE,
   HURT_JUICE,
@@ -53,11 +55,12 @@ const POPUP_FONT = 'rainyhearts';
 /**
  * The enemy's title at the top of the stage: its name, large, and its health
  * bar under it. Drawn behind the enemy's portrait
- * (`DEPTH.behind`), so the portrait can cover it, like a fighting game's banner.
+ * (`DEPTH.behind`), low enough that its head covers part of the bar, and the
+ * leaves (`FIGHT_LEAVES`) some more, like a fighting game's banner.
  */
 const TITLE = {
   /** From the stage's top to the name's top, in stage pixels. */
-  top: 14,
+  top: 50,
   nameSize: 34,
   /** The bar's width as a share of the stage's, at most `barMax` pixels. */
   barShare: 0.72,
@@ -84,6 +87,8 @@ export class BattleStage {
   private readonly ring: Ring;
   /** The light that follows the indicator. */
   private readonly indicatorLight: SceneLight;
+  /** Leaves close to the viewer (`FIGHT_LEAVES`). */
+  private readonly leaves: Leaves;
   /** The lens a charge bends the stage with (`CHARGE_LENS`). */
   private readonly lens: FisheyeFilter | null;
   private readonly lensState = new LensState();
@@ -116,6 +121,7 @@ export class BattleStage {
     this.indicatorLight = this.fx.addLight({ x: 0, y: 0, ...INDICATOR_LIGHT });
     // light from behind the enemy, outlining it (it stops with the scene)
     this.fx.play(RIM_FX, { duration: 'infinite' });
+    this.leaves = new Leaves(scene, fx, stage, FIGHT_LEAVES);
     this.lens = addFisheye(scene);
     this.impact = addImpact(scene);
     this.voicebox = new Voicebox(scene);
@@ -156,6 +162,7 @@ export class BattleStage {
     this.ring.draw(store.indicator, store.ringHits, store.clock, store.guarding, store.charging);
     this.ring.drawFlare(this.struck.angle, this.flareLeft());
     this.placeLight(this.indicatorLight, store.indicator);
+    this.leaves.update();
     this.showImpact();
     this.bendLens();
     this.shakeEnemy();

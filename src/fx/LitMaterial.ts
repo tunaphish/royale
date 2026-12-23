@@ -48,6 +48,9 @@ export class LitMaterial {
   /** Rows of the art lifted by a breath (`data/rigs/`), and how far now, in texture pixels. Front only. */
   readonly breath = { rows: [0, 1, 2, 3], pixel: 1, lift: 0 };
 
+  /** Bends the art as if in a breeze: how far, as a share of its width, and where in the sway it is, in radians. Its sides hold still. Backlit only. */
+  readonly sway = { amount: 0, phase: 0 };
+
   /** How strongly the art gives off its own light (`setGlow`), 0 to 1. Front only. */
   glow = 0;
   private glowMap?: { key: string; rect: number[] };
@@ -163,6 +166,8 @@ export class LitMaterial {
       setUniform('uRim', b.rim);
       setUniform('uRimWidth', b.rimWidth);
       setUniform('uDepth', b.depth);
+      setUniform('uSway', this.sway.amount);
+      setUniform('uSwayPhase', this.sway.phase);
     }
   }
 

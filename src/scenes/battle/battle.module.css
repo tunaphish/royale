@@ -22,7 +22,7 @@
 .announce {
   position: absolute;
   /* under the enemy's title (name and health: BattleStage) */
-  top: 84px;
+  top: 92px;
   left: 0;
   right: 0;
   display: flex;

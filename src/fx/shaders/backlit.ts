@@ -14,15 +14,28 @@ uniform float uRim;
 uniform float uRimWidth;
 // How far behind the layer the lights are, in screen pixels.
 uniform float uDepth;
+// How far the art sways (a share of its width) and where in the sway it is.
+uniform float uSway;
+uniform float uSwayPhase;
+
+// What grows in from the sides sways, tips most: each side and height in its own time.
+vec2 swayed (vec2 uv) {
+  float reach = smoothstep(0.0, 0.35, min(uv.x, 1.0 - uv.x));
+  float side = step(0.5, uv.x) * 2.1;
+  float slow = sin(uSwayPhase + side + uv.y * 5.0);
+  float quick = sin(uSwayPhase * 2.3 + side * 1.7 + uv.y * 11.0);
+  return uv + reach * uSway * vec2(0.6 * slow + 0.2 * quick, (slow + 0.35 * quick) * uTexSize.x / uTexSize.y);
+}
 
 void main () {
-  vec4 albedo = texture2D(uTexture, outTexCoord);
+  vec2 uv = swayed(outTexCoord);
+  vec4 albedo = texture2D(uTexture, uv);
   if (albedo.a <= 0.0) {
     gl_FragColor = vec4(0.0);
     return;
   }
 
-  vec2 cell = cellOf(outTexCoord);
+  vec2 cell = cellOf(uv);
   vec2 screen = toScreen(cell);
   float alphaHere = alphaAt(cell);
 

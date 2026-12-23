@@ -6,6 +6,7 @@
  */
 import type { ImpactTiming } from '../fx/impactMotion';
 import type { LensMotion } from '../fx/lensMotion';
+import type { LeavesLook } from '../stage/Leaves';
 
 /** A juice entry: maybe an FX where it happens, maybe a sound, maybe a shake (`shakePx` at its strongest, fading over `shakeMs`). */
 export interface Juice {
@@ -41,6 +42,16 @@ export const BATTLE_MOOD = 'duel';
  * turn as it goes round. Blows don't add to it.
  */
 export const INDICATOR_LIGHT = { color: '#ffc896', intensity: 1.35, radius: 460, height: 0.25, bands: 2 } as const;
+
+/** The leaves close to the viewer in every fight, out of focus: the ring's light and every FX catch their edges. */
+export const FIGHT_LEAVES: LeavesLook = {
+  art: 'layers/sakura',
+  blur: 0.004,
+  sway: 0.03,
+  swayMs: 5200,
+  // mostly in shadow: a light shows through only the leaves near it, and catches their edges further out
+  backlit: { fill: 0, translucency: 0.55, rim: 1.1, rimWidth: 2 },
+};
 
 /**
  * The flare a blow leaves on the ring where it landed: full for `holdMs`, then
