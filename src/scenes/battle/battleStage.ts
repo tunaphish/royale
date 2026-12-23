@@ -1,6 +1,8 @@
 import * as Phaser from 'phaser';
 import type { FxSystem, SceneLight } from '../../fx/FxSystem';
 import { addFisheye, type FisheyeFilter } from '../../fx/fisheye';
+import { addImpact, type ImpactFilter } from '../../fx/impact';
+import { ImpactState } from '../../fx/impactMotion';
 import { LensState } from '../../fx/lensMotion';
 import { DEPTH } from '../../fx/types';
 import type { Stage } from '../../stage/Stage';
@@ -18,6 +20,7 @@ import {
   HURT_JUICE,
   HIT_FLARE,
   HURT_FACE_MS,
+  IMPACT,
   INDICATOR_LIGHT,
   POPUP_MS,
   POPUPS,
@@ -37,6 +40,7 @@ import type { EnemyDef, EnemyTechniqueDef } from '../../model/battle/types';
 import { castChannel } from '../../model/battle/view';
 import { resolveVoice, Voicebox } from '../story/Voicebox';
 import type { BattleStore } from './battleStore';
+import { impactOf } from './impactOf';
 import { Ring } from './Ring';
 
 /** How far inside the ring a blow's popup appears, in stage pixels. */
@@ -79,6 +83,9 @@ export class BattleStage {
   /** The lens a charge bends the stage with (`CHARGE_LENS`). */
   private readonly lens: FisheyeFilter | null;
   private readonly lensState = new LensState();
+  /** The impact frame on the biggest blows (`IMPACT`). */
+  private readonly impact: ImpactFilter | null;
+  private readonly impactState = new ImpactState();
   /** Types the enemy's announcements in its voice. */
   private readonly voicebox: Voicebox;
   /** The enemy's shake after a blow, on Phaser's clock so it plays through the hit-stop (and stops with the game). */
@@ -106,6 +113,7 @@ export class BattleStage {
     // light from behind the enemy, outlining it (it stops with the scene)
     this.fx.play(RIM_FX, { duration: 'infinite' });
     this.lens = addFisheye(scene);
+    this.impact = addImpact(scene);
     this.voicebox = new Voicebox(scene);
     this.voicebox.voice = resolveVoice(enemy.character);
     this.title = {
@@ -144,6 +152,7 @@ export class BattleStage {
     this.ring.draw(store.indicator, store.ringHits, store.clock, store.guarding, store.charging);
     this.ring.drawFlare(this.struck.angle, this.flareLeft());
     this.placeLight(this.indicatorLight, store.indicator);
+    this.showImpact();
     this.bendLens();
     this.shakeEnemy();
     this.blipAnnouncement();
@@ -159,10 +168,33 @@ export class BattleStage {
     this.stage.setGlow(channel === null ? 0 : CAST_GLOW_FROM + (1 - CAST_GLOW_FROM) * channel);
   }
 
+  /** Starts an impact frame at the biggest of these moments, if one calls for it (a stagger over the blow that caused it). */
+  private startImpact(events: readonly DuelEvent[]): void {
+    const { impact, stage } = this;
+    if (!impact || this.fx.reducedMotion) return;
+    const event = events.find(({ kind }) => kind === 'stagger') ?? events.find((e) => impactOf(e) !== null);
+    const look = event && impactOf(event);
+    if (!look || !this.impactState.start(IMPACT, this.scene.time.now)) return;
+    // it's the flash: one from the moment's own FX would fill the frame with paper
+    this.scene.cameras.main.flashEffect.reset();
+    const arc = event.kind === 'strike' ? event.arc : event.kind === 'magic' ? event.at : null;
+    const at = arc ? this.ring.placeAt(arc.angle, 0) : this.ringCentre();
+    impact.aim(at.x * stage.width, at.y * stage.viewHeight, { ...IMPACT.looks[look], cutoff: IMPACT.cutoff });
+  }
+
+  /** Shows the impact frame's beat, if one is up. */
+  private showImpact(): void {
+    if (!this.impact) return;
+    const beat = this.impactState.beat(IMPACT, this.scene.time.now);
+    this.impact.active = beat !== null;
+    this.impact.flipped = beat === 'flip';
+  }
+
   /** Bends the stage round the ring as a charge builds. It springs back on the scene's clock, through the blow's hit-stop. */
   private bendLens(): void {
     const { lens, lensState, ring, store } = this;
-    if (!lens) return;
+    // an impact frame holds it: it lets go as the color comes back
+    if (!lens || this.impact?.active) return;
     const held = this.fx.reducedMotion || store.phase !== 'round' ? null : store.charging;
     lensState.step(CHARGE_LENS, held, this.scene.game.loop.delta);
     lens.x = ring.x;
@@ -272,6 +304,7 @@ export class BattleStage {
   /** Shows what happened: FX, flashes, shakes, sounds, popups, the pose. */
   play(events: readonly DuelEvent[]): void {
     for (const event of events) this.playOne(event);
+    this.startImpact(events);
   }
 
   private playOne(event: DuelEvent): void {

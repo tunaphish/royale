@@ -2,6 +2,14 @@
 
 Patch notes for the battle (`docs/living/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.36.15 (2026-12-23)
+
+**Added**
+- **Impact frames:** a blow or Magic of yours that does 12 or more turns the stage black and white for a moment, with speed lines from where it hit, then swaps them once; a stagger's is pink. At most one a second, and off with reduced motion.
+
+**Changed**
+- **Hits of 12 or more** freeze the fight for at least 0.16s (a crit's was 0.12s, Magic's 0.14s, a plain hit's 0.045s), so nothing moves behind the impact frame.
+
 ## 0.36.14 (2026-12-23)
 
 **Added**

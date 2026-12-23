@@ -20,6 +20,7 @@ import { LETTER_MS, placeLook } from '../story/StoryPlayer';
 import { characterName } from '../../data/characters';
 import { BattleStore } from './battleStore';
 import { BattleStage } from './battleStage';
+import { impactOf } from './impactOf';
 import { BattleView } from './BattleView';
 import type { Settings } from '../../state/saves';
 
@@ -70,7 +71,9 @@ export type BattleData = {
 const MAX_TAP_OFFSET_MS = 100;
 
 /** How long a moment freezes the battle (`HIT_STOP_MS`); 0 for one that doesn't. */
-const hitStopFor = (event: DuelEvent): number => {
+const hitStopFor = (event: DuelEvent): number => Math.max(plainHitStop(event), impactOf(event) ? HIT_STOP_MS.big : 0);
+
+const plainHitStop = (event: DuelEvent): number => {
   switch (event.kind) {
     case 'strike':
       return event.charged ? HIT_STOP_MS.charged : event.crit ? HIT_STOP_MS.crit : HIT_STOP_MS.hit;

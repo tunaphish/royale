@@ -4,6 +4,7 @@
  * Presentation only: what the game is lives in `data/battle.ts`, and how long
  * a moment freezes the battle is `HIT_STOP_MS` there. `BattleStage` reads this.
  */
+import type { ImpactTiming } from '../fx/impactMotion';
 import type { LensMotion } from '../fx/lensMotion';
 
 /** A juice entry: maybe an FX where it happens, maybe a sound, maybe a shake (`shakePx` at its strongest, fading over `shakeMs`). */
@@ -76,6 +77,23 @@ export const CAST_JUICE: Juice = { fx: 'rank-up' };
  * lens's radius in ring radiuses. Off with reduced motion.
  */
 export const CHARGE_LENS: LensMotion & { reach: number } = { bulge: 0.5, curve: 2, reach: 1.1, spring: { speed: 4, damping: 0.45 } };
+
+/**
+ * The impact frame on the player's biggest moments (`impactOf`): the stage in
+ * two flat colors with speed lines from where it hit, swapped once, then color
+ * again. A stagger's is tinted. Anything on the stage brighter than `cutoff` is
+ * paper. As long as `HIT_STOP_MS.big`. Off with reduced motion.
+ */
+export const IMPACT: ImpactTiming & { cutoff: number; looks: Record<'blow' | 'stagger', { ink: string; paper: string }> } = {
+  holdMs: 100,
+  flipMs: 50,
+  apartMs: 1000,
+  cutoff: 0.2,
+  looks: {
+    blow: { ink: '#000000', paper: '#ffffff' },
+    stagger: { ink: '#2a0618', paper: '#ffb0cc' },
+  },
+};
 
 /** The enemy healing: green crosses flash up over the whole stage. */
 export const HEAL_JUICE: Juice = { fx: 'heal' };

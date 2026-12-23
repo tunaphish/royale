@@ -11,7 +11,7 @@ import type { ActionDef, InjuryDef, Loadout, PlayerTuning, StanceDef, ZoneDef } 
  * The battle's version. Bump the patch number with every change to the battle
  * (the minor for a restructuring) and add its notes to `docs/living/battle-changelog.md`.
  */
-export const BATTLE_VERSION = '0.36.14';
+export const BATTLE_VERSION = '0.36.15';
 
 /** The patch notes, rendered on GitHub; the main menu links to them. */
 export const PATCH_NOTES_URL = 'https://github.com/tunaphish/royale/blob/main/docs/living/battle-changelog.md';
@@ -331,6 +331,9 @@ export const MATCH_CONTENT = {
   enemyTechniques: ENEMY_TECHNIQUES,
 };
 
+/** A blow or Magic of the player's that does this much is a big one: it gets an impact frame, and freezes the fight for it. */
+export const BIG_BLOW = 12;
+
 /**
  * Hit-stop: how long the battle freezes, in ms, when each kind of moment
  * happens. Timing, not a look: the indicator stops, so the next tap is
@@ -341,6 +344,8 @@ export const HIT_STOP_MS = {
   hit: 45,
   crit: 120,
   charged: 160,
+  /** At least this for a big one (`BIG_BLOW`): as long as its impact frame, so nothing moves unseen. */
+  big: 160,
   evade: 30,
   /** A cast interrupted. */
   interrupt: 110,
