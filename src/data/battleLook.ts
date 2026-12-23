@@ -14,7 +14,7 @@ export interface Juice {
 }
 
 /**
- * What a landed blow looks like, besides its light (`HIT_LIGHT`): no sparks,
+ * What a landed blow looks like, besides its flare (`HIT_FLARE`): no sparks,
  * just the enemy shaking (`shakePx` at its strongest, fading
  * out over `shakeMs`). `charged` is a charge's blow.
  */
@@ -31,23 +31,20 @@ export const RIM_FX = 'rim-light';
 export const BATTLE_MOOD = 'duel';
 
 /**
- * The light that follows the indicator, sweeping over the enemy. Its intensity
- * stays under 2/3, so with the mood's three steps it only ever reaches the
- * middle one: the bright one is a hit's (`HIT_LIGHT`).
+ * The light that follows the indicator, sweeping over the enemy: bright enough
+ * to reach all of the mood's three steps, so it carves out the face as it
+ * goes round. Blows don't add to it.
  */
-export const INDICATOR_LIGHT = { color: '#ffe0c0', intensity: 0.62, radius: 380, height: 0.25 } as const;
+export const INDICATOR_LIGHT = { color: '#ffc896', intensity: 1.35, radius: 460, height: 0.25 } as const;
 
 /**
- * The light a blow leaves where it landed on the ring: full for `holdMs`, then
- * fading over `fadeMs`, with a flare on the ring. `big` is a crit's, a
- * charge's or Magic's.
+ * The flare a blow leaves on the ring where it landed: full for `holdMs`, then
+ * fading over `fadeMs`. It's drawn on the ring only and lights nothing. `big`
+ * is a crit's, a charge's or Magic's.
  */
-export const HIT_LIGHT = {
-  color: '#ffc896',
-  radius: 460,
-  height: 0.25,
-  hit: { intensity: 1.35, holdMs: 180, fadeMs: 520 },
-  big: { intensity: 1.8, holdMs: 280, fadeMs: 720 },
+export const HIT_FLARE = {
+  hit: { holdMs: 180, fadeMs: 520 },
+  big: { holdMs: 280, fadeMs: 720 },
 } as const;
 
 /** What getting hit looks and sounds like: an FX where the blow lands, a sound. */

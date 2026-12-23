@@ -15,9 +15,10 @@ export type Framing = {
  * Close-ups, by image in `images/characters/` (`rena-test`). Art that isn't
  * here is placed by its size instead (`BLEED` in `stage/Stage.ts`).
  *
- * The art has to run past both sides of the stage and its bottom at this
- * size, or its edges show.
+ * The art has to run past the stage's bottom at this size, or its cut edge
+ * shows through the message box: for a 573px head, art about 1660px tall.
  */
 export const FRAMING: Record<string, Framing> = {
   'rena-test': { face: { x: 535, y: 495 }, crown: 75, chin: 648 },
+  'rena-test-2': { face: { x: 508, y: 468 }, crown: 117, chin: 602 },
 };

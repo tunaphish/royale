@@ -188,10 +188,11 @@ Options combine: `#fx heal-burst 800 at thief`.
 <!-- generated: lights -->
 | Effect | What it is |
 | --- | --- |
-| `soft-light` | A soft, warm key light on the character's face. |
-| `warm-light` | A strong warm light on the character's face, like a fire just off stage. |
-| `candlelight` | A small flickering candle close to the character's face. |
-| `moonlight` | Moonlight from the front, with a deeper blue from the upper right. |
+| `soft-light` | A soft, warm light from the upper left, like a window's: one side of the face brighter than the other. |
+| `dusk-glow` | The last of a sunset from the left, rosy and low: enough to see a face by when the sun is behind it. |
+| `warm-light` | A strong warm light from the right, like a fire just off stage. |
+| `candlelight` | A small flickering candle beside the character, low on the left. |
+| `moonlight` | Moonlight from the upper left, with a deeper blue from the upper right. |
 | `moon-behind` | The moon behind the character: lights the background and outlines them in blue. |
 | `rim-light` | Pale, cool light from behind, high on the right: a thin outline on the edges facing it, the background left dark. Every battle has it. |
 | `neon-signs` | Pink and cyan signs, one in front, one to the upper right. |
@@ -213,7 +214,7 @@ Options combine: `#fx heal-burst 800 at thief`.
 | `impact` | Screen hit: a short shake and white flash. |
 | `strike-spark` | A blade connecting: a quick spray of white-hot sparks and a brief glow. Play it `at` the spot that's hit. |
 | `crit-burst` | A critical hit: a big burst of gold sparks and crosses, a flash of light, and a hard shake. Play it `at` the spot that's hit. |
-| `crit-jolt` | A hard, short shake and nothing else: a crit landing in battle, where the light does the rest. |
+| `crit-jolt` | A hard, short shake and nothing else: a crit landing in battle, where the flare on the ring does the rest. |
 | `petal-burst` | Sakura petals scattering from a point, drifting down and fading: a draw cut off clean (Rena staggered). Play it `at` the spot. |
 | `player-hurt` | Taking a hard hit: a red flash, a jolt, and a spray of red sparks. Play it `at` where the blow lands. |
 | `guard-hit` | A blow caught on a guard: a small jolt and a spray of blue sparks. Play it `at` where the blow lands. |

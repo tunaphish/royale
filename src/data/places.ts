@@ -29,7 +29,7 @@ export const PLACES: Record<string, PlaceLook> = {
   // warm, from the kitchen fires
   cafeteria: { background: 'cafeteria', mood: 'dim', fx: ['warm-light'], foreground: 'layers/foliage', ambience: [{ sound: 'crowd', volume: 0.3 }] },
   // a weekend afternoon, the sun low behind whoever you meet
-  town: { background: 'pikrepo', mood: 'dim', fx: ['god-rays-behind'], ambience: [{ sound: 'crowd', volume: 0.3 }] },
+  town: { background: 'pikrepo', mood: 'dim', fx: ['god-rays-behind', 'dusk-glow'], ambience: [{ sound: 'crowd', volume: 0.3 }] },
   // a quiet room, soft light from the window
   dorm: { background: 'dorm', mood: 'dim', fx: ['soft-light'] },
 };

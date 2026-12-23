@@ -23,13 +23,13 @@ export const ringRadians = (angle: number): number => ((angle - 90) * Math.PI) /
 
 /**
  * Where the ring sits on a stage of `width` × `height` pixels (the part in
- * view, above the message box): a little below the middle, around a close-up's
+ * view, above the message box): just below the middle, around a close-up's
  * face (`CLOSE_UP` in `stage/Stage.ts`), clear of the title and the
  * announcement under it.
  */
 export const ringGeometry = (width: number, height: number): { x: number; y: number; radius: number } => ({
   x: width / 2,
-  y: height * 0.5625,
+  y: height * 0.534375,
   radius: Math.min(width, height) * 0.34,
 });
 

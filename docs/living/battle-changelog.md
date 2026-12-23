@@ -2,6 +2,19 @@
 
 Patch notes for the battle (`docs/living/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.36.5 (2026-12-23)
+
+**Changed**
+- **The indicator's light** is as bright as a hit's was: it lights the enemy fully as it goes round.
+
+**Removed**
+- The light a landed blow left on the enemy. Its flare on the ring stays.
+
+## 0.36.4 (2026-12-23)
+
+**Changed**
+- **The ring** sits a little higher, around the enemy's face: close-up art stands a little further back.
+
 ## 0.36.3 (2026-12-23)
 
 **Changed**

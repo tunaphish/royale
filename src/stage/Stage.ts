@@ -33,7 +33,7 @@ const BLEED = {
  * tall the head is, crown to chin, and how far down the face is. The battle's
  * ring is centred on the same spot (`ringGeometry` in `model/battle/view.ts`).
  */
-const CLOSE_UP = { head: 0.396, face: 0.375 } as const;
+const CLOSE_UP = { head: 0.33, face: 0.35625 } as const;
 /** Parallax spring, matching the feel of the old framer-motion spring. */
 const SPRING = { stiffness: 120, damping: 20 };
 /**

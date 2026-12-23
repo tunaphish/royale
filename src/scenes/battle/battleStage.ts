@@ -10,7 +10,7 @@ import {
   DEFEND_JUICE,
   FLASH,
   HURT_JUICE,
-  HIT_LIGHT,
+  HIT_FLARE,
   INDICATOR_LIGHT,
   POPUP_MS,
   POPUPS,
@@ -72,10 +72,8 @@ export class BattleStage {
   private readonly voicebox: Voicebox;
   /** The enemy's shake after a blow, on Phaser's clock so it plays through the hit-stop (and stops with the game). */
   private shake = { at: 0, ms: 0, px: 0 };
-  /** The light a blow leaves where it landed (`HIT_LIGHT`). */
-  private readonly hitLight: SceneLight;
-  /** The last blow that landed: when (on Phaser's clock, like the shake), where on the ring, and its light. */
-  private struck: { at: number; angle: number; look: { intensity: number; holdMs: number; fadeMs: number } } = { at: -Infinity, angle: 0, look: HIT_LIGHT.hit };
+  /** The last blow that landed: when (on Phaser's clock, like the shake), where on the ring, and how long its flare lasts. */
+  private struck: { at: number; angle: number; look: { holdMs: number; fadeMs: number } } = { at: -Infinity, angle: 0, look: HIT_FLARE.hit };
   /** The announcement whose letters have blipped so far, and how many. */
   private blipped = { name: null as string | null, letters: 0 };
   /** The enemy's title: its name and health bar (`TITLE`). */
@@ -94,7 +92,6 @@ export class BattleStage {
     // the enemy in shadow, and a light that follows the indicator
     this.fx.setMood(BATTLE_MOOD, { fade: 0 });
     this.indicatorLight = this.fx.addLight({ x: 0, y: 0, ...INDICATOR_LIGHT });
-    this.hitLight = this.fx.addLight({ x: 0, y: 0, color: HIT_LIGHT.color, radius: HIT_LIGHT.radius, height: HIT_LIGHT.height, intensity: 0, on: false });
     // light from behind the enemy, outlining it (it stops with the scene)
     this.fx.play(RIM_FX, { duration: 'infinite' });
     this.voicebox = new Voicebox(scene);
@@ -133,9 +130,8 @@ export class BattleStage {
     this.ring.layout(this.stage.width, this.stage.viewHeight);
     this.ring.setLook(store.look);
     this.ring.draw(store.indicator, store.ringHits, store.clock, store.guarding, store.charging);
-    this.ring.drawFlare(this.struck.angle, this.hitLightLeft());
+    this.ring.drawFlare(this.struck.angle, this.flareLeft());
     this.placeLight(this.indicatorLight, store.indicator);
-    this.drawHitLight();
     this.shakeEnemy();
     this.blipAnnouncement();
     this.drawTitle();
@@ -162,19 +158,11 @@ export class BattleStage {
     light.y = this.ring.y + Math.sin(a) * this.ring.radius;
   }
 
-  /** How much of the last blow's light is left, 1 to 0: held, then fading. */
-  private hitLightLeft(): number {
+  /** How much of the last blow's flare is left, 1 to 0: held, then fading. */
+  private flareLeft(): number {
     const { holdMs, fadeMs } = this.struck.look;
     const t = this.scene.time.now - this.struck.at;
     return Phaser.Math.Clamp(1 - (t - holdMs) / fadeMs, 0, 1);
-  }
-
-  /** The light the last blow left, where it landed. */
-  private drawHitLight(): void {
-    const left = this.hitLightLeft();
-    this.hitLight.on = left > 0;
-    this.hitLight.intensity = this.struck.look.intensity * left;
-    this.placeLight(this.hitLight, this.struck.angle);
   }
 
   /**
@@ -458,9 +446,9 @@ export class BattleStage {
     this.shake.px = juice.shakePx;
   }
 
-  /** A blow that lands on the enemy: the arc flashes, the enemy shakes, and it leaves a light where the indicator was (more for a `big` one). */
+  /** A blow that lands on the enemy: the arc flashes, the enemy shakes, and it leaves a flare on the ring where the indicator was (longer for a `big` one). */
   private blowLands(arc: Arc, juice: Juice, flash: number, big: boolean): void {
-    this.struck = { at: this.scene.time.now, angle: this.store.indicator, look: big ? HIT_LIGHT.big : HIT_LIGHT.hit };
+    this.struck = { at: this.scene.time.now, angle: this.store.indicator, look: big ? HIT_FLARE.big : HIT_FLARE.hit };
     this.ring.flash(arc.angle, arc.width, flash, this.store.clock);
     this.juice(juice, this.ring.placeAt(arc.angle, 0));
     this.shakeFor(juice);

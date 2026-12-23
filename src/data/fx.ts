@@ -13,32 +13,38 @@ import type { FxDef } from '../fx/types';
  * for writers: what it looks like, and where to play it if that matters.
  */
 export const FX: Record<string, FxDef> = {
-  /** A soft, warm key light on the character's face. */
+  /** A soft, warm light from the upper left, like a window's: one side of the face brighter than the other. */
   'soft-light': {
     duration: 'infinite',
-    layers: [{ kind: 'light', color: '#ffe9cc', intensity: 1, radius: 420, height: 0.25, offset: [0, -0.17] }],
+    layers: [{ kind: 'light', color: '#ffe9cc', intensity: 1.05, radius: 760, height: 0.22, offset: [-0.5, -0.12] }],
   },
 
-  /** A strong warm light on the character's face, like a fire just off stage. */
+  /** The last of a sunset from the left, rosy and low: enough to see a face by when the sun is behind it. */
+  'dusk-glow': {
+    duration: 'infinite',
+    layers: [{ kind: 'light', color: '#ffa88c', intensity: 0.95, radius: 680, height: 0.2, offset: [-0.5, -0.1] }],
+  },
+
+  /** A strong warm light from the right, like a fire just off stage. */
   'warm-light': {
     duration: 'infinite',
-    layers: [{ kind: 'light', color: '#ffc890', intensity: 1.6, radius: 650, height: 0.2, offset: [0, -0.17] }],
+    layers: [{ kind: 'light', color: '#ffc890', intensity: 1.6, radius: 650, height: 0.2, offset: [0.48, -0.12] }],
   },
 
-  /** A small flickering candle close to the character's face. */
+  /** A small flickering candle beside the character, low on the left. */
   candlelight: {
     duration: 'infinite',
     layers: [{
-      kind: 'light', color: '#ffb36b', intensity: 1.4, radius: 300, height: 0.08, offset: [0, -0.17],
+      kind: 'light', color: '#ffb36b', intensity: 1.7, radius: 430, height: 0.14, offset: [-0.4, 0.02],
       flicker: { amount: 0.25, speed: 3 },
     }],
   },
 
-  /** Moonlight from the front, with a deeper blue from the upper right. */
+  /** Moonlight from the upper left, with a deeper blue from the upper right. */
   moonlight: {
     duration: 'infinite',
     layers: [
-      { kind: 'light', color: '#b9ccff', intensity: 0.9, radius: 460, height: 0.3, offset: [0, -0.17] },
+      { kind: 'light', color: '#b9ccff', intensity: 1.1, radius: 740, height: 0.22, offset: [-0.5, -0.16] },
       { kind: 'light', color: '#6f8cff', intensity: 0.9, radius: 380, height: 0.1, offset: [0.35, -0.3] },
     ],
   },
@@ -313,7 +319,7 @@ export const FX: Record<string, FxDef> = {
     ],
   },
 
-  /** A hard, short shake and nothing else: a crit landing in battle, where the light does the rest. */
+  /** A hard, short shake and nothing else: a crit landing in battle, where the flare on the ring does the rest. */
   'crit-jolt': {
     duration: 220,
     layers: [{ kind: 'shake', time: 220, intensity: 0.014 }],
