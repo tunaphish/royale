@@ -87,10 +87,12 @@ export class LitMaterial {
   }
 
   /**
-   * Draws another texture in the same place, lit with the same normal map: the
-   * same art with its parts moved (`stage/Rig.ts`). It has to be the same size.
+   * Draws another texture in the same place: the same art with its parts moved
+   * (`stage/Rig.ts`). It has to be the same size, and so does `normalMap`, by
+   * default the one it's lit with now.
    */
-  setArt(textureKey: string): void {
+  setArt(textureKey: string, normalMap = this.normalMap): void {
+    this.normalMap = normalMap;
     this.shader.setTextures(this.kind === 'front'
       ? [textureKey, this.normalMap ?? '__DEFAULT', this.fx.lightMapKey]
       : [textureKey, this.fx.lightMapKey]);

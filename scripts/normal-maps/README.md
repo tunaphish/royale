@@ -30,3 +30,12 @@ Two things make it: the map, and the light. `INDICATOR_LIGHT` has `bands: 2` (wi
 ## What to turn
 
 In `face_normal`: `far` is where the dark side starts and `near` where the bright cheek starts, both from the middle of the face; a smaller `near` is a bigger bright patch. `ny` is up and down: its last value (-.3) is how dark the chin goes under a light from above. For hair, `.34` twice in `build`: the head's roundness, and how much strands break the edge.
+
+## Swaying hair
+
+`sway.py <name> <part>` draws a rig part's frames (`src/data/rigs.ts`) and a normal map for each, from the art and the map above. Rows of a lock slide sideways, more toward the tip; what they uncover is painted with the nearest skin, and lit as face.
+
+1. In `<name>.json`, `sway.<part>` lists the locks: `outline` round each (from `origin`; skin inside it is left alone), `root` and `tip` (the row it's still at, and the row it moves most), `reach` (how far the tip goes, in drawn pixels) and `lag` (how far behind the others, 0 to 1 of a loop).
+2. `--preview p.png` draws the eight frames side by side. Then run it without, and put the `x`, `y` it prints in `rigs.ts`.
+
+`SWAY_MS` in `src/stage/sway.ts` is the speed. Run it again whenever the art or its normal map changes: the frames are cut from both.
