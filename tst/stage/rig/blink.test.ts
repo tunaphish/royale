@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Blink, BLINK, type Eyes } from '../../src/stage/blink';
+import { Blink, BLINK, type Eyes } from '../../../src/stage/rig/blink';
 
 /** The eyes every 10ms, as runs: how they are, and for how long. */
 const runs = (blink: Blink, ms: number): [Eyes, number][] => {

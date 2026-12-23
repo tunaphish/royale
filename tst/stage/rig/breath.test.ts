@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { BREATHS, type BreathId } from '../../src/data/breathing';
-import { Breath, breathShape } from '../../src/stage/breath';
+import { BREATHS, type BreathId } from '../../../src/data/rigs/breathing';
+import { Breath, breathShape } from '../../../src/stage/rig/breath';
 
 const lifts = (breath: Breath, id: BreathId, ms: number): number[] =>
   Array.from({ length: Math.round(ms / 16) }, () => breath.step(16, BREATHS[id]));

@@ -1,7 +1,7 @@
-"""Draws swaying hair for a rig (`src/data/rigs.ts`), with a normal map for each frame: see README.md.
+"""Draws swaying hair for a rig (`src/data/rigs/`), with a normal map for each frame: see README.md.
 
-  python3 scripts/normal-maps/sway.py rena-test-2 bangs                 write the frames, print where they go
-  python3 scripts/normal-maps/sway.py rena-test-2 bangs --preview p.png  draw them side by side instead
+  python3 scripts/rigs/sway.py rena bangs                 write the frames, print where they go
+  python3 scripts/rigs/sway.py rena bangs --preview p.png  draw them side by side instead
 
 The locks to move are the config's `sway.<part>`: an outline round each (measured from
 `origin`), the row its roots end at and the row of its tip, how far the tip goes and how far
@@ -17,9 +17,9 @@ def main():
     args = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     args.add_argument('name'); args.add_argument('part'); args.add_argument('--preview')
     args = args.parse_args()
-    cfg = json.load(open(f'{HERE}/{args.name}.json')); s = cfg['pixel']; ox, oy = cfg['origin']
-    art = shrink(load(f'{ART}/{args.name}.png')[2], s)
-    normals = build(cfg, art, load(f'{HERE}/{args.name}.base.png')[2])
+    cfg = json.load(open(f'{HERE}/{args.name}/config.json')); s = cfg['pixel']; ox, oy = cfg['origin']
+    art = shrink(load(f'{ART}/{args.name}/base.png')[2], s)
+    normals = build(cfg, art, load(f'{HERE}/{args.name}/normal-start.png')[2])
     skin = lambda p: p[0] > cfg['skin'][0] and p[1] > cfg['skin'][1]
 
     def behind(x, y):
@@ -60,7 +60,7 @@ def main():
                 rows += [row] * z
         save(args.preview, rows); print('wrote', args.preview)
         return
-    out = os.path.join(HERE, '../../src/assets/images/parts', args.name); os.makedirs(out, exist_ok=True)
+    out = os.path.join(ART, args.name); os.makedirs(out, exist_ok=True)
     grow = lambda rows: [[p for p in row for _ in range(s)] for row in rows for _ in range(s)]
     code = lambda n: tuple(max(0, min(255, round(128 + 127 * v))) for v in n) + (255,)
     for i, frame in enumerate(frames, 1):

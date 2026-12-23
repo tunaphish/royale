@@ -2,8 +2,8 @@ import * as Phaser from 'phaser';
 import type { FxSystem, SceneLight } from '../../fx/FxSystem';
 import { DEPTH } from '../../fx/types';
 import type { Stage } from '../../stage/Stage';
-import { FIGHT_BREATH } from '../../data/breathing';
-import { CAST_GLOW_FROM } from '../../data/eyeGlow';
+import { FIGHT_BREATH } from '../../data/rigs/breathing';
+import { CAST_GLOW_FROM } from '../../data/rigs/eyeGlow';
 import {
   BATTLE_MOOD,
   CAST_JUICE,
@@ -214,7 +214,7 @@ export class BattleStage {
   /**
    * The enemy shows the technique it picked between rounds (`REVEAL`): its
    * name types out at the top in its voice, then it strikes its pose (its own
-   * art, so not when it's dressed as someone else) with the pick's sound and a
+   * art, so not when it's dressed as someone else, or has a rig: it stays as it is) with the pick's sound and a
    * burst at the ring's top, and goes back to its plain art. Resolves once it has.
    */
   async reveal(technique: EnemyTechniqueDef): Promise<void> {
@@ -225,7 +225,7 @@ export class BattleStage {
     }
     await this.wait(REVEAL.holdMs);
     this.scene.sound.play(SOUNDS.enemyPick);
-    const pose = this.dressedAs ? undefined : this.enemy.pose;
+    const pose = this.dressedAs || this.stage.rigged ? undefined : this.enemy.pose;
     if (pose) this.stage.setStill(pose, POSE_FADE_MS);
     this.juice(CAST_JUICE, this.ring.placeAt(0, 0));
     await this.wait(REVEAL.poseMs);

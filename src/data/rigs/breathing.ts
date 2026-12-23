@@ -1,5 +1,5 @@
 /**
- * How characters breathe, for art with a `chest` in `data/rigs.ts`.
+ * How characters breathe, for art with a `chest` in `data/rigs/`.
  *
  * - `lift`: how far the chest and shoulders rise, in the art's drawn pixels.
  * - `ms`: how long one breath takes, in and out.

@@ -1,4 +1,4 @@
-import { EYE_GLOW } from '../data/eyeGlow';
+import { EYE_GLOW } from '../../data/rigs/eyeGlow';
 
 /** Eyes lighting up and going out: step it with the time that passed and how much they should glow (0 to 1). */
 export class Glow {

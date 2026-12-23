@@ -1,7 +1,7 @@
 import * as Phaser from 'phaser';
-import { GLOW_COVERS, glowKey, partKey, RIG_PARTS, SHAPED_PARTS, type RigDef, type RigPart } from '../data/rigs';
-import type { LitMaterial } from '../fx/LitMaterial';
-import type { BreathDef } from '../data/breathing';
+import { baseKey, GLOW_COVERS, glowKey, partKey, RIG_PARTS, SHAPED_PARTS, type RigDef, type RigPart } from '../../data/rigs';
+import type { LitMaterial } from '../../fx/LitMaterial';
+import type { BreathDef } from '../../data/rigs/breathing';
 import { Blink } from './blink';
 import { Breath } from './breath';
 import { Glow } from './glow';
@@ -28,7 +28,7 @@ const TOP_LEFT = { originX: 0, originY: 0 };
 let made = 0;
 
 /**
- * A character's moving parts (`data/rigs.ts`): the picture with each part's
+ * A character's moving parts (`data/rigs/`): the picture with each part's
  * frame drawn over it into one texture, which the material lights as if it were
  * the art. Parts don't know about each other, so any mix of frames works. It's
  * only redrawn when a frame changes. Parts that change its shape (hair) are drawn
@@ -48,7 +48,7 @@ export class Rig {
   private readonly glow = new Glow();
 
   constructor(private scene: Phaser.Scene, private art: string, private def: RigDef, private material: LitMaterial) {
-    const { width, height } = scene.textures.getFrame(`characters/${art}`);
+    const { width, height } = scene.textures.getFrame(baseKey(art));
     // not rounded to even sizes: it has to match the art and its normal map
     const key = `rig/${art}/${made++}`;
     this.texture = scene.textures.addDynamicTexture(key, width, height, false)!;
@@ -118,7 +118,7 @@ export class Rig {
   private compose(texture: Phaser.Textures.DynamicTexture, parts: readonly RigPart[], suffix: '' | '_n'): void {
     const { art, def, frames } = this;
     texture.clear();
-    texture.stamp(`characters/${art}${suffix}`, undefined, 0, 0, TOP_LEFT);
+    texture.stamp(baseKey(art) + suffix, undefined, 0, 0, TOP_LEFT);
     for (const part of parts) {
       const at = def[part];
       const frame = frames.get(part);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { RIG_FRAMES } from '../../src/data/rigs';
-import { Sway, SWAY_MS } from '../../src/stage/sway';
+import { RIG_FRAMES } from '../../../src/data/rigs';
+import { Sway, SWAY_MS } from '../../../src/stage/rig/sway';
 
 describe('Sway', () => {
   it('goes through every frame in order, then round again', () => {

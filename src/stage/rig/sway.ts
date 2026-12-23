@@ -1,4 +1,4 @@
-import { RIG_FRAMES } from '../data/rigs';
+import { RIG_FRAMES } from '../../data/rigs';
 
 /** How long each frame of swaying hair is up, in ms: a loop of the eight takes a bit over two seconds. */
 export const SWAY_MS = 280;

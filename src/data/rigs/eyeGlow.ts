@@ -1,5 +1,5 @@
 /**
- * Eyes that glow, for art with a `glow` in `data/rigs.ts`: a ring of light on
+ * Eyes that glow, for art with a `glow` in `data/rigs/`: a ring of light on
  * each iris, open at the top, and a faint glow close around it. Nothing else changes: not the
  * rest of the face, the scene or its lights.
  */

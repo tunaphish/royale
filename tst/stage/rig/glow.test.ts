@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { EYE_GLOW } from '../../src/data/eyeGlow';
-import { Glow } from '../../src/stage/glow';
+import { EYE_GLOW } from '../../../src/data/rigs/eyeGlow';
+import { Glow } from '../../../src/stage/rig/glow';
 
 const run = (glow: Glow, ms: number, target: number): number[] =>
   Array.from({ length: Math.ceil(ms / 10) }, () => glow.step(10, target));

@@ -149,7 +149,7 @@ The stage and the text are the world; the battle's UI is laid over it (`design.m
 ## Between HP bars
 
 1. **The enemy talks:** its story's knot for the HP bar coming (`EnemyDef.story`, `battle-<enemy>.ink`, knots `round_2`, `round_3`…) plays in the message box, and the player may answer. An enemy dressed as someone else plays `battle-rounds` instead.
-2. **It shows the technique it added:** the name types out at the top, it strikes its pose with the pick's sound and a burst (`REVEAL` in `battleLook.ts`). **A technique it drops isn't shown.**
+2. **It shows the technique it added:** the name types out at the top, it strikes its pose with the pick's sound and a burst (`REVEAL` in `battleLook.ts`). A character with a rig has no pose: they stay as they are. **A technique it drops isn't shown.**
 3. **The next HP bar starts by itself:** every stance at 3 bars, the player's HP and Techniques as they were.
 
 **The player has 100 HP** (a duel week starts them at 80), carried across every HP bar.

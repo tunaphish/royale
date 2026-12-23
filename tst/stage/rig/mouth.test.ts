@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Mouth, type MouthShape } from '../../src/stage/mouth';
+import { Mouth, type MouthShape } from '../../../src/stage/rig/mouth';
 
 const shapes = (mouth: Mouth, ms: number, talking: boolean): MouthShape[] => {
   const out: MouthShape[] = [];

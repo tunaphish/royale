@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { observer } from 'mobx-react-lite';
-import { BREATHS, type BreathId } from '../../data/breathing';
+import { BREATHS, type BreathId } from '../../data/rigs/breathing';
 import { RIG_FRAMES, RIG_PARTS, RIGS, type RigPart } from '../../data/rigs';
 import type { FxLab } from './FxLab';
 import { STILL_ART } from './fxLabStore';
@@ -43,7 +43,7 @@ const BreathControls = observer(({ scene }: { scene: FxLab }) => {
   const { lift, ms } = store.rig.breath;
   return (
     <section className={styles.group}>
-      <div className={styles.groupHeader}><span className={styles.groupTitle}>breath (data/breathing.ts)</span></div>
+      <div className={styles.groupHeader}><span className={styles.groupTitle}>breath (data/rigs/breathing.ts)</span></div>
       <div className={styles.buttons}>
         {(Object.keys(BREATHS) as BreathId[]).map((id) => (
           <Toggle key={id} on={BREATHS[id].lift === lift && BREATHS[id].ms === ms} onClick={() => store.setBreath(BREATHS[id])}>{id}</Toggle>
@@ -55,7 +55,7 @@ const BreathControls = observer(({ scene }: { scene: FxLab }) => {
   );
 });
 
-/** The character's moving parts (`data/rigs.ts`), each run or held on its own. */
+/** The character's moving parts (`data/rigs/`), each run or held on its own. */
 export const RigPanel = observer(({ scene }: { scene: FxLab }) => {
   const { store } = scene;
   const rig = RIGS[store.art];
@@ -69,12 +69,12 @@ export const RigPanel = observer(({ scene }: { scene: FxLab }) => {
         {/* they can sit right over a face */}
         <Toggle on={store.foreground.on} onClick={() => store.setForeground('on', !store.foreground.on)}>petals</Toggle>
       </div>
-      {!rig && <div className={styles.hint}>A still picture: no moving parts in data/rigs.ts.</div>}
+      {!rig && <div className={styles.hint}>A still picture: no moving parts in data/rigs/.</div>}
       {rig && RIG_PARTS.filter((part) => rig[part]).map((part) => <PartControls key={part} scene={scene} part={part} />)}
       {rig?.glow && (
         <section className={styles.group}>
           <div className={styles.groupHeader}>
-            <span className={styles.groupTitle}>eye glow (data/eyeGlow.ts)</span>
+            <span className={styles.groupTitle}>eye glow (data/rigs/eyeGlow.ts)</span>
             <Toggle on={store.rig.glow > 0} onClick={() => store.setGlow(store.rig.glow > 0 ? 0 : 1)}>{store.rig.glow > 0 ? 'on' : 'off'}</Toggle>
           </div>
           <Slider label="glow" value={store.rig.glow} min={0} max={1} step={0.05} onChange={(v) => store.setGlow(v)} />

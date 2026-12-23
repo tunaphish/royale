@@ -1,4 +1,4 @@
-import { BREATH_CHANGE_MS, BREATHS, type BreathDef } from '../data/breathing';
+import { BREATH_CHANGE_MS, BREATHS, type BreathDef } from '../../data/rigs/breathing';
 
 /** The parts of a breath, as shares of it: in, held, out, then a rest. */
 const IN = 0.38;

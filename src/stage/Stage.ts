@@ -1,11 +1,11 @@
 import * as Phaser from 'phaser';
-import { FRAMING, type Framing } from '../data/framing';
+import type { Framing } from '../data/framing';
 import type { FxSystem } from '../fx/FxSystem';
 import type { LitMaterial } from '../fx/LitMaterial';
 import { DEPTH } from '../fx/types';
-import { BREATHS, type BreathId } from '../data/breathing';
-import { missingParts, RIGS } from '../data/rigs';
-import { Rig } from './Rig';
+import { BREATHS, type BreathId } from '../data/rigs/breathing';
+import { characterArt } from '../data/rigs';
+import { Rig } from './rig/Rig';
 
 /** The stage's area, in game pixels. */
 export interface StageRect {
@@ -32,7 +32,7 @@ const BLEED = {
   stillHeight: 0.7,
 } as const;
 /**
- * Close-ups (art in `data/framing.ts`), as shares of the stage's height: how
+ * Close-ups (rigs, and art in `data/framing.ts`), as shares of the stage's height: how
  * tall the head is, crown to chin, and how far down the face is. The battle's
  * ring is centred on the same spot (`ringGeometry` in `model/battle/view.ts`).
  */
@@ -73,7 +73,7 @@ interface Layer {
  *   image loses its top and a wide one its sides, and the ground stays in view
  * - portrait: bottom-centered, scaled up until the head is near the top and the
  *   waist meets the message box (`BLEED`), never upscaled past its own size; a
- *   close-up (`data/framing.ts`) is placed by its face instead (`CLOSE_UP`)
+ *   close-up (a rig, or in `data/framing.ts`) is placed by its face instead (`CLOSE_UP`)
  * - foreground: covers the stage
  * - still: bottom-centered, covering the width and most of the height (`BLEED`);
  *   while one is up, the character and foreground are hidden
@@ -187,26 +187,19 @@ export class Stage {
     if (!portrait) return;
     const { character, emotion } = portrait;
     const art = `${character}${emotion ? `-${emotion}` : ''}`;
-    const texture = `characters/${art}`;
+    const { texture, framing, rig } = characterArt(art, (key) => this.scene.textures.exists(key));
     if (!this.exists(texture, `#enter ${character}${emotion ? ` ${emotion}` : ''}`)) return;
     const layer = this.addLayer(texture, DEPTH.characters);
-    this.portrait = { ...layer, portrait, framing: FRAMING[art], rig: this.rig(art, layer.material) };
+    this.portrait = { ...layer, portrait, framing, rig: rig && new Rig(this.scene, art, rig, layer.material) };
     this.updateCovered();
     layer.image.setAlpha(0);
     this.scene.tweens.add({ targets: layer.image, alpha: 1, duration: PORTRAIT_FADE_MS });
     this.layout();
   }
 
-  /** The art's moving parts, if it has any (`data/rigs.ts`). */
-  private rig(art: string, material: LitMaterial): Rig | undefined {
-    const def = RIGS[art];
-    if (!def) return undefined;
-    const missing = missingParts(art, def, (key) => this.scene.textures.exists(key));
-    if (missing.length > 0) {
-      console.warn(`[Stage] ${art} can't move: no ${missing.join(', ')} in src/assets/images`);
-      return undefined;
-    }
-    return new Rig(this.scene, art, def, material);
+  /** Whether the character on stage has moving parts (`data/rigs/`), rather than being a still picture. */
+  get rigged(): boolean {
+    return this.portrait?.rig !== undefined;
   }
 
   /** The character on stage is saying something right now: their mouth moves, if it can. */
@@ -219,12 +212,12 @@ export class Stage {
     this.hurtMs = Math.max(this.hurtMs, ms);
   }
 
-  /** How much the eyes of the character on stage should glow, 0 to 1 (`data/eyeGlow.ts`), if their art can. */
+  /** How much the eyes of the character on stage should glow, 0 to 1 (`data/rigs/eyeGlow.ts`), if their art can. */
   setGlow(glow: number): void {
     this.glow = glow;
   }
 
-  /** How the character on stage breathes (`data/breathing.ts`), if their art can, until someone else takes their place. */
+  /** How the character on stage breathes (`data/rigs/breathing.ts`), if their art can, until someone else takes their place. */
   setBreath(breath: BreathId): void {
     this.breath = breath;
   }

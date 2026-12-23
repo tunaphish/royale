@@ -1,4 +1,4 @@
-/** How a character's eyes are: `half` and `closed` are frames of their rig (`data/rigs.ts`). */
+/** How a character's eyes are: `half` and `closed` are frames of their rig (`data/rigs/`). */
 export type Eyes = 'open' | 'half' | 'closed';
 
 /** When and how characters blink, in ms. */

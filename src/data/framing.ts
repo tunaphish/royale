@@ -12,7 +12,7 @@ export type Framing = {
 };
 
 /**
- * Close-ups, by image in `images/characters/` (`rena-test`). Art that isn't
+ * Still close-ups, by image in `images/characters/` (`rena-test`); a rig has its own (`data/rigs/`). Art that isn't
  * here is placed by its size instead (`BLEED` in `stage/Stage.ts`).
  *
  * The art has to run past the stage's bottom at this size, or its cut edge
@@ -20,5 +20,4 @@ export type Framing = {
  */
 export const FRAMING: Record<string, Framing> = {
   'rena-test': { face: { x: 535, y: 495 }, crown: 75, chin: 648 },
-  'rena-test-2': { face: { x: 508, y: 468 }, crown: 117, chin: 602 },
 };

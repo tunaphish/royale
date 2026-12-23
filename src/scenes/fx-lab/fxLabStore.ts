@@ -1,10 +1,10 @@
 import { makeAutoObservable } from 'mobx';
-import { BREATHS, type BreathDef } from '../../data/breathing';
+import { BREATHS, type BreathDef } from '../../data/rigs/breathing';
 import { FX } from '../../data/fx';
 import { LIGHTING } from '../../data/lighting';
 import { RIGS, type RigPart } from '../../data/rigs';
 import { DEFAULT_CRT, type CrtSettings } from '../../fx/crt';
-import { SWAY_MS } from '../../stage/sway';
+import { SWAY_MS } from '../../stage/rig/sway';
 import type { Flicker, FxDef, FxQuality, LightingMood } from '../../fx/types';
 
 /** The lab's own light, which follows the pointer. Lights in scenes come from FX (light layers). */
@@ -89,8 +89,9 @@ export type DraftPath = (string | number)[];
 
 export type LabTab = 'fx' | 'lighting' | 'rig';
 
-/** The lab's art without moving parts. */
-export const STILL_ART = 'rena';
+/** The lab's art without moving parts, and its picture. */
+export const STILL_ART = 'still';
+export const STILL_KEY = 'characters/rena';
 
 /** How the rig moves: `hold` keeps a part on one frame (null: the picture's own). */
 export interface RigSettings {
@@ -136,7 +137,7 @@ export class FxLabStore {
   crtOn = false;
   crt: CrtSettings = { ...DEFAULT_CRT };
   panelOpen = true;
-  /** The character shown, an image in `images/characters/`. */
+  /** The character shown, a rig or an image in `images/characters/` (or `STILL_ART`). */
   art: string = Object.keys(RIGS)[0] ?? STILL_ART;
   /** Mouth shut at first: talking without a stop gets in the way of tuning. */
   rig: RigSettings = { hold: { mouth: null }, swayMs: SWAY_MS, breath: { ...BREATHS.calm }, glow: 0 };

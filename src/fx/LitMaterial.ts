@@ -45,7 +45,7 @@ export class LitMaterial {
   /** Draw with the normal map. Off lights the art as if flat, to compare. */
   useNormalMap = true;
   visible = true;
-  /** Rows of the art lifted by a breath (`data/rigs.ts`), and how far now, in texture pixels. Front only. */
+  /** Rows of the art lifted by a breath (`data/rigs/`), and how far now, in texture pixels. Front only. */
   readonly breath = { rows: [0, 1, 2, 3], pixel: 1, lift: 0 };
 
   /** How strongly the art gives off its own light (`setGlow`), 0 to 1. Front only. */
@@ -96,7 +96,7 @@ export class LitMaterial {
 
   /**
    * Draws another texture in the same place: the same art with its parts moved
-   * (`stage/Rig.ts`). It has to be the same size, and so does `normalMap`, by
+   * (`stage/rig/Rig.ts`). It has to be the same size, and so does `normalMap`, by
    * default the one it's lit with now.
    */
   setArt(textureKey: string, normalMap = this.normalMap): void {

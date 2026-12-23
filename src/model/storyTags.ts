@@ -1,4 +1,4 @@
-import { BREATHS, type BreathId } from '../data/breathing';
+import { BREATHS, type BreathId } from '../data/rigs/breathing';
 import type { Duration, StagePoint } from '../fx/types';
 
 /**

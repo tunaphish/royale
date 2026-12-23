@@ -2,6 +2,12 @@
 
 Patch notes for the battle (`docs/living/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.36.12 (2026-12-23)
+
+**Changed**
+- **Rena** is her new close-up when a sparring fight is dressed as her: she blinks, breathes, winces when she's hurt, and her eyes glow during a cast.
+- **A character with a rig** has no pose between HP bars; they stay as they are.
+
 ## 0.36.11 (2026-12-23)
 
 **Added**

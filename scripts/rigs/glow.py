@@ -1,7 +1,7 @@
-"""Paints a ring of light, open on one side, on each iris of a close-up, and a faint glow around it, for its rig (`src/data/rigs.ts`): see README.md.
+"""Paints a ring of light, open on one side, on each iris of a close-up, and a faint glow around it, for its rig (`src/data/rigs/`): see README.md.
 
-  python3 scripts/normal-maps/glow.py rena-test-2                  write the pictures (open eyes, and one for each frame that covers them), print where they go
-  python3 scripts/normal-maps/glow.py rena-test-2 --preview p.png  draw it over the art, darkened, instead
+  python3 scripts/rigs/glow.py rena                  write the pictures (open eyes, and one for each frame that covers them), print where they go
+  python3 scripts/rigs/glow.py rena --preview p.png  draw it over the art, darkened, instead
 
 The config's `glow`: each iris (centre, radii and its first row under the lash), and how the ring opens.
 """
@@ -19,8 +19,8 @@ def main():
     args = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     args.add_argument('name'); args.add_argument('--preview')
     args = args.parse_args()
-    cfg = json.load(open(f'{HERE}/{args.name}.json')); s = cfg['pixel']; ox, oy = cfg['origin']; g = cfg['glow']
-    art = shrink(load(f'{ART}/{args.name}.png')[2], s)
+    cfg = json.load(open(f'{HERE}/{args.name}/config.json')); s = cfg['pixel']; ox, oy = cfg['origin']; g = cfg['glow']
+    art = shrink(load(f'{ART}/{args.name}/base.png')[2], s)
     at = lambda x, y: art[y + oy][x + ox]
 
     def halo(x, y):
@@ -58,7 +58,7 @@ def main():
         save(args.preview, rows); print('wrote', args.preview)
         return
     x0, x1 = min(p[0] for p in lit), max(p[0] for p in lit); y0, y1 = min(p[1] for p in lit), max(p[1] for p in lit)
-    out = os.path.join(HERE, '../../src/assets/images/parts', args.name); os.makedirs(out, exist_ok=True)
+    out = os.path.join(ART, args.name); os.makedirs(out, exist_ok=True)
     cell = lambda x, y: colour(x, y) + (255,)
     write = lambda name, cell: save(f'{out}/{name}.png', [r for y in range(y0, y1 + 1) for r in [[cell(x, y) for x in range(x0, x1 + 1) for _ in range(s)]] * s])
     write('glow', cell)

@@ -21,7 +21,7 @@ Dev-only URL params (ignored in production builds):
   the scene's data: `?scene=Dialogue&storyKey=final-battle` (`SCENE_DEFAULTS` in `Boot.tsx` fills in data a scene needs).
 - `?newgame` — start a fresh game instead of loading the save. Works in any build.
 - `?scene=` runs load and save the `dev-test` slot (`DEV_TEST_SLOT` in `GameSession`), never the real save. `?scene=…&newgame` resets that slot.
-- `?scene=FxLab` — the FX lab, for tuning FX, lighting and character rigs: `?scene=FxLab&fx=campfire&mood=night&art=rena-test-2`.
+- `?scene=FxLab` — the FX lab, for tuning FX, lighting and character rigs: `?scene=FxLab&fx=campfire&mood=night&art=rena`.
 - `?scene=Week` — a duel week run (`docs/features/004-duel-week.md`; one is started if the slot has none). `&newgame` starts over.
 - `window.royale` (dev builds, `src/devHook.ts`): the game from the console or scripts. `royale.scene('Week')`, `royale.session()`, `await royale.skipStory()` plays the current story through, taking first choices.
 
@@ -33,9 +33,9 @@ Dev-only URL params (ignored in production builds):
 - `src/scenes/ui/` — React pieces every scene shares: `Choices`, `Lines`, `HpBar`, `GameMenu` (the menu button, tabs, the settings tab), `Hud` (the run's HUD: relics, HP, gold, potions, the menu button), `SceneFade`, `SettingsPanel`, `RichText`. `src/scenes/common/` holds the Phaser helpers: `SceneExit`, `SceneSong`.
 - `src/plugins/` — global Phaser plugins: `ReactOverlay` (`this.reactOverlay`), `GameSession` (`this.session`)
 - `src/fx/` — the FX and lighting package, types and pure helpers included: the `FxSystem` scene plugin (`this.fx`), lit materials and their shaders, the light map
-- `src/stage/` — `Stage`: the background, character and foreground of story scenes, drawn in Phaser so they can be lit
+- `src/stage/` — `Stage`: the background, character and foreground of story scenes, drawn in Phaser so they can be lit. `rig/`: characters whose art moves (`Rig`, and a plain module for each movement)
 - `src/state/` — `GameState` (the live game) and `saves.ts` (save files, slots, settings)
-- `src/data/` — content definitions (new-game state, characters, places, the week's content, FX, lighting moods), keyed by ID
+- `src/data/` — content definitions (new-game state, characters, their rigs (`rigs/`), places, the week's content, FX, lighting moods), keyed by ID
 - `src/model/` — cross cutting concerns, core business
 - `src/assets/` — every asset, found by `src/assets/manifest.ts` with `import.meta.glob`: `audio/sfx`, `audio/music`, `images/<category>`, `fonts`, `scripts/stories/*.ink` (one per story) and `scripts/game.ink` (shared includes)
 - `public/` — only files that need a fixed URL (`favicon.ico`)
@@ -66,6 +66,7 @@ Dev-only URL params (ignored in production builds):
 - **Assets are found automatically:** drop a file in the right `src/assets/` folder; there's no list to update. Boot loads everything up front.
   - Audio keys are the file name (`attack`, `knight`). Image keys are the path under `images/` without extension (`backgrounds/supermarket`, `characters/thief`).
   - In React, get image URLs with `imageUrl(key)` or import the file directly. Never hard-code `/royale/...` paths: built files have hashed names.
+  - A character with a rig (`data/rigs/`) is drawn from `images/rigs/<name>/` everywhere; their `images/characters/` picture is only the fallback.
   - Two files with the same key (e.g. `heal.mp3` and `heal.wav`) throw when the game starts.
   - Image extensions can be upper or lower case (`.png` or `.PNG`); audio extensions must be lower case.
 
@@ -107,7 +108,7 @@ Each system's rules live in its own living doc, not here. **Before working on on
 | Working on | Read |
 |---|---|
 | Stories, tags, text effects, ink functions, voices, `scenes/story/` | `docs/living/ink.md` (writers: `docs/living/AUTHORING.md`) |
-| Art for a character rig (`data/rigs.ts`, `images/parts/`) | `docs/living/RIG_ART.md` (what to draw, AI prompts), `scripts/normal-maps/README.md` |
+| Art for a character rig (`data/rigs/`, `images/rigs/`) | `docs/living/RIG_ART.md` (what to draw, AI prompts), `scripts/rigs/README.md` |
 | FX, lights, moods, lit art, the FX lab (`src/fx/`) | `docs/living/fx.md` |
 | The battle (`model/battle/`, `data/battle.ts`, `data/enemies/`, `scenes/battle/`) | `docs/living/battle.md` ("Working on it"); the stances proof of concept: `docs/features/007-stances.md` (building) |
 | The duel week (`scenes/week/`, `model/week/`, `data/week/`), Battle's inputs | `docs/features/004-duel-week.md` (building) |

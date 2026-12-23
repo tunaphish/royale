@@ -1,7 +1,7 @@
 # Drawing a character rig
 
 Every picture a rigged close-up needs, how to draw each one, and prompts for making them with an AI image tool instead.
-The numbers come from `rena-test-2`, the first rig, so a new character stands the same way she does in dialogue and in fights.
+The numbers come from Rena, the first rig (`images/rigs/rena/`), so a new character stands the same way she does in dialogue and in fights.
 
 **What's different from Rena:** she's one picture with her hair painted on. New characters have a **bald base**, with the **hair on its own layers**, so it can move without repainting the face behind it.
 
@@ -147,7 +147,7 @@ They tell the light which way each part faces. Make them last: any change to the
 
 | For | How |
 |---|---|
-| Base | `scripts/normal-maps/portrait.py` with Sprite Fusion, as in [its README](../../scripts/normal-maps/README.md). The face is one smooth shape, with nothing for the nose, eyes or mouth |
+| Base | `scripts/rigs/portrait.py` with Sprite Fusion, as in [its README](../../scripts/rigs/README.md). The face is one smooth shape, with nothing for the nose, eyes or mouth |
 | Hair, still | Sprite Fusion's normal map tool, from a copy at half the drawn size (158 × 276), then enlarged |
 | Hair, moving | One for each frame, so the light moves with it. Don't make them by hand: this needs a script (see [What the code still needs](#what-the-code-still-needs)) |
 | Eyes, mouth, hurt | None: they use the base's |
@@ -209,7 +209,7 @@ Scenery, particles, text, interface, watermark, checkerboard, extra characters o
 
 ### Prompt 1: design
 
-Attach: a style reference, if you have one (`rena-test-2.png` works). Fill in the brackets.
+Attach: a style reference, if you have one (`rigs/rena/base.png` works). Fill in the brackets.
 
 ```text
 Create a character sprite for a 2D visual novel game. If an image is attached, match only its drawing style, not its character.
@@ -407,16 +407,16 @@ Put them together in one folder named after the character. Cutting the parts out
 
 ## Where they end up
 
-For whoever puts them in the game. Paths are under `src/assets/images/`.
+For whoever puts them in the game. Each rig has a folder, `src/assets/images/rigs/<name>/`, named after the character's key.
 
 | Picture | In the game |
 |---|---|
-| Base | `characters/<name>.png`, `characters/<name>_n.png` |
-| Eyes, mouth, hurt | `parts/<name>/<part>-<frame>.png`, cut to where they differ from the base |
-| Glow | `parts/<name>/glow.png`, `glow-half.png`, `glow-hurt.png` |
+| Base | `base.png`, `base_n.png` |
+| Eyes, mouth, hurt | `<part>-<frame>.png`, cut to where they differ from the base |
+| Glow | `glow.png`, `glow-half.png`, `glow-hurt.png` |
 | Hair | Not settled: see below |
 
-Their positions go in `src/data/rigs.ts`, the face's in `src/data/framing.ts`.
+Where the parts and the face are goes in `src/data/rigs/<name>.ts`, listed in `index.ts` there. From then on the character uses the rig everywhere. Keep their picture in `characters/`: it's what shows if a rig image is missing.
 
 ## What the code still needs
 

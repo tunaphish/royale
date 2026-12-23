@@ -7,12 +7,11 @@ import type { FxHandle } from '../../fx/FxHandle';
 import type { LitMaterial } from '../../fx/LitMaterial';
 import { DEPTH } from '../../fx/types';
 import { FX } from '../../data/fx';
-import { FRAMING } from '../../data/framing';
 import { LIGHTING } from '../../data/lighting';
-import { missingParts, RIGS } from '../../data/rigs';
-import { Rig } from '../../stage/Rig';
+import { characterArt, type CharacterArt } from '../../data/rigs';
+import { Rig } from '../../stage/rig/Rig';
 import { CLOSE_UP } from '../../stage/Stage';
-import { FxLabStore, settingsToMood, STILL_ART } from './fxLabStore';
+import { FxLabStore, settingsToMood, STILL_ART, STILL_KEY } from './fxLabStore';
 import { FxLabView } from './FxLabView';
 import { fxEntrySource } from './toSource';
 import { addCrt, removeCrt, type CrtFilter } from '../../fx/crt';
@@ -46,7 +45,7 @@ type FxLabData = { fx?: string; mood?: string; art?: string };
  * - lighting tab: moods (the scene's darkness) from data/lighting.ts and the
  *   materials' settings. A test light follows the pointer; turn it off to see
  *   only the FX's lights.
- * - rig tab: the character's moving parts (data/rigs.ts), each left to run or
+ * - rig tab: the character's moving parts (data/rigs/), each left to run or
  *   held on a frame, and how they breathe.
  *
  * L toggles the light map.
@@ -92,8 +91,9 @@ export class FxLab extends Phaser.Scene {
   create(): void {
     const { width, height } = this.scale;
 
-    if (!this.textures.exists(`characters/${this.store.art}`)) {
-      console.warn(`[FxLab] no image "${this.store.art}" in src/assets/images/characters`);
+    const { texture } = this.artOf(this.store.art);
+    if (!this.textures.exists(texture)) {
+      console.warn(`[FxLab] no image "${texture}" in src/assets/images`);
       this.store.setArt(STILL_ART);
     }
     this.showArt(this.store.art);
@@ -175,6 +175,10 @@ export class FxLab extends Phaser.Scene {
     this.reactOverlay.create(<FxLabView scene={this} />, this);
   }
 
+  private artOf(art: string): CharacterArt {
+    return art === STILL_ART ? { texture: STILL_KEY } : characterArt(art, (key) => this.textures.exists(key));
+  }
+
   /** Puts a character on stage: a close-up as it stands in a story, moving if it has a rig; other art fits the screen. */
   showArt(art: string): void {
     const old = this.character;
@@ -184,8 +188,8 @@ export class FxLab extends Phaser.Scene {
       old.sprite.destroy();
     }
     const { width, height } = this.scale;
-    const sprite = this.add.image(width / 2, height / 2, `characters/${art}`).setDepth(DEPTH.characters);
-    const framing = FRAMING[art];
+    const { texture, framing, rig } = this.artOf(art);
+    const sprite = this.add.image(width / 2, height / 2, texture).setDepth(DEPTH.characters);
     if (framing) {
       const { face, crown, chin } = framing;
       sprite.setOrigin(face.x / sprite.width, face.y / sprite.height)
@@ -195,10 +199,7 @@ export class FxLab extends Phaser.Scene {
       sprite.setScale(Math.min(width / sprite.width, height / sprite.height));
     }
     const material = this.fx.lit(sprite);
-    const def = RIGS[art];
-    const missing = def ? missingParts(art, def, (key) => this.textures.exists(key)) : [];
-    if (missing.length > 0) console.warn(`[FxLab] ${art} can't move: no ${missing.join(', ')} in src/assets/images`);
-    this.character = { sprite, material, rig: def && missing.length === 0 ? new Rig(this, art, def, material) : undefined };
+    this.character = { sprite, material, rig: rig && new Rig(this, art, rig, material) };
     this.store.setGrid('size', framing ? this.fx.artPixel / sprite.scaleX : STILL_PIXEL);
     this.store.setArt(art);
   }

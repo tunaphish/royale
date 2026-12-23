@@ -1,14 +1,14 @@
 """Builds a close-up's normal map: see README.md. Plain Python 3, no packages.
 
-  python3 scripts/normal-maps/portrait.py rena-test-2                  compare with the map in the game
-  python3 scripts/normal-maps/portrait.py rena-test-2 --preview p.png  draw it under four lights
-  python3 scripts/normal-maps/portrait.py rena-test-2 --small s.png    the small copy to make the base map from
-  python3 scripts/normal-maps/portrait.py rena-test-2 --write          replace the map in the game
+  python3 scripts/rigs/portrait.py rena                  compare with the map in the game
+  python3 scripts/rigs/portrait.py rena --preview p.png  draw it under four lights
+  python3 scripts/rigs/portrait.py rena --small s.png    the small copy to make the base map from
+  python3 scripts/rigs/portrait.py rena --write          replace the map in the game
 """
 import argparse, json, math, os, struct, zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ART = os.path.join(HERE, '../../src/assets/images/characters')
+ART = os.path.join(HERE, '../../src/assets/images/rigs')
 
 
 def load(path):
@@ -217,12 +217,12 @@ if __name__ == '__main__':
     args = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     args.add_argument('name'); args.add_argument('--preview'); args.add_argument('--small'); args.add_argument('--write', action='store_true')
     args = args.parse_args()
-    cfg = json.load(open(f'{HERE}/{args.name}.json')); target = f'{ART}/{args.name}_n.png'
-    _, _, art = load(f'{ART}/{args.name}.png')
+    cfg = json.load(open(f'{HERE}/{args.name}/config.json')); target = f'{ART}/{args.name}/base_n.png'
+    _, _, art = load(f'{ART}/{args.name}/base.png')
     if args.small:
         save(args.small, shrink(art, cfg['pixel'] * 2)); print('wrote', args.small)
     else:
-        pixels = shrink(art, cfg['pixel']); normals = build(cfg, pixels, load(f'{HERE}/{args.name}.base.png')[2])
+        pixels = shrink(art, cfg['pixel']); normals = build(cfg, pixels, load(f'{HERE}/{args.name}/normal-start.png')[2])
         rows = full_size(normals, art, cfg['pixel'])
         if args.preview: save(args.preview, preview(cfg, pixels, normals)); print('wrote', args.preview)
         if args.write: save(target, rows); print('wrote', os.path.relpath(target))
