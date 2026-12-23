@@ -55,12 +55,12 @@ const POPUP_FONT = 'rainyhearts';
 /**
  * The enemy's title at the top of the stage: its name, large, and its health
  * bar under it. Drawn behind the enemy's portrait
- * (`DEPTH.behind`), low enough that its head covers part of the bar, and the
- * leaves (`FIGHT_LEAVES`) some more, like a fighting game's banner.
+ * (`DEPTH.behind`), low enough that the top of its hair just touches the bar, and the
+ * leaves (`FIGHT_LEAVES`) cover its ends, like a fighting game's banner.
  */
 const TITLE = {
   /** From the stage's top to the name's top, in stage pixels. */
-  top: 50,
+  top: 36,
   nameSize: 34,
   /** The bar's width as a share of the stage's, at most `barMax` pixels. */
   barShare: 0.72,

@@ -2,6 +2,11 @@
 
 Patch notes for the battle (`docs/living/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.36.20 (2026-12-23)
+
+**Changed**
+- **The enemy's name and HP bar** are back up a little: the enemy's hair only just touches the bar.
+
 ## 0.36.19 (2026-12-23)
 
 **Added**
