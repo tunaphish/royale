@@ -1,5 +1,5 @@
 import * as Phaser from 'phaser';
-import { glowKey, partKey, RIG_PARTS, SHAPED_PARTS, type RigDef, type RigPart } from '../data/rigs';
+import { GLOW_COVERS, glowKey, partKey, RIG_PARTS, SHAPED_PARTS, type RigDef, type RigPart } from '../data/rigs';
 import type { LitMaterial } from '../fx/LitMaterial';
 import type { BreathDef } from '../data/breathing';
 import { Blink } from './blink';
@@ -15,6 +15,8 @@ export type RigInput = {
   breath: BreathDef;
   /** How much their eyes glow, 0 to 1. Blinking covers it. */
   glow?: number;
+  /** They've just been hurt: it takes the whole face, blinking and talking held until it's over. */
+  hurt?: boolean;
   /** Parts kept on one frame (null: the picture's own) instead of moving by themselves. */
   hold?: Partial<Record<RigPart, string | null>>;
   /** How long each frame of the hair's sway is up. Default: `SWAY_MS`. */
@@ -65,27 +67,32 @@ export class Rig {
     }
   }
 
-  step(ms: number, { talking, breath, hold = {}, swayMs, glow = 0 }: RigInput): void {
+  step(ms: number, { talking, breath, hold = {}, swayMs, glow = 0, hurt = false }: RigInput): void {
     if (this.def.chest) this.material.breath.lift = this.breath.step(ms, breath) * this.def.chest.pixel;
-    const eyes = this.blink.step(ms);
-    const mouth = this.mouth.step(ms, talking);
+    const face = hold.face !== undefined ? hold.face : hurt ? 'hurt' : null;
+    const covered = !!face && !!this.def.face;
+    const eyes = this.blink.step(covered ? 0 : ms);
+    const mouth = this.mouth.step(covered ? 0 : ms, talking);
     const now: Record<RigPart, string | null> = {
       eyes: eyes === 'open' ? null : eyes,
       mouth: mouth === 'closed' ? null : mouth,
-      bangs: this.bangs.step(ms, swayMs),
+      face,
+      bangs: this.bangs.step(covered ? 0 : ms, swayMs),
       ...hold,
+      // hair frames repaint the skin they uncover with the face at rest, so they'd cut into an expression
+      ...(covered && { eyes: null, mouth: null, bangs: null }),
     };
     const changed = RIG_PARTS.filter((part) => this.set(part, now[part]));
-    if (this.def.glow) this.shine(this.glow.step(ms, glow), changed.includes('eyes'));
+    if (this.def.glow) this.shine(this.glow.step(ms, glow), changed.includes('eyes') || changed.includes('face'));
     if (changed.length > 0) this.draw(changed.some((part) => SHAPED_PARTS.includes(part)));
   }
 
-  /** Lights the eyes, by how far down the lids are (`blinked`: they just moved): half cuts them short, closed hides them. */
-  private shine(level: number, blinked: boolean): void {
+  /** Lights the eyes, by what covers them (`moved`: it just changed): half-closed lids and a hurt face cut them short, closed eyes hide them. */
+  private shine(level: number, moved: boolean): void {
     const { x, y } = this.def.glow!;
-    const lids = this.frames.get('eyes');
-    if (blinked) this.material.setGlow(glowKey(this.art, lids === 'half'), x, y);
-    this.material.glow = lids === 'closed' ? 0 : level;
+    const over = this.frames.get('face') ?? this.frames.get('eyes');
+    if (moved) this.material.setGlow(glowKey(this.art, GLOW_COVERS.find((cover) => cover === over)), x, y);
+    this.material.glow = over === 'closed' ? 0 : level;
   }
 
   destroy(): void {

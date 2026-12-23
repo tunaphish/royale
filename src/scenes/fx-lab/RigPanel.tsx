@@ -11,6 +11,7 @@ import styles from './fxlab.module.css';
 const PART_WORDS: Record<RigPart, { runs: string; rest: string }> = {
   eyes: { runs: 'blink', rest: 'open' },
   mouth: { runs: 'talk', rest: 'closed' },
+  face: { runs: 'none', rest: 'off' },
   bangs: { runs: 'sway', rest: 'still' },
 };
 
@@ -23,8 +24,9 @@ const PartControls = observer(({ scene, part }: { scene: FxLab; part: RigPart })
     <section className={styles.group}>
       <div className={styles.groupHeader}><span className={styles.groupTitle}>{part}</span></div>
       <div className={styles.buttons}>
-        <Toggle on={held === undefined} onClick={() => store.holdPart(part, undefined)}>{runs}</Toggle>
-        <Toggle on={held === null} onClick={() => store.holdPart(part, null)}>{rest}</Toggle>
+        {/* expressions don't run on their own */}
+        {part !== 'face' && <Toggle on={held === undefined} onClick={() => store.holdPart(part, undefined)}>{runs}</Toggle>}
+        <Toggle on={held === null || (part === 'face' && !held)} onClick={() => store.holdPart(part, null)}>{rest}</Toggle>
         {RIG_FRAMES[part].map((frame) => (
           <Toggle key={frame} on={held === frame} onClick={() => store.holdPart(part, frame)}>{frame}</Toggle>
         ))}

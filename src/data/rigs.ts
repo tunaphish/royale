@@ -6,13 +6,15 @@
  *
  * Parts are drawn in the order of `RIG_PARTS`, so later ones cover earlier ones.
  */
-export const RIG_PARTS = ['eyes', 'mouth', 'bangs'] as const;
+export const RIG_PARTS = ['eyes', 'mouth', 'face', 'bangs'] as const;
 export type RigPart = (typeof RIG_PARTS)[number];
 
 /** Each part's frames besides the picture's own (open eyes, a closed mouth, hair at rest). */
 export const RIG_FRAMES = {
   eyes: ['half', 'closed'],
   mouth: ['half', 'open'],
+  // an expression: eyes, brows and mouth in one. While one is up, the eyes and mouth hold still under it
+  face: ['hurt'],
   // drawn by scripts/normal-maps/sway.py
   bangs: ['1', '2', '3', '4', '5', '6', '7', '8'],
 } as const satisfies Record<RigPart, readonly string[]>;
@@ -33,7 +35,7 @@ export type ChestDef = { from: number; top: number; bottom: number; to: number; 
 
 export type RigDef = Partial<Record<RigPart, { x: number; y: number }>> & {
   chest?: ChestDef;
-  /** Eyes that can glow (`data/eyeGlow.ts`): where `parts/<art>/glow.png` and `glow-half.png` go. */
+  /** Eyes that can glow (`data/eyeGlow.ts`): where `parts/<art>/glow.png` and the ones for covered eyes (`GLOW_COVERS`) go. */
   glow?: { x: number; y: number };
 };
 
@@ -42,7 +44,8 @@ export const RIGS: Record<string, RigDef> = {
   'rena-test-2': {
     eyes: { x: 372, y: 372 },
     mouth: { x: 477, y: 522 },
-    // off for now, its frames kept: bangs: { x: 423, y: 366 },
+    face: { x: 372, y: 336 },
+    bangs: { x: 423, y: 366 },
     // from under her chin to the bottom of her sash
     chest: { from: 627, top: 780, bottom: 990, to: 1220, pixel: 3 },
     glow: { x: 390, y: 375 },
@@ -51,8 +54,12 @@ export const RIGS: Record<string, RigDef> = {
 
 export const partKey = (art: string, part: RigPart, frame: string): string => `parts/${art}/${part}-${frame}`;
 
-/** The light on and around glowing eyes, painted on black by scripts/normal-maps/glow.py. `half`: with their lids half down. */
-export const glowKey = (art: string, half = false): string => `parts/${art}/glow${half ? '-half' : ''}`;
+/** The light on and around glowing eyes, painted on black by scripts/normal-maps/glow.py. `covered`: with what that frame covers cut out. */
+export const glowKey = (art: string, covered?: GlowCover): string => `parts/${art}/glow${covered ? `-${covered}` : ''}`;
+
+/** Frames that leave part of a glowing eye showing: lids half down, and a hurt face. */
+export const GLOW_COVERS = ['half', 'hurt'] as const;
+export type GlowCover = (typeof GLOW_COVERS)[number];
 
 /** The images a rig needs that aren't there, for a warning. */
 export const missingParts = (art: string, def: RigDef, exists: (key: string) => boolean): string[] =>
@@ -61,5 +68,5 @@ export const missingParts = (art: string, def: RigDef, exists: (key: string) => 
       const key = partKey(art, part, frame);
       return SHAPED_PARTS.includes(part) ? [key, `${key}_n`] : [key];
     }))
-    .concat(def.glow ? [glowKey(art), glowKey(art, true)] : [])
+    .concat(def.glow ? [glowKey(art), ...GLOW_COVERS.map((cover) => glowKey(art, cover))] : [])
     .filter((key) => !exists(key));

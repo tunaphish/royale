@@ -1,6 +1,6 @@
 """Paints a ring of light, open on one side, on each iris of a close-up, and a faint glow around it, for its rig (`src/data/rigs.ts`): see README.md.
 
-  python3 scripts/normal-maps/glow.py rena-test-2                  write the pictures (open and half-closed eyes), print where they go
+  python3 scripts/normal-maps/glow.py rena-test-2                  write the pictures (open eyes, and one for each frame that covers them), print where they go
   python3 scripts/normal-maps/glow.py rena-test-2 --preview p.png  draw it over the art, darkened, instead
 
 The config's `glow`: each iris (centre, radii and its first row under the lash), and how the ring opens.
@@ -62,10 +62,11 @@ def main():
     cell = lambda x, y: colour(x, y) + (255,)
     write = lambda name, cell: save(f'{out}/{name}.png', [r for y in range(y0, y1 + 1) for r in [[cell(x, y) for x in range(x0, x1 + 1) for _ in range(s)]] * s])
     write('glow', cell)
-    # half-closed: nothing shines through what that frame of the eyes paints over
-    half = shrink(load(f'{out}/eyes-half.png')[2], s); hx, hy = g['eyesAt'][0] // s - ox, g['eyesAt'][1] // s - oy
-    lidded = lambda x, y: 0 <= y - hy < len(half) and 0 <= x - hx < len(half[0]) and half[y - hy][x - hx][3] > 0
-    write('glow-half', lambda x, y: (0, 0, 0, 255) if lidded(x, y) else cell(x, y))
+    # nothing shines through what a frame of the eyes or face paints over
+    for name, (part, px, py) in g['covers'].items():
+        over = shrink(load(f'{out}/{part}.png')[2], s); hx, hy = px // s - ox, py // s - oy
+        covered = lambda x, y: 0 <= y - hy < len(over) and 0 <= x - hx < len(over[0]) and over[y - hy][x - hx][3] > 0
+        write(f'glow-{name}', lambda x, y: (0, 0, 0, 255) if covered(x, y) else cell(x, y))
     print(f'glow: x {(x0 + ox) * s}, y {(y0 + oy) * s}')
 
 

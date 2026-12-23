@@ -89,6 +89,8 @@ export class Stage {
   private talking = false;
   private breath: BreathId = 'calm';
   private glow = 0;
+  /** How much longer they look hurt, in ms. */
+  private hurtMs = 0;
   private foreground?: Layer;
   private foregroundKey: string | null = null;
   private foregroundBacklit = false;
@@ -210,6 +212,11 @@ export class Stage {
   /** The character on stage is saying something right now: their mouth moves, if it can. */
   setTalking(talking: boolean): void {
     this.talking = talking;
+  }
+
+  /** The character on stage is hurt: it shows on their face for this long, if their art can. A shorter one doesn't cut a longer one off. */
+  hurt(ms: number): void {
+    this.hurtMs = Math.max(this.hurtMs, ms);
   }
 
   /** How much the eyes of the character on stage should glow, 0 to 1 (`data/eyeGlow.ts`), if their art can. */
@@ -387,7 +394,8 @@ export class Stage {
       this.offset.y += this.velocity.y * dt;
     }
     this.place();
-    this.portrait?.rig?.step(delta, { talking: this.talking, breath: BREATHS[this.breath], glow: this.glow });
+    this.portrait?.rig?.step(delta, { talking: this.talking, breath: BREATHS[this.breath], glow: this.glow, hurt: this.hurtMs > 0 });
+    this.hurtMs = Math.max(0, this.hurtMs - delta);
   }
 
   private destroy(): void {

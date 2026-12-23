@@ -13,6 +13,7 @@ import {
   FLASH,
   HURT_JUICE,
   HIT_FLARE,
+  HURT_FACE_MS,
   INDICATOR_LIGHT,
   POPUP_MS,
   POPUPS,
@@ -281,12 +282,14 @@ export class BattleStage {
       case 'daze':
         this.juice(STAGGER_JUICE, this.ring.placeAt(event.hit.angle, 0));
         this.shakeFor(STAGGER_JUICE);
+        this.stage.hurt(HURT_FACE_MS.stagger);
         this.popup(BATTLE_TEXT.popup.daze, 'broken');
         return;
       case 'stagger':
         // the announcement says it while it lasts
         this.juice(STAGGER_JUICE, this.ringCentre());
         this.shakeFor(STAGGER_JUICE);
+        this.stage.hurt(HURT_FACE_MS.stagger);
         this.scene.sound.play(SOUNDS.enemyBroken);
         this.popup(BATTLE_TEXT.popup.stagger, 'broken', this.ringCentre());
         return;
@@ -397,6 +400,7 @@ export class BattleStage {
       case 'thorns-back':
         // on the enemy, not the arc: the hurt's own popup is there
         this.shakeFor(STRIKE_JUICE.hit);
+        this.stage.hurt(HURT_FACE_MS.hit);
         this.popup(BATTLE_TEXT.popup.damage(event.damage, false, 0), 'avoid', this.ringCentre());
         return;
       case 'warded':
@@ -472,6 +476,7 @@ export class BattleStage {
     this.ring.flash(arc.angle, arc.width, flash, this.store.clock);
     this.juice(juice, this.ring.placeAt(arc.angle, 0));
     this.shakeFor(juice);
+    this.stage.hurt(big ? HURT_FACE_MS.big : HURT_FACE_MS.hit);
   }
 
   /** Answering an attack (a parry, an evade): its arc flashes, an FX where it would have landed, the word there. */

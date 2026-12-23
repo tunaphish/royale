@@ -42,9 +42,9 @@ In `face_normal`: `far` is where the dark side starts and `near` where the brigh
 
 ## Glowing eyes
 
-`glow.py <name>` paints a ring of light on each iris, open at the top, and a faint glow close around it, on black; the rest is her own eye. The game adds it over the lit art, so it shines in the dark. Keep it to the eyes: nothing further out on the face or hair, and no light is added to the scene. `glow-half.png` is the same with whatever `eyes-half.png` paints over cut out, for blinks; closed eyes have no glow. Run it again when either changes.
+`glow.py <name>` paints a ring of light on each iris, open at the top, and a faint glow close around it, on black; the rest is her own eye. The game adds it over the lit art, so it shines in the dark. Keep it to the eyes: nothing further out on the face or hair, and no light is added to the scene. `glow-half.png` and `glow-hurt.png` are the same with whatever `eyes-half.png` or `face-hurt.png` paints over cut out; closed eyes have no glow. Run it again when either changes.
 
-1. In `<name>.json`, `glow` has `irises`: middle, radii and first row under the lash (from `origin`, in drawn pixels); `eyesAt`: the eyes' `x`, `y` in `rigs.ts` (in the art's pixels); `rimMiddle`: the middle of the ring's lit part, in degrees (0 right, 90 down, 180 left), and `rimHalf`: how far it goes either way (135 is three quarters of the way round).
+1. In `<name>.json`, `glow` has `irises`: middle, radii and first row under the lash (from `origin`, in drawn pixels); `covers`: each frame that covers part of the eyes, with its `x`, `y` in `rigs.ts` (in the art's pixels); `rimMiddle`: the middle of the ring's lit part, in degrees (0 right, 90 down, 180 left), and `rimHalf`: how far it goes either way (135 is three quarters of the way round).
 2. `--preview p.png` draws it over the darkened art. Then run it without, and put the `x`, `y` it prints in `rigs.ts`.
 
 `HEAT` in the script is the ring's color, `HALO` the glow's tones and how far each reaches. The timing is in `src/data/eyeGlow.ts`.

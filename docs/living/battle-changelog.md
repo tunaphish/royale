@@ -2,6 +2,12 @@
 
 Patch notes for the battle (`docs/living/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.36.11 (2026-12-23)
+
+**Added**
+- **Enemies whose art can move** wince when they're hurt: 0.45s for a blow, 0.7s for a crit or a charged one, 1.1s for a stagger or a daze. It takes the whole face, so blinking and talking wait. A cast's glow stays in the eye that's still open.
+- **Swaying bangs** are back; they hold still during a wince.
+
 ## 0.36.10 (2026-12-23)
 
 **Added**
