@@ -4,6 +4,7 @@
  * Presentation only: what the game is lives in `data/battle.ts`, and how long
  * a moment freezes the battle is `HIT_STOP_MS` there. `BattleStage` reads this.
  */
+import type { LensMotion } from '../fx/lensMotion';
 
 /** A juice entry: maybe an FX where it happens, maybe a sound, maybe a shake (`shakePx` at its strongest, fading over `shakeMs`). */
 export interface Juice {
@@ -68,6 +69,13 @@ export const DEFEND_JUICE: Record<'parry' | 'evade' | 'sweep', Juice> = {
 
 /** The enemy picking a technique between rounds: an FX at the ring's top. */
 export const CAST_JUICE: Juice = { fx: 'rank-up' };
+
+/**
+ * Charging bends the stage like a fisheye lens round the ring's middle, more
+ * and more as it builds, and it springs back as it's let go. `reach` is the
+ * lens's radius in ring radiuses. Off with reduced motion.
+ */
+export const CHARGE_LENS: LensMotion & { reach: number } = { bulge: 0.5, curve: 2, reach: 1.1, spring: { speed: 4, damping: 0.45 } };
 
 /** The enemy healing: green crosses flash up over the whole stage. */
 export const HEAL_JUICE: Juice = { fx: 'heal' };

@@ -1,5 +1,7 @@
 import * as Phaser from 'phaser';
 import type { FxSystem, SceneLight } from '../../fx/FxSystem';
+import { addFisheye, type FisheyeFilter } from '../../fx/fisheye';
+import { LensState } from '../../fx/lensMotion';
 import { DEPTH } from '../../fx/types';
 import type { Stage } from '../../stage/Stage';
 import { FIGHT_BREATH } from '../../data/rigs/breathing';
@@ -7,6 +9,7 @@ import { CAST_GLOW_FROM } from '../../data/rigs/eyeGlow';
 import {
   BATTLE_MOOD,
   CAST_JUICE,
+  CHARGE_LENS,
   SUNDER_JUICE,
   CURSE_COLORS,
   DEFEND_JUICE,
@@ -73,6 +76,9 @@ export class BattleStage {
   private readonly ring: Ring;
   /** The light that follows the indicator. */
   private readonly indicatorLight: SceneLight;
+  /** The lens a charge bends the stage with (`CHARGE_LENS`). */
+  private readonly lens: FisheyeFilter | null;
+  private readonly lensState = new LensState();
   /** Types the enemy's announcements in its voice. */
   private readonly voicebox: Voicebox;
   /** The enemy's shake after a blow, on Phaser's clock so it plays through the hit-stop (and stops with the game). */
@@ -99,6 +105,7 @@ export class BattleStage {
     this.indicatorLight = this.fx.addLight({ x: 0, y: 0, ...INDICATOR_LIGHT });
     // light from behind the enemy, outlining it (it stops with the scene)
     this.fx.play(RIM_FX, { duration: 'infinite' });
+    this.lens = addFisheye(scene);
     this.voicebox = new Voicebox(scene);
     this.voicebox.voice = resolveVoice(enemy.character);
     this.title = {
@@ -137,6 +144,7 @@ export class BattleStage {
     this.ring.draw(store.indicator, store.ringHits, store.clock, store.guarding, store.charging);
     this.ring.drawFlare(this.struck.angle, this.flareLeft());
     this.placeLight(this.indicatorLight, store.indicator);
+    this.bendLens();
     this.shakeEnemy();
     this.blipAnnouncement();
     this.breathe();
@@ -149,6 +157,18 @@ export class BattleStage {
     const { ringHits, clock, phase } = this.store;
     const channel = phase === 'round' ? castChannel(ringHits, clock) : null;
     this.stage.setGlow(channel === null ? 0 : CAST_GLOW_FROM + (1 - CAST_GLOW_FROM) * channel);
+  }
+
+  /** Bends the stage round the ring as a charge builds. It springs back on the scene's clock, through the blow's hit-stop. */
+  private bendLens(): void {
+    const { lens, lensState, ring, store } = this;
+    if (!lens) return;
+    const held = this.fx.reducedMotion || store.phase !== 'round' ? null : store.charging;
+    lensState.step(CHARGE_LENS, held, this.scene.game.loop.delta);
+    lens.x = ring.x;
+    lens.y = ring.y;
+    lens.radius = ring.radius * CHARGE_LENS.reach;
+    lens.bend(lensState.amount);
   }
 
   /** The enemy tires as it's hurt, and gasps while it's staggered. */

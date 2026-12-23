@@ -274,6 +274,7 @@ The main menu's **Battle** lists every enemy in `ENEMIES`, with its HP bars and 
   - **`battleStore`** holds state only.
   - **`battleStage`** (`BattleStage`) is the Phaser presentation, dumb: the ring, the fight's light (below), the enemy's shake and pose, FX, sounds and popups.
     - **Light:** every fight is in `BATTLE_MOOD`, deep shadow in hard steps, not the place's mood or lights (it keeps the place's art). `RIM_FX` outlines the enemy from the top right, and the indicator's light (`INDICATOR_LIGHT`) is the bright one, in two steps of its own, so a face is three flat tones that turn as it goes round. A blow that lands adds no light: it leaves a flare on the ring where it hit (`HIT_FLARE`: held, then fading), and no sparks.
+    - **Charge:** a fisheye lens (`CHARGE_LENS`) bends the stage round the ring's middle as a charge builds, and springs back when it's let go. It's centred on the ring so angles stay true; off with reduced motion. The controls (React) don't bend.
   - **`BattleView`** (React) is the HUD, dumb too: the stances' bars, the slots, the box, and telling a press from a swipe (`useControls`).
 
 **Clocks:** a hit-stop freezes the duel, so everything drawn from battle time holds still. The hit-stop's end is on `performance.now()`, the clock pointer events use, so a press during one is judged where the ring froze.
