@@ -113,7 +113,7 @@ export class Ring {
     if (this.live.visible !== live) this.live.setVisible(live);
   }
 
-  /** Centres the ring on the stage's upper middle, where the enemy's body is. */
+  /** Centres the ring where `ringGeometry` puts it, around a close-up's face. */
   layout(width: number, height: number): void {
     if (width === this.laidOutFor.width && height === this.laidOutFor.height) return;
     this.laidOutFor = { width, height };

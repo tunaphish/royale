@@ -1,4 +1,5 @@
 import * as Phaser from 'phaser';
+import { FRAMING, type Framing } from '../data/framing';
 import type { FxSystem } from '../fx/FxSystem';
 import type { LitMaterial } from '../fx/LitMaterial';
 import { DEPTH } from '../fx/types';
@@ -27,6 +28,12 @@ const BLEED = {
   /** The least of the stage's height a still covers (it covers the full width too). */
   stillHeight: 0.7,
 } as const;
+/**
+ * Close-ups (art in `data/framing.ts`), as shares of the stage's height: how
+ * tall the head is, crown to chin, and how far down the face is. The battle's
+ * ring is centred on the same spot (`ringGeometry` in `model/battle/view.ts`).
+ */
+const CLOSE_UP = { head: 0.396, face: 0.375 } as const;
 /** Parallax spring, matching the feel of the old framer-motion spring. */
 const SPRING = { stiffness: 120, damping: 20 };
 /**
@@ -62,7 +69,8 @@ interface Layer {
  * - background: covers the stage whatever its shape, bottom-aligned, so a tall
  *   image loses its top and a wide one its sides, and the ground stays in view
  * - portrait: bottom-centered, scaled up until the head is near the top and the
- *   waist meets the message box (`BLEED`), never upscaled past its own size
+ *   waist meets the message box (`BLEED`), never upscaled past its own size; a
+ *   close-up (`data/framing.ts`) is placed by its face instead (`CLOSE_UP`)
  * - foreground: covers the stage
  * - still: bottom-centered, covering the width and most of the height (`BLEED`);
  *   while one is up, the character and foreground are hidden
@@ -74,7 +82,7 @@ export class Stage {
   /** Game pixels per CSS pixel. Caps portrait size like an `<img>`'s natural size did. */
   private cssToGame = 1;
   private background?: Layer;
-  private portrait?: Layer & { portrait: Portrait };
+  private portrait?: Layer & { portrait: Portrait; framing?: Framing };
   private foreground?: Layer;
   private foregroundKey: string | null = null;
   private foregroundBacklit = false;
@@ -167,10 +175,11 @@ export class Stage {
     this.portrait = undefined;
     if (!portrait) return;
     const { character, emotion } = portrait;
-    const texture = `characters/${character}${emotion ? `-${emotion}` : ''}`;
+    const art = `${character}${emotion ? `-${emotion}` : ''}`;
+    const texture = `characters/${art}`;
     if (!this.exists(texture, `#enter ${character}${emotion ? ` ${emotion}` : ''}`)) return;
     const layer = this.addLayer(texture, DEPTH.characters);
-    this.portrait = { ...layer, portrait };
+    this.portrait = { ...layer, portrait, framing: FRAMING[art] };
     this.updateCovered();
     layer.image.setAlpha(0);
     this.scene.tweens.add({ targets: layer.image, alpha: 1, duration: PORTRAIT_FADE_MS });
@@ -295,9 +304,15 @@ export class Stage {
       image.setOrigin(0.5, 1).setScale(cover);
     }
     if (this.portrait) {
-      const { image } = this.portrait;
-      const fit = Math.min((height * BLEED.portraitHeight) / image.height, (width * BLEED.portraitWidth) / image.width, this.cssToGame);
-      image.setOrigin(0.5, 1).setScale(fit);
+      const { image, framing } = this.portrait;
+      if (framing) {
+        // placed by the face: `place` puts the image's origin where the face goes
+        const { face, crown, chin } = framing;
+        image.setOrigin(face.x / image.width, face.y / image.height).setScale((height * CLOSE_UP.head) / (chin - crown));
+      } else {
+        const fit = Math.min((height * BLEED.portraitHeight) / image.height, (width * BLEED.portraitWidth) / image.width, this.cssToGame);
+        image.setOrigin(0.5, 1).setScale(fit);
+      }
     }
     if (this.still) {
       const { image } = this.still;
@@ -318,7 +333,8 @@ export class Stage {
     const { width, height } = this.rect;
     const { x, y } = this.offset;
     this.background?.image.setPosition(width / 2 - x * PARALLAX.background, height + PARALLAX.background - y * PARALLAX.background);
-    this.portrait?.image.setPosition(width / 2 - x * PARALLAX.portrait, height + PARALLAX.portrait - y * PARALLAX.portrait);
+    const portraitY = this.portrait?.framing ? height * CLOSE_UP.face : height + PARALLAX.portrait;
+    this.portrait?.image.setPosition(width / 2 - x * PARALLAX.portrait, portraitY - y * PARALLAX.portrait);
     this.still?.image.setPosition(width / 2 - x * PARALLAX.portrait, height + PARALLAX.portrait - y * PARALLAX.portrait);
     this.foreground?.image.setPosition(width / 2 - x * PARALLAX.foreground, height / 2 - y * PARALLAX.foreground);
   }

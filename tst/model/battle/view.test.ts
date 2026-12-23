@@ -49,9 +49,9 @@ const said = (name: string | null, revealed: number): Announcement => ({ name, k
 
 describe('ringPlace', () => {
   it('puts the top of the ring above its centre, as fractions of the stage', () => {
-    // ring centred at (50, 53), radius 34 on a 100 × 100 stage
-    expect(ringPlace(0, 0, 100, 100)).toEqual({ x: 0.5, y: expect.closeTo(0.19, 6) });
-    expect(ringPlace(90, 10, 100, 100)).toEqual({ x: expect.closeTo(0.94, 6), y: expect.closeTo(0.53, 6) });
+    // ring centred at (50, 56.25), radius 34 on a 100 × 100 stage
+    expect(ringPlace(0, 0, 100, 100)).toEqual({ x: 0.5, y: expect.closeTo(0.2225, 6) });
+    expect(ringPlace(90, 10, 100, 100)).toEqual({ x: expect.closeTo(0.94, 6), y: expect.closeTo(0.5625, 6) });
   });
 });
 

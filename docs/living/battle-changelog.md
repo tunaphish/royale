@@ -2,6 +2,11 @@
 
 Patch notes for the battle (`docs/living/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.36.3 (2026-12-23)
+
+**Changed**
+- **The ring** sits a little lower, around the enemy's face in the new close-up art.
+
 ## 0.36.2 (2026-12-23)
 
 **Changed**
