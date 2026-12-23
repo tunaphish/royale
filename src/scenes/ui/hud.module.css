@@ -34,14 +34,16 @@
   flex: 1;
   min-width: 24px;
   display: flex;
-  height: 6px;
-  background: #333;
+  height: 12px;
+  background: #3a1419;
+  border: 3px solid #140a10;
 }
 
 .fill {
   display: block;
   height: 100%;
-  background: #e8505b;
+  /* two flat steps, like the light on the stage */
+  background: linear-gradient(to bottom, #e8505b 0 50%, #a8303f 50%);
   transition: width 0.3s ease-out;
 }
 

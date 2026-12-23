@@ -1,4 +1,23 @@
-/* The layout is the story screen's (story.module.css: container, stage, menu); these are battle's own parts. */
+/*
+ * The layout is the story screen's (story.module.css: container, stage, menu); these are battle's own parts.
+ *
+ * The look is the stage's (docs/living/design.md, "The look of a fight"): solid ink, light in two or three flat
+ * steps with hard edges, corners cut by a pixel block. No blur, no soft glow, no see-through: what's lit can be used.
+ */
+
+/* the ink everything is cut from (the ring's edges too), its pixel block, the corners it cuts, how far bars lean, and text's hard edge */
+.fight {
+  --ink: #140a10;
+  --px: 3px;
+  --cut: polygon(
+    0 var(--px), var(--px) var(--px), var(--px) 0,
+    calc(100% - var(--px)) 0, calc(100% - var(--px)) var(--px), 100% var(--px),
+    100% calc(100% - var(--px)), calc(100% - var(--px)) calc(100% - var(--px)), calc(100% - var(--px)) 100%,
+    var(--px) 100%, var(--px) calc(100% - var(--px)), 0 calc(100% - var(--px))
+  );
+  --lean: -14deg;
+  --ink-shadow: 2px 2px 0 var(--ink), -1px -1px 0 var(--ink), 1px -1px 0 var(--ink), -1px 1px 0 var(--ink);
+}
 
 .announce {
   position: absolute;
@@ -9,23 +28,24 @@
   display: flex;
   justify-content: center;
   pointer-events: none;
+  /* on the box's cut shape, so it has to come from outside it */
+  filter: drop-shadow(3px 3px 0 var(--ink));
 }
 
 .announceBox {
-  padding: 4px 16px;
-  border: 2px solid #e8505b;
-  background: rgba(28, 28, 28, 0.8);
+  --slab: #e8505b;
+  padding: 5px 20px 5px 28px;
+  background: linear-gradient(100deg, var(--slab) 0 16px, var(--ink) 16px);
+  clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
   font-size: 20px;
   white-space: nowrap;
 }
 
 /* an ink-wash enemy's attacks (Rena): white paper, black brush text, a red seal at the left */
 .announceInk {
-  border: none;
-  border-left: 8px solid #c8102e;
-  background: rgba(248, 244, 234, 0.94);
-  color: #1c1c1c;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+  --slab: #c8102e;
+  background: linear-gradient(100deg, var(--slab) 0 16px, #f8f4ea 16px);
+  color: var(--ink);
 }
 
 .unrevealed {
@@ -48,10 +68,10 @@
 
 /* the enemy's stance, up: steel blue, steady, shown for as long as it holds */
 .announceStance {
+  --slab: #8fb8de;
+  background: linear-gradient(100deg, var(--slab) 0 16px, #1d3550 16px);
+  color: var(--paper-offwhite);
   font-size: 22px;
-  border-color: #8fb8de;
-  background: rgba(10, 24, 44, 0.9);
-  box-shadow: 0 0 12px rgba(143, 184, 222, 0.8);
 }
 
 .slot {
@@ -67,8 +87,9 @@
   font-size: 16px;
   text-align: center;
   color: var(--dust-gray);
-  background: #222;
-  border: 1px solid #444;
+  background: var(--ink);
+  border: var(--px) solid #3a323c;
+  clip-path: var(--cut);
   cursor: pointer;
   touch-action: none;
   user-select: none;
@@ -82,14 +103,16 @@
   pointer-events: none;
 }
 
-/* an action's color says what it's for */
-.kindAttack { --kind: #c4473a; --kind-dark: #35171a; --kind-lit: #ffb3a8; }
-.kindDefense { --kind: #3f74b5; --kind-dark: #16263a; --kind-lit: #a9cdf5; }
-.kindMagic { --kind: #7d55e0; --kind-dark: #1d1636; --kind-lit: #e6d9ff; }
-.kindTechnique { --kind: #35905a; --kind-dark: #14291d; --kind-lit: #a8ecc0; }
+/* an action's color says what it's for, in three flat tones: lit, half lit, in shadow (and `lit`, for what shines) */
+.kindAttack { --kind: #d14a3c; --kind-mid: #8c2a2e; --kind-dark: #3a1419; --kind-lit: #ffb3a8; }
+.kindDefense { --kind: #3f7cc4; --kind-mid: #274c80; --kind-dark: #14233a; --kind-lit: #a9cdf5; }
+.kindMagic { --kind: #8159e8; --kind-mid: #4d3596; --kind-dark: #1f1638; --kind-lit: #e6d9ff; }
+.kindTechnique { --kind: #35965c; --kind-mid: #20593a; --kind-dark: #12281c; --kind-lit: #a8ecc0; }
 
-/* an action in it: its kind's color */
-.slotFill { background: var(--kind); }
+/* an action in it: its kind's color, as if the light on the stage fell across it */
+.slotFill {
+background: linear-gradient(115deg, var(--kind) 0 48%, var(--kind-mid) 48% 76%, var(--kind-dark) 76%);
+}
 
 /* its ATB cost, under its name: red while the bar doesn't cover it */
 .slotCost {
@@ -100,18 +123,19 @@
 /* an action's ATB cost: its bars, drawn like the stances' segments, red while the stance is short of them */
 .atbCost {
   display: inline-flex;
-  gap: 2px;
+  gap: 3px;
   vertical-align: middle;
   color: var(--stance);
 }
 
 .atbCostBar {
-  width: 10px;
-  height: 6px;
+  width: 11px;
+  height: 7px;
   background: currentColor;
-  outline: 1px solid #1c1c1c;
+  outline: 2px solid var(--ink);
+  transform: skewX(var(--lean));
 }
-.atbCostHalf { width: 5px; }
+.atbCostHalf { width: 6px; }
 
 .atbShort { color: #ff6b6b; }
 
@@ -121,36 +145,38 @@
   align-items: flex-end;
   gap: 3px;
 }
-.chain > span { width: 5px; height: 4px; background: rgba(0, 0, 0, 0.45); }
+.chain > span { width: 6px; height: 4px; background: var(--ink); }
 .chain > span:nth-child(2) { height: 6px; }
-.chain > span:nth-child(3) { height: 9px; }
-.chain > span:nth-child(4) { height: 13px; }
-.chain > .chainLit { background: #ffd25e; box-shadow: 0 0 5px #ffd25e; }
+.chain > span:nth-child(3) { height: 8px; }
+.chain > span:nth-child(4) { height: 11px; }
+.chain > .chainLit { background: #ffd25e; outline: 2px solid var(--ink); }
 
 .slot[aria-disabled='true'] { cursor: default; }
 .slotFull { color: var(--paper-offwhite); border-color: var(--kind); }
 
-/* it can't be used now */
-.slotIdle { opacity: 0.55; }
+/* it can't be used now: out of the light */
+.slotIdle { color: var(--dust-gray); border-color: var(--kind-mid); }
+.slotIdle .slotFill { background: var(--kind-dark); }
 
-/* a cast not cast yet: hollow, only its edge in its color */
-.slotHollow { border: 2px solid var(--kind); }
+/* a cast not cast yet: hollow, only its edge in its color (darker while it can't be) */
+.slotHollow { border-color: var(--kind); }
 .slotHollow .slotFill { background: var(--kind-dark); }
+.slotHollow.slotIdle { border-color: var(--kind-mid); }
 
 .slotCommitted {
-  border: 2px solid #ffd25e;
-  color: var(--ink-black);
-  animation: slotPop 0.18s ease-out;
+  border-color: #fff3b0;
+  color: var(--ink);
+  animation: slotPop 0.18s;
 }
 
-/* held, or a Deathblow readied: pressed in, then back with a flash of gold */
+/* held, or a Deathblow readied: an impact frame of its own (paper, then ink), then gold */
 @keyframes slotPop {
-  0% { transform: scale(0.86); box-shadow: 0 0 0 rgba(255, 210, 94, 0); }
-  60% { transform: scale(1.06); box-shadow: 0 0 16px rgba(255, 210, 94, 1); }
-  100% { transform: scale(1); box-shadow: 0 0 8px rgba(255, 210, 94, 0.6); }
+  0%, 35% { transform: scale(0.92); filter: grayscale(1) brightness(2); }
+  36%, 65% { transform: scale(1.04); filter: grayscale(1) invert(1) contrast(4); }
+  66%, 100% { transform: scale(1); filter: none; }
 }
 
-.slotCommitted .slotFill { background: #ffd25e; }
+.slotCommitted .slotFill { background: linear-gradient(115deg, #ffd25e 0 60%, #e8a93a 60%); }
 
 /* a cast channelling: its slot fills with its color from the left */
 .slotCasting {
@@ -161,15 +187,16 @@
 /* Magic cast, waiting to be fired: lit solid, its name dark, pulsing */
 .slotCast {
   border-color: #fff;
-  color: var(--ink-black);
+  color: var(--ink);
   font-weight: bold;
-  animation: slotCastPulse 0.9s ease-in-out infinite;
+  animation: slotCastPulse 0.7s step-end infinite;
 }
 .slotCast .slotFill { background: var(--kind-lit); }
 
+/* two flat steps, not a glow */
 @keyframes slotCastPulse {
-  0%, 100% { box-shadow: 0 0 6px rgba(201, 168, 255, 0.8); }
-  50% { box-shadow: 0 0 20px 3px rgba(201, 168, 255, 1); }
+  0%, 100% { border-color: #fff; }
+  50% { border-color: var(--kind); }
 }
 
 /* a curse on what it does (the witch's Jinx on Block, Muddle on casts): edged and hatched in the curse's color */
@@ -181,8 +208,8 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  opacity: 0.35;
-  background: repeating-linear-gradient(45deg, transparent 0 8px, var(--curse) 8px 10px);
+  opacity: 0.5;
+  background: repeating-linear-gradient(115deg, transparent 0 9px, var(--curse) 9px 12px);
 }
 
 /* Leaden: the bars drained of most of their color, until its sigil is lifted */
@@ -190,35 +217,36 @@
 
 .slotName {
   position: relative;
+  text-shadow: var(--ink-shadow);
 }
 
+/* ink on a lit slot needs no edge */
+.slotCommitted .slotName,
+.slotCast .slotName { text-shadow: none; }
+
 /* the rest of a stance channelling a cast: dark, until the cast is done */
-.slotLocked {
-  color: #6a6a6a;
-  border-color: #333;
-  box-shadow: none;
+.slot.slotLocked {
+  color: #6a6068;
+  border-color: #2c242e;
 }
-.slotLocked .slotFill { background: #1e1e24; }
+.slotLocked .slotFill { background: var(--ink); }
 
 /* its Technique is up: dark, nothing to press, with a steady green edge */
 .slotUp {
+  color: #7fd38a;
   border-color: #7fd38a;
-  box-shadow: inset 0 0 0 1px #7fd38a, 0 0 8px rgba(127, 211, 138, 0.6);
 }
-.slotUp .slotFill { background: #1f3326; }
+.slotUp .slotFill { background: #12281c; }
 
 /* an injury in it: nothing to press */
 .slotInjured {
   color: #d98a8a;
-  background: #2a1518;
-  border: 1px dashed #8a3a40;
+  background: repeating-linear-gradient(115deg, #2a1518 0 9px, #1c0d11 9px 18px);
+  border-color: #6a2a32;
 }
 
 /* an attack that does more after a block (Counter): a steady gold edge */
-.slotPrimed {
-  border: 2px solid #ffd25e;
-  box-shadow: 0 0 12px 2px rgba(255, 210, 94, 0.8);
-}
+.slotPrimed { border-color: #ffd25e; }
 
 
 /*
@@ -238,11 +266,13 @@
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
+  /* the stage goes dark in steps, as its light does */
   background: linear-gradient(
     to bottom,
-    transparent 0,
-    color-mix(in srgb, var(--ink-black) 55%, transparent) 24px,
-    color-mix(in srgb, var(--ink-black) 70%, transparent) 100%
+    transparent 0 9px,
+    color-mix(in srgb, var(--ink) 45%, transparent) 9px 18px,
+    color-mix(in srgb, var(--ink) 65%, transparent) 18px 30px,
+    color-mix(in srgb, var(--ink) 82%, transparent) 30px
   );
 }
 
@@ -284,7 +314,7 @@
   padding: 0 10px 10px;
 }
 
-/* each stance's color: its bar, its costs, the panel behind its slots */
+/* each stance's color: its bar, its costs, the edge round its slots */
 .stance1 { --stance: #ffb340; }
 .stance2 { --stance: #ff6fc0; }
 .stance3 { --stance: #3fd9d0; }
@@ -299,6 +329,9 @@
   user-select: none;
   -webkit-user-select: none;
 }
+
+/* the controls are inside the hands: one scrim is enough */
+.controls .hands { background: none; }
 
 /* the stances' bars: the active one across the front, the others behind it, their bottoms showing under it */
 .stanceStrip {
@@ -315,9 +348,9 @@
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  background: #1c1c1c;
-  border: 2px solid var(--stance);
-  box-shadow: 0 2px 6px #000;
+  background: var(--ink);
+  border: var(--px) solid var(--stance);
+  clip-path: var(--cut);
 }
 
 /* behind: dim and greyed, its charge still readable */
@@ -327,9 +360,10 @@
   bottom: 0;
   width: calc(50% - 12px);
   overflow: hidden;
-  background: #1c1c1c;
-  border: 1px solid var(--stance);
-  filter: saturate(0.7) brightness(0.65);
+  background: var(--ink);
+  border: var(--px) solid var(--stance);
+  clip-path: var(--cut);
+  filter: saturate(0.7) brightness(0.6);
   cursor: pointer;
 }
 
@@ -337,17 +371,20 @@
 .stanceRight { right: 8px; }
 
 /* channelling a cast: violet */
-.stanceChannelling { box-shadow: 0 0 10px #c9a8ff; }
+.stanceChannelling { border-color: #c9a8ff; }
 
 /* overspent: exhausted, red */
-.stanceExhausted { border-color: #e8505b; box-shadow: 0 0 10px rgba(232, 80, 91, 0.7); }
+.stanceExhausted {
+  border-color: #e8505b;
+  background: repeating-linear-gradient(115deg, #3a1419 0 9px, var(--ink) 9px 18px);
+}
 
 .stanceNumber {
   position: relative;
   z-index: 1;
   font-size: 14px;
   color: var(--paper-offwhite);
-  text-shadow: 0 1px 2px #000;
+  text-shadow: var(--ink-shadow);
   pointer-events: none;
 }
 
@@ -355,12 +392,13 @@
 .slotRow {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  grid-template-rows: repeat(2, 1fr);
+  grid-template-rows: repeat(2, minmax(0, 1fr));
   gap: 6px;
   height: 128px;
   padding: 6px;
-  background: color-mix(in srgb, var(--stance) 28%, var(--ink-black));
-  border: 1px solid var(--stance);
+  background: var(--ink);
+  border: var(--px) solid color-mix(in srgb, var(--stance) 45%, var(--ink));
+  clip-path: var(--cut);
   flex-shrink: 0;
 }
 
@@ -378,10 +416,10 @@
 .slotCell .slot {
   min-height: 0;
   flex-direction: column;
-  gap: 6px;
-  padding: 4px;
-  font-size: 13px;
-  line-height: 1.1;
+  gap: 5px;
+  padding: 1px 4px;
+  font-size: 14px;
+  line-height: 1;
 }
 
 /* the ATB bar: a segment a bar */
@@ -389,8 +427,8 @@
   position: absolute;
   inset: 0;
   display: flex;
-  gap: 3px;
-  padding: 3px;
+  gap: 4px;
+  padding: 3px 6px;
   pointer-events: none;
 }
 
@@ -398,18 +436,19 @@
   position: relative;
   flex: 1;
   overflow: hidden;
-  background: #262626;
+  background: #2b222c;
+  transform: skewX(var(--lean));
 }
 
 .atbFill {
   position: absolute;
   inset: 0;
   transform-origin: left;
-  background: color-mix(in srgb, var(--stance) 50%, #1c1c1c);
+  background: color-mix(in srgb, var(--stance) 45%, var(--ink));
 }
 
-/* a whole bar, ready to spend */
-.atbFull { background: var(--stance); }
+/* a whole bar, ready to spend: lit, with a step of shadow along its foot */
+.atbFull { background: linear-gradient(to bottom, var(--stance) 0 68%, color-mix(in srgb, var(--stance) 68%, var(--ink)) 68%); }
 
 /* exhausted: red, draining back to empty */
 .atbLocked { background: #e8505b; }
@@ -417,8 +456,8 @@
 .lockedText {
   position: relative;
   z-index: 1;
-  text-shadow: 0 1px 2px #000;
-  font-size: 12px;
+  text-shadow: var(--ink-shadow);
+  font-size: 14px;
   color: var(--paper-offwhite);
   letter-spacing: 2px;
   pointer-events: none;
@@ -434,8 +473,9 @@
   font-family: inherit;
   font-size: 14px;
   color: var(--paper-offwhite);
-  background: rgba(28, 28, 28, 0.75);
-  border: 1px solid #555;
+  background: var(--ink);
+  border: var(--px) solid #3a323c;
+  clip-path: var(--cut);
   cursor: pointer;
 }
 

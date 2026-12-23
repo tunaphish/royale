@@ -2,6 +2,15 @@
 
 Patch notes for the battle (`docs/living/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.36.16 (2026-12-23)
+
+**Changed**
+- **The controls look like the stage:** solid ink, colors in flat steps of light with hard edges, cut corners, leaning ATB bars. What can be used is lit; what can't is in shadow, not see-through. Nothing moved, and every color means what it did.
+- **Holding a slot** (or readying a Deathblow) snaps through black and white before it goes gold.
+- **Attack names** sit on a slanted strip: red for a blow, steel for a stance, a red seal on paper for Rena.
+- **A landed blow's flare** is a hard star that shrinks, instead of a soft glow.
+- **HP bars** (the enemy's, and the HUD's, in the week too) are thicker, edged, in two tones. Popups have a heavier edge.
+
 ## 0.36.15 (2026-12-23)
 
 **Added**

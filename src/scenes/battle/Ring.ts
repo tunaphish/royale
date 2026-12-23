@@ -53,11 +53,10 @@ const THORN_STEP = 6;
 const STANCE_COLOR = 0x8fb8de;
 const TRACK_COLOR = 0xfdfcfa;
 const INDICATOR_COLOR = 0xf7f6f2;
-/** The flare a landed blow leaves on the ring: a soft glow (widest first), and rays, long and short in turn. */
+/** The flare a landed blow leaves on the ring: a hard star, spikes long and short in turn, edged in ink. */
 const FLARE_COLOR = 0xffe8c0;
-const FLARE_GLOW = [{ radius: 26, alpha: 0.12 }, { radius: 18, alpha: 0.18 }, { radius: 11, alpha: 0.35 }] as const;
 const FLARE_RAYS = 8;
-const FLARE_RAY = { long: 30, short: 16 } as const;
+const FLARE_RAY = { long: 38, short: 20, foot: 6, edge: 3 } as const;
 /** The guard drawn around the ring while guarding: block's blue, a band this wide, pulsing this often. */
 const GUARD_COLOR = 0x4ea8de;
 const GUARD_WIDTH = 26;
@@ -255,16 +254,21 @@ export class Ring {
     const at = toRadians(angle);
     const x = this.x + Math.cos(at) * this.radius;
     const y = this.y + Math.sin(at) * this.radius;
-    for (const { radius, alpha } of FLARE_GLOW) {
-      g.fillStyle(FLARE_COLOR, alpha * left);
-      g.fillCircle(x, y, radius);
-    }
-    g.lineStyle(2, FLARE_COLOR, left);
-    for (let i = 0; i < FLARE_RAYS; i++) {
-      const a = at + (i / FLARE_RAYS) * Math.PI * 2;
-      const length = (i % 2 === 0 ? FLARE_RAY.long : FLARE_RAY.short) * (0.5 + 0.5 * left);
-      g.lineBetween(x + Math.cos(a) * 5, y + Math.sin(a) * 5, x + Math.cos(a) * length, y + Math.sin(a) * length);
-    }
+    // it shrinks as it goes, rather than fading: hard to the end
+    const size = 0.25 + 0.75 * left;
+    const star = (color: number, grow: number) => {
+      g.fillStyle(color, 1);
+      for (let i = 0; i < FLARE_RAYS; i++) {
+        const a = at + (i / FLARE_RAYS) * Math.PI * 2;
+        const length = (i % 2 === 0 ? FLARE_RAY.long : FLARE_RAY.short) * size + grow * 2;
+        const foot = FLARE_RAY.foot * size + grow;
+        const cos = Math.cos(a);
+        const sin = Math.sin(a);
+        g.fillTriangle(x + cos * length, y + sin * length, x - sin * foot, y + cos * foot, x + sin * foot, y - cos * foot);
+      }
+    };
+    star(ZONE_EDGE, FLARE_RAY.edge);
+    star(FLARE_COLOR, 0);
   }
 
   private drawZones(): void {

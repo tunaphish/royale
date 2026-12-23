@@ -62,10 +62,14 @@ const TITLE = {
   /** The bar's width as a share of the stage's, at most `barMax` pixels. */
   barShare: 0.72,
   barMax: 340,
-  barHeight: 8,
-  gap: 6,
-  barBack: 0x333333,
+  barHeight: 9,
+  gap: 8,
+  /** A solid edge round it, this thick; what's lost; what's left, in two flat steps (as the HUD's HP). */
+  edge: 3,
+  barEdge: 0x140a10,
+  barBack: 0x3a1419,
   barFill: 0xe8505b,
+  barShade: 0xa8303f,
 } as const;
 
 /**
@@ -122,8 +126,8 @@ export class BattleStage {
           fontFamily: POPUP_FONT,
           fontSize: `${TITLE.nameSize}px`,
           color: '#f7f6f2',
-          stroke: '#1c1c1c',
-          strokeThickness: 4,
+          stroke: '#140a10',
+          strokeThickness: 6,
           resolution: Math.max(1, window.devicePixelRatio),
         })
         .setOrigin(0.5, 0)
@@ -220,8 +224,12 @@ export class BattleStage {
     const barY = TITLE.top + name.height + TITLE.gap;
     const share = store.enemyMaxHealth ? Phaser.Math.Clamp(store.enemyHealth / store.enemyMaxHealth, 0, 1) : 0;
     bar.clear();
+    const { edge } = TITLE;
+    bar.fillStyle(TITLE.barEdge).fillRect(x - width / 2 - edge, barY - edge, width + edge * 2, TITLE.barHeight + edge * 2);
     bar.fillStyle(TITLE.barBack).fillRect(x - width / 2, barY, width, TITLE.barHeight);
     bar.fillStyle(TITLE.barFill).fillRect(x - width / 2, barY, width * share, TITLE.barHeight);
+    const shade = Math.floor(TITLE.barHeight / 2);
+    bar.fillStyle(TITLE.barShade).fillRect(x - width / 2, barY + TITLE.barHeight - shade, width * share, shade);
   }
 
   /** Puts a light on the ring at `angle`. */
@@ -571,8 +579,8 @@ export class BattleStage {
         fontFamily: POPUP_FONT,
         fontSize: `${look.size}px`,
         color: look.color,
-        stroke: '#1c1c1c',
-        strokeThickness: 4,
+        stroke: '#140a10',
+        strokeThickness: 6,
         resolution: Math.max(1, window.devicePixelRatio),
       })
       .setOrigin(0.5)

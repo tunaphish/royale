@@ -18,6 +18,15 @@ The game has no world to walk around, so it says which layer is the world (decid
 	- Something you consult, like the week's schedule, is shown over the stage, with the stage still there behind it.
 	- **The text box is for flavour.** What happens in game terms (a hurt, gold, a find, a technique to pick) is shown by the game's UI, the way it is in a fight, never told in the box. Choices say what they do in a line under them. No captions explaining the UI either: the UI says it.
 
+## The look of a fight
+
+The controls are drawn the way the stage is lit (2026-12-23), so a fight reads as one picture:
+
+- **Solid ink** (`#140a10`), never see-through panels or thin grey lines.
+- **Light in two or three flat steps with hard edges.** No blur, no soft glow, no smooth gradients. What can be used is lit; what can't is in shadow.
+- **Chunky:** edges and cut corners are one 3px block; bars and strips lean.
+- **Black and white is for impact:** a held slot's snap, a big hit's impact frame. Gold is for what's held or charged.
+
 ## Concept
 
 **A week of preparation for one duel.** On Sunday you learn who you're dueling. Monday to Friday you train, fight and take what the week offers, building toward beating that one opponent. On Saturday you fight them.

@@ -33,7 +33,7 @@ export const BattleView = observer(({ battle }: { battle: Battle }): React.JSX.E
   const boxOpen = menu || talking || result !== null;
 
   return (
-    <SceneFade leaving={battle.exit.leaving} className={story.container}>
+    <SceneFade leaving={battle.exit.leaving} className={`${story.container} ${styles.fight}`}>
       <StageView player={battle.player}>
         <StageOverlay battle={battle} />
       </StageView>
@@ -307,7 +307,6 @@ const SlotButton = observer((props: { battle: Battle; slot: number; fighting: bo
     slot.kind ? KIND_COLORS[slot.kind] : '',
     fighting && !slot.ready && !slot.up && slot.channelling === 0 ? styles.slotIdle : '',
     slot.kind === 'magic' || slot.kind === 'technique' ? styles.slotHollow : '',
-    slot.channelling > 0 ? styles.slotCastingOn : '',
     slot.cast ? styles.slotCast : '',
     slot.readied || slot.holding ? styles.slotCommitted : '',
     exhausted ? styles.slotLocked : '',
