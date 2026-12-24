@@ -65,6 +65,7 @@ Dev-only URL params (ignored in production builds):
 - **The box grows to fit an event's (or the infirmary's) choices** in the week (`.choosing`), so what a choice costs is never below the fold.
 - **`Choice` plays its own sounds:** hovering plays `choice-hover` (`playUiSound`, `scenes/ui/uiSound.ts`); views don't pass hover handlers.
 - **Assets are found automatically:** drop a file in the right `src/assets/` folder; there's no list to update. Boot loads everything up front.
+  - Sounds we have but don't use are outside the repo, in `~/Documents/royale/sounds/` (its `README.md` lists them; both packs are CC0). Look there before finding new ones. Character concept art is in `~/Documents/royale/art/`.
   - Audio keys are the file name (`attack`, `knight`). Image keys are the path under `images/` without extension (`backgrounds/supermarket`, `characters/thief`).
   - In React, get image URLs with `imageUrl(key)` or import the file directly. Never hard-code `/royale/...` paths: built files have hashed names.
   - A character with a rig (`data/rigs/`) is drawn from `images/rigs/<name>/` everywhere; their `images/characters/` picture is only the fallback.
@@ -109,6 +110,7 @@ Each system's rules live in its own living doc, not here. **Before working on on
 | Working on | Read |
 |---|---|
 | Stories, tags, text effects, ink functions, voices, `scenes/story/` | `docs/living/ink.md` (writers: `docs/living/AUTHORING.md`) |
+| Designing a student, from brief to rig | `docs/living/CHARACTER_ART.md` (design rules, steps, prompts) |
 | Art for a character rig (`data/rigs/`, `images/rigs/`) | `docs/living/RIG_ART.md` (what to draw, AI prompts), `scripts/rigs/README.md` |
 | FX, lights, moods, lit art, the FX lab (`src/fx/`) | `docs/living/fx.md` |
 | The battle (`model/battle/`, `data/battle.ts`, `data/enemies/`, `scenes/battle/`) | `docs/living/battle.md` ("Working on it"); the stances proof of concept: `docs/features/007-stances.md` (building) |

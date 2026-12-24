@@ -9,7 +9,7 @@ Ideas start as **brain dumps** in the owner's own notes, outside the repo. A fea
 | Folder | What's in it | Kept true? |
 |---|---|---|
 | `features/` | **One doc per feature,** from spec to shipped (`features/_template.md`), named `NNN-<feature>.md`: numbered in the order they were started, so the folder lists them in order. It grows through the stages, then freezes. | Only while the feature is being built. After that it's a dated record. |
-| `living/` | **Living docs:** what the game is now. `design.md` (the game); each system's rules: `battle.md`, `ink.md`, `fx.md`; `battle-changelog.md` (the battle's patch notes); `AUTHORING.md` (the writers' guide to ink); `RIG_ART.md` (the artist's guide to character rigs). | Yes, always. If one is wrong, fix it. |
+| `living/` | **Living docs:** what the game is now. `design.md` (the game); each system's rules: `battle.md`, `ink.md`, `fx.md`; `battle-changelog.md` (the battle's patch notes); `AUTHORING.md` (the writers' guide to ink); `CHARACTER_ART.md` (designing a student, from brief to rig); `RIG_ART.md` (the artist's guide to character rigs). | Yes, always. If one is wrong, fix it. |
 | `CLAUDE.md` (repo root) | **What every session needs:** commands, layout, the conventions every system shares, how to work, and which living doc to read for each system. Loaded into every session, so it stays short; a system's rules go in its own doc. | Yes, always. |
 
 **Living docs say what is; feature docs say what was decided and why.** When they disagree, the living doc wins and the feature doc is out of date. A shipped feature doc says where its rules live now.
