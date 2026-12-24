@@ -35,7 +35,7 @@ export const THIEF: EnemyDef = {
   health: 50,
   rounds: 3,
   pose: 'thief-pose',
-  music: 'knight',
+  music: 'bentley',
   techniques: ['hundred-cuts', 'razor-wire'],
   behavior: {
     openingMs: [4000, 5000],

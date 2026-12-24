@@ -4,6 +4,8 @@
  * Presentation only: what the game is lives in `data/battle.ts`, and how long
  * a moment freezes the battle is `HIT_STOP_MS` there. `BattleStage` reads this.
  */
+import type { OpeningTimes } from '../scenes/battle/opening';
+import type { CloseUp } from '../stage/Stage';
 import type { ImpactTiming } from '../fx/impactMotion';
 import type { LensMotion } from '../fx/lensMotion';
 import type { LeavesLook } from '../stage/Leaves';
@@ -37,15 +39,45 @@ export const RIM_FX = 'rim-light';
 export const BATTLE_MOOD = 'duel';
 
 /**
+ * How a close-up stands in a fight: further back than in stories (`CLOSE_UP` in
+ * `stage/Stage.ts`), leaving room around the enemy for FX, its hair just
+ * touching its HP bar. Its art's cut bottom edge is just under the HUD: smaller, and it shows.
+ */
+export const FIGHT_CLOSE_UP: CloseUp = { head: 0.255, face: 0.32 };
+
+/**
  * The light that follows the indicator, sweeping over the enemy, in two
  * steps: with the shadow, a face is three flat tones (dark, lit, bright) that
  * turn as it goes round. Blows don't add to it.
  */
 export const INDICATOR_LIGHT = { color: '#ffc896', intensity: 1.35, radius: 460, height: 0.25, bands: 2 } as const;
 
+/**
+ * A fight's opening: the enemy in the dark (`dark`, a mood), its technique
+ * lighting the stage (`lightMs`), the ring drawing itself, the indicator
+ * catching fire. The fight and the controls start with the last beat.
+ */
+export const OPENING = {
+  dark: 'unlit',
+  lightMs: 450,
+  times: { eyes: 900, technique: 1300, ring: 2300, ignite: 3100, fight: 3700 } satisfies OpeningTimes,
+  sounds: { technique: 'magic', ring: 'ring-draw', ignite: 'ignite' },
+  /** The flame's crackle, turned up: it's a quiet recording, and long, so only its start. */
+  flame: { key: 'fire', seconds: 2, volume: 4 },
+  shake: { shakePx: 6, shakeMs: 300 },
+} as const;
+
+/** The indicator catching fire: its burst, and its light flaring by this share, settling over `ms`. */
+export const IGNITE_JUICE: Juice = { fx: 'ignite' };
+export const IGNITE_FLARE = { share: 0.9, ms: 500 } as const;
+
+/** The sigil the ring is part of. It's the player's power, so it's the same gray whoever they fight, never the enemy's color: its color, how solid it is, and how long it takes to draw itself. */
+export const RING_SIGIL = { color: '#a3a3a3', strength: 0.42, drawMs: 800 } as const;
+
 /** The leaves close to the viewer in every fight, out of focus: the ring's light and every FX catch their edges. */
 export const FIGHT_LEAVES: LeavesLook = {
   art: 'layers/sakura',
+  spread: 1.3,
   blur: 0.004,
   sway: 0.03,
   swayMs: 5200,
@@ -111,7 +143,8 @@ export const HEAL_JUICE: Juice = { fx: 'heal' };
 
 /** One-off sounds, by what plays them. */
 export const SOUNDS = {
-  /** A blow that found nothing. */
+  /** A blow landing, and one that found nothing. */
+  strike: 'attack',
   miss: 'menu-exit',
   /** Raising a guard (a block), and starting a charge. */
   guard: 'block',

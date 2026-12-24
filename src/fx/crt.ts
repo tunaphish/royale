@@ -23,7 +23,7 @@ export interface CrtSettings {
 }
 
 export const DEFAULT_CRT: CrtSettings = {
-  curvature: 0.12,
+  curvature: 0.045,
   scanlines: 0.45,
   lineSize: 3,
   mask: 0.25,

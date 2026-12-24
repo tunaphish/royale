@@ -29,13 +29,18 @@ export interface RingHit {
   wardBroken: boolean;
 }
 
-const ZONE_COLOR = 0xfdfcfa;
-/** Behind each hit zone and the indicator: a dark edge, so they read over pale art under the indicator's light. */
-const ZONE_EDGE = 0x140a10;
-const ZONE_WIDTH = 10;
+/** What's on the ring is cut like the sigil it lies on: flat strokes, tapering to points. Bone, not white, so they don't glare. */
+const ZONE_COLOR = 0xd8d2ca;
+const ZONE_WIDTH = 11;
+/** How much of a stroke tapers, at each end. */
+const TAPER = 0.22;
+/** Degrees between the points a stroke is drawn through. */
+const STROKE_STEP = 2;
+/** The dark edge round a blow's flare. */
+const FLARE_EDGE = 0x140a10;
 /** A hit's countdown: a fill over its arc, this solid. */
 const COUNTDOWN_ALPHA = 0.85;
-const CRIT_COLOR = 0xf2b134;
+const CRIT_COLOR = 0xd99a3a;
 /** An enemy hit's crit zone: a pale gold band down the middle of its arc. */
 const ATTACK_CRIT_COLOR = 0xffe9a8;
 /** Armor: a steel band just inside the ring. */
@@ -51,7 +56,6 @@ const THORN_COLOR = 0x6fbf5a;
 const THORN_STEP = 6;
 /** The enemy's stance up: a steel-blue ring outside the whole ring. */
 const STANCE_COLOR = 0x8fb8de;
-const TRACK_COLOR = 0xfdfcfa;
 const INDICATOR_COLOR = 0xf7f6f2;
 /** The flare a landed blow leaves on the ring: a hard star, spikes long and short in turn, edged in ink. */
 const FLARE_COLOR = 0xffe8c0;
@@ -187,24 +191,16 @@ export class Ring {
       if (hit.answered || hit.landed || now < hit.revealAt) continue;
       // a pattern's arc grows out from its centre
       const width = grownWidth(hit.width, hit.revealAt, hit.growMs, now);
-      const start = toRadians(hit.angle - width / 2);
-      const end = toRadians(hit.angle + width / 2);
       // on the ring itself, see-through so the zones under it still show; its fill tells when it lands.
       // big ones are thicker and darker: they cost more to block
       const heavy = hit.damage >= BIG_HIT;
       const color = hit.shadow ? (hit.cast ? SHADOW_CAST_COLOR : SHADOW_ATTACK_COLOR) : hit.cast ? CAST_COLOR : heavy ? HEAVY_ATTACK_COLOR : ATTACK_COLOR;
       const thickness = heavy ? 26 : 16;
-      g.lineStyle(thickness, color, heavy || hit.shadow ? 0.6 : 0.4);
-      g.beginPath();
-      g.arc(this.x, this.y, this.radius, start, end);
-      g.strokePath();
+      this.stroke(g, hit.angle, width, thickness, color, heavy || hit.shadow ? 0.6 : 0.4);
       // its countdown, on its arc: a solid fill shrinking to its centre until it lands (a pattern's from when its last arc is out, or it shows)
       const left = width * countdownLeft(Math.max(hit.pattern?.countsFrom ?? 0, hit.revealAt), hit.landsAt, now);
       if (left > 0) {
-        g.lineStyle(thickness, color, COUNTDOWN_ALPHA);
-        g.beginPath();
-        g.arc(this.x, this.y, this.radius, toRadians(hit.angle - left / 2), toRadians(hit.angle + left / 2));
-        g.strokePath();
+        this.stroke(g, hit.angle, left, thickness, color, COUNTDOWN_ALPHA);
       }
       // its ward, until it's broken: a pale shell round the part it covers, the first the indicator gets to
       if (hit.ward > 0 && !hit.wardBroken) {
@@ -221,30 +217,25 @@ export class Ring {
       // its crit zone, at the centre: a defensive tap there is a crit
       const crit = hit.cast ? 0 : Math.min(hit.critWidth, width);
       if (crit > 0) {
-        g.lineStyle(heavy ? 10 : 6, ATTACK_CRIT_COLOR, 0.9);
-        g.beginPath();
-        g.arc(this.x, this.y, this.radius, toRadians(hit.angle - crit / 2), toRadians(hit.angle + crit / 2));
-        g.strokePath();
+        this.stroke(g, hit.angle, crit, heavy ? 10 : 6, ATTACK_CRIT_COLOR, 0.9);
       }
     }
 
-    // the indicator: a line across the ring and a dot on it
+    // the indicator: a needle across the ring, a diamond where they meet
     const a = toRadians(indicator);
     const cos = Math.cos(a);
     const sin = Math.sin(a);
-    const line = (from: number, to: number) => g.lineBetween(
-      this.x + cos * (this.radius + from), this.y + sin * (this.radius + from),
-      this.x + cos * (this.radius + to), this.y + sin * (this.radius + to),
-    );
-    // its dark edge, so it shows over the zones and pale art
-    g.lineStyle(8, ZONE_EDGE, 0.9);
-    line(-19, 25);
-    g.fillStyle(ZONE_EDGE, 0.9);
-    g.fillCircle(this.x + cos * this.radius, this.y + sin * this.radius, 8);
-    g.lineStyle(3, INDICATOR_COLOR, 1);
-    line(-16, 22);
+    const kite = (from: number, to: number, half: number) => {
+      const mx = this.x + cos * this.radius;
+      const my = this.y + sin * this.radius;
+      const [ix, iy] = [this.x + cos * (this.radius + from), this.y + sin * (this.radius + from)];
+      const [ox, oy] = [this.x + cos * (this.radius + to), this.y + sin * (this.radius + to)];
+      g.fillTriangle(ix, iy, mx - sin * half, my + cos * half, ox, oy);
+      g.fillTriangle(ix, iy, mx + sin * half, my - cos * half, ox, oy);
+    };
     g.fillStyle(INDICATOR_COLOR, 1);
-    g.fillCircle(this.x + cos * this.radius, this.y + sin * this.radius, 5);
+    kite(-24, 32, 3.5);
+    kite(-9, 9, 7);
   }
 
   /** The flare where a blow landed, over the ring; `left` (1 to 0) is how much of it is left. Call after `draw`, which clears it. */
@@ -267,15 +258,44 @@ export class Ring {
         g.fillTriangle(x + cos * length, y + sin * length, x - sin * foot, y + cos * foot, x + sin * foot, y - cos * foot);
       }
     };
-    star(ZONE_EDGE, FLARE_RAY.edge);
+    star(FLARE_EDGE, FLARE_RAY.edge);
     star(FLARE_COLOR, 0);
+  }
+
+  /** A stroke along the ring, as wide as `width` degrees and `thickness` in its middle, its ends tapering to points (`taper` of it each; 0 is square). */
+  private stroke(g: Phaser.GameObjects.Graphics, angle: number, width: number, thickness: number, color: number, alpha: number, taper = TAPER): void {
+    if (width <= 0) return;
+    g.fillStyle(color, alpha);
+    const steps = Math.max(Math.ceil(width / STROKE_STEP), 6);
+    let innerX = 0;
+    let innerY = 0;
+    let outerX = 0;
+    let outerY = 0;
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const end = Math.min(t, 1 - t);
+      const half = (thickness / 2) * (taper > 0 ? Math.min(end / taper, 1) : 1);
+      const a = toRadians(angle - width / 2 + width * t);
+      const cos = Math.cos(a);
+      const sin = Math.sin(a);
+      const ix = this.x + cos * (this.radius - half);
+      const iy = this.y + sin * (this.radius - half);
+      const ox = this.x + cos * (this.radius + half);
+      const oy = this.y + sin * (this.radius + half);
+      if (i > 0) {
+        g.fillTriangle(innerX, innerY, outerX, outerY, ox, oy);
+        g.fillTriangle(innerX, innerY, ox, oy, ix, iy);
+      }
+      innerX = ix;
+      innerY = iy;
+      outerX = ox;
+      outerY = oy;
+    }
   }
 
   private drawZones(): void {
     const g = this.zones;
     g.clear();
-    g.lineStyle(2, TRACK_COLOR, 0.25);
-    g.strokeCircle(this.x, this.y, this.radius);
     if (this.look?.stance) {
       g.lineStyle(4, STANCE_COLOR, 0.9);
       g.strokeCircle(this.x, this.y, this.radius + 16);
@@ -322,23 +342,11 @@ export class Ring {
 
     // the enemy's open zones, each with its crit band at its centre
     for (const zone of this.look?.zones ?? []) {
-      const from = toRadians(zone.angle - zone.width / 2);
-      const to = toRadians(zone.angle + zone.width / 2);
-      const edge = 2 / this.radius;
-      g.lineStyle(ZONE_WIDTH + 4, ZONE_EDGE, 0.8);
-      g.beginPath();
-      g.arc(this.x, this.y, this.radius, from - edge, to + edge);
-      g.strokePath();
-      g.lineStyle(ZONE_WIDTH, ZONE_COLOR, 0.95);
-      g.beginPath();
-      g.arc(this.x, this.y, this.radius, from, to);
-      g.strokePath();
+      this.stroke(g, zone.angle, zone.width, ZONE_WIDTH, ZONE_COLOR, 1);
       if (zone.critWidth <= 0) continue;
       const crit = critArc(zone);
-      g.lineStyle(ZONE_WIDTH, CRIT_COLOR, 1);
-      g.beginPath();
-      g.arc(this.x, this.y, this.radius, toRadians(crit.angle - crit.width / 2), toRadians(crit.angle + crit.width / 2));
-      g.strokePath();
+      // square-ended, and standing a little proud: a notch in the stroke
+      this.stroke(g, crit.angle, crit.width, ZONE_WIDTH + 6, CRIT_COLOR, 1, 0);
     }
 
     // curses' sigils, over everything on the ring: a band on a track just outside it, edged dark so it reads on any

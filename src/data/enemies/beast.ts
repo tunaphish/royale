@@ -8,7 +8,7 @@ export const BEAST: EnemyDef = {
   background: 'forest',
   health: 50,
   rounds: 3,
-  music: 'knight',
+  music: 'bentley',
   techniques: ['maul'],
   behavior: {
     openingMs: [3000, 4000],

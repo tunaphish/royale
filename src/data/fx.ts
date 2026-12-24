@@ -61,6 +61,25 @@ export const FX: Record<string, FxDef> = {
     layers: [{ kind: 'light', color: '#cfe0ff', intensity: 0.8, radius: 620, height: 0.2, offset: [0.42, -0.45], behind: true, rimOnly: true }],
   },
 
+  /** Amber mana burning behind someone: a hot outline on both sides, stronger on the right, and a glow on what's behind them. Rena's sword in a fight. */
+  'sigil-light': {
+    duration: 'infinite',
+    layers: [
+      { kind: 'light', color: '#ffa040', intensity: 1.3, radius: 560, height: 0.2, offset: [0.25, -0.25], behind: true, rimOnly: true, fade: 200, flicker: { amount: 0.15, speed: 0.6 } },
+      { kind: 'light', color: '#e8641c', intensity: 0.9, radius: 480, height: 0.2, offset: [-0.75, -0.08], behind: true, rimOnly: true, fade: 200, flicker: { amount: 0.15, speed: 0.6 } },
+      { kind: 'light', color: '#c8581c', intensity: 0.5, radius: 420, height: 0.3, offset: [0.13, -0.18], behind: true, fade: 200 },
+    ],
+  },
+
+  /** A small flame catching: sparks and embers thrown up from a point. The indicator, as a fight starts. */
+  ignite: {
+    duration: 350,
+    layers: [
+      { kind: 'particles', sprite: 'builtin:star', burst: 3, area: { circle: 6 }, lifespan: [250, 450], size: [1.4, 2.2], colors: ['#ffc070'], fade: 'flash', light: { mode: 'point', radius: 420, strength: 1.2, height: 0.25, bands: 2 }, maxAlive: 3 },
+      { kind: 'particles', sprite: 'builtin:square', burst: 14, rate: 50, area: { circle: 10 }, lifespan: [300, 750], velocity: { x: [-70, 70], y: [-190, -50] }, size: [1, 2], endSize: 0, colors: ['#ffd98a', '#ff9a3c', '#e8501c'], fade: 'out', glow: 0.5, maxAlive: 40 },
+    ],
+  },
+
   /** Pink and cyan signs, one in front, one to the upper right. */
   'neon-signs': {
     duration: 'infinite',

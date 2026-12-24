@@ -160,6 +160,7 @@ give a time. Stories start with `flat`, which shows the art exactly as drawn.
 | `forest-day` | Daytime under trees: green shade, brightened by sunlight FX like `dappled-light`. |
 | `dim` | A dim room, an overcast day: everything readable, nothing bright. |
 | `duel` | A fight: everything in deep shadow, in hard steps, so one light carves out a face. Every battle uses it. |
+| `unlit` | Almost no light at all: shapes in the dark. How a fight opens, before the enemy's technique lights it. |
 | `rainy` | Rain or a storm by day: grey-blue and gloomy. Pairs with `rain`. |
 | `snowy` | Snow by day: cold, pale blue-grey. Pairs with `snow`. |
 | `firelit` | Indoors at night, lit by fire or candles: warm, deep shadows. |
@@ -196,6 +197,7 @@ Options combine: `#fx heal-burst 800 at thief`.
 | `moonlight` | Moonlight from the upper left, with a deeper blue from the upper right. |
 | `moon-behind` | The moon behind the character: lights the background and outlines them in blue. |
 | `rim-light` | Pale, cool light from behind, high on the right: a thin outline on the edges facing it, the background left dark. Every battle has it. |
+| `sigil-light` | Amber mana burning behind someone: a hot outline on both sides, stronger on the right, and a glow on what's behind them. Rena's sword in a fight. |
 | `neon-signs` | Pink and cyan signs, one in front, one to the upper right. |
 | `hanging-lamp` | A lamp swinging overhead. |
 | `street-lights` | Passenger seat at night: street lights passing overhead, again and again. |
@@ -207,6 +209,7 @@ Options combine: `#fx heal-burst 800 at thief`.
 <!-- generated: effects -->
 | Effect | What it is |
 | --- | --- |
+| `ignite` | A small flame catching: sparks and embers thrown up from a point. The indicator, as a fight starts. |
 | `green-motes` | Green and gold sparkles drifting up over the whole stage, until stopped. |
 | `heal` | Healing: big, blocky green crosses flash in over the whole stage, throw hard steps of green light, shoot up and are gone in about a second. |
 | `bond-note` | A few pink and gold music notes rise from a character. Play it `at <character> face`; they spread around the head. |

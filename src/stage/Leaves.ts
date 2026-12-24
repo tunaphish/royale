@@ -8,6 +8,8 @@ import type { Stage } from './Stage';
 export interface LeavesLook {
   /** An image key: art growing in from the sides. */
   art: string;
+  /** How much larger than the stage it's drawn: more pushes it out past the sides, so it covers less. At least 1.08, or its blurred edges show. */
+  spread: number;
   /** How far out of focus. 0 is sharp. */
   blur: number;
   /** How far the tips sway, and how long one sway takes. What's at the sides holds still. */
@@ -17,8 +19,6 @@ export interface LeavesLook {
   backlit: Partial<BacklitSettings>;
 }
 
-/** Drawn this much larger than the stage, so its blurred edges are never seen. */
-const OVERSCAN = 1.08;
 /** The blur's passes: more is smoother, and slower. */
 const BLUR_STEPS = 4;
 
@@ -43,7 +43,7 @@ export class Leaves {
   /** Places them for the stage as it is now, and sways them. Call it every frame. */
   update(): void {
     const { image, look, material, stage } = this;
-    const cover = Math.max(stage.width / image.width, stage.height / image.height) * OVERSCAN;
+    const cover = Math.max(stage.width / image.width, stage.height / image.height) * look.spread;
     image.setScale(cover).setPosition(stage.width / 2, stage.height / 2);
     this.blur.strength = look.blur * stage.width;
     this.blur.active = look.blur > 0;

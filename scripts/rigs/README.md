@@ -50,3 +50,7 @@ In `face_normal`: `far` is where the dark side starts and `near` where the brigh
 2. `--preview p.png` draws it over the darkened art. Then run it without, and put the `x`, `y` it prints in `src/data/rigs/<name>.ts`.
 
 `HEAT` in the script is the ring's color, `HALO` the glow's tones and how far each reaches. The timing is in `src/data/rigs/eyeGlow.ts`.
+
+## A technique behind them, and the ring's sigil
+
+`sigil.py <name>` makes the sword that floats behind an enemy in a fight from white ink on nothing (`<name>/sigil.png`): dark glass, its normal map, its lines burning in the eyes' colors, and the bloom round them, in `src/assets/images/sigils/`. The blade's outline (`BLADE_SHAPE`) is measured from Rena's drawing. `ring.py` makes the sigil round the battle's ring from `ring.jpg`. Both need pillow, numpy and scipy, unlike the rest.

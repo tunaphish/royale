@@ -43,7 +43,7 @@ export const KNIGHT: EnemyDef = {
   health: 50,
   rounds: 3,
   pose: 'knight-pose',
-  music: 'knight',
+  music: 'bentley',
   techniques: ['half-plate'],
   behavior: {
     openingMs: [1500, 2500],

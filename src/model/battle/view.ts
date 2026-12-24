@@ -24,7 +24,7 @@ export const ringRadians = (angle: number): number => ((angle - 90) * Math.PI) /
 /**
  * Where the ring sits on a stage of `width` × `height` pixels (the part in
  * view, above the message box): just below the middle, around a close-up's
- * face (`CLOSE_UP` in `stage/Stage.ts`), clear of the title and the
+ * face (`FIGHT_CLOSE_UP` in `data/battleLook.ts`), clear of the title and the
  * announcement under it.
  */
 export const ringGeometry = (width: number, height: number): { x: number; y: number; radius: number } => ({

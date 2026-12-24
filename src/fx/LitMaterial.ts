@@ -110,7 +110,8 @@ export class LitMaterial {
 
   /** Light the art gives off, painted on black, with its top left at (`x`, `y`) on the art. `glow` turns it up. Front only. */
   setGlow(textureKey: string, x: number, y: number): void {
-    const { width, height } = this.source.scene.textures.getFrame(textureKey);
+    // the whole picture, whatever frames it's been cut into
+    const { width, height } = this.source.scene.textures.getFrame(textureKey, '__BASE');
     this.glowMap = { key: textureKey, rect: [x, y, width, height] };
     this.bindTextures();
   }

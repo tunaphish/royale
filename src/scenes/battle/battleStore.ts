@@ -79,6 +79,8 @@ export class BattleStore {
   menu = false;
   /** Between HP bars: the enemy's talk in the box, then the technique it picked shown. */
   interlude = false;
+  /** The fight is opening: no controls yet. */
+  opening = false;
   /** Blows that have hurt the player so far, so the HP bar can replay its shake on each. */
   hurtCount = 0;
 
@@ -183,6 +185,10 @@ export class BattleStore {
     this.interlude = interlude;
   }
 
+  setOpening(opening: boolean): void {
+    this.opening = opening;
+  }
+
   setResult(result: BattleResult): void {
     this.result = result;
   }
@@ -224,6 +230,7 @@ export class BattleStore {
     this.announceRevealed = 0;
     this.result = null;
     this.interlude = false;
+    this.opening = false;
     this.hurtCount = 0;
     this.indicator = 0;
     this.ringHits = [];

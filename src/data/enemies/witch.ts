@@ -34,7 +34,7 @@ export const WITCH: EnemyDef = {
   health: 50,
   rounds: 3,
   pose: 'witch-2',
-  music: 'knight',
+  music: 'bentley',
   techniques: ['leaden', 'jinx'],
   behavior: {
     openingMs: [2000, 3000],

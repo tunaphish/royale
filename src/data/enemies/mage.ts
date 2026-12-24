@@ -35,7 +35,7 @@ export const MAGE: EnemyDef = {
   health: 50,
   rounds: 3,
   pose: 'mage-pose',
-  music: 'knight',
+  music: 'bentley',
   techniques: ['meteor', 'gravity-well'],
   behavior: {
     openingMs: [2500, 3500],

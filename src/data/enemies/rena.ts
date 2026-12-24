@@ -15,8 +15,9 @@ export const RENA: EnemyDef = {
   rounds: 3,
   pose: 'rena-pose',
   announceStyle: 'ink',
-  music: 'knight',
-  techniques: ['swallow-return', 'tea-time'],
+  music: 'bentley',
+  // the plate is what holds her sword together (`data/sigils.ts`): break it all and it shatters, and she staggers
+  techniques: ['half-plate', 'swallow-return', 'tea-time'],
   behavior: {
     openingMs: [5000, 6000],
     pacing: { gapMs: [900, 1400], restMs: [5500, 7000] },

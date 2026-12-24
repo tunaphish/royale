@@ -6,6 +6,10 @@ import { ImpactState } from '../../fx/impactMotion';
 import { LensState } from '../../fx/lensMotion';
 import { DEPTH } from '../../fx/types';
 import { Leaves } from '../../stage/Leaves';
+import { Sigil } from '../../stage/Sigil';
+import { SIGILS } from '../../data/sigils';
+import { Opening, type OpeningBeat } from './opening';
+import { RingSigil } from './RingSigil';
 import type { Stage } from '../../stage/Stage';
 import { FIGHT_BREATH } from '../../data/rigs/breathing';
 import { CAST_GLOW_FROM } from '../../data/rigs/eyeGlow';
@@ -22,12 +26,16 @@ import {
   HURT_JUICE,
   HIT_FLARE,
   HURT_FACE_MS,
+  IGNITE_FLARE,
+  IGNITE_JUICE,
   IMPACT,
   INDICATOR_LIGHT,
+  OPENING,
   POPUP_MS,
   POPUPS,
   POSE_FADE_MS,
   REVEAL,
+  RING_SIGIL,
   RIM_FX,
   SOUNDS,
   STAGGER_JUICE,
@@ -60,7 +68,7 @@ const POPUP_FONT = 'rainyhearts';
  */
 const TITLE = {
   /** From the stage's top to the name's top, in stage pixels. */
-  top: 36,
+  top: 46,
   nameSize: 34,
   /** The bar's width as a share of the stage's, at most `barMax` pixels. */
   barShare: 0.72,
@@ -85,6 +93,12 @@ const TITLE = {
  */
 export class BattleStage {
   private readonly ring: Ring;
+  /** The sigil the ring is part of. */
+  private readonly ringSigil: RingSigil;
+  /** The enemy's technique, floating behind it (`SIGILS`): its backlight. */
+  private readonly sigil: Sigil | null;
+  private readonly opening = new Opening(OPENING.times);
+  private ignitedAt = -Infinity;
   /** The light that follows the indicator. */
   private readonly indicatorLight: SceneLight;
   /** Leaves close to the viewer (`FIGHT_LEAVES`). */
@@ -114,13 +128,16 @@ export class BattleStage {
     private readonly enemy: EnemyDef,
     /** Dressed as someone else: the enemy's poses are its own art, so they're skipped. */
     private readonly dressedAs: boolean,
+    /** Called as the indicator catches fire in the opening (a skipped one too). */
+    private readonly onIgnite: () => void,
   ) {
+    const sigil = SIGILS[enemy.character];
+    this.sigil = Sigil.ready(scene, sigil) ? new Sigil(scene, fx, stage, sigil) : null;
+    this.ringSigil = new RingSigil(scene, RING_SIGIL.color, RING_SIGIL.strength);
     this.ring = new Ring(scene);
-    // the enemy in shadow, and a light that follows the indicator
-    this.fx.setMood(BATTLE_MOOD, { fade: 0 });
-    this.indicatorLight = this.fx.addLight({ x: 0, y: 0, ...INDICATOR_LIGHT });
-    // light from behind the enemy, outlining it (it stops with the scene)
-    this.fx.play(RIM_FX, { duration: 'infinite' });
+    // it opens in the dark (`OPENING`); then the enemy is in shadow, and a light follows the indicator
+    this.fx.setMood(OPENING.dark, { fade: 0 });
+    this.indicatorLight = this.fx.addLight({ x: 0, y: 0, ...INDICATOR_LIGHT, on: false });
     this.leaves = new Leaves(scene, fx, stage, FIGHT_LEAVES);
     this.lens = addFisheye(scene);
     this.impact = addImpact(scene);
@@ -154,14 +171,18 @@ export class BattleStage {
    */
   update(): void {
     const { store } = this;
+    const { opening } = this;
     const round = store.phase === 'round';
-    this.ring.setVisible(round, round);
+    this.ring.setVisible(round, round || (opening.past('ignite') && !opening.over));
     // the part of the stage in view, above the controls
     this.ring.layout(this.stage.width, this.stage.viewHeight);
     this.ring.setLook(store.look);
+    this.drawRingSigil(round || (opening.past('ring') && !opening.over));
     this.ring.draw(store.indicator, store.ringHits, store.clock, store.guarding, store.charging);
     this.ring.drawFlare(this.struck.angle, this.flareLeft());
     this.placeLight(this.indicatorLight, store.indicator);
+    this.flareUp();
+    this.floatSigil();
     this.leaves.update();
     this.showImpact();
     this.bendLens();
@@ -172,11 +193,75 @@ export class BattleStage {
     this.drawTitle();
   }
 
+  // ---- the opening
+
+  /**
+   * Moves the opening on (`OPENING`): dark, the enemy's technique lights the
+   * stage, the ring draws itself, the indicator catches fire. True as it ends: the fight starts.
+   */
+  open(ms: number): boolean {
+    return !this.opening.over && this.openWith(this.opening.step(ms));
+  }
+
+  /** Cuts the opening short. True if there was some left. */
+  skipOpening(): boolean {
+    return !this.opening.over && this.openWith(this.opening.skip());
+  }
+
+  private openWith(beats: readonly OpeningBeat[]): boolean {
+    const { fx, scene } = this;
+    const { sounds, flame } = OPENING;
+    for (const beat of beats) {
+      if (beat === 'technique') {
+        fx.setMood(BATTLE_MOOD, { fade: OPENING.lightMs });
+        // light from behind the enemy, outlining it (it stops with the scene): its technique's own, if that has a shape
+        if (this.sigil) this.sigil.form();
+        else fx.play(RIM_FX, { duration: 'infinite' });
+        scene.sound.play(sounds.technique);
+        this.shakeFor(OPENING.shake);
+      } else if (beat === 'ring') {
+        scene.sound.play(sounds.ring);
+      } else if (beat === 'ignite') {
+        this.ignitedAt = scene.time.now;
+        this.onIgnite();
+        this.indicatorLight.on = true;
+        this.juice(IGNITE_JUICE, this.ring.placeAt(this.store.indicator, 0));
+        scene.sound.play(sounds.ignite);
+        scene.sound.play(flame.key, { name: 'ignite', start: 0, duration: flame.seconds, config: { volume: flame.volume } });
+      }
+    }
+    return beats.includes('fight');
+  }
+
+  /** The indicator's light, brightest as it catches. */
+  private flareUp(): void {
+    const left = Phaser.Math.Clamp(1 - (this.scene.time.now - this.ignitedAt) / IGNITE_FLARE.ms, 0, 1);
+    this.indicatorLight.intensity = INDICATOR_LIGHT.intensity * (1 + IGNITE_FLARE.share * left);
+  }
+
+  /** The sigil round the ring: it draws itself each time the ring comes up. */
+  private drawRingSigil(up: boolean): void {
+    const { ring, ringSigil } = this;
+    ringSigil.drawn = up ? Math.min(ringSigil.drawn + this.scene.game.loop.delta / RING_SIGIL.drawMs, 1) : 0;
+    ringSigil.place(ring.x, ring.y, ring.radius, up);
+  }
+
+  /** The enemy's technique behind it: whole while it's standing, in pieces while it's staggered. */
+  private floatSigil(): void {
+    const { sigil } = this;
+    if (!sigil) return;
+    if (this.store.staggered) sigil.shatter();
+    else if (this.opening.past('technique')) sigil.form();
+    sigil.update();
+  }
+
   /** The enemy's eyes glow while it channels a cast, brighter as it nears. Nothing else on the stage changes. */
   private glowEyes(): void {
     const { ringHits, clock, phase } = this.store;
     const channel = phase === 'round' ? castChannel(ringHits, clock) : null;
-    this.stage.setGlow(channel === null ? 0 : CAST_GLOW_FROM + (1 - CAST_GLOW_FROM) * channel);
+    // and as its technique takes shape, in the dark
+    if (this.opening.past('eyes') && !this.opening.past('ignite')) this.stage.setGlow(1);
+    else this.stage.setGlow(channel === null ? 0 : CAST_GLOW_FROM + (1 - CAST_GLOW_FROM) * channel);
   }
 
   /** Starts an impact frame at the biggest of these moments, if one calls for it (a stagger over the blow that caused it). */
@@ -225,6 +310,10 @@ export class BattleStage {
   private drawTitle(): void {
     const { store } = this;
     const { name, bar } = this.title;
+    // not until there's light to see it by
+    const seen = this.opening.past('technique');
+    name.setVisible(seen);
+    bar.setVisible(seen);
     const x = this.stage.width / 2;
     name.setText(store.enemyName).setPosition(x, TITLE.top);
     const width = Math.min(this.stage.width * TITLE.barShare, TITLE.barMax);
@@ -329,7 +418,7 @@ export class BattleStage {
         const juice = event.charged ? STRIKE_JUICE.charged : event.crit ? STRIKE_JUICE.crit : STRIKE_JUICE.hit;
         const big = event.crit || event.charged;
         this.blowLands(event.arc, juice, big ? FLASH.crit : FLASH.hit, big);
-        this.scene.sound.play('attack');
+        this.scene.sound.play(SOUNDS.strike);
         // super armor halved it; armor took some off
         const damage = BATTLE_TEXT.popup.damage(event.damage, event.halved, event.armored);
         this.popup(event.crit ? BATTLE_TEXT.popup.crit(damage) : damage, big ? 'crit' : 'hit', this.ring.placeAt(event.arc.angle, -POPUP_INSET));
@@ -526,9 +615,9 @@ export class BattleStage {
     return this.ring.placeAt(0, -this.ring.radius);
   }
 
-  /** A moment's FX at a point (fractions of the stage), and its sound, if it has them. */
+  /** A moment's FX at a point (fractions of the stage in view, above the controls; FX are placed on the whole of it), and its sound, if it has them. */
   private juice(juice: Juice, at: { x: number; y: number }): void {
-    if (juice.fx) this.fx.play(juice.fx, { at: { stage: [at.x, at.y] } });
+    if (juice.fx) this.fx.play(juice.fx, { at: { stage: [at.x, (at.y * this.stage.viewHeight) / this.stage.height] } });
     if (juice.sound) this.scene.sound.play(juice.sound);
   }
 

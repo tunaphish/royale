@@ -33,10 +33,14 @@ const BLEED = {
 } as const;
 /**
  * Close-ups (rigs, and art in `data/framing.ts`), as shares of the stage's height: how
- * tall the head is, crown to chin, and how far down the face is. The battle's
- * ring is centred on the same spot (`ringGeometry` in `model/battle/view.ts`).
+ * tall the head is, crown to chin, and how far down the face is.
  */
-export const CLOSE_UP = { head: 0.33, face: 0.35625 } as const;
+export interface CloseUp {
+  head: number;
+  face: number;
+}
+/** Close-ups in stories. A fight has its own (`FIGHT_CLOSE_UP` in `data/battleLook.ts`). */
+export const CLOSE_UP: CloseUp = { head: 0.33, face: 0.35625 };
 /** Parallax spring, matching the feel of the old framer-motion spring. */
 const SPRING = { stiffness: 120, damping: 20 };
 /**
@@ -103,7 +107,7 @@ export class Stage {
   private offset = new Phaser.Math.Vector2();
   private velocity = new Phaser.Math.Vector2();
 
-  constructor(private scene: Phaser.Scene, private fx: FxSystem) {
+  constructor(private scene: Phaser.Scene, private fx: FxSystem, private readonly closeUp: CloseUp = CLOSE_UP) {
     const camera = scene.cameras.main;
     camera.setBackgroundColor(Phaser.Display.Color.GetColor(STAGE_COLOR.r, STAGE_COLOR.g, STAGE_COLOR.b));
     // Hidden until the UI reports where the stage is.
@@ -344,7 +348,7 @@ export class Stage {
       if (framing) {
         // placed by the face: `place` puts the image's origin where the face goes
         const { face, crown, chin } = framing;
-        image.setOrigin(face.x / image.width, face.y / image.height).setScale((height * CLOSE_UP.head) / (chin - crown));
+        image.setOrigin(face.x / image.width, face.y / image.height).setScale((height * this.closeUp.head) / (chin - crown));
       } else {
         const fit = Math.min((height * BLEED.portraitHeight) / image.height, (width * BLEED.portraitWidth) / image.width, this.cssToGame);
         image.setOrigin(0.5, 1).setScale(fit);
@@ -369,7 +373,7 @@ export class Stage {
     const { width, height } = this.rect;
     const { x, y } = this.offset;
     this.background?.image.setPosition(width / 2 - x * PARALLAX.background, height + PARALLAX.background - y * PARALLAX.background);
-    const portraitY = this.portrait?.framing ? height * CLOSE_UP.face : height + PARALLAX.portrait;
+    const portraitY = this.portrait?.framing ? height * this.closeUp.face : height + PARALLAX.portrait;
     this.portrait?.image.setPosition(width / 2 - x * PARALLAX.portrait, portraitY - y * PARALLAX.portrait);
     this.still?.image.setPosition(width / 2 - x * PARALLAX.portrait, height + PARALLAX.portrait - y * PARALLAX.portrait);
     this.foreground?.image.setPosition(width / 2 - x * PARALLAX.foreground, height / 2 - y * PARALLAX.foreground);

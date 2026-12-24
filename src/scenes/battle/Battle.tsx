@@ -10,6 +10,7 @@ import ReactOverlay from '../../plugins/ReactOverlay';
 import type { FxSystem } from '../../fx/FxSystem';
 import { Stage } from '../../stage/Stage';
 import { HIT_STOP_MS, MATCH_CONTENT, TEST_LOADOUT } from '../../data/battle';
+import { FIGHT_CLOSE_UP } from '../../data/battleLook';
 import { narrowContent, narrowEnemy } from '../../model/battle/narrow';
 import { DRESSED_ROUND_STORY, ENEMIES, SHELVED_ENEMIES } from '../../data/enemies';
 import type { Duel, DuelEvent } from '../../model/battle/duel';
@@ -173,7 +174,7 @@ export class Battle extends Phaser.Scene {
   }
 
   create(): void {
-    this.stage = new Stage(this, this.fx);
+    this.stage = new Stage(this, this.fx, FIGHT_CLOSE_UP);
     // the place's art only: a fight has its own light (`BATTLE_MOOD`), so the enemy is in shadow wherever it is
     const look = this.setup.place ? placeLook(this.setup.place) : undefined;
     // the story player owns what's on the stage, as in every story scene; the battle's stage poses on top of it
@@ -197,20 +198,21 @@ export class Battle extends Phaser.Scene {
     this.store.reset();
     this.store.setEnemy(this.enemy.name, this.enemy.health, this.enemy.health);
     this.store.setAnnounceStyle(this.enemy.announceStyle ?? 'plain');
-    this.battleStage = new BattleStage(this, this.fx, this.stage, this.store, this.enemy, !!this.setup.dressAs);
+    // music and the voicebox's blips are the sounds made with sound.add, so they must go when the scene does
+    const song = new SceneSong(this, this.enemy.music);
+    // the fight's song comes in as the indicator catches fire
+    this.battleStage = new BattleStage(this, this.fx, this.stage, this.store, this.enemy, !!this.setup.dressAs, () => song.resume());
     this.syncLoadout();
     this.store.setHealth(this.match.health, this.match.content.player.health);
 
-    // music and the voicebox's blips are the sounds made with sound.add, so they must go when the scene does
-    new SceneSong(this, this.enemy.music, { play: true });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.battleStage.destroy());
 
     // a new key each fight: the overlay renders the same view for this same scene on a restart,
     // and without it React keeps the old view, which never hands the new Stage its box
     this.fight += 1;
     this.reactOverlay.create(<BattleView key={this.fight} battle={this} />, this);
-    // the first HP bar starts at once: the loadout was set before the fight
-    this.startRound();
+    // the first HP bar starts when the opening is over (`OPENING`)
+    this.store.setOpening(true);
   }
 
   update(_time: number, delta: number): void {
@@ -218,8 +220,19 @@ export class Battle extends Phaser.Scene {
     const { duel } = this;
     // hit-stop: everything holds for a beat when a blow lands
     if (duel && !duel.result && this.frameWall >= this.hitStopUntil) this.handle(duel.tick(delta));
+    if (this.battleStage.open(delta)) this.opened();
     this.sync();
     this.battleStage.update();
+  }
+
+  /** A tap on the stage while the fight opens: straight to it. */
+  skipOpening(): void {
+    if (this.store.opening && this.battleStage.skipOpening()) this.opened();
+  }
+
+  private opened(): void {
+    this.store.setOpening(false);
+    this.startRound();
   }
 
   /** Starts the next HP bar. */

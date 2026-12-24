@@ -282,6 +282,12 @@ background: linear-gradient(115deg, var(--kind) 0 48%, var(--kind-mid) 48% 76%, 
   min-height: 0;
 }
 
+/* the fight opening: the controls and the HUD come up in steps once the indicator is lit. Their scrim is there throughout: it hides the bottom of the enemy's art */
+.hands > * { transition: opacity 0.3s steps(4), transform 0.3s steps(4); }
+.opening { pointer-events: none; }
+.opening > * { opacity: 0; transform: translateY(24px); }
+.openingTap { position: absolute; inset: 0; z-index: 3; }
+
 .controls {
   height: 100%;
   display: flex;

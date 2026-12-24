@@ -2,6 +2,40 @@
 
 Patch notes for the battle (`docs/living/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.36.24 (2026-12-23)
+
+**Added**
+- **The opening has its own sounds:** the ring draws itself with a blade's ring, and the indicator catches fire with a boom over the crackle.
+
+**Changed**
+- **Rena's sword burns along its lines:** white-hot edges cooling to embers, a soft bloom, and dark glass under them. It was flat white.
+- **Every fight has a new song** (`bentley`), and it starts as the indicator catches fire, not with the scene.
+
+## 0.36.23 (2026-12-23)
+
+**Changed**
+- **Hit zones, hits and the indicator** are cut like the sigil they lie on: strokes tapering to points, with no black outline. Zones are bone, not white, with a quieter gold crit notch. The ring's thin line is gone: the sigil is the ring, and a little fainter.
+- **Rena's sword** hangs upright, point down, beside her: with a flat inside.
+- **Rena stands a little further back,** and the leaves are pushed out toward the sides.
+- **The CRT look** bends the picture much less, everywhere it's used.
+
+## 0.36.22 (2026-12-23)
+
+**Added**
+- **Rena's technique floats behind her:** a sword in the same mana as her eyes. It's what lights her from behind. When she's staggered it shatters and that light goes out, until she recovers.
+- **Rena has Half-Plate,** so there's something to break: Magic breaks a plate, and breaking both staggers her. Before, nothing could.
+- **Every fight opens in the dark:** the enemy's eyes light (if its art can), its technique lights the stage, the ring draws itself, and the indicator catches fire. Then the controls come up and the fight starts. A tap skips it.
+- **The ring is part of a sigil,** the player's own power, so it's gray whoever they fight. It draws itself each time the ring comes up.
+
+**Fixed**
+- FX played on the ring (a stagger's petals) landed too low: they're now where they should be.
+
+## 0.36.21 (2026-12-23)
+
+**Changed**
+- **Rena stands further back** in a fight, leaving more room around her for effects. Stories frame her as before.
+- **The enemy's name and HP bar** sit a touch lower, so her hair still only just touches the bar.
+
 ## 0.36.20 (2026-12-23)
 
 **Changed**
