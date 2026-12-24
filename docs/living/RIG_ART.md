@@ -250,7 +250,7 @@ Scenery, particles, text, interface, watermark, checkerboard, extra characters o
 
 ### Prompt 1: the whole figure
 
-**For a student, use the one in [`CHARACTER_ART.md`](CHARACTER_ART.md#6-rig-pose) instead:** it works from finished concept art and has a pose with personality. This one is for starting from words alone.
+**For a student, use the one in [`CHARACTER_ART.md`](CHARACTER_ART.md#5-rig-pose) instead:** it works from finished concept art and has a pose with personality. This one is for starting from words alone.
 
 Attach: a style reference, if you have one (`rigs/rena/base.png` works). Fill in the brackets.
 

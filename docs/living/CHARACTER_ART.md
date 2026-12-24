@@ -7,17 +7,18 @@ This doc covers the design. [`RIG_ART.md`](RIG_ART.md) covers the rig pictures: 
 
 | # | Step | You end with | Go on when |
 |---|---|---|---|
-| 1 | [Brief](#1-brief) | Half a page of words | You can say the design in one sentence |
-| 2 | [Explore](#2-explore) | Sheets of ink silhouettes, then one rough full body | One silhouette is clearly them |
-| 3 | [Refine](#3-refine) | One full body, `concept.png` | Nothing left to change about the outfit |
-| 4 | [Game style](#4-game-style) | The same full body in Rena's style, `front.png` | Next to Rena, they look like the same game |
-| 5 | [Reference sheets](#5-reference-sheets) | Back, side, head, details, expressions | You could draw them from any angle without guessing |
-| 6 | [Rig pose](#6-rig-pose) | `design.png`, the whole body in the pose the game shows | It passes the zoom check |
-| 7 | [Base and face](#7-base-and-face) | Bald base, blink, mouth, hurt | Flicking between them, only the face changes |
-| 8 | [Hair layers](#8-hair-layers) | Front hair, back hair, and later their moving frames | Stacked on the base, they look like `design.png` |
-| 9 | [Into the game](#9-into-the-game) | A character who moves | They blink, talk and wince in dialogue and a fight |
+| 1 | [Brief](#1-brief) | Half a page of words, `brief.md` | You can say the design in one sentence |
+| 2 | [Silhouettes](#2-silhouettes) | Ten numbered ink shapes | One is clearly them |
+| 3 | [Concept art](#3-concept-art) | One full body in the game's style, `front.png` | You like it. Not: nothing could be better |
+| 4 | [Reference sheet](#4-reference-sheet) | The head, and one sheet: three views, expressions, details | Every drawing is the same person |
+| 5 | [Rig pose](#5-rig-pose) | `design.png`, the whole body in the pose the game shows | It passes the zoom check |
+| 6 | [Base and face](#6-base-and-face) | Bald base, blink, mouth, hurt | Flicking between them, only the face changes |
+| 7 | [Hair layers](#7-hair-layers) | Front hair, back hair, and later their moving frames | Stacked on the base, they look like `design.png` |
+| 8 | [Into the game](#8-into-the-game) | A character who moves | They blink, talk and wince in dialogue and a fight |
 
-**Don't start a step early.** A change to the outfit at step 3 is one picture. From step 7 on it's all of them.
+**Images, if all goes well:** 2 for silhouettes, 3 for concept art, 2 for the reference sheet. **When Claude makes them, it asks before each step,** saying how many it would use, and changes only what it was asked to.
+
+**Don't start a step early.** A change to the outfit at step 3 is one picture. From step 6 on it's all of them.
 
 ## Design rules
 
@@ -108,11 +109,9 @@ RESTING FACE:     [mouth: … brows: … lids: …]
 POSE:             [what the body does, and what it says about them]
 ```
 
-## 2. Explore
+## 2. Silhouettes
 
-Two parts: ink silhouettes to find the shape, then one full body from the shape you pick. Loose and fast. Change the **idea** each time, not the details.
-
-### Silhouette sheets
+Loose and fast, to find the shape. Change the **idea** each time, not the details.
 
 Five versions on one sheet, solid black ink, almost no face. A sheet is one image, so ten ideas cost two. At this size only shape, pose and hair show, which is all you're choosing.
 
@@ -183,53 +182,64 @@ Mixing parts of two or three is normal. If none works, change the ideas, not the
 
 **Or ask Claude:** "silhouettes for the mage, ten versions". It reads their fight and dialogue in the game, writes the lines, makes the sheets through Codex on your ChatGPT plan, and numbers them.
 
-### One full body
+## 3. Concept art
 
-The shape you picked, drawn properly for the first time.
+The silhouette you picked, drawn properly: full body, real face, real materials, and in the game's pixel style from the first try, so you judge what you'd really get.
 
-Attach: the uniform sheet, and the silhouette you picked, cropped out of its sheet.
+### Three versions
 
-```text
-Full-body character concept art, head to toe, for a modern dark academia war academy. JRPG class design in the spirit of Final Fantasy, with a school uniform altered as boldly as in Persona 5 or Jujutsu Kaisen.
+Write the brief's design as **three versions that each change one different piece of the uniform hard**, and leave the rest plain. For the thief: a waistcoat laced with her wire, one giant sleeve, and a uniform half undone. One image each.
 
-The first attached image is the school's baseline uniform. The second is a rough silhouette of one student who has made it their own: keep its outline, hair and pose, and ignore how it is drawn.
-
-WHO: [name], an adult of [age]. Class: [class]. [One sentence]
-IDEA: [the silhouette contrast, and the modern garment that stands for the class]
-
-HOW TO DESIGN IT
-- Change the uniform's own layers: recut or replace them with a different shape and texture. That alone should say [class]
-- Modern clothes someone could wear today. No armor, no fantasy costume
-- Keep [piping / crest / white shirt] from the uniform
-- Colors: black, white, [accent]
-- At most two small accessories. No weapons or props
-
-BUILD: [height in heads], natural shoulders, natural neck length
-POSE: [pose]. Not a stiff front-on stance
-EXPRESSION: [mouth, brows, lids]
-
-Plain light background. One figure, feet visible, empty space around them. No text.
-```
-
-## 3. Refine
-
-Attach: the picture you picked. Change **one to three things at a time**, and say what stays.
+Attach, in this order: the silhouette (cropped from the clean sheet, without its number), `uniform.png`, and Rena as the game draws her (`src/assets/images/rigs/rena/base.png`).
 
 ```text
-Edit the attached character. Change only this:
-- [change]
-- [change]
+Make one image of the character in the first attached image, a rough ink silhouette. Don't add details of your own.
+1. The silhouette: keep its idea: [build, the main garments, hair, prop]. Ignore how it is drawn.
+2. The school's baseline uniform, which they have altered.
+3. ONLY the drawing style to match. Not this woman's face, hair, clothes, blush, expression or framing.
 
-Keep everything else the same: face, hair, build, pose, the rest of the outfit, drawing style, framing.
+IMAGE
+Full-body character concept art, one figure, head to toe, shoes fully visible, empty space around them. Portrait, 1024x1536. Plain light warm-grey background, even neutral light. No text.
+
+STYLE, as in the third image
+Detailed modern anime pixel art, clearly visible square pixels, crisp stepped edges, thin dark outlines, soft shading in a few close tones. Large detailed eyes, small simple nose and mouth. Hair in clear locks with a band of shine. Black clothes keep visible mid-tones so folds and materials read.
+
+WHO
+[Class], [woman/man] of [age], clearly an adult, at a modern dueling academy. [Class look crossed with a modern fashion.] [How they fight.] [Personality.]
+BUILD: about [n] heads tall, [figure], natural sloping shoulders, normal short neck. Exactly two arms, two hands, five fingers each.
+HAIR: [color, shape, bangs, locks]
+FACE: [eyes, lids, liner, brows]. Mouth [shape]. Head level, looking at the viewer. Mouth uncovered.
+
+DESIGN RULES
+- The uniform's own layers are recut into a new shape and texture; that alone says [class]. Wearable today, not a costume, no armor
+- Colors: black, white, [accent] only
+- No extra straps, belts, pouches, chains or jewelry. [The one or two extras] are the only ones
+- Fully dressed, not a pin-up
+
+THEIR OUTFIT AND POSE IN THIS VERSION
+[NICKNAME]. The one big change is [garment, cut, material, fastening]. [Every other garment, plain, with lengths.]
+POSE: [stance, each hand, attitude]
 ```
 
-If three edits in a row don't fix something, start a new picture from the brief with the fix written in. Edits of edits get softer and drift.
+### Choose, then stop
 
-**Done when** the accessory test passes and there's nothing left to say about the clothes. Save it as `concept.png`.
+**Pick the one you like and change as little as you can.** Every fix redraws the whole picture, and the first version often stays the best: the thief went through a mix and three edits, and ended on the original.
 
-## 4. Game style
+- Look at it for a minute before asking for anything
+- Only fix what bothers *you*. Something that's only a rig question can wait for step 5
+- One change per image, from the picture you like, never from an edit of it
 
-Attach: `concept.png`, and Rena as the game draws her (`src/assets/images/rigs/rena/base.png`).
+```text
+Edit the attached image. Change ONLY [the thing]: [what it becomes, its shape, length, material, how it meets what's around it].
+
+Everything else stays exactly the same, as close to pixel for pixel as possible: face, expression, hair, [each garment], hands, pose, proportions, position, size, pixel-art style, colors, lighting and background. Do not improve, clean up or restyle anything.
+```
+
+Save the one you settle on as `concept.png`, and a copy as `front.png`.
+
+### If it was drawn in another style
+
+Only for older art, like the knight's. Attach it, and Rena's `base.png`.
 
 ```text
 Redraw the character in the first image in the drawing style of the second image.
@@ -249,36 +259,64 @@ EXPRESSION: [mouth, brows, lids]
 Full body, feet visible. Even, neutral light. Plain background. No text.
 ```
 
-A full body leaves few pixels for the face, so judge the face at step 5. Save it as `front.png`.
+## 4. Reference sheet
 
-## 5. Reference sheets
+Two images: the head, then one sheet with everything on it. The head comes first, because the sheet copies its face from it.
 
-Attach `front.png` to every one. Make them **one at a time**: a sheet with everything on it gets every part a little wrong.
-
-End each prompt with:
+**1. The head,** saved as `head.png`. Attach the head and shoulders cropped from `front.png` and enlarged 3× with nearest neighbor, and `front.png` itself.
 
 ```text
-Exactly the same character, outfit, colors, proportions and pixel-art style as the attached image. Even, neutral light, plain background, no text or labels.
+The first image is an enlarged piece of the character in the second, so it looks rough. Redraw it: head and shoulders of this same character, close up, large in the frame, cleanly and with more detail. Same angle, same face, same expression, same hair. Do not redesign, beautify or restyle them.
+
+KEEP EXACTLY
+- [Face: shape, eyes, liner, brows, mouth]
+- [Hair]. Draw every lock as a clean shape with a root and a tip
+- [What shows of the clothes]
+
+Both eyes, mouth and neck uncovered. No hands or props. Same detailed modern anime pixel art with visible square pixels, crisp stepped edges and thin dark outlines. Even, neutral light, plain light warm-grey background, no text. Portrait, 1024x1536.
 ```
 
-| File | Ask for |
-|---|---|
-| `back.png` | "The same character from directly behind, full body, same height. Show the back of the hair, how it's tied, and the back of the [jacket], [bottom] and shoes." |
-| `side.png` | "The same character in side profile, full body, standing naturally. Show the outline of the hair, the jacket's depth and the shoes." |
-| `head.png` | "Head and shoulders, close up, in the same three-quarter angle, with the resting expression: [mouth, brows, lids]. Show the eyes, makeup, hairline and every lock of hair clearly." |
-| `head-back.png` | "Head only, from behind and from the side, showing how the hair is tied." |
-| `expressions.png` | "Six head-and-shoulders drawings in two rows of three, same angle and size: resting, talking, amused, angry, surprised, wincing in pain. Keep each one restrained and in character." |
-| `hair.png` | "The hair on its own in three drawings: only the hair in front of the face and body, only the hair behind the head and body, and both together. Every lock a separate, clearly outlined shape with a root and a tip." |
-| `details.png` | "Close-ups, evenly spaced: [the crest], [a fastening], [the main texture], [jewelry], [shoe]. Each large and clear." |
-| `layers.png` | "The outfit's pieces laid out flat and separate, front view: [each piece]." |
+**2. The sheet,** saved as `reference-sheet.png`. Attach `front.png`, `head.png` and `uniform.png`.
 
-**Check them against each other:** the same crest on the same side, the same number of buttons, the same shoe height. The back view is invented, so decide whether you like it. It isn't automatically right.
+```text
+Make one image: a character reference sheet.
+1. The character. The design is final: copy it exactly.
+2. The same character's face and hair, close up. Copy them exactly.
+3. ONLY an example of a clean reference sheet layout. Not its characters, clothes or colors.
+
+One character reference sheet of this one adult [woman/man]. Landscape, 1536x1024. Plain light warm-grey background, generous even spacing, nothing overlapping or cropped. No text, labels, letters or lines.
+
+LEFT HALF: three full-body views in a row, same height, feet on the same line, shoes fully visible
+1. Front: exactly the pose in the first image
+2. Side: strict profile, standing naturally, arms relaxed, no props
+3. Back: from directly behind, standing naturally, arms relaxed, no props. [How the hair is tied and hangs. The back of the main garment]
+
+RIGHT HALF, TOP: four head-and-shoulders drawings in one row, same size and angle as the second image: [resting face]; talking, mouth a little open; [an expression of their own]; wincing in pain with one eye shut, no sweat or tears. Restrained, clearly the same person
+
+RIGHT HALF, BOTTOM: five separate close-ups, evenly spaced
+- [the main garment's detail]
+- the star-and-laurel shield crest
+- [hair ornament or end]
+- [a hand with its prop]
+- [shoe]
+
+SAME IN EVERY DRAWING
+[Every garment again, plainly, with lengths. Say what could be misread: "shorts with two separate legs, never a skirt".] Crest on the same side of the chest. Nothing redesigned or added.
+
+STYLE: same detailed modern anime pixel art as the first image, crisp stepped edges, thin dark outlines, soft shading in a few close tones. Even, neutral light.
+```
+
+**When the sheet disagrees with `front.png`, `front.png` is right.** Small mistakes in the side and back views aren't worth another image: the character always faces the player.
+
+**Only if you need them,** as their own images: the hair alone (front locks, back locks, both together), which helps plan [the hair layers](#7-hair-layers), and the outfit's pieces laid out flat.
 
 **Colors:** pick them from `front.png` by hand and keep a short list (skin, hair, eyes, lips, each cloth: base, shadow, light). Tools drift, and this list settles it.
 
-## 6. Rig pose
+## 5. Rig pose
 
 The one drawing the whole rig is made from: head to feet, because the game zooms in and out on it.
+
+**If `front.png` already works as the pose, use it** and skip the prompt. Check it against this list first, and decide about hands: one held out past the shoulders is out of frame in close-ups, and only shows when the camera pulls back.
 
 - **Three-quarter or tilted is fine.** The same pose has to hold in every later file, so choose one they'd stand in all day, in dialogue and in a fight.
 - **Leave the face, neck and upper chest clear.** No hands near the mouth or hair, and nothing crossing the chest, which rises as they breathe.
@@ -319,7 +357,7 @@ The face comes out rough at this size. Next, redraw it [tile by tile](RIG_ART.md
 
 Save it as `design.png`.
 
-## 7. Base and face
+## 6. Base and face
 
 The prompts are in [`RIG_ART.md`](RIG_ART.md). In this order:
 
@@ -331,7 +369,7 @@ The prompts are in [`RIG_ART.md`](RIG_ART.md). In this order:
 
 Always edit from the **base**, never from another edit. Lay each one over the base at half opacity: if the head moved, throw it away.
 
-## 8. Hair layers
+## 7. Hair layers
 
 The hair is drawn apart from the character, so it can move without repainting the face behind it.
 
@@ -371,7 +409,7 @@ Do this after the still layers are right.
 
 **The game can't show full bodies, zoom or hair layers yet.** Keep making them this way. The code gets built when the first student's still layers are ready, so there's real art to test it with.
 
-## 9. Into the game
+## 8. Into the game
 
 Claude's part. Hand over the folder, hair plan included, and it will:
 
@@ -388,19 +426,18 @@ Keep each student's art together, outside the repo until it's ready for the game
 
 ```text
 ~/Documents/royale/art/<name>/
-  brief.md
+  brief.md                                                  step 1
   silhouettes-1.png  silhouettes-2.png                      step 2
-  concept.png  front.png                                    steps 3–4
-  back.png  side.png  head.png  head-back.png
-  expressions.png  hair.png  details.png  layers.png        step 5
-  design.png                                                step 6
-  rig/  base.png  eyes-half.png  …                          step 7
-        hair-plan.png  hair-front.png  hair-back.png        step 8
+  concept.png  front.png                                    step 3
+  head.png  reference-sheet.png                             step 4
+  design.png                                                step 5
+  rig/  base.png  eyes-half.png  …                          step 6
+        hair-plan.png  hair-front.png  hair-back.png        step 7
 ```
 
 ## Working with ChatGPT
 
-- **Images use up the plan quickly.** One per message, and explore with [silhouette sheets](#silhouette-sheets), which fit five ideas in one image.
+- **Images use up the plan quickly.** One per message, and explore with [silhouette sheets](#2-silhouettes), which fit five ideas in one image.
 - **Start a new chat for each step,** with only the pictures it needs attached. Long chats mix old versions back in.
 - **Describe what you see, not what you feel:** "mouth a short, straight, closed line", not "ambivalent".
 - **Say how much:** "about 6.5 heads tall", "cord a few millimeters wide".
@@ -409,7 +446,7 @@ Keep each student's art together, outside the repo until it's ready for the game
 
 ## Example: the knight
 
-At step 4. The outfit is settled; the style and expression aren't.
+At step 3. The outfit is settled; the style and expression aren't.
 
 ```text
 NAME, AGE:        The knight, 25
