@@ -1,18 +1,19 @@
 # Drawing a character rig
 
-Every picture a rigged close-up needs, how to draw each one, and prompts for making them with an AI image tool instead.
-The numbers come from Rena, the first rig (`images/rigs/rena/`), so a new character stands the same way she does in dialogue and in fights.
+Every picture a rigged character needs, how to draw each one, and prompts for making them with an AI image tool instead.
 
-**What's different from Rena:** she's one picture with her hair painted on. New characters have a **bald base**, with the **hair on its own layers**, so it can move without repainting the face behind it.
+**Characters are drawn whole, head to feet, once.** The game's camera zooms: in on the face to talk, out to the whole body when the moment wants it. So the face needs close-up detail, and the legs and shoes are really seen.
 
-> **The game can't show the hair layers yet.** Everything else here works today. See [What the code still needs](#what-the-code-still-needs) before drawing more than one character.
+**Rena is out of date.** She was the first rig, cut off at mid-thigh with her hair painted on. She stays in the game as she is until she's redrawn to these rules. Copy her drawing style and how detailed her face is, not her canvas or her layers.
+
+> **The game can't show a full-body rig, zoom, or show hair layers yet.** See [What the code still needs](#what-the-code-still-needs) before drawing more than one character.
 
 ## The list
 
 | # | File to deliver | What it is | Needed? |
 |---|---|---|---|
-| 1 | `design.png` | The finished character, hair on. A reference: never in the game | Yes |
-| 2 | `base.png` | Bald, eyes open, mouth closed, dressed | Yes |
+| 1 | `design.png` | The finished character, head to feet, hair on. A reference: never in the game | Yes |
+| 2 | `base.png` | The whole body, dressed, bald, eyes open, mouth closed | Yes |
 | 3 | `eyes-half.png` | Lids half down | Yes |
 | 4 | `eyes-closed.png` | Eyes shut, relaxed | Yes |
 | 5 | `mouth-half.png` | Mouth a little open | Yes |
@@ -21,6 +22,8 @@ The numbers come from Rena, the first rig (`images/rigs/rena/`), so a new charac
 | 8 | `hair-back.png` | Hair behind the head, neck and shoulders | If any shows |
 | 9 | `hair-front.png` | Bangs, side locks, anything in front of the face or body | Yes |
 | 10 | `hair-front-1.png`, `-2`, … (same for `back`) | The hair moving, frame by frame | Later: the still hair works without it |
+
+Files 1, 2, 8, 9 and 10 use the full canvas. Files 3 to 7 use the [face tile](#the-face-tile).
 
 **You don't need to draw** breathing (the game moves the chest), the eye glow (`glow.py` paints it) or the normal maps (made from the finished art, below).
 
@@ -41,25 +44,42 @@ Hair ornaments go on the hair layer they're tied to. Earrings go on the base.
 
 ### Canvas
 
-- **948 × 1659 px**, the same for every file, even one that's only a mouth. Never crop or move anything: files line up because they share a canvas.
-- **One drawn pixel is a solid 3 × 3 block**, on a grid that starts at the top left. So you're really drawing at **316 × 553** and enlarging 3× with nearest neighbor. Drawing at 316 × 553 and handing that in is fine too.
+- **640 × 1440 px**, the whole figure. Never crop or move anything: files line up because they share a canvas.
+- **One drawn pixel is one pixel.** Hand files in at that size, not enlarged. To look at them, enlarge by a whole number with nearest neighbor.
 - **PNG, 8-bit RGBA.** Every pixel is fully solid or fully see-through: no soft edges, no halo.
 
 ### Where things go
 
-| | Enlarged (948 × 1659) | Drawn (316 × 553) | Down the canvas |
-|---|---|---|---|
-| Top of the hair (buns, ornaments and stray strands may go higher) | y 117 | y 39 | 7% |
-| Top of the bald head | y 140 | y 47 | 8.5% |
-| Eye line | y 433 | y 144 | 26% |
-| Middle of the face, just under the eyes | x 474, y 468 | x 158, y 156 | 28% |
-| Chin | y 602 | y 201 | 36% |
-| Art has to reach | y 1659 | y 553 | 100% |
+| | On the canvas (640 × 1440) | On the face tile (316 × 553) |
+|---|---|---|
+| Top of the hair (buns, hats, ornaments and stray strands may go higher) | y 120 | y 39 (7%) |
+| Top of the bald head | y 128 | y 47 (8.5%) |
+| Eye line | y 225 | y 144 (26%) |
+| Middle of the face, just under the eyes | x 320, y 237 | x 158, y 156 (28%) |
+| Chin | y 282 | y 201 (36%) |
+| Soles of the feet | y 120 + 162 × their height in heads | not on it |
 
-- **Hair top to chin is what sets her size in the game.** Keep it at 485 px (162 drawn).
-- **A phone shows about x 61 to 887.** Hair and sleeves can go past that, but nothing important.
-- **The message box and the fight's buttons cover everything below about y 950.** It still has to be drawn, right down to the bottom edge, but don't spend your time there.
+- **The head is the same size for everyone:** hair top to chin is 162 px. That keeps every close-up alike.
+- **Height comes from the feet.** 6.5 heads tall puts the soles at y 1173, 7 at y 1254, 7.5 at y 1335 and 8, the tallest that fits, at y 1416. Zoomed out with their feet on the same ground, a tall character stands taller.
+- **Everything is finished, down to the shoes,** with see-through space under and around them. No ground and no shadow.
+- **Keep the outline inside the canvas,** hair, sleeves and props too. At 640 wide, arms can't stretch straight out to the sides.
 - **A slight head tilt is fine.** It has to be exactly the same in every file.
+
+### The face tile
+
+A window onto the canvas, 316 × 553, with its top left corner at **x 162, y 81**. It runs from above the hair to about mid-thigh, the same framing Rena has.
+
+The eyes, mouth and hurt face are drawn on it, because an image tool can't draw a good face on a whole body. A picture made on the tile goes back onto the canvas at that corner, and never anywhere else.
+
+### What each zoom shows
+
+| Shot | What's in view | So |
+|---|---|---|
+| **Close** (talking, as now) | Head to about the ribs (canvas y 400). The message box covers the rest | The face, hair, collar and shoulders carry the character |
+| **Fight** (as now) | A little further back | The same, with room for effects |
+| **Full** | All of them, only if the message box is out of the way | The silhouette and pose have to read. Drawn pixels are shrunk to a bit over half size, so fine patterns shimmer |
+
+When the game uses each shot, and whether there are others, isn't decided.
 
 ### Light and color
 
@@ -67,7 +87,7 @@ The game lights the art as it plays, so the art must be **evenly lit**.
 
 - Natural colors at normal brightness, with soft, low-contrast shading for form.
 - No sunlight, rim light, glow, strong shine or color cast. Left and right equally bright.
-- **No shadow from the hair on the base.** The hair moves; its shadow wouldn't.
+- **No shadow from the hair on the base,** and none on the ground. The hair moves; its shadow wouldn't.
 - Keep the small white highlights in the eyes.
 
 ### Face
@@ -79,33 +99,38 @@ The game lights the art as it plays, so the art must be **evenly lit**.
 
 ### 1. Design
 
-The finished character, hair on, in the final pose. Settle it before anything else, because every later file copies it.
+The finished character, head to feet, hair on, in the final pose. Settle it before anything else, because every later file copies it.
+
+- **One pose for every zoom.** Close up, the head angle, gaze and shoulders do the work. Zoomed out, the stance does.
+- **Hands, legs and feet are really seen.** Draw them as carefully as the clothes.
+- **Weight on the feet,** both or one, so they look planted when the background is behind them.
+- **Keep the face, neck and upper chest clear.** The chest rises as they breathe.
 
 ### 2. Base
 
-- Same pose, clothes and face as the design, with **no hair at all**: a smooth scalp in the skin's color, no hairline, stubble or shadow.
-- Draw what the hair was hiding: forehead, both ears, the sides of the face, neck, shoulders and clothes.
+- Same pose, clothes and face as the design, down to the shoes, with **no hair at all**: a smooth scalp in the skin's color, no hairline, stubble or shadow.
+- Draw what the hair was hiding: forehead, both ears, the sides of the face, neck, shoulders and clothes. Long hair hides a lot: draw the back, arms and legs behind it too.
 - Eyes open, brows relaxed, mouth closed. Eyelashes and brows stay on the base.
 - The base is only seen bald if the hair leaves a gap, but every gap shows it, so finish it properly.
 
 ### 3–4. Blink
 
-Start from a copy of the base and change only the eyes.
+Start from a copy of the base's face tile and change only the eyes.
 
 - **Half:** the upper lash line comes down to the middle of the eye. What's left of the iris below it doesn't change.
 - **Closed:** one dark lash line, curving gently down, low in the eye. Skin above it.
-- Rena's fit in a 282 × 105 box round both eyes. Half is up for about 50 ms, closed for 90.
+- Rena's fit in a 94 × 35 box round both eyes. Half is up for about 50 ms, closed for 90.
 
 ### 5–6. Mouth
 
-From a copy of the base, change only the mouth.
+From a copy of the base's face tile, change only the mouth.
 
 - **Half:** a small dark opening. **Open:** taller, with a row of teeth at the top and a bit of tongue.
-- Keep the corners where they are, so it doesn't slide as they talk. Rena's fit in 36 × 33.
+- Keep the corners where they are, so it doesn't slide as they talk. Rena's fit in 12 × 11.
 
 ### 7. Hurt
 
-From a copy of the base, change the brows, eyes and mouth.
+From a copy of the base's face tile, change the brows, eyes and mouth.
 
 - Near eye squeezed shut, far eye narrowed, brows pulled down to the nose, teeth clenched.
 - **Leave part of one iris showing,** so it can go on glowing if they're hit in the middle of a cast. If the bangs cover one eye, that's the one to shut.
@@ -128,7 +153,7 @@ Get the still hair into the game first. It's frame 1's starting point, and the c
 
 **By hand, for big movement:**
 
-- **Draw at 316 × 553,** full canvas, one file per frame. Don't draw on the enlarged version.
+- **Draw on the full canvas, 640 × 1440,** one file per frame. Only the part where the hair is goes in the game, so hair to the knees costs more memory than a bob.
 - **Rough it first.** Block the hair in as flat shapes, play the loop, and only then draw the strands. Changing the movement after that means redrawing everything.
 - **8 to 12 frames** for a loop, the last leading back into the first. Rena's are up for 280 ms each; big movement wants about 80 to 120 ms.
 - **Keep a calm loop and a gust apart.** The calm one is what's up nearly all the time, behind reading and fighting. A gust plays once, and starts and ends on the calm loop's first frame.
@@ -148,7 +173,7 @@ They tell the light which way each part faces. Make them last: any change to the
 | For | How |
 |---|---|
 | Base | `scripts/rigs/portrait.py` with Sprite Fusion, as in [its README](../../scripts/rigs/README.md). The face is one smooth shape, with nothing for the nose, eyes or mouth |
-| Hair, still | Sprite Fusion's normal map tool, from a copy at half the drawn size (158 × 276), then enlarged |
+| Hair, still | Sprite Fusion's normal map tool, from a copy at half size, then enlarged. Do the head and the body separately if it won't take the whole canvas |
 | Hair, moving | One for each frame, so the light moves with it. Don't make them by hand: this needs a script (see [What the code still needs](#what-the-code-still-needs)) |
 | Eyes, mouth, hurt | None: they use the base's |
 
@@ -156,13 +181,29 @@ They tell the light which way each part faces. Make them last: any change to the
 
 ### How it works
 
-1. **Output 1024 × 1792 PNG** (or the tool's nearest 4:7 size). It's the same shape as our canvas.
-2. **Make them in order:** design, base, then everything else. Attach the picture each prompt says to.
-3. **Edit, don't generate.** After the design, use the tool's edit mode, with a mask if it has one. A new picture never lines up.
-4. **Ask for a flat green background,** not transparency. Tools often fake transparency or leave soft edges, and green can be cut out cleanly. If the character has green on them, use magenta (`#FF00FF`) in every prompt.
-5. **Shrink it to 316 × 553** with nearest neighbor and enlarge it 3×. AI "pixels" are rarely on a true grid; this puts them on one.
-6. **Cut out the green,** and check that no edge pixel is tinted.
-7. **Lay it over the base** at half opacity. If the head moved or changed size, throw it away and run it again: nudging it never quite works.
+A tool can't draw a whole body and a close-up face in one picture: the face gets too few pixels. So the figure is made once for the pose, then redrawn in **tiles**, each an enlarged piece of it.
+
+| Tile | Where on the canvas | Size | Ask the tool for |
+|---|---|---|---|
+| Face | x 162, y 81 | 316 × 553 | 1024 × 1792 (or its nearest 4:7) |
+| Top | x 0, y 0 | 640 × 640 | its largest square |
+| Middle | x 0, y 400 | 640 × 640 | its largest square |
+| Bottom | x 0, y 800 | 640 × 640 | its largest square |
+
+1. **Make the whole figure** (prompt 1). Shrink it with nearest neighbor until hair top to chin is 162 px, and place it on the canvas by the table above.
+2. **Redraw it tile by tile** (prompt 1b): the face first, then top, middle and bottom. Cut each tile from the canvas **after** the last one is pasted in, so it continues from finished art.
+3. **Shrink each result to the tile's size** with nearest neighbor and paste it at its corner. The face tile always goes on top. AI "pixels" are rarely on a true grid; this puts them on one.
+4. **Fix the joins by hand,** or ask Claude. The tiles overlap by 240 px, so put the join along a fold or a hem.
+5. **That's `design.png`.** Make the base from it (prompt 2) on the face tile, and on any other tile with hair in it.
+6. **Eyes, mouth and hurt face:** the face tile only.
+7. **Hair:** the face tile, and any other tile the hair reaches.
+
+For every tile:
+
+- **Edit, don't generate.** Use the tool's edit mode, with a mask if it has one. A new picture never lines up.
+- **Ask for a flat green background,** not transparency. Tools often fake transparency or leave soft edges, and green can be cut out cleanly. If the character has green on them, use magenta (`#FF00FF`) in every prompt.
+- **Cut out the green,** and check that no edge pixel is tinted.
+- **Lay it over the picture it came from** at half opacity. If the body moved or changed size, throw it away and run it again: nudging it never quite works.
 
 **For the eyes, mouth and hurt face, small changes elsewhere don't matter:** only that area is cut out and used.
 
@@ -170,13 +211,13 @@ They tell the light which way each part faces. Make them last: any change to the
 
 - the roots and canvas don't drift, and the last frame leads back into the first
 - locks keep their number, shape and color from frame to frame
-- frames survive being shrunk to 316 × 553 without crawling edges
+- frames survive being shrunk to the tile's size without crawling edges
 
 Even one that fails can be good **motion reference** to draw over.
 
 ### The rules block
 
-Paste this at the end of **every** prompt below.
+Paste this at the end of **every** prompt below. It's written for the face tile. For the square tiles, change `Portrait, 1024x1792` to `Square` and `316x553` to `640x640`.
 
 ```text
 THIS IS A LAYERED GAME ASSET
@@ -207,20 +248,21 @@ DO NOT INCLUDE
 Scenery, particles, text, interface, watermark, checkerboard, extra characters or multiple views.
 ```
 
-### Prompt 1: design
+### Prompt 1: the whole figure
 
 **For a student, use the one in [`CHARACTER_ART.md`](CHARACTER_ART.md#6-rig-pose) instead:** it works from finished concept art and has a pose with personality. This one is for starting from words alone.
 
 Attach: a style reference, if you have one (`rigs/rena/base.png` works). Fill in the brackets.
 
 ```text
-Create a character sprite for a 2D visual novel game. If an image is attached, match only its drawing style, not its character.
+Create a full-body character sprite for a 2D visual novel game. If an image is attached, match only its drawing style, not its character or framing.
 
 CHARACTER
 - [name], an adult [woman/man], [two or three words on their manner]
+- Build: [height in heads] heads tall, [figure], natural shoulders, natural neck length
 - Hair: [color, length, bangs, side locks, ornaments and which side they're on]
 - Eyes: [color]. Brows: [color, shape]
-- Clothes: [each piece and its colors]
+- Clothes: [each piece and its colors, shoes included]
 
 EXPRESSION
 - Calm, neutral, looking at the viewer. Both eyes fully open, mouth closed
@@ -230,22 +272,40 @@ HAIR (it will be split into separate layers)
 - [Bangs clear of both eyes / Bangs partly cover the eye on the left of the image]. At least one eye and one eyebrow stay mostly visible
 - No wispy or semi-transparent strands
 
+POSE
+- [stance], weight clearly on the feet, head upright or tilted very slightly
+- Hands away from the face, neck, hair and upper chest. Exactly two arms and two hands
+
 FRAMING
-- One character facing the viewer, head upright or tilted very slightly
-- Top of the hair 7% down from the top edge. Only ornaments or buns go higher
-- Eyes 26% down, chin 36% down
-- Face centered horizontally, about 24% of the canvas width
-- Shoulders about 75% of the canvas width
-- Arms relaxed at the sides, hands out of frame or hidden
-- Body and clothes continue solidly to the bottom edge, ending at mid-thigh, with no fade or gap
-- Nothing cut off at the top, left or right
+- The whole figure from the top of the hair to the soles of the shoes, centered, as large as fits
+- Empty space on every side. Nothing cut off
+- Seen straight on at chest height: no low or high camera angle, no foreshortening
+- No ground, no shadow under the feet
 ```
 
-The rules block says to match the attached image's framing. For this prompt only, delete that line.
+In the rules block, delete the line about matching the attached image's framing and the line about the 316x553 sprite.
+
+### Prompt 1b: a tile
+
+Attach: the tile, cut from the canvas and enlarged with nearest neighbor to the size you ask for. For the face, attach `head.png` too, if there is one.
+
+```text
+The attached image is an enlarged piece of a larger game sprite, so it looks rough. Redraw it cleanly with more detail, as one piece of the same sprite. [The second image shows the same character's face: match it exactly.]
+
+KEEP EXACTLY THE SAME
+- The position, size, angle and outline of every shape. Everything that touches an edge of the image still touches it at the same place
+- The pose, clothes, colors and expression
+
+IMPROVE
+- [Face: eyes, lashes, brows, mouth and locks of hair, clear and finely drawn]
+- [Top / middle / bottom: folds, seams, hands, fastenings, shoes, each material's texture]
+
+Do not complete the figure, add anything outside this piece, or center it.
+```
 
 ### Prompt 2: base
 
-Attach: the design.
+Attach: the design's face tile. If the hair reaches another tile, do that one too, with only the lines that apply to it.
 
 ```text
 Edit the attached image. Remove all of the character's hair and hair ornaments. This is the bottom layer of a layered sprite: the hair is a separate layer that will be placed on top, so the character must be completely bald here.
@@ -266,7 +326,7 @@ KEEP EXACTLY THE SAME
 
 ### Prompt 3: eyes half closed
 
-Attach: the **base**. Mask: both eyes.
+Attach: the **base**'s face tile. Mask: both eyes.
 
 ```text
 Edit the attached image. Change only the eyes: the character is halfway through a blink.
@@ -281,7 +341,7 @@ Everything else stays exactly the same, pixel for pixel: eyebrows, nose, mouth, 
 
 ### Prompt 4: eyes closed
 
-Attach: the **base**, not the half-closed one. Mask: both eyes.
+Attach: the **base**'s face tile, not the half-closed one. Mask: both eyes.
 
 ```text
 Edit the attached image. Change only the eyes: both are closed, in the middle of a relaxed blink.
@@ -296,7 +356,7 @@ Everything else stays exactly the same, pixel for pixel: eyebrows, nose, mouth, 
 
 ### Prompt 5: mouth half open
 
-Attach: the **base**. Mask: the mouth.
+Attach: the **base**'s face tile. Mask: the mouth.
 
 ```text
 Edit the attached image. Change only the mouth: it is slightly open, partway through a word.
@@ -310,7 +370,7 @@ Everything else stays exactly the same, pixel for pixel: eyes, eyebrows, nose, b
 
 ### Prompt 6: mouth open
 
-Attach: the **base**. Mask: the mouth. Use prompt 5 with these lines instead of the first two bullets:
+Attach: the **base**'s face tile. Mask: the mouth. Use prompt 5 with these lines instead of the first two bullets:
 
 ```text
 - Open in mid-speech, about half as tall as it is wide: dark inside, a thin row of upper teeth, a little tongue at the bottom
@@ -321,7 +381,7 @@ Change its first line to "it is open, in the middle of a word."
 
 ### Prompt 7: hurt
 
-Attach: the **base**. Mask: the face from above the brows to under the mouth.
+Attach: the **base**'s face tile. Mask: the face from above the brows to under the mouth.
 
 ```text
 Edit the attached image. Change only the eyebrows, eyes and mouth: the character has just been hit and winces in pain.
@@ -339,7 +399,7 @@ If their head faces the other way, or bangs cover the eye on the right, swap lef
 
 ### Prompt 8: front hair
 
-Attach: the **design**, and the **base** as a second image if the tool takes two.
+Attach: the **design**'s face tile, and the **base**'s as a second image if the tool takes two. If this hair reaches another tile, do that one too.
 
 ```text
 Edit the attached image of the finished character. Keep only the hair that is in FRONT of the face and body, and replace everything else with flat #00FF00 green. This is the top layer of a layered sprite: it will be placed over a bald version of the same character.
@@ -362,7 +422,7 @@ COMPLETE IT
 
 ### Prompt 9: back hair
 
-Attach: the **design**.
+Attach: the **design**'s face tile. If this hair reaches another tile, do that one too.
 
 ```text
 Edit the attached image of the finished character. Keep only the hair that is BEHIND the head, neck and body, and replace everything else with flat #00FF00 green. This is the bottom layer of a layered sprite: the character's head and body will be placed on top of it.
@@ -385,6 +445,9 @@ REPLACE WITH GREEN
 | What you see | Say or do |
 |---|---|
 | The head moved or changed size | Run it again from the base. Use a mask |
+| It drew a whole figure instead of the tile | "This is a crop. Keep everything cut off at the edges exactly where it is." |
+| A tile doesn't meet the one above | Cut it again from the canvas with the finished tile pasted in, so more of the join is already right |
+| Head too big or legs too short, zoomed out | Fix it in the whole figure and start the tiles again. Tiles can't change proportions |
 | The base has hair, stubble or a hairline | "Completely bald. Remove all remaining hair and any darker area on the scalp. Change nothing else." |
 | Bald scalp shows around the front hair | "Extend the hair over the entire top of the head. Change nothing else." |
 | A face or mannequin under the hair | "Replace everything that is not hair with flat #00FF00." |
@@ -394,10 +457,13 @@ REPLACE WITH GREEN
 
 ## Before you hand it in
 
-- [ ] Every file is 948 × 1659 (or 316 × 553), and nothing is cropped
-- [ ] Zoomed in, every drawn pixel is one solid 3 × 3 block
+- [ ] The design, base and hair are 640 × 1440, the face pictures 316 × 553, and nothing is cropped
+- [ ] Every drawn pixel is one pixel, with none bigger or smaller than the rest
 - [ ] No half-see-through pixels, and no green left on the edges
-- [ ] Hair top at y 117, chin at y 602, art down to the bottom edge
+- [ ] Hair top at y 120, chin at y 282, soles where their height puts them
+- [ ] Hands, legs and shoes are finished, with no ground or shadow
+- [ ] No joins between tiles show, close up or zoomed out
+- [ ] It looks right at three sizes: the face alone, head to ribs, and the whole figure 480 px tall
 - [ ] Flicking between the base and each face file, only the eyes, mouth or brows change
 - [ ] All layers stacked look like the design, with no scalp or gaps showing
 - [ ] The base has both eyes and brows finished, under the bangs too
@@ -422,9 +488,13 @@ Where the parts and the face are goes in `src/data/rigs/<name>.ts`, listed in `i
 
 ## What the code still needs
 
+- **Full-body rigs at drawn size.** Rena's art is enlarged 3× in its file, and the breathing and light assume it. A full body enlarged like that would be 1920 × 4320, about 130 MB of memory with its normal map and working copies, and taller than some phones can load. At drawn size it's about 15 MB, less than Rena takes now.
+- **A camera for the stage.** The stage has one fixed close-up for stories (`CLOSE_UP`) and one for fights (`FIGHT_CLOSE_UP`). It needs shots it can move between smoothly, a way for stories to ask for one (a tag), and somewhere for the message box to go in a full shot. Effects aimed at the character have to follow.
+- **Clean shrinking.** A full shot draws the art smaller than it was made, which can make fine lines shimmer as they breathe or zoom.
 - **Hair layers.** A rig draws its parts over the base, and the only hair part is `bangs`. It needs hair in front and hair behind, each with its own frames, normal maps and timing, and a gust that plays once.
 - **The glow under the hair.** It's added on top of everything now, so it would shine through bangs over an eye. The hair in front has to cover it, on every frame.
-- **Hair frames at drawn size.** Enlarged, a full-canvas frame and its normal map take about 12.6 MB of memory: 150 MB for twelve, too much for a phone. At 316 × 553 it's about 1.4 MB, or 17 MB for twelve.
+- **Hair frames cut to where the hair is.** A frame and its normal map the size of the whole canvas take about 7.4 MB: 88 MB for twelve, too much for a phone. Cut to the size of the face tile it's about 1.4 MB, or 17 MB for twelve.
+- **Rena, redrawn** to the full canvas with hair layers. Until then the game has to show both kinds.
 - **Normal maps for hand-drawn hair.** A script that makes one from each frame's strands, the same way every time, or the light will flicker.
 - **The normal map scripts.** `portrait.py` expects the hair to be painted on the base, and `sway.py` cuts its locks out of the base too. Both need to work from separate layers.
-- **A tool to cut the parts out.** Rena's were cut with a one-off script that isn't in the repo.
+- **A tool to join the tiles** and to cut the parts out. Rena's were cut with a one-off script that isn't in the repo.

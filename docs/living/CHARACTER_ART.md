@@ -8,11 +8,11 @@ This doc covers the design. [`RIG_ART.md`](RIG_ART.md) covers the rig pictures: 
 | # | Step | You end with | Go on when |
 |---|---|---|---|
 | 1 | [Brief](#1-brief) | Half a page of words | You can say the design in one sentence |
-| 2 | [Explore](#2-explore) | 3 to 6 rough full bodies | One silhouette is clearly them |
+| 2 | [Explore](#2-explore) | Sheets of ink silhouettes, then one rough full body | One silhouette is clearly them |
 | 3 | [Refine](#3-refine) | One full body, `concept.png` | Nothing left to change about the outfit |
 | 4 | [Game style](#4-game-style) | The same full body in Rena's style, `front.png` | Next to Rena, they look like the same game |
 | 5 | [Reference sheets](#5-reference-sheets) | Back, side, head, details, expressions | You could draw them from any angle without guessing |
-| 6 | [Rig pose](#6-rig-pose) | `design.png`, framed for the game | It passes the phone check |
+| 6 | [Rig pose](#6-rig-pose) | `design.png`, the whole body in the pose the game shows | It passes the zoom check |
 | 7 | [Base and face](#7-base-and-face) | Bald base, blink, mouth, hurt | Flicking between them, only the face changes |
 | 8 | [Hair layers](#8-hair-layers) | Front hair, back hair, and later their moving frames | Stacked on the base, they look like `design.png` |
 | 9 | [Into the game](#9-into-the-game) | A character who moves | They blink, talk and wince in dialogue and a fight |
@@ -62,8 +62,9 @@ Each step has to work before you go on to the next.
 - **Hair:** a few large, clear locks with a root and a tip. No wisps. They're what sways.
 - **Eyes:** at least one eye and one brow mostly clear, so blinks and winces read.
 - **Mouth:** nothing over it. Lip color has to match in every mouth picture.
-- **What matters goes high.** The message box covers everything from about the bottom of the ribs down. Skirt, legs and boots only show in full-body art.
-- **Small patterns turn to noise.** Mesh, stripes and stitching have to be readable at 316 × 553.
+- **The whole body is in the game,** and the camera zooms in and out. Close up, only head to ribs shows, above the message box. Zoomed out, it's all of them.
+- **Design for both.** They have to be recognizable from the face, hair and collar alone, and from the whole silhouette alone.
+- **Small patterns turn to noise,** most of all zoomed out. Mesh, stripes and stitching have to read with the whole figure 480 px tall.
 
 ### Mistakes already made
 
@@ -109,14 +110,89 @@ POSE:             [what the body does, and what it says about them]
 
 ## 2. Explore
 
-Loose and fast, style ignored. Change the **idea** each time, not the details.
+Two parts: ink silhouettes to find the shape, then one full body from the shape you pick. Loose and fast. Change the **idea** each time, not the details.
 
-Attach: the uniform sheet. Run it once per idea.
+### Silhouette sheets
+
+Five versions on one sheet, solid black ink, almost no face. A sheet is one image, so ten ideas cost two. At this size only shape, pose and hair show, which is all you're choosing.
+
+**1. Write one line per version.** This is where the variety comes from: left to itself, the tool draws five slim people in long black coats. Each line has the same six parts:
+
+```text
+[n]. [NICKNAME]. [The one big thing: which uniform layer changes, and into what]. [The rest of the outfit, plain].
+Hair: [a big, clear shape]. Shape: [the outline as a simple object: a bell, a lantern, a comma with a long tail].
+[Pose, showing their personality]. [One prop at most].
+```
+
+Example, the thief's T2:
+
+```text
+2. SLEEVES. A cropped uniform blazer whose sleeves are huge, wide and far longer than her hands, over a high black neck; slim trousers, flat split-toe shoes.
+Hair: topknot bun with one very long thin ponytail falling from it. Shape: a small body between two hanging bells.
+Standing slack and pigeon-toed, head cocked, smirking, the points of several thin blades just peeking from the sleeve openings.
+```
+
+To find ideas, go through these, one per version:
+
+- **Each uniform layer:** cloak, blazer, shirt, tie, skirt or trousers. Make it huge, cropped, lopsided, split, or worn wrong
+- **How they fight.** Hidden blades say "many hits" better than two knives do
+- **What they're like:** bored, smug, sulking, showing off
+- **The balance of black and white.** Make at least one version mostly white
+- **The pose:** no two alike. Standing, crouching, mid-air, walking, leaning
+
+**2. Make the sheets.** Attach `silhouette-style.png` (the owner's ink sheet) and `uniform.png`, both in `~/Documents/royale/art/reference/`. Don't attach mood boards: turn what you like in them into words, or their outfits take over.
+
+```text
+Make one image. The first attached image is a silhouette sheet: match its drawing style and layout. The second is the school uniform every figure starts from: a stiff black cloak with lapels and pale piping, white collared shirt, striped tie, black pleated skirt or black trousers. Don't add details of your own.
+
+WHO
+All five figures are different designs for one character: [name], an adult of [age], at a modern dueling academy. Class: [class]. [How they fight, in one sentence.] Personality: [three words]. Build: [build].
+
+IMAGE
+A silhouette ideation sheet. Landscape, 1536x1024. Five full-body figures in one row, evenly spaced, same scale, feet on the same line, a clear gap of white between them, nothing cropped or overlapping. White paper with faint pale blue ruled lines.
+
+STYLE, as in the first image
+Quick black ink brush-pen sketch. Clothes are big solid black shapes with rough edges and only a few thin white scratch lines for folds, lapels and edges. Shirts and skin are bare white paper. Faces are tiny and minimal: a few strokes. A fast scribbled black shadow slants from the feet. Loose, confident, unfinished. No grey shading, color, screentone or polish.
+
+DESIGN RULES
+- Each outline must be recognizable if filled in solid black, and clearly different from the other four: width, height, hem and stance
+- Each figure changes one garment of the uniform radically in shape. The rest stays plain, and something of the uniform stays visible
+- Real modern clothes someone could wear, not armor or costume. At most one simple prop each. No jewelry, straps, belts or ornaments
+- Always the same kind of person, but outline, hairstyle, black-to-white balance and pose are strongly different, exactly as described. Only the garments described
+- Hair is part of the silhouette: draw each hairstyle big and clear
+- Mood: [the class's look crossed with a modern fashion, like "JRPG ninja crossed with techwear"]
+- Adults, natural shoulders, normal neck length, two arms and two hands each. Fully dressed, no pin-up poses
+- No text, letters, numbers or signature
+
+THE FIVE FIGURES, left to right
+[your five lines]
+```
+
+**For a sheet of different classes** instead of one character, take out WHO and start each line with the class and a build: "KNIGHT, woman, short and sturdy". Vary height, weight and hair on purpose.
+
+**3. Number them** (T1, T2…), after the image is made, because the tool gets numbers wrong. Carry on counting on the next sheet, so "T2's sleeves with T8's hair" always means something.
+
+**4. Choose.**
+
+- [ ] Shrunk to a thumbnail, you can still name the class
+- [ ] The big idea shows in the whole silhouette, and something of it shows above the ribs too, for close-ups
+- [ ] The mouth isn't covered, or the mask can come down
+- [ ] It says how they fight, or what they're like, and not only "cool clothes"
+
+Mixing parts of two or three is normal. If none works, change the ideas, not the wording.
+
+**Or ask Claude:** "silhouettes for the mage, ten versions". It reads their fight and dialogue in the game, writes the lines, makes the sheets through Codex on your ChatGPT plan, and numbers them.
+
+### One full body
+
+The shape you picked, drawn properly for the first time.
+
+Attach: the uniform sheet, and the silhouette you picked, cropped out of its sheet.
 
 ```text
 Full-body character concept art, head to toe, for a modern dark academia war academy. JRPG class design in the spirit of Final Fantasy, with a school uniform altered as boldly as in Persona 5 or Jujutsu Kaisen.
 
-The attached image is the school's baseline uniform. Design one student who has made it their own.
+The first attached image is the school's baseline uniform. The second is a rough silhouette of one student who has made it their own: keep its outline, hair and pose, and ignore how it is drawn.
 
 WHO: [name], an adult of [age]. Class: [class]. [One sentence]
 IDEA: [the silhouette contrast, and the modern garment that stands for the class]
@@ -134,8 +210,6 @@ EXPRESSION: [mouth, brows, lids]
 
 Plain light background. One figure, feet visible, empty space around them. No text.
 ```
-
-**Choose by shape:** shrink them to thumbnails, or fill them with black. Pick the one you can still name.
 
 ## 3. Refine
 
@@ -204,16 +278,17 @@ Exactly the same character, outfit, colors, proportions and pixel-art style as t
 
 ## 6. Rig pose
 
-The one drawing the whole rig is made from: closer, and framed for a phone.
+The one drawing the whole rig is made from: head to feet, because the game zooms in and out on it.
 
-- **Three-quarter or tilted is fine.** The same pose has to hold in every later file, so choose one they'd stand in all day.
+- **Three-quarter or tilted is fine.** The same pose has to hold in every later file, so choose one they'd stand in all day, in dialogue and in a fight.
 - **Leave the face, neck and upper chest clear.** No hands near the mouth or hair, and nothing crossing the chest, which rises as they breathe.
-- **Put the personality high:** head angle, shoulders, gaze. Anything below the ribs is behind the message box.
+- **Put the personality in both halves:** head angle, shoulders and gaze for close-ups, the stance for the whole body.
+- **Hands, legs and shoes are finished art now,** and the feet carry their weight.
 
-Attach: `front.png` and `head.png`. Add [the rules block](RIG_ART.md#the-rules-block) to the end, without its line about matching the attached image's framing. Use this in place of prompt 1 in `RIG_ART.md`.
+Attach: `front.png` and `head.png`. Add [the rules block](RIG_ART.md#the-rules-block) to the end, without its lines about matching the attached image's framing and about the 316x553 sprite. Use this in place of prompt 1 in `RIG_ART.md`.
 
 ```text
-Create this character's sprite for a 2D visual novel game. The attached images are the same character: match their face, hair, outfit, colors and pixel-art style exactly.
+Create this character's full-body sprite for a 2D visual novel game. The attached images are the same character: match their face, hair, outfit, colors and pixel-art style exactly.
 
 POSE
 - [pose], [facing slightly left / right], shoulders relaxed
@@ -227,14 +302,20 @@ HAIR (it will be split into separate layers)
 - At least one eye and one eyebrow mostly visible
 
 FRAMING
-- Top of the hair 7% down from the top edge. Only a bun or ornament goes higher
-- Eyes 26% down, chin 36% down
-- Face centered horizontally, about 24% of the canvas width
-- Body and clothes continue solidly to the bottom edge, ending at mid-thigh
-- Nothing important within 7% of the left or right edge
+- The whole figure from the top of the hair to the soles of the shoes, centered, as large as fits
+- [height in heads] heads tall
+- Empty space on every side. Nothing cut off
+- Seen straight on at chest height: no low or high camera angle, no foreshortening
+- No ground, no shadow under the feet
 ```
 
-**The phone check:** cover everything below 57% of the height and shrink it to a phone's width. You should still know who they are, what class they are and what mood they're in.
+The face comes out rough at this size. Next, redraw it [tile by tile](RIG_ART.md#how-it-works) (prompt 1b), so it holds up close.
+
+**The zoom check:** look at it three ways on a phone. You should know who they are, what class they are and what mood they're in each time.
+
+- The face alone
+- Head to ribs, as in dialogue
+- The whole figure, small
 
 Save it as `design.png`.
 
@@ -242,9 +323,9 @@ Save it as `design.png`.
 
 The prompts are in [`RIG_ART.md`](RIG_ART.md). In this order:
 
-1. **Put `design.png` on the grid:** 316 × 553, then enlarged 3× to 948 × 1659, both with nearest neighbor. Do this first, or nothing after it lines up.
-2. `base.png`: **bald**, eyes open, mouth closed (prompt 2)
-3. `eyes-half.png`, `eyes-closed.png` (prompts 3 and 4)
+1. **Put `design.png` on the canvas:** 640 × 1440, hair top at y 120, chin at y 282 ([where things go](RIG_ART.md#where-things-go)). Do this first, or nothing after it lines up.
+2. `base.png`: the whole body, **bald**, eyes open, mouth closed (prompt 2)
+3. `eyes-half.png`, `eyes-closed.png` (prompts 3 and 4), on the [face tile](RIG_ART.md#the-face-tile), like 4 and 5
 4. `mouth-half.png`, `mouth-open.png` (prompts 5 and 6)
 5. `face-hurt.png` (prompt 7)
 
@@ -276,7 +357,7 @@ Both keep the full canvas and never move on it.
 Stack back hair, base, front hair.
 
 - [ ] It looks like `design.png`, with no scalp or gaps
-- [ ] Nudge the front hair 3 drawn pixels left, then right: no bald edge, no hole
+- [ ] Nudge the front hair 3 pixels left, then right: no bald edge, no hole
 - [ ] Hide the base: the back hair is one solid mass, with no body-shaped hole
 - [ ] Swap in each eye picture and `face-hurt.png`: they still read under the bangs
 - [ ] No skin, face or shadow is left in either hair picture
@@ -288,13 +369,13 @@ Do this after the still layers are right.
 - **A small sway needs no drawing.** A script can slide each lock, using the roots, tips and swings from your plan.
 - **Big movement is drawn by hand:** 8 to 12 frames, front and back together, named `hair-front-1.png`, `hair-back-1.png` and so on. The rules are in [`RIG_ART.md`](RIG_ART.md#10-hair-moving). Image tools redraw the strands every time, so their frames flicker: use them as motion reference at most.
 
-**The game can't show hair layers yet.** Keep making them this way. The code gets built when the first student's still layers are ready, so there's real art to test it with.
+**The game can't show full bodies, zoom or hair layers yet.** Keep making them this way. The code gets built when the first student's still layers are ready, so there's real art to test it with.
 
 ## 9. Into the game
 
 Claude's part. Hand over the folder, hair plan included, and it will:
 
-- build the hair layers into the game, the first time (what's missing is in [`RIG_ART.md`](RIG_ART.md#what-the-code-still-needs))
+- build full-body rigs, the zooming camera and hair layers into the game, the first time (what's missing is in [`RIG_ART.md`](RIG_ART.md#what-the-code-still-needs))
 - make the small sway from the still hair
 - cut the parts out and measure where they go
 - make the normal maps and the eye glow
@@ -308,6 +389,7 @@ Keep each student's art together, outside the repo until it's ready for the game
 ```text
 ~/Documents/royale/art/<name>/
   brief.md
+  silhouettes-1.png  silhouettes-2.png                      step 2
   concept.png  front.png                                    steps 3–4
   back.png  side.png  head.png  head-back.png
   expressions.png  hair.png  details.png  layers.png        step 5
@@ -318,7 +400,7 @@ Keep each student's art together, outside the repo until it's ready for the game
 
 ## Working with ChatGPT
 
-- **Images use up the plan quickly.** One per message, and only make several while exploring.
+- **Images use up the plan quickly.** One per message, and explore with [silhouette sheets](#silhouette-sheets), which fit five ideas in one image.
 - **Start a new chat for each step,** with only the pictures it needs attached. Long chats mix old versions back in.
 - **Describe what you see, not what you feel:** "mouth a short, straight, closed line", not "ambivalent".
 - **Say how much:** "about 6.5 heads tall", "cord a few millimeters wide".
