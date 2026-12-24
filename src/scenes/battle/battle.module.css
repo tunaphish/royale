@@ -303,6 +303,14 @@ background: linear-gradient(115deg, var(--kind) 0 48%, var(--kind-mid) 48% 76%, 
   pointer-events: none;
 }
 
+/* a cutscene's words, over the empty controls' scrim: they play themselves */
+.cutscene {
+  z-index: 4;
+  pointer-events: none;
+  background: none;
+  font-size: 20px;
+}
+
 /* the message box, over the controls: the enemy's talk, the fight's end, the menu */
 .box {
   position: absolute;

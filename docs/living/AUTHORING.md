@@ -127,6 +127,7 @@ Music and ambience stop when the story ends.
 | `#fade in [ms]` | Fades the stage back from black. |
 | `#transition <kind> <out\|in> [ms]` | Goes to black, or back from it, with a transition. Kinds: `fade` (the same as `#fade`) and `iris` (a circle closes on the middle of the stage, or opens from it). 1000ms unless you give a time: `#transition iris out 800`. |
 | `#wait <ms>` | Holds the story there for a moment before what follows (the tags after it, then the next line). A tap ends the wait early. |
+| `#at <seconds>` | Only for a scene that plays itself to a song (`data/cutscenes.ts`): holds it until the song is this far in, so what follows lands on a beat: `#at 4.05`. Every line in one needs its own `#at`, with room to be read before the next. Does nothing in other stories. |
 | `#card <text>` | A card over the whole screen (`#card Two days later`), with the new-day sound. The story waits for it; taps don't skip it. |
 
 Tags take effect the moment the story reaches them, so set things up in the

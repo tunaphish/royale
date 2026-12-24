@@ -6,11 +6,13 @@ import GameSession from '../../plugins/GameSession';
 import { StoryPlayer } from '../story/StoryPlayer';
 import { StoryStore } from '../story/storyStore';
 import { SceneSong } from '../common/sceneSong';
+import { SongClock } from '../common/songClock';
+import { CUTSCENES, type CutsceneDef } from '../../data/cutscenes';
 import ReactOverlay from '../../plugins/ReactOverlay';
 import type { FxSystem } from '../../fx/FxSystem';
 import { Stage } from '../../stage/Stage';
 import { HIT_STOP_MS, MATCH_CONTENT, TEST_LOADOUT } from '../../data/battle';
-import { FIGHT_CLOSE_UP } from '../../data/battleLook';
+import { FIGHT_CLOSE_UP, OPENING } from '../../data/battleLook';
 import { narrowContent, narrowEnemy } from '../../model/battle/narrow';
 import { DRESSED_ROUND_STORY, ENEMIES, SHELVED_ENEMIES } from '../../data/enemies';
 import type { Duel, DuelEvent } from '../../model/battle/duel';
@@ -52,6 +54,10 @@ export type BattleData = {
   fleeable?: boolean | string;
   /** A place to fight in (as `#place` takes it, `data/places.ts`), instead of the enemy's own background. */
   place?: string;
+  /** A scene that plays itself first (a key in `CUTSCENES`), the fight starting on its song's drop. */
+  cutscene?: string;
+  /** Fighting it again: the scene isn't played twice, only the opening, its song from there. */
+  again?: boolean;
   /** The scene to go back to when the fight ends, handed a `{ fight: FightOutcome }`. */
   returnTo?: string;
   /** At most this many rounds, if fewer than the enemy's own (a duel week's training is 1, an elite 2). */
@@ -146,6 +152,12 @@ export class Battle extends Phaser.Scene {
   /** Counts fights, to remount the view on each (see `create`). */
   private fight = 0;
   private setup: BattleData = {};
+  /** The scene before the fight, if it has one, its song and the song's time. */
+  private cutscene: CutsceneDef | null = null;
+  private song: SceneSong;
+  private songClock: SongClock | null = null;
+  /** How much of the opening has played, by the song's time. */
+  private openedMs = 0;
 
   constructor() {
     super(sceneConfig);
@@ -159,6 +171,8 @@ export class Battle extends Phaser.Scene {
     this.enemy = data.dressAs ? { ...enemy, name: characterName(data.dressAs), character: data.dressAs } : enemy;
     this.enemy = narrowEnemy(this.enemy, { rounds: Number(data.rounds) || undefined });
     this.setup = data;
+    this.cutscene = data.cutscene ? CUTSCENES[data.cutscene] ?? null : null;
+    if (data.cutscene && !this.cutscene) throw new Error(`[Battle] no cutscene "${data.cutscene}" in data/cutscenes.ts`);
     this.exit = new SceneExit(this);
   }
 
@@ -179,7 +193,7 @@ export class Battle extends Phaser.Scene {
     const look = this.setup.place ? placeLook(this.setup.place) : undefined;
     // the story player owns what's on the stage, as in every story scene; the battle's stage poses on top of it
     const story = new StoryStore();
-    story.setBackground(look?.background ?? this.enemy.background);
+    story.setBackground(this.cutscene?.background ?? look?.background ?? this.enemy.background);
     story.setForeground(look?.foreground ?? null);
     story.setPortrait({ character: this.enemy.character });
     this.player = new StoryPlayer(this, this.stage, story);
@@ -199,9 +213,12 @@ export class Battle extends Phaser.Scene {
     this.store.setEnemy(this.enemy.name, this.enemy.health, this.enemy.health);
     this.store.setAnnounceStyle(this.enemy.announceStyle ?? 'plain');
     // music and the voicebox's blips are the sounds made with sound.add, so they must go when the scene does
-    const song = new SceneSong(this, this.enemy.music);
-    // the fight's song comes in as the indicator catches fire
-    this.battleStage = new BattleStage(this, this.fx, this.stage, this.store, this.enemy, !!this.setup.dressAs, () => song.resume());
+    const { cutscene } = this;
+    this.song = new SceneSong(this, cutscene?.song ?? this.enemy.music);
+    // the fight's song comes in as the indicator catches fire; a cutscene's is already playing
+    this.battleStage = new BattleStage(this, this.fx, this.stage, this.store, this.enemy, !!this.setup.dressAs, () => {
+      if (!cutscene) this.song.resume();
+    });
     this.syncLoadout();
     this.store.setHealth(this.match.health, this.match.content.player.health);
 
@@ -213,6 +230,7 @@ export class Battle extends Phaser.Scene {
     this.reactOverlay.create(<BattleView key={this.fight} battle={this} />, this);
     // the first HP bar starts when the opening is over (`OPENING`)
     this.store.setOpening(true);
+    this.startCutscene();
   }
 
   update(_time: number, delta: number): void {
@@ -220,14 +238,45 @@ export class Battle extends Phaser.Scene {
     const { duel } = this;
     // hit-stop: everything holds for a beat when a blow lands
     if (duel && !duel.result && this.frameWall >= this.hitStopUntil) this.handle(duel.tick(delta));
-    if (this.battleStage.open(delta)) this.opened();
+    if (this.battleStage.open(this.openingStep(delta))) this.opened();
     this.sync();
     this.battleStage.update();
   }
 
-  /** A tap on the stage while the fight opens: straight to it. */
+  /** Where a cutscene's song is when the fight starts to open, so that it starts on the drop. */
+  private get opensAt(): number {
+    return (this.cutscene?.dropMs ?? 0) - OPENING.times.fight;
+  }
+
+  /** The scene before the fight, playing itself to its song; fighting it again starts the song where the opening does. */
+  private startCutscene(): void {
+    const { cutscene } = this;
+    this.openedMs = 0;
+    this.songClock = cutscene && new SongClock(this.song, this.setup.again ? this.opensAt : 0);
+    if (!cutscene || this.setup.again) return;
+    this.store.setCutscene(true);
+    const clock = this.songClock!;
+    const fight = this.fight;
+    void this.player.play(cutscene.story, { them: this.enemy.character, clock: () => clock.at }).then(() => {
+      if (fight === this.fight) this.store.setCutscene(false);
+    });
+  }
+
+  /** How much of the opening this frame brings: with a cutscene, as much as its song says. */
+  private openingStep(delta: number): number {
+    if (!this.songClock || !this.store.opening) return delta;
+    const due = Math.max(this.songClock.step(delta) - this.opensAt, 0);
+    const step = due - this.openedMs;
+    this.openedMs = due;
+    return step;
+  }
+
+  /** A tap on the stage while the fight opens: straight to it. Not in a cutscene, nor the opening after it. */
   skipOpening(): void {
-    if (this.store.opening && this.battleStage.skipOpening()) this.opened();
+    if (!this.store.opening || (this.cutscene && !this.setup.again)) return;
+    if (!this.battleStage.skipOpening()) return;
+    if (this.cutscene) this.song.start(this.cutscene.dropMs);
+    this.opened();
   }
 
   private opened(): void {
@@ -298,7 +347,7 @@ export class Battle extends Phaser.Scene {
 
   restart(): void {
     this.sound.play('choice-select');
-    this.scene.restart();
+    this.scene.restart({ ...this.setup, again: true });
   }
 
   /** Opens and closes the menu (settings, the way out), from the HUD's button: only once the fight is over. */
@@ -377,7 +426,7 @@ export class Battle extends Phaser.Scene {
     const fight = this.fight;
     this.store.setInterlude(true);
     this.syncPhase();
-    const story = this.setup.dressAs ? DRESSED_ROUND_STORY : this.enemy.story;
+    const story = this.cutscene?.story ?? (this.setup.dressAs ? DRESSED_ROUND_STORY : this.enemy.story);
     await this.player.play(story, { knot: `round_${this.match.round}`, them: this.enemy.character });
     const pick = this.match.enemyPick;
     if (fight !== this.fight || !this.scene.isActive()) return;
@@ -392,7 +441,7 @@ export class Battle extends Phaser.Scene {
     const { result } = this.match;
     if (!result) return;
     this.store.setResult(result);
-    void this.player.play(RESULT_STORY, { knot: result, them: this.enemy.character });
+    void this.player.play(this.cutscene?.story ?? RESULT_STORY, { knot: result, them: this.enemy.character });
   }
 
   /** What's in the player's slots, by name, as the controls show them. */

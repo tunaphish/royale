@@ -2,6 +2,15 @@
 
 Patch notes for the battle (`docs/living/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.36.25 (2026-12-23)
+
+**Added**
+- **Rena's story**, from the main menu: her lessons when you were kids (how to fight, told as a visual novel), then a scene that plays itself to `alive`, and her fight, which starts on the song's drop. She talks as your sister between HP bars and at the end.
+- **Fighting her again** there goes straight to the opening, still landing on the drop; a tap skips to it.
+
+**Changed**
+- **Rena's sword shatters when she's beaten,** and its light goes out with it.
+
 ## 0.36.24 (2026-12-23)
 
 **Added**

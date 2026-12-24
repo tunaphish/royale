@@ -13,6 +13,7 @@ import { MENU_TEXT } from '../../data/menuText';
 import type { Settings } from '../../state/saves';
 import { BATTLE_VERSION, PATCH_NOTES_URL } from '../../data/battle';
 import { ENEMIES } from '../../data/enemies';
+import { RENA_STORY } from '../../data/cutscenes';
 
 const sceneConfig: Phaser.Types.Scenes.SettingsConfig = {
   active: false,
@@ -21,14 +22,15 @@ const sceneConfig: Phaser.Types.Scenes.SettingsConfig = {
 };
 
 /** Where each menu item goes. */
-type Destination = 'continue' | 'new-game' | 'stories' | 'fx-lab';
+type Destination = 'continue' | 'new-game' | 'rena' | 'stories' | 'fx-lab';
 
 /** What shows under the title: the menu's items, or a panel in their place (the settings, the opponents to fight). */
 type Panel = 'items' | 'settings' | 'battle';
 
 /**
  * The game's front door, where Boot goes once loading finishes: continue the
- * save, start a new game (both into the duel week), the story list, a
+ * save, start a new game (both into the duel week), Rena's story (her lessons,
+ * then her fight), the story list, a
  * battle (its opponents, every enemy in `ENEMIES`, listed in place of the
  * menu), the FX lab, or the settings (shown in place of the menu).
  * Its items are the game's choices (`ChoiceList`), and it leaves like every
@@ -104,6 +106,9 @@ export class MainMenu extends Phaser.Scene {
         session.save();
         this.exit.to('Week');
         return;
+      case 'rena':
+        this.exit.to('Dialogue', RENA_STORY);
+        return;
       case 'stories':
         this.exit.to('DialogueList');
         return;
@@ -151,6 +156,7 @@ const MainMenuView = observer(({ menu }: { menu: MainMenu }) => {
           <ChoiceList>
             {item('continue', T.main.continue, !menu.hasSave)}
             {item('new-game', menu.confirmingNewGame.get() ? T.main.confirmNewGame : T.main.newGame)}
+            {item('rena', T.main.rena)}
             {item('stories', T.main.stories)}
             <Choice onPick={() => menu.show('battle')}>{T.main.battle}</Choice>
             {item('fx-lab', T.main.fxLab)}

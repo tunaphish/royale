@@ -7,6 +7,7 @@ export const MENU_TEXT = {
     continue: 'Continue',
     newGame: 'New game',
     confirmNewGame: 'Replace your save? Tap again',
+    rena: 'Rena',
     stories: 'Stories',
     battle: 'Battle',
     fxLab: 'FX lab',

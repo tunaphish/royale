@@ -112,6 +112,12 @@ describe('parseTag: timing', () => {
     expect(problem('fade in soon')).toContain('time must be a number of ms');
   });
 
+  it('holds for a time in the song', () => {
+    expect(command('at 4.05')).toEqual({ kind: 'at', ms: 4050 });
+    expect(problem('at')).toContain('needs a time');
+    expect(problem('at soon')).toContain('time must be a number of seconds');
+  });
+
   it('waits for a time', () => {
     expect(command('wait 800')).toEqual({ kind: 'wait', ms: 800 });
     expect(problem('wait')).toContain('needs a time');

@@ -64,6 +64,8 @@ export type StageCommand =
   | { kind: 'fade'; direction: 'in' | 'out'; ms: number; transition: Transition }
   /** Holds the story before what follows, unless the player taps. */
   | { kind: 'wait'; ms: number }
+  /** In a story that plays itself to a song: holds it until this far in. Nothing in any other. */
+  | { kind: 'at'; ms: number }
   /**
    * Sets the stage for a place in `data/places.ts`: its background,
    * foreground, mood and light FX, and its ambience, as the tags for each
@@ -112,6 +114,7 @@ const USAGE: Record<string, string> = {
   fade: '#fade <in|out> [ms]',
   transition: `#transition <${TRANSITIONS.join('|')}> <in|out> [ms]`,
   wait: '#wait <ms>',
+  at: '#at <seconds>',
   place: '#place <location>',
   card: '#card <text>',
 };
@@ -238,6 +241,12 @@ export function parseTag(tag: string, assets: TagAssets): TagResult {
       const ms = Number(args[0]);
       if (!Number.isFinite(ms) || ms <= 0) return problem('time must be a number of ms');
       return { command: { kind: 'wait', ms } };
+    }
+
+    case 'at': {
+      if (!count(1)) return problem('needs a time in seconds');
+      if (!isNumber(args[0]) || Number(args[0]) < 0) return problem('time must be a number of seconds');
+      return { command: { kind: 'at', ms: Math.round(Number(args[0]) * 1000) } };
     }
 
     case 'place': {

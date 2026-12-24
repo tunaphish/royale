@@ -28,7 +28,7 @@ import { BATTLE_TEXT } from '../../data/battleText';
  *   fight's end, and the menu. It sits over the controls, which dim under it.
  */
 export const BattleView = observer(({ battle }: { battle: Battle }): React.JSX.Element => {
-  const { result, interlude, menu, opening } = battle.store;
+  const { result, interlude, menu, opening, cutscene } = battle.store;
   const talking = (interlude || result !== null) && battle.player.playing;
   const boxOpen = menu || talking || result !== null;
 
@@ -39,6 +39,8 @@ export const BattleView = observer(({ battle }: { battle: Battle }): React.JSX.E
       </StageView>
       {/* a tap anywhere cuts the opening short */}
       {opening && <div className={styles.openingTap} onPointerDown={() => battle.skipOpening()} />}
+      {/* a scene playing itself before the fight: only its words, and nothing to tap */}
+      {cutscene && <div className={`${story.menu} ${styles.cutscene}`}><StoryBox player={battle.player} /></div>}
       <div className={`${styles.hands} ${opening ? styles.opening : ''}`}>
         <div className={styles.controlsArea}>
           <div className={`${styles.controls} ${boxOpen ? styles.dimmed : ''}`}>

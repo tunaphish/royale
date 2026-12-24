@@ -100,6 +100,9 @@ export class StoryPlayer {
   private holding = false;
   private nextCard = 0;
 
+  /** The time of the song this story plays itself to, in ms, if it does (`PlayOptions.clock`). */
+  private clock?: () => number;
+
   /** Blips in the voice of the line being typed. */
   private voicebox: Voicebox;
 
@@ -152,7 +155,8 @@ export class StoryPlayer {
    * before the story's first line, as if it began with `#music`; the story's
    * own `#music` replaces it.
    */
-  play(storyKey: string, { music, them, knot }: PlayOptions = {}): Promise<void> {
+  play(storyKey: string, { music, them, knot, clock }: PlayOptions = {}): Promise<void> {
+    this.clock = clock;
     this.story = createStory(this.scene.cache, storyKey);
     bindGameFunctions(this.story, this.scene.session.state, { week: this.week });
     if (them !== undefined) this.story.variablesState['them'] = them;
@@ -268,7 +272,7 @@ export class StoryPlayer {
   // #region Player input
   advance(): void {
     const { store } = this;
-    if (!store.playing || store.choices || this.holding) return;
+    if (!store.playing || store.choices || this.holding || this.clock) return;
 
     // a tap during a #wait ends it
     if (this.waiting) {
@@ -351,6 +355,15 @@ export class StoryPlayer {
         this.waiting = { timer, rest: commands.slice(i + 1) };
         return;
       }
+      if (command.kind === 'at') {
+        const { clock } = this;
+        if (!clock || clock() >= command.ms) continue;
+        const timer = this.scene.time.addEvent({ delay: 1, loop: true, callback: () => {
+          if (clock() >= command.ms) this.endWait();
+        } });
+        this.waiting = { timer, rest: commands.slice(i + 1) };
+        return;
+      }
       if (command.kind === 'card') {
         // a card holds the story, and taps don't skip it
         const rest = commands.slice(i + 1);
@@ -362,6 +375,8 @@ export class StoryPlayer {
         return;
       }
       this.runCommand(command);
+      // a story that plays itself goes straight on to what it holds for next
+      if (command.kind === 'line' && this.clock) this.continueStory();
     }
   }
 
@@ -458,6 +473,7 @@ export class StoryPlayer {
         void this.transition(command.transition, command.direction, command.ms);
         break;
       case 'wait':
+      case 'at':
       case 'card':
         // handled by runCommands
         break;
@@ -571,6 +587,8 @@ export class StoryPlayer {
 
   /** The `textSpeed` setting, read per letter so a change applies straight away. */
   private get textSpeed(): number {
+    // timed to a song: the same for everyone
+    if (this.clock) return 1;
     return Math.max(0.1, this.scene.session.settings.textSpeed);
   }
 
@@ -653,6 +671,8 @@ export type PlayOptions = {
   them?: string;
   /** Starts at this knot instead of the top. */
   knot?: string;
+  /** Plays itself, holding at each `#at` until this (the time of a song, in ms) gets there. Taps do nothing. */
+  clock?: () => number;
 };
 
 /** How a place looks, for `#place` and `showPlace`. */

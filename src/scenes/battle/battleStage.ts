@@ -246,11 +246,11 @@ export class BattleStage {
     ringSigil.place(ring.x, ring.y, ring.radius, up);
   }
 
-  /** The enemy's technique behind it: whole while it's standing, in pieces while it's staggered. */
+  /** The enemy's technique behind it: whole while it's standing, in pieces while it's staggered, and for good once it's beaten. */
   private floatSigil(): void {
     const { sigil } = this;
     if (!sigil) return;
-    if (this.store.staggered) sigil.shatter();
+    if (this.store.staggered || this.store.result === 'won') sigil.shatter();
     else if (this.opening.past('technique')) sigil.form();
     sigil.update();
   }

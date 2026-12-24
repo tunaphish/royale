@@ -81,6 +81,8 @@ export class BattleStore {
   interlude = false;
   /** The fight is opening: no controls yet. */
   opening = false;
+  /** A scene is playing itself before the fight opens (`CUTSCENES`). */
+  cutscene = false;
   /** Blows that have hurt the player so far, so the HP bar can replay its shake on each. */
   hurtCount = 0;
 
@@ -183,6 +185,10 @@ export class BattleStore {
 
   setInterlude(interlude: boolean): void {
     this.interlude = interlude;
+  }
+
+  setCutscene(cutscene: boolean): void {
+    this.cutscene = cutscene;
   }
 
   setOpening(opening: boolean): void {

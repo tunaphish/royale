@@ -14,10 +14,14 @@ const sceneConfig: Phaser.Types.Scenes.SettingsConfig = {
   key: 'Dialogue',
 };
 
-export type DialogueData = { storyKey: string };
+export type DialogueData = {
+  storyKey: string;
+  /** The scene it leads to, instead of back to the story list. */
+  next?: { scene: string; data?: object };
+};
 
 /**
- * Plays one ink story, then goes back to the story list. The story itself
+ * Plays one ink story, then goes back to the story list, or on to the scene it leads to (`next`). The story itself
  * runs in a `StoryPlayer`, shared with other screens that play stories.
  */
 export class Dialogue extends Phaser.Scene {
@@ -29,6 +33,7 @@ export class Dialogue extends Phaser.Scene {
   exit: SceneExit;
 
   private storyKey: string;
+  private next: DialogueData['next'];
 
   constructor() {
     super(sceneConfig);
@@ -39,6 +44,7 @@ export class Dialogue extends Phaser.Scene {
       throw new Error('[Dialogue] started without a storyKey');
     }
     this.storyKey = data.storyKey;
+    this.next = data.next;
     this.exit = new SceneExit(this);
 
     // leaving the scene is an autosave checkpoint, for anything ink changed
@@ -49,7 +55,6 @@ export class Dialogue extends Phaser.Scene {
     this.player = new StoryPlayer(this, new Stage(this, this.fx));
     this.exit.fadeIn();
     this.reactOverlay.create(<DialogueView dialogue={this} />, this);
-    // back to the story list once it ends
-    void this.player.play(this.storyKey).then(() => this.exit.to('DialogueList'));
+    void this.player.play(this.storyKey).then(() => this.exit.to(this.next?.scene ?? 'DialogueList', this.next?.data));
   }
 }
