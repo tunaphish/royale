@@ -3,7 +3,7 @@
   scripts/rigs/.venv/bin/python scripts/rigs/art.py <command> <name> [...]
 
   draw <name> <step> --prompt p.txt --image a.png ...   ONE image through Codex, on the owner's ChatGPT plan: ask first. Saved as raw/<step>.png
-  number <name> --sheet s.png --at 200 500 ... --from 1  writes T1, T2… under a silhouette sheet's figures
+  number <name> --sheet s.png --at 200 500 ... --from 1  writes T1, T2… (their initial) under a silhouette sheet's figures
   place <name>        front.png and raw/base.png onto the canvas: rig/design-placed.png, rig/base.png
   ask <name>          what the next prompts attach: ask/faces.png (six copies of the face), ask/with-hair.png and ask/bald.png (front hair)
   faces <name>        raw/faces.png into the six face pictures (--from-picture faces-2: another picture; --only face-landed: just that one)
@@ -137,7 +137,7 @@ def draw(who, args):
 
 def number(who, args):
     im = Image.open(args.sheet).convert('RGB'); pen = ImageDraw.Draw(im); font = ImageFont.truetype('/System/Library/Fonts/Helvetica.ttc', 34)
-    for i, x in enumerate(args.at): pen.text((x, im.height * .865), f'T{args.first + i}', font=font, fill=(200, 30, 40), anchor='mm', stroke_width=8, stroke_fill='white')
+    for i, x in enumerate(args.at): pen.text((x, im.height * .9), f'{who.name[0].upper()}{args.first + i}', font=font, fill=(200, 30, 40), anchor='mm', stroke_width=8, stroke_fill='white')
     out = os.path.splitext(args.sheet)[0] + '-numbered.png'; im.save(out); print('wrote', out)
 
 
