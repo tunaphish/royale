@@ -57,7 +57,30 @@ describe('parseTag: pictures', () => {
     expect(command('still witch-2')).toEqual({ kind: 'still', still: 'witch-2' });
     expect(command('still none')).toEqual({ kind: 'still', still: null });
     expect(problem('still witch-3')).toContain('no image "witch-3" in images/stills');
-    expect(problem('still witch-2 slow')).toContain('needs one still');
+    expect(problem('still witch-2 slow')).toContain('can only be "cut"');
+    expect(command('still witch-2 cut')).toEqual({ kind: 'still', still: 'witch-2', cut: true });
+    expect(command('still none cut')).toEqual({ kind: 'still', still: null, cut: true });
+  });
+
+  it('moves the camera', () => {
+    expect(command('camera 1')).toEqual({ kind: 'camera', zoom: 1, at: [0.5, 0.5], ms: 0 });
+    expect(command('camera 2.5 at 0.4 .3 1500')).toEqual({ kind: 'camera', zoom: 2.5, at: [0.4, 0.3], ms: 1500 });
+    expect(command('camera 2 800')).toEqual({ kind: 'camera', zoom: 2, at: [0.5, 0.5], ms: 800 });
+    for (const wrong of ['camera', 'camera 0.5', 'camera 9']) expect(problem(wrong)).toContain('zoom must be');
+    expect(problem('camera 2 at 0.4')).toContain('two numbers');
+    expect(problem('camera 2 at 0.4 3')).toContain('two numbers');
+    expect(problem('camera 2 slow')).toContain('number of ms');
+    expect(problem('camera 2 800 900')).toContain('didn\'t understand');
+  });
+
+  it('holds and lights eyes, empties the box, and hits', () => {
+    expect(command('eyes half')).toEqual({ kind: 'eyes', eyes: 'half' });
+    expect(problem('eyes shut')).toContain('#eyes <open|half|closed|blink>');
+    expect(command('glow on')).toEqual({ kind: 'glow', on: true });
+    expect(problem('glow')).toContain('needs on or off');
+    expect(command('clear')).toEqual({ kind: 'clear' });
+    expect(command('impact')).toEqual({ kind: 'impact' });
+    expect(problem('impact hard')).toContain('nothing can follow');
   });
 
   it('takes a foreground key, backlit, none or a URL', () => {
@@ -86,6 +109,8 @@ describe('parseTag: sound', () => {
 
   it('plays a sound once', () => {
     expect(command('sfx bomb')).toEqual({ kind: 'sfx', sound: 'bomb' });
+    expect(command('sfx bomb 0.4')).toEqual({ kind: 'sfx', sound: 'bomb', volume: 0.4 });
+    expect(problem('sfx bomb 4')).toContain('volume must be');
     expect(problem('sfx boom')).toContain('no sound "boom"');
   });
 });
@@ -151,7 +176,9 @@ describe('parseTag: fx', () => {
   it('stops one FX or every FX', () => {
     expect(command('fx moonlight stop')).toEqual({ kind: 'fxStop', id: 'moonlight' });
     expect(command('fx stop')).toEqual({ kind: 'fxStop' });
-    expect(problem('fx moonlight stop now')).toContain('nothing can follow "stop"');
+    expect(command('fx stop now')).toEqual({ kind: 'fxStop', now: true });
+    expect(command('fx moonlight stop now')).toEqual({ kind: 'fxStop', id: 'moonlight', now: true });
+    expect(problem('fx moonlight stop later')).toContain('only "now" can follow "stop"');
     expect(problem('fx sparkles')).toContain('no FX "sparkles"');
   });
 });

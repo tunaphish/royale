@@ -6,6 +6,9 @@ import { SFX } from '../../assets/manifest';
 import { VOICES } from '../../data/characters';
 import type { FxSystem } from '../../fx/FxSystem';
 import { addCrt, removeCrt, type CrtFilter } from '../../fx/crt';
+import { addImpact, type ImpactFilter } from '../../fx/impact';
+import { ImpactState } from '../../fx/impactMotion';
+import { IMPACT } from '../../data/battleLook';
 import type { FxHandle } from '../../fx/FxHandle';
 import type { FxTarget } from '../../fx/types';
 import { CHARACTER_PARTS, parseSpeaker, parseTag, PLAYER_SPEAKER, type Speaker, type StageCommand, type Transition } from '../../model/storyTags';
@@ -99,6 +102,9 @@ export class StoryPlayer {
   /** A `#card` is up: it holds the story, and taps do nothing. */
   private holding = false;
   private nextCard = 0;
+  /** The impact frame (`#impact`), made the first time one is used. */
+  private impact?: ImpactFilter | null;
+  private readonly impactState = new ImpactState();
 
   /** The time of the song this story plays itself to, in ms, if it does (`PlayOptions.clock`). */
   private clock?: () => number;
@@ -162,7 +168,7 @@ export class StoryPlayer {
     if (them !== undefined) this.story.variablesState['them'] = them;
     if (knot) this.story.ChoosePathString(knot);
     this.store.clearText();
-    this.store.setPlaying(true);
+    this.store.setPlaying(true, clock !== undefined);
     if (music) this.playSong(music);
     return new Promise((resolve) => {
       this.onEnd = resolve;
@@ -173,7 +179,7 @@ export class StoryPlayer {
   /**
    * Puts things back after a story, for screens that carry on afterwards:
    * stops its FX and sounds, fades the lights back to `flat`, clears the
-   * foreground, the still and the text. The background and character are the caller's.
+   * foreground, the still and the text, and looks at the whole stage again. The background and character are the caller's.
    */
   reset(): void {
     this.finishTyping();
@@ -185,6 +191,9 @@ export class StoryPlayer {
     this.scene.fx.setMood('flat', { fade: RESET_FADE_MS });
     this.store.setForeground(null);
     this.store.setStill(null);
+    this.stage.setShot();
+    this.stage.setEyes('blink');
+    this.stage.setGlow(0);
     this.store.setIris(null);
     this.store.clearText();
   }
@@ -313,7 +322,7 @@ export class StoryPlayer {
         ([foreground, backlit]) => stage.setForeground(foreground, { backlit }),
         { fireImmediately: true, equals: compareStructural },
       ),
-      reaction(() => store.still, (still) => stage.setStill(still), { fireImmediately: true }),
+      reaction(() => store.still, (still) => stage.setStill(still, store.stillCut ? 0 : undefined), { fireImmediately: true }),
     ];
   }
 
@@ -445,13 +454,29 @@ export class StoryPlayer {
         store.setForeground(command.foreground, command.backlit);
         break;
       case 'still':
-        store.setStill(command.still);
+        store.setStill(command.still, command.cut);
+        break;
+      case 'camera':
+        this.stage.setShot({ zoom: command.zoom, x: command.at[0], y: command.at[1] }, command.ms);
+        break;
+      case 'impact':
+        this.showImpact();
+        break;
+      case 'eyes':
+        this.stage.setEyes(command.eyes);
+        break;
+      case 'glow':
+        this.stage.setGlow(command.on ? 1 : 0);
+        break;
+      case 'clear':
+        this.finishTyping();
+        store.clearText();
         break;
       case 'fx':
         this.playFx(command);
         break;
       case 'fxStop':
-        this.stopFx(command.id);
+        this.stopFx(command.id, command.now);
         break;
       case 'light':
         this.scene.fx.setMood(command.mood, { fade: command.fade });
@@ -467,7 +492,7 @@ export class StoryPlayer {
         this.stopAmbience(command.sound);
         break;
       case 'sfx':
-        this.scene.sound.play(command.sound);
+        this.scene.sound.play(command.sound, { volume: command.volume ?? 1 });
         break;
       case 'fade':
         void this.transition(command.transition, command.direction, command.ms);
@@ -542,14 +567,30 @@ export class StoryPlayer {
     this.place = { fx, ambience: ambience.map(({ sound }) => sound) };
   }
 
-  /** Stops one FX by ID (every copy of it running), or all of them, lights included. */
-  private stopFx(id?: string): void {
+  /** An impact frame from the middle of the part in view, as on a fight's biggest blows (`IMPACT`). A full-screen flash: none with reduced motion. */
+  private showImpact(): void {
+    const { scene, stage } = this;
+    if (scene.fx.reducedMotion) return;
+    if (this.impact === undefined) this.impact = addImpact(scene);
+    const { impact } = this;
+    if (!impact || !this.impactState.start(IMPACT, scene.time.now)) return;
+    // it's the flash: one from an FX on the same beat would fill the frame with paper
+    scene.cameras.main.flashEffect.reset();
+    impact.aim(stage.width / 2, stage.viewHeight / 2, { ...IMPACT.looks.blow, cutoff: IMPACT.cutoff });
+    impact.active = true;
+    impact.flipped = false;
+    scene.time.delayedCall(IMPACT.holdMs, () => { impact.flipped = true; });
+    scene.time.delayedCall(IMPACT.holdMs + IMPACT.flipMs, () => { impact.active = false; });
+  }
+
+  /** Stops one FX by ID (every copy of it running), or all of them, lights included. `now` clears what's still in the air too. */
+  private stopFx(id?: string, now = false): void {
     if (!id) {
-      this.scene.fx.stopAll();
+      this.scene.fx.stopAll({ immediate: now });
       this.runningFx.clear();
       return;
     }
-    this.runningFx.get(id)?.forEach((handle) => handle.stop());
+    this.runningFx.get(id)?.forEach((handle) => handle.stop({ immediate: now }));
     this.runningFx.delete(id);
   }
 

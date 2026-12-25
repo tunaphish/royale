@@ -3,9 +3,13 @@ import type { Framing } from '../data/framing';
 import type { FxSystem } from '../fx/FxSystem';
 import type { LitMaterial, LitOptions } from '../fx/LitMaterial';
 import { DEPTH } from '../fx/types';
+import { STILLS } from '../data/stills';
 import { BREATHS, type BreathId } from '../data/rigs/breathing';
 import { characterArt } from '../data/rigs';
+import type { Eyes } from './rig/blink';
 import { Rig } from './rig/Rig';
+import { StillMover } from './stillMotion';
+import { placeShot, ShotMove, WIDE, type Placement, type Shot } from './camera';
 
 /** The stage's area, in game pixels. */
 export interface StageRect {
@@ -15,8 +19,8 @@ export interface StageRect {
   height: number;
 }
 
-/** Most each layer moves with parallax, in game pixels. Nearer layers move more. */
-const PARALLAX = { background: 0, portrait: 20, foreground: 40 } as const;
+/** How much of a shot's zoom each layer takes (`setShot`): further ones less, so going in has depth. */
+const SHOT_DEPTH = { background: 0.5, portrait: 1, foreground: 1.4 } as const;
 
 /**
  * Full-bleed sizes: the stage fills the screen and the message box covers its
@@ -30,6 +34,8 @@ const BLEED = {
   portraitWidth: 1.4,
   /** The least of the stage's height a still covers (it covers the full width too). */
   stillHeight: 0.7,
+  /** A still at least this many times as tall as it's wide is a whole scene: it covers the stage. */
+  sceneShape: 1.5,
 } as const;
 /**
  * Close-ups (rigs, and art in `data/framing.ts`), as shares of the stage's height: how
@@ -41,8 +47,6 @@ export interface CloseUp {
 }
 /** Close-ups in stories. A fight has its own (`FIGHT_CLOSE_UP` in `data/battleLook.ts`). */
 export const CLOSE_UP: CloseUp = { head: 0.33, face: 0.35625 };
-/** Parallax spring, matching the feel of the old framer-motion spring. */
-const SPRING = { stiffness: 120, damping: 20 };
 /**
  * The empty stage, and what `#fade out` fades to: the page's off-black
  * (`--ink-black` in index.html), so the stage blends into the page.
@@ -61,6 +65,8 @@ export interface Portrait {
 interface Layer {
   image: Phaser.GameObjects.Image;
   material: LitMaterial;
+  /** Its scale in the wide shot, from `layout`. */
+  scale: number;
 }
 
 /**
@@ -79,10 +85,10 @@ interface Layer {
  *   waist meets the message box (`BLEED`), never upscaled past its own size; a
  *   close-up (a rig, or in `data/framing.ts`) is placed by its face instead (`CLOSE_UP`)
  * - foreground: covers the stage
- * - still: bottom-centered, covering the width and most of the height (`BLEED`);
+ * - still: bottom-centered, covering the width and most of the height (`BLEED`),
+ *   or, when it's drawn as tall as a phone, the whole stage;
  *   while one is up, the character and foreground are hidden
  * The stage fills the screen; the message box covers its bottom (`viewHeight` is what's left).
- * Each layer extends past the stage edges by its parallax, so parallax never shows a gap.
  */
 export class Stage {
   private rect: StageRect = { x: 0, y: 0, width: 1, height: 1 };
@@ -93,6 +99,10 @@ export class Stage {
   private talking = false;
   private breath: BreathId = 'calm';
   private glow = 0;
+  /** How their eyes are held, if they aren't blinking by themselves. */
+  private eyes: { eyes?: string | null } = {};
+  private readonly shot = new ShotMove();
+  private readonly placement: Placement = { zoom: 1, left: 0, top: 0 };
   /** How much longer they look hurt, in ms. */
   private hurtMs = 0;
   /** How much longer they look like their blow landed, in ms. */
@@ -100,14 +110,9 @@ export class Stage {
   private foreground?: Layer;
   private foregroundKey: string | null = null;
   private foregroundBacklit = false;
-  private still?: Layer;
+  private still?: Layer & { mover?: StillMover };
   /** How much of the stage, from the top, the message box leaves in view, in game pixels. */
   private view = 1;
-
-  /** Parallax: target and current offset (-1 to 1 on each axis), and the spring's velocity. */
-  private target = new Phaser.Math.Vector2();
-  private offset = new Phaser.Math.Vector2();
-  private velocity = new Phaser.Math.Vector2();
 
   constructor(private scene: Phaser.Scene, private fx: FxSystem, private readonly closeUp: CloseUp = CLOSE_UP) {
     const camera = scene.cameras.main;
@@ -169,11 +174,6 @@ export class Stage {
     );
   }
 
-  /** Parallax target, -1 to 1 on each axis (where the player is pointing, relative to the stage). */
-  setParallax(x: number, y: number): void {
-    this.target.set(Phaser.Math.Clamp(x, -1, 1), Phaser.Math.Clamp(y, -1, 1));
-  }
-
   setBackground(key: string | null): void {
     this.removeLayer(this.background);
     this.background = undefined;
@@ -186,7 +186,10 @@ export class Stage {
 
   setPortrait(portrait: Portrait | null): void {
     // someone else breathes their own way; another picture of the same character carries on
-    if (portrait?.character !== this.portrait?.portrait.character) this.breath = 'calm';
+    if (portrait?.character !== this.portrait?.portrait.character) {
+      this.breath = 'calm';
+      this.setEyes('blink');
+    }
     this.removeLayer(this.portrait);
     this.portrait?.rig?.destroy();
     this.portrait = undefined;
@@ -230,6 +233,20 @@ export class Stage {
     this.glow = glow;
   }
 
+  /** Holds the eyes of the character on stage open, half shut or closed, if their art can, or lets them blink by themselves again. */
+  setEyes(eyes: Eyes | 'blink'): void {
+    this.eyes = eyes === 'blink' ? {} : { eyes: eyes === 'open' ? null : eyes };
+  }
+
+  /**
+   * Looks at part of the stage, closer (`Shot`), getting there over `ms`; 0 is
+   * a cut. Layers further off move less. FX and lights stay where they are.
+   */
+  setShot(shot: Shot = WIDE, ms = 0): void {
+    this.shot.go(shot, ms);
+    this.place();
+  }
+
   /** How the character on stage breathes (`data/rigs/breathing.ts`), if their art can, until someone else takes their place. */
   setBreath(breath: BreathId): void {
     this.breath = breath;
@@ -259,12 +276,14 @@ export class Stage {
    * A still from `images/stills/`, for peak moments: drawn lit like the
    * character, in front of them, and hiding them and the foreground while it's up.
    * It fades in over what was there; `null` fades it out. Each fade takes
-   * `fadeMs` (300ms unless a caller wants it quicker, like the battle's poses).
+   * `fadeMs` (300ms unless a caller wants it quicker, like the battle's poses); 0 is a cut.
    */
   setStill(key: string | null, fadeMs = STILL_FADE_MS): void {
     const old = this.still;
     this.still = undefined;
-    if (old) {
+    if (old && fadeMs <= 0) {
+      this.removeLayer(old);
+    } else if (old) {
       this.scene.tweens.killTweensOf(old.image);
       // a new still fades in over the old one, which goes once it's covered
       this.scene.tweens.add({
@@ -276,15 +295,22 @@ export class Stage {
       });
     }
     if (key && this.exists(`stills/${key}`, `#still ${key}`)) {
-      const layer = this.addLayer(`stills/${key}`, DEPTH.characters + 1);
+      const motion = Object.hasOwn(STILLS, key) ? STILLS[key] : undefined;
+      const layer: Layer & { mover?: StillMover } = this.addLayer(`stills/${key}`, DEPTH.characters + 1, motion && { breezes: { patches: motion.breezes, pixel: motion.pixel } });
+      if (motion) layer.mover = new StillMover(motion);
+      if (motion?.glow) layer.material.setGlow(`stills/${key}_glow`, 0, 0);
       this.still = layer;
-      layer.image.setAlpha(0);
-      this.scene.tweens.add({
-        targets: layer.image,
-        alpha: 1,
-        duration: fadeMs,
-        onComplete: () => this.still === layer && this.updateCovered(),
-      });
+      if (fadeMs <= 0) {
+        this.updateCovered();
+      } else {
+        layer.image.setAlpha(0);
+        this.scene.tweens.add({
+          targets: layer.image,
+          alpha: 1,
+          duration: fadeMs,
+          onComplete: () => this.still === layer && this.updateCovered(),
+        });
+      }
       this.layout();
     } else {
       this.updateCovered();
@@ -333,7 +359,7 @@ export class Stage {
 
   private addLayer(texture: string, depth: number, options?: LitOptions): Layer {
     const image = this.scene.add.image(0, 0, texture).setDepth(depth);
-    return { image, material: this.fx.lit(image, options) };
+    return { image, material: this.fx.lit(image, options), scale: 1 };
   }
 
   private removeLayer(layer: Layer | undefined): void {
@@ -343,66 +369,76 @@ export class Stage {
     layer.image.destroy();
   }
 
-  /** Sizes every layer for the current stage. Positions come from `update`. */
+  /** Sizes every layer for the current stage, in the wide shot. Positions, and the shot, come from `place`. */
   private layout(): void {
     const { width, height } = this.rect;
     if (this.background) {
       const { image } = this.background;
-      const pad = PARALLAX.background * 2;
-      const cover = Math.max((width + pad) / image.width, (height + pad) / image.height);
-      image.setOrigin(0.5, 1).setScale(cover);
+      const cover = Math.max(width / image.width, height / image.height);
+      image.setOrigin(0.5, 1);
+      this.background.scale = cover;
     }
     if (this.portrait) {
       const { image, framing } = this.portrait;
       if (framing) {
         // placed by the face: `place` puts the image's origin where the face goes
         const { face, crown, chin } = framing;
-        image.setOrigin(face.x / image.width, face.y / image.height).setScale((height * this.closeUp.head) / (chin - crown));
+        image.setOrigin(face.x / image.width, face.y / image.height);
+        this.portrait.scale = (height * this.closeUp.head) / (chin - crown);
       } else {
         const fit = Math.min((height * BLEED.portraitHeight) / image.height, (width * BLEED.portraitWidth) / image.width, this.cssToGame);
-        image.setOrigin(0.5, 1).setScale(fit);
+        image.setOrigin(0.5, 1);
+        this.portrait.scale = fit;
       }
     }
     if (this.still) {
       const { image } = this.still;
-      const pad = PARALLAX.portrait * 2;
-      const fit = Math.max((width + pad) / image.width, (height * BLEED.stillHeight) / image.height);
-      image.setOrigin(0.5, 1).setScale(fit);
+      const share = image.height / image.width >= BLEED.sceneShape ? 1 : BLEED.stillHeight;
+      const fit = Math.max(width / image.width, (height * share) / image.height);
+      image.setOrigin(0.5, 1);
+      this.still.scale = fit;
     }
     if (this.foreground) {
       const { image } = this.foreground;
-      const pad = PARALLAX.foreground * 2;
-      const cover = Math.max((width + pad) / image.width, (height + pad) / image.height);
-      image.setOrigin(0.5, 0.5).setScale(cover);
+      const cover = Math.max(width / image.width, height / image.height);
+      image.setOrigin(0.5, 0.5);
+      this.foreground.scale = cover;
     }
     this.place();
   }
 
   private place(): void {
     const { width, height } = this.rect;
-    const { x, y } = this.offset;
-    this.background?.image.setPosition(width / 2 - x * PARALLAX.background, height + PARALLAX.background - y * PARALLAX.background);
-    const portraitY = this.portrait?.framing ? height * this.closeUp.face : height + PARALLAX.portrait;
-    this.portrait?.image.setPosition(width / 2 - x * PARALLAX.portrait, portraitY - y * PARALLAX.portrait);
-    this.still?.image.setPosition(width / 2 - x * PARALLAX.portrait, height + PARALLAX.portrait - y * PARALLAX.portrait);
-    this.foreground?.image.setPosition(width / 2 - x * PARALLAX.foreground, height / 2 - y * PARALLAX.foreground);
+    this.placeLayer(this.background, SHOT_DEPTH.background, width / 2, height);
+    this.placeLayer(this.portrait, SHOT_DEPTH.portrait, width / 2, this.portrait?.framing ? height * this.closeUp.face : height);
+    this.placeLayer(this.still, SHOT_DEPTH.portrait, width / 2, height);
+    this.placeLayer(this.foreground, SHOT_DEPTH.foreground, width / 2, height / 2);
+  }
+
+  /** Puts a layer where the shot has it, from where it is in the wide shot. */
+  private placeLayer(layer: Layer | undefined, depth: number, x: number, y: number): void {
+    if (!layer) return;
+    const { zoom, left, top } = placeShot(this.shot.now, depth, this.rect.width, this.rect.height, this.viewHeight, this.placement);
+    layer.image.setScale(layer.scale * zoom).setPosition(x * zoom + left, y * zoom + top);
   }
 
   private update(_time: number, delta: number): void {
-    // A damped spring toward the target, stepped in small slices so a slow frame can't overshoot.
-    let remaining = Math.min(delta, 100) / 1000;
-    while (remaining > 0) {
-      const dt = Math.min(remaining, 1 / 120);
-      remaining -= dt;
-      this.velocity.x += (SPRING.stiffness * (this.target.x - this.offset.x) - SPRING.damping * this.velocity.x) * dt;
-      this.velocity.y += (SPRING.stiffness * (this.target.y - this.offset.y) - SPRING.damping * this.velocity.y) * dt;
-      this.offset.x += this.velocity.x * dt;
-      this.offset.y += this.velocity.y * dt;
-    }
+    this.shot.step(delta);
+    this.moveStill(delta);
     this.place();
-    this.portrait?.rig?.step(delta, { talking: this.talking, breath: BREATHS[this.breath], glow: this.glow, expression: this.hurtMs > 0 ? 'hurt' : this.landedMs > 0 ? 'landed' : null });
+    this.portrait?.rig?.step(delta, { talking: this.talking, hold: this.eyes, breath: BREATHS[this.breath], glow: this.glow, expression: this.hurtMs > 0 ? 'hurt' : this.landedMs > 0 ? 'landed' : null });
     this.hurtMs = Math.max(0, this.hurtMs - delta);
     this.landedMs = Math.max(0, this.landedMs - delta);
+  }
+
+  /** The wind and the light in a still (`data/stills.ts`). With reduced motion the wind drops. */
+  private moveStill(delta: number): void {
+    const { still } = this;
+    if (!still?.mover) return;
+    still.mover.step(delta);
+    still.material.breeze.phase = still.mover.phase;
+    still.material.breeze.amount = this.fx.reducedMotion ? 0 : 1;
+    still.material.glow = still.mover.glow;
   }
 
   private destroy(): void {

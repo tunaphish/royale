@@ -40,6 +40,10 @@ export class Leaves {
     this.blur = this.material.shader.filters!.internal.addBlur(1, 1, 1, 0, 0xffffff, BLUR_STEPS);
   }
 
+  show(shown: boolean): void {
+    this.material.visible = shown;
+  }
+
   /** Places them for the stage as it is now, and sways them. Call it every frame. */
   update(): void {
     const { image, look, material, stage } = this;

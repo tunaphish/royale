@@ -13,7 +13,7 @@ Dialogue is written in ink. Built with Vite and TypeScript.
 - `npm test` — Vitest, once (`npm run test:watch` to keep it running). Tests live in `tst/`, which mirrors `src/`: `src/model/storyTags.ts` is tested by `tst/model/storyTags.test.ts`.
 - `npm run lint` — ESLint 9 (`eslint.config.mjs`: typescript-eslint and React hooks, no formatting rules), fixing what it can.
 
-The game starts at `MainMenu` (continue and new game go to the duel week; Rena's story, `RENA_STORY` in `data/cutscenes.ts`: her lessons, then a cutscene and her fight; Battle, the story list, the FX lab). The story list, the FX lab and the week's settings tab lead back to it.
+The game starts at `MainMenu` (continue and new game go to the duel week; Rena, `RENA_FIGHT` in `data/cutscenes.ts`: a cutscene and her fight; Battle, the story list, the FX lab). The story list, the FX lab and the week's settings tab lead back to it.
 
 Dev-only URL params (ignored in production builds):
 
@@ -22,7 +22,7 @@ Dev-only URL params (ignored in production builds):
 - `?newgame` — start a fresh game instead of loading the save. Works in any build.
 - `?scene=` runs load and save the `dev-test` slot (`DEV_TEST_SLOT` in `GameSession`), never the real save. `?scene=…&newgame` resets that slot.
 - `?scene=FxLab` — the FX lab, for tuning FX, lighting and character rigs: `?scene=FxLab&fx=campfire&mood=night&art=rena`.
-- `?scene=Battle&enemy=rena&cutscene=alive` — Rena's cutscene and fight, without her lessons.
+- `?scene=Battle&enemy=rena&cutscene=alive` — Rena's cutscene and fight, as from the main menu. A tap or Space pauses the cutscene in dev builds.
 - `?scene=Week` — a duel week run (`docs/features/004-duel-week.md`; one is started if the slot has none). `&newgame` starts over.
 - `window.royale` (dev builds, `src/devHook.ts`): the game from the console or scripts. `royale.scene('Week')`, `royale.session()`, `await royale.skipStory()` plays the current story through, taking first choices.
 

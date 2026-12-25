@@ -83,8 +83,6 @@ const ForegroundControls = observer(({ scene }: { scene: FxLab }) => {
             onChange={(v) => store.setForeground('rimWidth', v)} />
           <Slider label="light depth" value={fg.depth} min={0} max={400} step={10}
             onChange={(v) => store.setForeground('depth', v)} />
-          <Slider label="parallax" value={fg.parallax} min={0} max={30} step={1}
-            onChange={(v) => store.setForeground('parallax', v)} />
         </>
       )}
     </section>

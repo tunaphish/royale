@@ -121,8 +121,8 @@
 }
 
 
-/* the "tap to continue" arrow waits until the line has finished typing */
-.actorDialogue.typing::after {
+/* the "tap to continue" arrow waits until the line has finished typing, and never shows in a story that plays itself */
+.actorDialogue.noArrow::after {
   animation: none;
   opacity: 0;
 }

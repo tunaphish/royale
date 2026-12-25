@@ -19,7 +19,7 @@ import { addCrt, removeCrt, type CrtFilter } from '../../fx/crt';
 /** The still art's pixel, in texture pixels. Close-ups use the game's own, as in a story. */
 const STILL_PIXEL = 6;
 const FOREGROUND_KEY = 'layers/sakura';
-/** The foreground is drawn this much larger than the portrait so parallax never shows its edges. */
+/** The foreground is drawn this much larger than the stage, so its edges never show. */
 const FOREGROUND_OVERSCAN = 1.08;
 
 const sceneConfig: Phaser.Types.Scenes.SettingsConfig = {
@@ -59,8 +59,6 @@ export class FxLab extends Phaser.Scene {
   store: FxLabStore;
   private character?: { sprite: Phaser.GameObjects.Image; material: LitMaterial; rig?: Rig };
   private foreground: Phaser.GameObjects.Image;
-  /** Where the foreground sits with no parallax. */
-  private foregroundHome = new Phaser.Math.Vector2();
   private handle?: FxHandle;
   private replayTimer?: Phaser.Time.TimerEvent;
   private slotOverlay: Phaser.GameObjects.Graphics;
@@ -103,7 +101,6 @@ export class FxLab extends Phaser.Scene {
 
     this.foreground = this.add.image(width / 2, height / 2, FOREGROUND_KEY).setDepth(DEPTH.foreground);
     this.foreground.setScale(Math.max(width / this.foreground.width, height / this.foreground.height) * FOREGROUND_OVERSCAN);
-    this.foregroundHome.set(this.foreground.x, this.foreground.y);
     const petals = this.fx.lit(this.foreground, { material: 'backlit' });
     petals.shader.enableFilters();
     const blur = petals.shader.filters!.internal.addBlur(1, 2, 2, 0);
@@ -281,14 +278,5 @@ export class FxLab extends Phaser.Scene {
         this.slotOverlay.fillStyle(0xffffff, 1).fillCircle(slot.x, slot.y, 3);
       }
     }
-
-    // Parallax: the foreground drifts against the pointer, easing toward its target.
-    const { parallax } = this.store.foreground;
-    const pointer = this.input.activePointer;
-    const { width, height } = this.scale;
-    const targetX = this.foregroundHome.x - ((pointer.x - width / 2) / (width / 2)) * parallax;
-    const targetY = this.foregroundHome.y - ((pointer.y - height / 2) / (height / 2)) * parallax;
-    this.foreground.x += (targetX - this.foreground.x) * 0.1;
-    this.foreground.y += (targetY - this.foreground.y) * 0.1;
   }
 }

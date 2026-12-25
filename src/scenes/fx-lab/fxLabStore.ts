@@ -77,8 +77,6 @@ export interface ForegroundSettings {
   rimWidth: number;
   /** How far behind the layer the lights are, in screen pixels. Further is softer and wider. */
   depth: number;
-  /** How far the layer moves against the pointer, in screen pixels. */
-  parallax: number;
 }
 
 /** The settings that make up a mood: the panel matches a preset when these do. */
@@ -118,7 +116,6 @@ export class FxLabStore {
     rim: 1.5,
     rimWidth: 1,
     depth: 120,
-    parallax: 12,
   };
   tab: LabTab = 'fx';
   /** The FX being tuned, and the edited copy of its definition. */

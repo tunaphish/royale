@@ -129,8 +129,6 @@ export class BattleStage {
     private readonly enemy: EnemyDef,
     /** Dressed as someone else: the enemy's poses are its own art, so they're skipped. */
     private readonly dressedAs: boolean,
-    /** Called as the indicator catches fire in the opening (a skipped one too). */
-    private readonly onIgnite: () => void,
   ) {
     const sigil = SIGILS[enemy.character];
     this.sigil = Sigil.ready(scene, sigil) ? new Sigil(scene, fx, stage, sigil) : null;
@@ -184,6 +182,8 @@ export class BattleStage {
     this.placeLight(this.indicatorLight, store.indicator);
     this.flareUp();
     this.floatSigil();
+    // the scene before the fight has pictures of its own to look at
+    this.leaves.show(!store.cutscene);
     this.leaves.update();
     this.showImpact();
     this.bendLens();
@@ -224,7 +224,6 @@ export class BattleStage {
         scene.sound.play(sounds.ring);
       } else if (beat === 'ignite') {
         this.ignitedAt = scene.time.now;
-        this.onIgnite();
         this.indicatorLight.on = true;
         this.juice(IGNITE_JUICE, this.ring.placeAt(this.store.indicator, 0));
         scene.sound.play(sounds.ignite);
@@ -258,6 +257,8 @@ export class BattleStage {
 
   /** The enemy's eyes glow while it channels a cast, brighter as it nears. Nothing else on the stage changes. */
   private glowEyes(): void {
+    // and when its eyes light up (`#glow`), until the opening does it
+    if (this.store.cutscene && !this.opening.past('eyes')) return;
     const { ringHits, clock, phase } = this.store;
     const channel = phase === 'round' ? castChannel(ringHits, clock) : null;
     // and as its technique takes shape, in the dark
@@ -302,6 +303,8 @@ export class BattleStage {
 
   /** The enemy tires as it's hurt, and gasps while it's staggered. */
   private breathe(): void {
+    // a cutscene says how it breathes (`#breath`)
+    if (this.store.cutscene) return;
     const { staggered, enemyHealth, enemyMaxHealth } = this.store;
     const tired = enemyMaxHealth > 0 && enemyHealth <= enemyMaxHealth * FIGHT_BREATH.tired;
     this.stage.setBreath(staggered ? 'heavy' : tired ? 'deep' : 'calm');

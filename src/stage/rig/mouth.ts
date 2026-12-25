@@ -2,10 +2,10 @@ export type MouthShape = 'closed' | 'half' | 'open';
 
 /** How a mouth moves while its character talks, in ms. */
 export const TALK = {
-  half: 60,
+  half: 100,
   /** Wide open and shut last a little longer or shorter each time, at random. */
-  open: { min: 70, max: 120 },
-  closed: { min: 40, max: 80 },
+  open: { min: 130, max: 210 },
+  closed: { min: 90, max: 170 },
   /** How often it only half opens. */
   small: 0.35,
 } as const;

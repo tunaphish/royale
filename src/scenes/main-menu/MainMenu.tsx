@@ -13,7 +13,7 @@ import { MENU_TEXT } from '../../data/menuText';
 import type { Settings } from '../../state/saves';
 import { BATTLE_VERSION, PATCH_NOTES_URL } from '../../data/battle';
 import { ENEMIES } from '../../data/enemies';
-import { RENA_STORY } from '../../data/cutscenes';
+import { RENA_FIGHT } from '../../data/cutscenes';
 
 const sceneConfig: Phaser.Types.Scenes.SettingsConfig = {
   active: false,
@@ -29,8 +29,8 @@ type Panel = 'items' | 'settings' | 'battle';
 
 /**
  * The game's front door, where Boot goes once loading finishes: continue the
- * save, start a new game (both into the duel week), Rena's story (her lessons,
- * then her fight), the story list, a
+ * save, start a new game (both into the duel week), Rena's fight (with
+ * the scene before it), the story list, a
  * battle (its opponents, every enemy in `ENEMIES`, listed in place of the
  * menu), the FX lab, or the settings (shown in place of the menu).
  * Its items are the game's choices (`ChoiceList`), and it leaves like every
@@ -107,7 +107,7 @@ export class MainMenu extends Phaser.Scene {
         this.exit.to('Week');
         return;
       case 'rena':
-        this.exit.to('Dialogue', RENA_STORY);
+        this.exit.to('Battle', RENA_FIGHT);
         return;
       case 'stories':
         this.exit.to('DialogueList');

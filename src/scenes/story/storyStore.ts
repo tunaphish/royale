@@ -39,6 +39,8 @@ export class StoryStore {
   foregroundBacklit = false;
   /** A still (`#still <key>`): a key in `images/stills/`, shown in place of the character and foreground. */
   still: string | null = null;
+  /** The still changes at once, with no fade (`#still <key> cut`). */
+  stillCut = false;
 
   /** The last line said. It stays, dimmed, above the choices that answer it. */
   message: Message | null = null;
@@ -47,6 +49,8 @@ export class StoryStore {
 
   /** A story is playing: the message box belongs to it. */
   playing = false;
+  /** The story plays itself (`PlayOptions.clock`): taps do nothing, so nothing asks for one. */
+  auto = false;
 
   /** An iris transition drawing over the stage (`StageView`); `id` tells one from the next. */
   iris: Iris | null = null;
@@ -70,7 +74,8 @@ export class StoryStore {
     this.foregroundBacklit = backlit;
   }
 
-  setStill(still: string | null): void {
+  setStill(still: string | null, cut = false): void {
+    this.stillCut = cut;
     this.still = still;
   }
 
@@ -99,8 +104,9 @@ export class StoryStore {
     this.iris = iris;
   }
 
-  setPlaying(playing: boolean): void {
+  setPlaying(playing: boolean, auto = false): void {
     this.playing = playing;
+    this.auto = auto;
   }
 
   /** Clears the message box. */

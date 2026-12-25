@@ -1,37 +1,81 @@
 // Rena and Eji, years after `rena-lessons.ink`: the scene before their fight, playing itself in time with the song `alive`,
 // then what they say during it. Set up in data/cutscenes.ts.
 // How to write stories (lines, tags, effects, game state): docs/living/AUTHORING.md
-// `#at` is a time in the song, in seconds. Its strong beats: 0.3, 4.05, 6.45, 8.85, 11.25, 13.65. The fight's own opening
-// starts at 15.5 (her sword lights on the beat at 16.9), and the drop is at 19.2, as the fight starts.
+// `#at` is a time in the song, in seconds; below 0 the song hasn't started. Beats it lands on: 0.3, 2.1, 3.5, 4.05, 6.45, 8.85, 12.
+// The fight's own opening starts at 15.5 (in the dark: her eyes are lit already; her sword lights at 16.8), and the drop is at 19.2, as the fight starts.
+// She opens and closes it herself (her rig); between, each still is another angle, held for three seconds or more. What moves is in them (data/stills.ts):
+// the camera only moves once, slowly, out from the blade to her. Their light is painted in, so the mood is `flat` for them.
+// Never two things to look at at once: a line clears just before a cut, the cut lands on the beat with the box empty,
+// and the next line starts once the picture has been seen (half a second or more).
 
 INCLUDE game.ink
 
-#light unlit 0
-#at 0.3
-rena: This used to be so much fun. When we were kids.
-#at 4.05
-#light night 900
-#fx moonlight
-rena: But... we're not kids anymore.
-#at 6.45
+// her, in the moonlight: the crickets hush as she speaks. A pause; the song fades in (by 1.1); a pause; then she goes on
+#light night 0
+#ambience wind 0.5
+#ambience crickets-near 0.3
+#fx moonlight infinite
 #fx rim-light infinite
+#at -3.2
+#ambience crickets-near stop
+rena: This used to be so much fun.
+#at -1
+#clear
+#at 2.1
+rena: When we were kids.
+#at 3.2
+#clear
+
+// her face, from the side
+#at 3.5
+#ambience wind 0.25
+#fx stop now
+#light flat 0
+#still rena-profile cut
+#at 4.1
+rena: But... we're not kids anymore.
+#at 5.7
 rena: Are we, Eji?
-#at 8.85
-#fx falling-leaves infinite
+#at 6.7
 rena: I gave you everything I was going to be.
-#at 11.25
-#light firelit 500
-#fx dusk-glow infinite
-#breath deep
-rena: And I was happy to. I swear I was.
-#at 13.65
-#breath heavy
-rena: So show me it was worth it.
-#at 15.1
+// its lights go down, so the blade doesn't burst in
+#at 8.4
+#clear
+#light unlit 450
+
+// from the ground, and not a word: the blade, and slowly out to her, looking down at you
+// (never wider than this: its moon is a crescent)
+// out of the dark: the blade's own fire first, then the light comes up round it, and only then does the camera move
+#at 8.85
+#sfx sword-draw 0.9
+#light flat 1100
+#ambience blade-fire 0.6
+#still rena-draw
+#fx embers infinite
+#camera 1.9 at 0.6 0.85
+#at 9.3
+#camera 1.2 at 0.42 0.5 2900
+
+// its lights go down, the blade last, and she's there in the dark, her eyes lit (the still fades where it is; she's already in her place)
+#at 12.15
+#sfx lights-out 0.6
+#ambience blade-fire stop
+#ambience wind 0.8
 #fx stop
-#light unlit 300
-#breath calm
-#at 15.4
+#light unlit 500
+#at 12.6
+#breath deep
+#glow on
+// no blinking: it would put them out
+#eyes open
+#still none
+#camera 1
+#at 13.1
+rena: And I was happy to. I swear I was.
+#at 15.05
+rena: So show me it was worth it.
+#at 16.75
+#eyes blink
 -> END
 
 === round_2 ===

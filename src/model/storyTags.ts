@@ -41,6 +41,13 @@ export const STAGE_FADE_MS = 1000;
 export const TRANSITIONS = ['fade', 'iris'] as const;
 export type Transition = (typeof TRANSITIONS)[number];
 
+/** How `#eyes` can hold a character's eyes. */
+export const EYES_HELD = ['open', 'half', 'closed', 'blink'] as const;
+export type EyesHeld = (typeof EYES_HELD)[number];
+
+/** The closest `#camera` goes: past this the art is a handful of blocks. */
+export const MAX_ZOOM = 6;
+
 /** A stage direction: runs as soon as the story reaches it. */
 export type StageCommand =
   | { kind: 'bg'; background: string | null }
@@ -48,14 +55,24 @@ export type StageCommand =
   /** How the character on stage breathes, until someone else takes their place. */
   | { kind: 'breath'; breath: BreathId }
   | { kind: 'foreground'; foreground: string | null; backlit: boolean }
-  | { kind: 'still'; still: string | null }
+  | { kind: 'still'; still: string | null; cut?: boolean }
+  /** Looks closer at a point of the stage in view, over `ms` (0 is a cut). Zoom 1 is the whole stage. */
+  | { kind: 'camera'; zoom: number; at: StagePoint; ms: number }
+  /** An impact frame: the stage in two flat colors with speed lines, for a blink. */
+  | { kind: 'impact' }
+  /** Holds the eyes of the character on stage, or lets them blink by themselves. */
+  | { kind: 'eyes'; eyes: EyesHeld }
+  /** The eyes of the character on stage light up, or go out. */
+  | { kind: 'glow'; on: boolean }
+  /** Empties the message box. */
+  | { kind: 'clear' }
   | { kind: 'fx'; id: string; duration?: Duration; at?: FxPlace }
-  | { kind: 'fxStop'; id?: string }
+  | { kind: 'fxStop'; id?: string; now?: boolean }
   | { kind: 'light'; mood: string; fade: number }
   | { kind: 'music'; song: string | null }
   | { kind: 'ambience'; sound: string; volume: number }
   | { kind: 'ambienceStop'; sound?: string }
-  | { kind: 'sfx'; sound: string }
+  | { kind: 'sfx'; sound: string; volume?: number }
   /**
    * The whole stage goes to black (`out`) or comes back from it (`in`), as a
    * transition: `fade`, or `iris` (a circle closing on the middle, or opening
@@ -104,12 +121,17 @@ const USAGE: Record<string, string> = {
   enter: '#enter <character> [emotion], #enter them (a royale storylet\'s student), or #enter none',
   breath: `#breath <${Object.keys(BREATHS).join('|')}>`,
   foreground: '#foreground <key|none> [backlit]',
-  still: '#still <key|none>',
-  fx: '#fx <id> [ms|infinite] [at <character> [face|chest|feet] | at <spot> | at <x> <y>], #fx <id> stop, or #fx stop',
+  still: '#still <key|none> [cut]',
+  camera: '#camera <zoom> [at <x> <y>] [ms]',
+  impact: '#impact',
+  eyes: `#eyes <${EYES_HELD.join('|')}>`,
+  glow: '#glow <on|off>',
+  clear: '#clear',
+  fx: '#fx <id> [ms|infinite] [at <character> [face|chest|feet] | at <spot> | at <x> <y>], #fx <id> stop [now], or #fx stop [now]',
   light: '#light <mood> [fade ms]',
   music: '#music <song|stop>',
   ambience: '#ambience <sound> [volume 0-1], #ambience <sound> stop, or #ambience stop',
-  sfx: '#sfx <sound>',
+  sfx: '#sfx <sound> [volume 0-1]',
   voice: '#voice <key|none>',
   fade: '#fade <in|out> [ms]',
   transition: `#transition <${TRANSITIONS.join('|')}> <in|out> [ms]`,
@@ -181,11 +203,44 @@ export function parseTag(tag: string, assets: TagAssets): TagResult {
     }
 
     case 'still': {
-      if (!count(1)) return problem('needs one still, or none');
-      if (args[0] === 'none') return { command: { kind: 'still', still: null } };
+      if (!count(1, 2)) return problem('needs one still, or none');
+      if (args[1] !== undefined && args[1] !== 'cut') return problem('the second word can only be "cut"');
+      const cut = args[1] === 'cut' ? { cut: true } : {};
+      if (args[0] === 'none') return { command: { kind: 'still', still: null, ...cut } };
       if (!assets.image(`stills/${args[0]}`)) return problem(`no image "${args[0]}" in images/stills`);
-      return { command: { kind: 'still', still: args[0] } };
+      return { command: { kind: 'still', still: args[0], ...cut } };
     }
+
+    case 'camera': {
+      const [zoom, ...rest] = args;
+      if (!isNumber(zoom) || Number(zoom) < 1 || Number(zoom) > MAX_ZOOM) return problem(`zoom must be a number from 1 to ${MAX_ZOOM}`);
+      let at: StagePoint = [0.5, 0.5];
+      if (rest[0] === 'at') {
+        const [, x, y] = rest.splice(0, 3);
+        // down past 1 is what the message box covers, brought up into view
+        const within = (n: string | undefined, most: number): boolean => isNumber(n) && Number(n) >= 0 && Number(n) <= most;
+        if (!within(x, 1) || !within(y, 1.5)) return problem('"at <x> <y>" needs two numbers, x from 0 to 1 and y from 0 to 1.5');
+        at = [Number(x), Number(y)];
+      }
+      if (rest.length > 1) return problem(`didn't understand "${rest[1]}"`);
+      if (rest.length === 1 && !/^\d+$/.test(rest[0])) return problem('time must be a number of ms');
+      return { command: { kind: 'camera', zoom: Number(zoom), at, ms: Number(rest[0] ?? 0) } };
+    }
+
+    case 'impact':
+      return count(0) ? { command: { kind: 'impact' } } : problem('nothing can follow it');
+
+    case 'clear':
+      return count(0) ? { command: { kind: 'clear' } } : problem('nothing can follow it');
+
+    case 'eyes': {
+      const eyes = EYES_HELD.find((held) => held === args[0]);
+      return count(1) && eyes ? { command: { kind: 'eyes', eyes } } : problem('needs one way to hold them');
+    }
+
+    case 'glow':
+      if (!count(1) || (args[0] !== 'on' && args[0] !== 'off')) return problem('needs on or off');
+      return { command: { kind: 'glow', on: args[0] === 'on' } };
 
     case 'light': {
       if (!count(1, 2)) return problem('needs a mood, and maybe a fade time');
@@ -203,9 +258,11 @@ export function parseTag(tag: string, assets: TagAssets): TagResult {
     }
 
     case 'sfx': {
-      if (!count(1)) return problem('needs one sound');
+      if (!count(1, 2)) return problem('needs one sound, and maybe a volume');
       if (!assets.sound(args[0])) return problem(`no sound "${args[0]}" in audio/sfx`);
-      return { command: { kind: 'sfx', sound: args[0] } };
+      if (args[1] === undefined) return { command: { kind: 'sfx', sound: args[0] } };
+      if (!isNumber(args[1]) || Number(args[1]) < 0 || Number(args[1]) > 1) return problem('volume must be a number from 0 to 1');
+      return { command: { kind: 'sfx', sound: args[0], volume: Number(args[1]) } };
     }
 
     case 'ambience': {
@@ -245,7 +302,8 @@ export function parseTag(tag: string, assets: TagAssets): TagResult {
 
     case 'at': {
       if (!count(1)) return problem('needs a time in seconds');
-      if (!isNumber(args[0]) || Number(args[0]) < 0) return problem('time must be a number of seconds');
+      // below 0: before the song starts
+      if (!isNumber(args[0])) return problem('time must be a number of seconds');
       return { command: { kind: 'at', ms: Math.round(Number(args[0]) * 1000) } };
     }
 
@@ -271,9 +329,15 @@ export function parseTag(tag: string, assets: TagAssets): TagResult {
 function parseFx(args: string[], assets: TagAssets, problem: (text: string) => TagResult): TagResult {
   const [id, ...rest] = args;
   if (!id) return problem('needs an FX id');
-  if (id === 'stop') return rest.length === 0 ? { command: { kind: 'fxStop' } } : problem('nothing can follow "stop"');
+  /** Reads what comes after `stop`: nothing, or `now`. */
+  const stop = (after: string[], which: { id?: string }): TagResult => {
+    if (after.length === 0) return { command: { kind: 'fxStop', ...which } };
+    if (after.length === 1 && after[0] === 'now') return { command: { kind: 'fxStop', ...which, now: true } };
+    return problem('only "now" can follow "stop"');
+  };
+  if (id === 'stop') return stop(rest, {});
   if (!assets.fx(id)) return problem(`no FX "${id}" in data/fx.ts`);
-  if (rest[0] === 'stop') return rest.length === 1 ? { command: { kind: 'fxStop', id } } : problem('nothing can follow "stop"');
+  if (rest[0] === 'stop') return stop(rest.slice(1), { id });
 
   const command: StageCommand & { kind: 'fx' } = { kind: 'fx', id };
   for (let i = 0; i < rest.length; i++) {

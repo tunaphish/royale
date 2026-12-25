@@ -213,16 +213,16 @@ export class Battle extends Phaser.Scene {
     this.store.setEnemy(this.enemy.name, this.enemy.health, this.enemy.health);
     this.store.setAnnounceStyle(this.enemy.announceStyle ?? 'plain');
     // music and the voicebox's blips are the sounds made with sound.add, so they must go when the scene does
-    const { cutscene } = this;
-    this.song = new SceneSong(this, cutscene?.song ?? this.enemy.music);
-    // the fight's song comes in as the indicator catches fire; a cutscene's is already playing
-    this.battleStage = new BattleStage(this, this.fx, this.stage, this.store, this.enemy, !!this.setup.dressAs, () => {
-      if (!cutscene) this.song.resume();
-    });
+    this.song = new SceneSong(this, this.cutscene?.song ?? this.enemy.music);
+    this.battleStage = new BattleStage(this, this.fx, this.stage, this.store, this.enemy, !!this.setup.dressAs);
     this.syncLoadout();
     this.store.setHealth(this.match.health, this.match.content.player.health);
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.battleStage.destroy());
+    if (import.meta.env.DEV) {
+      window.addEventListener('keydown', this.onKeyDown);
+      this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => window.removeEventListener('keydown', this.onKeyDown));
+    }
 
     // a new key each fight: the overlay renders the same view for this same scene on a restart,
     // and without it React keeps the old view, which never hands the new Stage its box
@@ -252,7 +252,7 @@ export class Battle extends Phaser.Scene {
   private startCutscene(): void {
     const { cutscene } = this;
     this.openedMs = 0;
-    this.songClock = cutscene && new SongClock(this.song, this.setup.again ? this.opensAt : 0);
+    this.songClock = cutscene && new SongClock(this.song, this.setup.again ? this.opensAt : -(cutscene.leadMs ?? 0));
     if (!cutscene || this.setup.again) return;
     this.store.setCutscene(true);
     const clock = this.songClock!;
@@ -265,22 +265,61 @@ export class Battle extends Phaser.Scene {
   /** How much of the opening this frame brings: with a cutscene, as much as its song says. */
   private openingStep(delta: number): number {
     if (!this.songClock || !this.store.opening) return delta;
-    const due = Math.max(this.songClock.step(delta) - this.opensAt, 0);
+    const at = this.songClock.step(delta);
+    const fadeIn = this.cutscene?.fadeInMs;
+    if (fadeIn) this.song.setVolume(Phaser.Math.Clamp(at / fadeIn, 0, 1));
+    const due = Math.max(at - this.opensAt, 0);
     const step = due - this.openedMs;
     this.openedMs = due;
     return step;
   }
 
-  /** A tap on the stage while the fight opens: straight to it. Not in a cutscene, nor the opening after it. */
+  /**
+   * Dev builds: a tap or Space holds a cutscene and the opening after it, to
+   * look at a shot, and lets it go again. The whole game stops, its sound too,
+   * and picks up where it was.
+   */
+  private togglePause(): void {
+    const { store, game, sound } = this;
+    if (store.paused === null) {
+      const still = this.player.store.still;
+      store.setPaused(`${((this.songClock?.at ?? 0) / 1000).toFixed(2)}s  ${still ?? 'rig'}`);
+      sound.pauseAll();
+      game.loop.sleep();
+    } else {
+      store.setPaused(null);
+      game.loop.wake(true);
+      sound.resumeAll();
+    }
+  }
+
+  /** Whether `togglePause` can be used now. */
+  private get pausable(): boolean {
+    return import.meta.env.DEV && this.store.opening && this.cutscene !== null && !this.setup.again;
+  }
+
+  private readonly onKeyDown = (event: KeyboardEvent): void => {
+    if (event.code !== 'Space' || event.repeat || !this.pausable) return;
+    event.preventDefault();
+    this.togglePause();
+  };
+
+  /** A tap on the stage while the fight opens: straight to it. Not in a cutscene, nor the opening after it (in dev builds, that pauses it). */
   skipOpening(): void {
+    if (this.pausable) {
+      this.togglePause();
+      return;
+    }
     if (!this.store.opening || (this.cutscene && !this.setup.again)) return;
     if (!this.battleStage.skipOpening()) return;
     if (this.cutscene) this.song.start(this.cutscene.dropMs);
     this.opened();
   }
 
+  /** The opening is over: the song, the indicator and the fight start together. A cutscene's song is already playing, and drops here. */
   private opened(): void {
     this.store.setOpening(false);
+    if (!this.cutscene) this.song.start(OPENING.songFromMs);
     this.startRound();
   }
 

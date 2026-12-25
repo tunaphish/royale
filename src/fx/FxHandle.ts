@@ -296,7 +296,7 @@ export class FxHandle {
     }
   }
 
-  /** Puts `onObject` on its spot of the followed image, which may have moved (parallax) or changed size. */
+  /** Puts `onObject` on its spot of the followed image, which may have moved or changed size. */
   private moveOnObject(): void {
     const on = this.onObject!;
     const { target, point } = on;

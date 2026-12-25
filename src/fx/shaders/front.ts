@@ -1,3 +1,4 @@
+import { MAX_BREEZES } from '../../data/stills';
 import { LIGHTING_HEADER } from './lighting';
 
 /** The art on its own. `bare`: how much of a pixel no hair covers. */
@@ -98,6 +99,50 @@ float coverAt (vec2 texel) {
 `;
 
 /**
+ * The art with patches of it bent by the wind (`data/stills.ts`): each fades
+ * out from its middle, so nothing tears, and moves by whole drawn pixels.
+ */
+const BREEZE = `
+// Each patch's middle and size (pixels from the top left), and how far it goes, how late, and how fast its wave turns (radians a pixel).
+uniform vec4 uBreeze[${MAX_BREEZES}];
+uniform vec4 uBreezeMove[${MAX_BREEZES}];
+uniform float uBreezePhase;
+uniform float uBreezePixel;
+
+const float bare = 1.0;
+
+vec2 bent (vec2 texel) {
+  vec2 at = (floor(vec2(texel.x, uTexSize.y - texel.y) / uBreezePixel) + 0.5) * uBreezePixel;
+  vec2 off = vec2(0.0);
+  for (int i = 0; i < ${MAX_BREEZES}; i++) {
+    vec4 patch_ = uBreeze[i];
+    if (patch_.z <= 0.0) continue;
+    vec2 from = at - patch_.xy;
+    float share = 1.0 - smoothstep(0.0, 1.0, length(from / patch_.zw));
+    if (share <= 0.0) continue;
+    vec4 move = uBreezeMove[i];
+    // the wave runs across the way it moves
+    float along = dot(from, vec2(move.y, -move.x)) / max(length(move.xy), 0.001);
+    off += move.xy * share * sin(uBreezePhase - move.z + along * move.w);
+  }
+  off = floor(off / uBreezePixel + 0.5) * uBreezePixel;
+  return breathed(texel) - vec2(off.x, -off.y);
+}
+
+vec4 artAt (vec2 uv) {
+  return texture2D(uTexture, clamp(bent(uv * uTexSize) / uTexSize, 0.0, 1.0));
+}
+
+vec3 normalAt (vec2 texel) {
+  return texture2D(uNormal, clamp(bent(texel) / uTexSize, 0.0, 1.0)).rgb * 2.0 - 1.0;
+}
+
+float coverAt (vec2 texel) {
+  return alphaAt(bent(texel));
+}
+`;
+
+/**
  * Art lit from the front, the default: characters, backgrounds. Point lights
  * use the normal map; the light map adds flat colored light on top.
  * Light is worked out once per art pixel and split into steps.
@@ -106,7 +151,7 @@ float coverAt (vec2 texel) {
  * on layers in front of them (uInFront) they only add a rim on edges facing the light.
  * Rim-only ones (uLightBehind 2) skip the layers behind.
  */
-const frontFrag = (hair: boolean): string => `${LIGHTING_HEADER}
+const frontFrag = (art: string): string => `${LIGHTING_HEADER}
 uniform sampler2D uNormal;
 // 0 lights the art as if it were flat.
 uniform float uUseNormalMap;
@@ -147,7 +192,7 @@ vec2 breathed (vec2 texel) {
   return vec2(texel.x, texel.y - breathAt(texel.y));
 }
 
-${hair ? HAIR : PLAIN}
+${art}
 void main () {
   vec4 albedo = artAt(outTexCoord);
   if (albedo.a <= 0.0) {
@@ -198,6 +243,7 @@ void main () {
 }
 `;
 
-/** Lit art, and the same with hair in front of it and behind (`HairLayers`). */
-export const FRONT_FRAG = frontFrag(false);
-export const FRONT_HAIR_FRAG = frontFrag(true);
+/** Lit art, the same with hair in front of it and behind (`HairLayers`), and the same with patches in the wind (`Breeze`). */
+export const FRONT_FRAG = frontFrag(PLAIN);
+export const FRONT_HAIR_FRAG = frontFrag(HAIR);
+export const FRONT_BREEZE_FRAG = frontFrag(BREEZE);

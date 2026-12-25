@@ -311,6 +311,20 @@ background: linear-gradient(115deg, var(--kind) 0 48%, var(--kind-mid) 48% 76%, 
   font-size: 20px;
 }
 
+/* dev builds: where a paused cutscene is */
+.paused {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 10;
+  padding: 4px 8px;
+  background: #000;
+  color: #fff;
+  font-size: 16px;
+  white-space: pre;
+  pointer-events: none;
+}
+
 /* the message box, over the controls: the enemy's talk, the fight's end, the menu */
 .box {
   position: absolute;

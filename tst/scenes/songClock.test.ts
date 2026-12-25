@@ -27,6 +27,15 @@ describe('SongClock', () => {
     expect(song.starts).toEqual([15500]);
   });
 
+  it('counts up to the song when it starts before it, then starts it from the top', () => {
+    const song = fake();
+    const clock = new SongClock(song, -100);
+    expect(clock.step(60)).toBe(-40);
+    expect(song.starts).toEqual([]);
+    expect(clock.step(60)).toBe(0);
+    expect(song.starts).toEqual([0]);
+  });
+
   it('runs on frames while sound is locked, and the song joins in where it should be', () => {
     const song = fake({ locked: true });
     const clock = new SongClock(song);

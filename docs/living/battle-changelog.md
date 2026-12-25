@@ -2,6 +2,19 @@
 
 Patch notes for the battle (`docs/living/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.36.27 (2026-12-25)
+
+**Changed**
+- **Rena's scene before her fight has stills of its own,** each from another angle: her face from the side, and up at her from the ground as she draws. She opens it before the song starts, and ends it in the dark the fight opens in. Wind moves her hair, sleeves and tassels, and the blade burns. It has sound: wind and crickets before the song, the draw, fire under the blade, a low hit as the lights go out. The same words, song and opening.
+- **Rena on the main menu goes straight to that scene and her fight,** without her lessons first. They're still in the story list.
+- **A held breath before every fight:** the indicator catches fire, 0.9s pass, then it moves, the fight starts and the song hits, all at once. The song used to start as it caught fire.
+- **Mouths move slower** as characters talk: about half as fast.
+- **The stage no longer drifts with the pointer** (parallax), and no leaves frame a scene before a fight.
+
+**Fixed**
+- **No arrow after a line that moves on by itself.**
+- **`#breath` works in a scene before a fight:** the fight set it back every frame.
+
 ## 0.36.26 (2026-12-24)
 
 **Added**

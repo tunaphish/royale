@@ -104,6 +104,12 @@ Two words remove things, always the same way:
 | `#foreground none` | Removes the foreground. |
 | `#still <key>` | A still for a big moment, from `images/stills/`: `#still witch-2`. It fades in over the character, is lit like them (a `<key>_n.png` normal map next to it is used), and hides the character and foreground while it's up. |
 | `#still none` | Fades the still out; the character and foreground come back. |
+| `#still <key> cut` | Changes at once instead of fading, for a hard cut. `#still none cut` cuts back to the character. |
+| `#camera <zoom> [at <x> <y>] [ms]` | Looks closer: `#camera 2.5 at 0.5 0.4` cuts to two and a half times as close, on a point of the picture (0 to 1, across and down; down to 1.5 brings up what the box covers). With a time it moves there: `#camera 3 at 0.5 0.4 2000`. Save that for reveals. `#camera 1` is the whole stage again. Works on the character or a still. Zoom goes up to 6. |
+| `#eyes <open\|half\|closed\|blink>` | Holds the character's eyes, until `blink` lets them blink by themselves again. Only for art that can (`rena`, `thief`). |
+| `#glow <on\|off>` | The character's eyes light up, or go out. Only for art that can (`rena`, `thief`). |
+| `#impact` | An impact frame: the stage flashes in two flat colors with speed lines. For the biggest moment of a scene, once. |
+| `#clear` | Empties the message box. |
 | `#place <location>` | Sets the stage for a place from `src/data/places.ts`, the way the duel week shows it: background, foreground and mood at once, its lights (`#fx`) and its ambience. Tags after it change any of that. The next `#place` stops the last one's lights and ambience. |
 
 ### Sound
@@ -112,7 +118,7 @@ Two words remove things, always the same way:
 | --- | --- |
 | `#music <song>` | Loops a song from `audio/music/`, replacing the current one. In the duel week, the week's song is already playing; `#music` replaces it until the story ends. |
 | `#music stop` | Stops the music. |
-| `#sfx <sound>` | Plays a sound from `audio/sfx/` once. |
+| `#sfx <sound> [volume]` | Plays a sound from `audio/sfx/` once. Volume is 0 to 1, default 1. |
 | `#ambience <sound> [volume]` | Loops a background sound (fire, wind, rain) alongside the music, fading in. Volume is 0 to 1, default 1. Several can play at once; the same sound again changes its volume. |
 | `#ambience <sound> stop` | Fades that sound out. |
 | `#ambience stop` | Fades out every ambience sound. |
@@ -127,7 +133,7 @@ Music and ambience stop when the story ends.
 | `#fade in [ms]` | Fades the stage back from black. |
 | `#transition <kind> <out\|in> [ms]` | Goes to black, or back from it, with a transition. Kinds: `fade` (the same as `#fade`) and `iris` (a circle closes on the middle of the stage, or opens from it). 1000ms unless you give a time: `#transition iris out 800`. |
 | `#wait <ms>` | Holds the story there for a moment before what follows (the tags after it, then the next line). A tap ends the wait early. |
-| `#at <seconds>` | Only for a scene that plays itself to a song (`data/cutscenes.ts`): holds it until the song is this far in, so what follows lands on a beat: `#at 4.05`. Every line in one needs its own `#at`, with room to be read before the next. Does nothing in other stories. |
+| `#at <seconds>` | Only for a scene that plays itself to a song (`data/cutscenes.ts`): holds it until the song is this far in, so what follows lands on a beat: `#at 4.05`. Below 0 is before the song starts (`leadMs` says how long that is). Every line in one needs its own `#at`, with room to be read before the next. Don't cut to a new picture and start a line at once, as nobody can read and look: `#clear` just before the cut, then give the picture half a second before the next line. Does nothing in other stories. |
 | `#card <text>` | A card over the whole screen (`#card Two days later`), with the new-day sound. The story waits for it; taps don't skip it. |
 
 Tags take effect the moment the story reaches them, so set things up in the
@@ -182,6 +188,7 @@ Moods are defined in `src/data/lighting.ts`. This table is written from the comm
 | `#fx <id> at <spot>` | Plays it at a named spot on the stage: `center`, `top`, `bottom`, `left`, `right`, `top-left`, `top-right`, `bottom-left`, `bottom-right`. |
 | `#fx <id> at <x> <y>` | Plays it at an exact spot, as fractions of the stage above the message box: `at 0.5 0.95` is bottom middle, just above the box. |
 | `#fx <id> stop` | Stops it; particles already in the air finish and lights fade out. |
+| `#fx <id> stop now`, `#fx stop now` | The same, but what's still in the air (leaves, sparks) goes at once too: for a cut to black. |
 | `#fx stop` | Stops every effect, lights included. To keep the moon up, stop effects by name instead. |
 
 Options combine: `#fx heal-burst 800 at thief`.
@@ -228,7 +235,7 @@ Options combine: `#fx heal-burst 800 at thief`.
 | `evade-dash` | Slipping a blow: green afterimages scattering wide and a soft green glow. Play it `at` where the blow would have landed. |
 | `parry-clash` | Turning a blow back: a ring of white sparks, a spinning cross, a bright flash and a sharp jolt. Play it `at` where the blow is caught. |
 | `campfire` | A campfire with its own glow, flames, embers drifting up past the character, and smoke behind them. Play it `at bottom`. |
-| `falling-leaves` | Leaves drifting down and tumbling over the whole stage, some far behind the character, a few close in front. Runs until stopped. |
+| `embers` | Embers rising past from below, with nothing burning in sight: before something breaks. Runs until stopped. |
 | `dappled-light` | Sunlight through a leaf canopy: patches of sun over everything on stage, swaying a little in the wind, and a soft warm light from the upper left. Use with `#light forest-day`. |
 | `god-rays` | God rays: slanted shafts of sunlight from the upper left, slowly fading in and out across the stage in front of the character, with dust drifting through them and a soft warm light. Looks best in a dim mood, like `forest-day`. |
 | `god-rays-behind` | God rays from behind: the same shafts of sunlight as `god-rays`, but between the background and the character, with the sun behind them lighting their edges. Dust still drifts in front. Looks best in a dim mood, like `forest-day`. |

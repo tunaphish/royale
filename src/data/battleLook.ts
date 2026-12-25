@@ -58,16 +58,19 @@ export const INDICATOR_LIGHT = { color: '#ffc896', intensity: 1.35, radius: 460,
 /**
  * A fight's opening: the enemy in the dark (`dark`, a mood), its technique
  * lighting the stage (`lightMs`), the ring drawing itself, the indicator
- * catching fire. The fight and the controls start with the last beat.
+ * catching fire, then a held breath. The last beat starts everything at once:
+ * the fight, the indicator moving, the controls and the song.
  */
 export const OPENING = {
   dark: 'unlit',
   lightMs: 450,
-  times: { eyes: 900, technique: 1300, ring: 2300, ignite: 3100, fight: 3700 } satisfies OpeningTimes,
+  times: { eyes: 900, technique: 1300, ring: 2000, ignite: 2800, fight: 3700 } satisfies OpeningTimes,
   sounds: { technique: 'magic', ring: 'ring-draw', ignite: 'ignite' },
   /** The flame's crackle, turned up: it's a quiet recording, and long, so only its start. */
   flame: { key: 'fire', seconds: 2, volume: 4 },
   shake: { shakePx: 6, shakeMs: 300 },
+  /** Where the fights' song (`bentley`) comes in, in ms: past the silence at its start, so it hits as the fight starts. */
+  songFromMs: 215,
 } as const;
 
 /** The indicator catching fire: its burst, and its light flaring by this share, settling over `ms`. */

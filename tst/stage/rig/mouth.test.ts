@@ -16,18 +16,18 @@ describe('Mouth', () => {
   });
 
   it('opens and shuts through half while they talk', () => {
-    expect(shapes(new Mouth(() => 0.5), 600, true).slice(0, 6)).toEqual(['half', 'open', 'half', 'closed', 'half', 'open']);
+    expect(shapes(new Mouth(() => 0.5), 1000, true).slice(0, 6)).toEqual(['half', 'open', 'half', 'closed', 'half', 'open']);
   });
 
   it('sometimes only half opens', () => {
-    expect(shapes(new Mouth(() => 0), 400, true).slice(0, 4)).toEqual(['half', 'closed', 'half', 'closed']);
+    expect(shapes(new Mouth(() => 0), 600, true).slice(0, 4)).toEqual(['half', 'closed', 'half', 'closed']);
   });
 
   it('shuts soon after they stop, from any shape', () => {
-    for (let talked = 10; talked < 500; talked += 10) {
+    for (let talked = 10; talked < 1000; talked += 10) {
       const mouth = new Mouth(() => 0.5);
       shapes(mouth, talked, true);
-      expect(shapes(mouth, 250, false).pop()).toBe('closed');
+      expect(shapes(mouth, 350, false).pop()).toBe('closed');
     }
   });
 });

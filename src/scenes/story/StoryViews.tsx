@@ -14,8 +14,7 @@ import { PLAYER_SPEAKER } from '../../model/storyTags';
  * The stage, filling its container (`styles.container`), with the message box
  * (`styles.menu`) over its bottom. Phaser draws the background, character and
  * foreground (`StoryPlayer.stage`) in it; this view reports where it is and how
- * much of it is in view above the box (`Stage.viewHeight`), and forwards the
- * pointer for parallax. `children` draw over the part in view (the week's
+ * much of it is in view above the box (`Stage.viewHeight`). `children` draw over the part in view (the week's
  * map, the battle's countdowns). Anything with a stage will do, not only
  * a story player.
  */
@@ -38,18 +37,9 @@ export const StageView = observer((props: { player: Pick<StoryPlayer, 'stage'>; 
     observer.observe(view);
     window.addEventListener('resize', report);
 
-    // pointer events cover both mouse and touch drags
-    const onPointerMove = (e: PointerEvent) => {
-      const rect = element.getBoundingClientRect();
-      player.stage.setParallax(((e.clientX - rect.left) / rect.width) * 2 - 1, ((e.clientY - rect.top) / rect.height) * 2 - 1);
-    };
-    // the whole screen, since the message box and what's in view sit over the stage
-    const area = element.parentElement ?? element;
-    area.addEventListener('pointermove', onPointerMove);
     return () => {
       observer.disconnect();
       window.removeEventListener('resize', report);
-      area.removeEventListener('pointermove', onPointerMove);
     };
   }, [player]);
 
@@ -111,10 +101,10 @@ export const StoryBox = observer(({ player }: { player: StoryPlayer }): React.JS
 
 /** The line in the message box; a tap finishes typing, then continues. */
 export const MessageView = observer(({ player }: { player: StoryPlayer }): React.JSX.Element => {
-  const { message, typing } = player.store;
+  const { message, typing, auto } = player.store;
   return (
     <div className={styles.actorMessage} onClick={() => player.advance()}>
-      {message && <MessageLine message={message} typing={typing} />}
+      {message && <MessageLine message={message} typing={typing} auto={auto} />}
     </div>
   );
 });
@@ -122,12 +112,12 @@ export const MessageView = observer(({ player }: { player: StoryPlayer }): React
 /**
  * One line, styled by who says it: a character's line is plain, the player's
  * own words are in quotes, narration is italic. No name plate: the stage shows who's talking. `answered` is the line
- * above choices: dimmed, finished. An observer, since typing changes `typing.revealed` in place.
+ * above choices: dimmed, finished. `auto`: nothing to tap for, so no arrow. An observer, since typing changes `typing.revealed` in place.
  */
-const MessageLine = observer(({ message, typing, answered }: { message: Message; typing?: Typing | null; answered?: boolean }) => {
+const MessageLine = observer(({ message, typing, answered, auto }: { message: Message; typing?: Typing | null; answered?: boolean; auto?: boolean }) => {
   const { speaker } = message;
   const kind = speaker === null ? styles.narration : speaker === PLAYER_SPEAKER ? styles.playerLine : '';
-  const classes = [styles.actorDialogue, kind, typing ? styles.typing : '', answered ? styles.answered : ''].join(' ');
+  const classes = [styles.actorDialogue, kind, typing || auto ? styles.noArrow : '', answered ? styles.answered : ''].join(' ');
   return (
     <div className={answered ? styles.answeredLine : undefined}>
       <div className={classes}>

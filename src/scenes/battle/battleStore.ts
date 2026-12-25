@@ -83,6 +83,8 @@ export class BattleStore {
   opening = false;
   /** A scene is playing itself before the fight opens (`CUTSCENES`). */
   cutscene = false;
+  /** Dev builds: that scene is paused (`Battle.togglePause`), and where: its song's time and what's on the stage. */
+  paused: string | null = null;
   /** Blows that have hurt the player so far, so the HP bar can replay its shake on each. */
   hurtCount = 0;
 
@@ -191,6 +193,10 @@ export class BattleStore {
     this.cutscene = cutscene;
   }
 
+  setPaused(paused: string | null): void {
+    this.paused = paused;
+  }
+
   setOpening(opening: boolean): void {
     this.opening = opening;
   }
@@ -219,6 +225,7 @@ export class BattleStore {
   }
 
   reset(): void {
+    this.paused = null;
     this.menu = false;
     this.clock = 0;
     this.phase = 'between';
