@@ -168,6 +168,7 @@ give a time. Stories start with `flat`, which shows the art exactly as drawn.
 | `dim` | A dim room, an overcast day: everything readable, nothing bright. |
 | `duel` | A fight: everything in deep shadow, in hard steps, so one light carves out a face. Every battle uses it. |
 | `unlit` | Almost no light at all: shapes in the dark. How a fight opens, before the enemy's technique lights it. |
+| `black` | Nothing at all: black, for words on their own between two pictures. Stop the lights too (`#fx stop`). |
 | `rainy` | Rain or a storm by day: grey-blue and gloomy. Pairs with `rain`. |
 | `snowy` | Snow by day: cold, pale blue-grey. Pairs with `snow`. |
 | `firelit` | Indoors at night, lit by fire or candles: warm, deep shadows. |

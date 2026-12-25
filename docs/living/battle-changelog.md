@@ -2,6 +2,11 @@
 
 Patch notes for the battle (`docs/living/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.36.28 (2026-12-25)
+
+**Changed**
+- **Rena's scene before her fight breathes more:** after her first two lines it goes black for "But... we're not kids anymore.", and the song starts there, at full. Longer pauses after her lines, and it holds on her face once the camera has come up from the blade.
+
 ## 0.36.27 (2026-12-25)
 
 **Changed**

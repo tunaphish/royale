@@ -14,9 +14,10 @@ They came from playing Rena's until it was right. Each one was a mistake first.
 **Shots**
 - **The rig is home.** Open on it and end on it. It talks, blinks and stays where the player will meet them next.
 - **A still is a new angle,** drawn for it: from the side, from the ground, a hand. Never a crop of another picture, or cutting around inside one.
+- **Black is a shot too,** for one line that should land alone.
 - **Never cut from rig to rig.** Rig to still, still to still, and still to rig are fine. A close-up of the rig counts as the rig.
 - **Two or three stills are plenty** for twenty seconds. Give each three seconds or more.
-- **The camera holds still.** Move it once, for a reveal: slowly (about 3s), starting a moment after the picture is up.
+- **The camera holds still.** Move it once, for a reveal: slowly (about 3s), starting a moment after the picture is up, and hold a second where it ends.
 - **What moves is in the picture:** hair, cloth, tassels, a flame. No blinks in stills, no leaves or petals over the screen.
 
 **Words**
@@ -31,7 +32,7 @@ They came from playing Rena's until it was right. Each one was a mistake first.
 - **Before a fight, end on the rig in the dark, talking,** eyes lit. The fight's opening grows out of it and stays as it is.
 
 **Sound**
-- **Quiet first.** A place's own sound (wind, crickets), a line, a pause. Then the song fades in, a pause, and it goes on.
+- **Quiet first.** A place's own sound (wind, crickets), a line, a pause. Then black, one line on its own, and the song starts at full, not faded in; a pause, and the first cut.
 - **A sound for what's seen** (a draw, a flame), under the song. Take one away as often as you add one.
 
 ## The shot list
@@ -40,11 +41,14 @@ Write this and agree on it before drawing anything. For a click-through scene, l
 
 | Time | Picture | What moves | Sound | Line |
 |---|---|---|---|---|
-| -4.7 | rig, moonlight | | wind, crickets | |
-| -3.2 | | | crickets fade | This used to be so much fun. |
-| 0 | | | song fades in | |
-| 2.1 | | | | When we were kids. |
-| 3.5 | **still:** her face from the side | loose strands, tassel | | |
+| -10 | rig, moonlight | | wind, crickets | |
+| -8.6 | | | crickets fade | This used to be so much fun. |
+| -6.4 | | | | When we were kids. |
+| -4.9 | black (`#light black`) | | | |
+| -3.5 | | | | But... we're not kids anymore. |
+| 0 | | | the song | |
+| 1.65 | **still:** her face from the side | loose strands, tassel | | |
+| 2.6 | | | | Are we, Eji? |
 
 A cutscene's time is its song's: the drop can't move, so more time means fewer stills, or starting before the song (`leadMs`).
 

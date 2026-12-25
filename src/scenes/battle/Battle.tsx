@@ -265,10 +265,7 @@ export class Battle extends Phaser.Scene {
   /** How much of the opening this frame brings: with a cutscene, as much as its song says. */
   private openingStep(delta: number): number {
     if (!this.songClock || !this.store.opening) return delta;
-    const at = this.songClock.step(delta);
-    const fadeIn = this.cutscene?.fadeInMs;
-    if (fadeIn) this.song.setVolume(Phaser.Math.Clamp(at / fadeIn, 0, 1));
-    const due = Math.max(at - this.opensAt, 0);
+    const due = Math.max(this.songClock.step(delta) - this.opensAt, 0);
     const step = due - this.openedMs;
     this.openedMs = due;
     return step;

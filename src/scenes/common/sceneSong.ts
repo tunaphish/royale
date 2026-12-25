@@ -50,11 +50,6 @@ export class SceneSong implements TimedSong {
     this.sound?.play({ seek: ms / 1000, loop: true });
   }
 
-  /** How loud it is, 0 to 1. */
-  setVolume(volume: number): void {
-    this.sound?.setVolume(volume);
-  }
-
   /** How far in it is, in ms, or null when it isn't playing. */
   get at(): number | null {
     return this.sound?.isPlaying ? this.sound.seek * 1000 : null;

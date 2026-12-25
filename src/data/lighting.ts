@@ -23,6 +23,8 @@ export const LIGHTING: Record<string, LightingMood> = {
   duel: { ambient: '#2c2833', bands: 3, bandSoftness: 0.05 },
   /** Almost no light at all: shapes in the dark. How a fight opens, before the enemy's technique lights it. */
   unlit: { ambient: '#15121a', bands: 3, bandSoftness: 0.05 },
+  /** Nothing at all: black, for words on their own between two pictures. Stop the lights too (`#fx stop`). */
+  black: { ambient: '#000000', bands: 3, bandSoftness: 0.05 },
   /** Rain or a storm by day: grey-blue and gloomy. Pairs with `rain`. */
   rainy: { ambient: '#4b5566', bands: 3, bandSoftness: 0.1 },
   /** Snow by day: cold, pale blue-grey. Pairs with `snow`. */

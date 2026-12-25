@@ -4,8 +4,6 @@ export interface CutsceneDef {
   song: string;
   /** How long the scene goes on before its song starts, in ms: its `#at`s there are below 0. */
   leadMs?: number;
-  /** How long the song takes to fade in, in ms. Default: it starts at full volume. */
-  fadeInMs?: number;
   /** Where the song drops, in ms: the fight starts on it, and its opening (`OPENING`) is timed to end there. */
   dropMs: number;
   /**
@@ -21,7 +19,7 @@ export interface CutsceneDef {
 /** Fights with a scene before them, by the `cutscene` a fight starts with (`BattleData`). */
 export const CUTSCENES: Record<string, CutsceneDef> = {
   /** Rena, no longer going slow. Behind the house, where she taught you (`rena-lessons.ink`). */
-  alive: { song: 'alive', leadMs: 4700, fadeInMs: 1100, dropMs: 19200, story: 'rena-alive', background: 'forest' },
+  alive: { song: 'alive', leadMs: 10000, dropMs: 19200, story: 'rena-alive', background: 'forest' },
 };
 
 /** The main menu's Rena: the scene before her fight, and the fight. */
