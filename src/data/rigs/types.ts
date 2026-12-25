@@ -1,3 +1,4 @@
+import type { HairLayers, HairSheetPart } from '../../fx/types';
 import type { Framing } from '../framing';
 
 /**
@@ -35,16 +36,31 @@ export const SHAPED_PARTS: readonly RigPart[] = ['bangs'];
  */
 export type ChestDef = { from: number; top: number; bottom: number; to: number; pixel: number };
 
+/**
+ * Hair in layers of its own, in front of the art and behind it, swayed by the
+ * game (`images/rigs/<name>/hair.png`, `hair_n.png`, `hair-sway.png`): the numbers
+ * scripts/rigs/layers.py prints. `reach` is how far the tips go to each side, in drawn pixels.
+ */
+export type HairDef = { front: HairSheetPart; back: HairSheetPart; reach: { front: number; back: number } };
+
 export type RigDef = Partial<Record<RigPart, { x: number; y: number }>> & {
   /** Where the face is on `base.png`: rigs are close-ups. */
   framing: Framing;
   chest?: ChestDef;
+  hair?: HairDef;
+  /** Still being made: only the FX lab uses it, and the character keeps their still picture everywhere else. */
+  draft?: boolean;
   /** Eyes that can glow (`eyeGlow.ts`): where `glow.png` and the ones for covered eyes (`GLOW_COVERS`) go. */
   glow?: { x: number; y: number };
 };
 
 /** A rig's picture with nothing moved: eyes open, mouth closed. Its normal map is `base_n`. */
 export const baseKey = (name: string): string => `rigs/${name}/base`;
+
+export const hairKey = (name: string): string => `rigs/${name}/hair`;
+
+/** A rig's hair as the lit material takes it. */
+export const hairLayers = (name: string, { front, back }: HairDef): HairLayers => ({ key: hairKey(name), front, back });
 
 export const partKey = (name: string, part: RigPart, frame: string): string => `rigs/${name}/${part}-${frame}`;
 

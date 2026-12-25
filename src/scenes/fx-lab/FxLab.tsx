@@ -10,7 +10,7 @@ import { FX } from '../../data/fx';
 import { LIGHTING } from '../../data/lighting';
 import { characterArt, type CharacterArt } from '../../data/rigs';
 import { Rig } from '../../stage/rig/Rig';
-import { CLOSE_UP } from '../../stage/Stage';
+import { CLOSE_UP, type CloseUp } from '../../stage/Stage';
 import { FxLabStore, settingsToMood, STILL_ART, STILL_KEY } from './fxLabStore';
 import { FxLabView } from './FxLabView';
 import { fxEntrySource } from './toSource';
@@ -31,6 +31,9 @@ const sceneConfig: Phaser.Types.Scenes.SettingsConfig = {
 
 /** Pause between replays of a one-shot FX. */
 const REPLAY_GAP_MS = 700;
+
+/** The whole figure on screen, as shares of its height: for full-body rigs. */
+const FULL_SHOT: CloseUp = { head: 0.13, face: 0.13 };
 
 type FxLabData = { fx?: string; mood?: string; art?: string };
 
@@ -176,7 +179,7 @@ export class FxLab extends Phaser.Scene {
   }
 
   private artOf(art: string): CharacterArt {
-    return art === STILL_ART ? { texture: STILL_KEY } : characterArt(art, (key) => this.textures.exists(key));
+    return art === STILL_ART ? { texture: STILL_KEY } : characterArt(art, (key) => this.textures.exists(key), { drafts: true });
   }
 
   /** Puts a character on stage: a close-up as it stands in a story, moving if it has a rig; other art fits the screen. */
@@ -188,20 +191,27 @@ export class FxLab extends Phaser.Scene {
       old.sprite.destroy();
     }
     const { width, height } = this.scale;
-    const { texture, framing, rig } = this.artOf(art);
+    const { texture, framing, hair, rig } = this.artOf(art);
+    const shot = this.store.fullShot ? FULL_SHOT : CLOSE_UP;
     const sprite = this.add.image(width / 2, height / 2, texture).setDepth(DEPTH.characters);
     if (framing) {
       const { face, crown, chin } = framing;
       sprite.setOrigin(face.x / sprite.width, face.y / sprite.height)
-        .setScale((height * CLOSE_UP.head) / (chin - crown))
-        .setPosition(width / 2, height * CLOSE_UP.face);
+        .setScale((height * shot.head) / (chin - crown))
+        .setPosition(width / 2, height * shot.face);
     } else {
       sprite.setScale(Math.min(width / sprite.width, height / sprite.height));
     }
-    const material = this.fx.lit(sprite);
+    const material = this.fx.lit(sprite, { hair });
     this.character = { sprite, material, rig: rig && new Rig(this, art, rig, material) };
     this.store.setGrid('size', framing ? this.fx.artPixel / sprite.scaleX : STILL_PIXEL);
     this.store.setArt(art);
+  }
+
+  /** Close up, or the whole figure. */
+  setFullShot(on: boolean): void {
+    this.store.setFullShot(on);
+    this.showArt(this.store.art);
   }
 
   /** Shows an image through its lit material, or plain (unlit). */

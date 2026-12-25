@@ -5,6 +5,7 @@ import type { BreathDef } from '../../data/rigs/breathing';
 import { Blink } from './blink';
 import { Breath } from './breath';
 import { Glow } from './glow';
+import { HairSway } from './hairSway';
 import { Mouth } from './mouth';
 import { Sway } from './sway';
 
@@ -34,6 +35,7 @@ let made = 0;
  * only redrawn when a frame changes. Parts that change its shape (hair) are drawn
  * into a copy of its normal map the same way, so the light moves with them.
  * Breathing isn't drawn: the material shifts rows of the art as it lights it.
+ * Nor is hair in layers of its own (`HairDef`): the material draws and sways it.
  */
 export class Rig {
   private readonly texture: Phaser.Textures.DynamicTexture;
@@ -46,6 +48,7 @@ export class Rig {
   private readonly bangs = new Sway();
   private readonly breath = new Breath();
   private readonly glow = new Glow();
+  private readonly hair = new HairSway();
 
   constructor(private scene: Phaser.Scene, private art: string, private def: RigDef, private material: LitMaterial) {
     const { width, height } = scene.textures.getFrame(baseKey(art));
@@ -62,6 +65,7 @@ export class Rig {
       material.breath.rows = [from, top, bottom, to];
       material.breath.pixel = pixel;
     }
+    if (def.hair) material.hairSway.reach = [def.hair.reach.front, def.hair.reach.back];
     if (def.glow) {
       material.setGlow(glowKey(art), def.glow.x, def.glow.y);
     }
@@ -71,6 +75,11 @@ export class Rig {
     if (this.def.chest) this.material.breath.lift = this.breath.step(ms, breath) * this.def.chest.pixel;
     const face = hold.face !== undefined ? hold.face : hurt ? 'hurt' : null;
     const covered = !!face && !!this.def.face;
+    if (this.def.hair) {
+      this.hair.step(ms, covered);
+      this.material.hairSway.phase = this.hair.phase;
+      this.material.hairSway.hit = this.hair.sinceHit;
+    }
     const eyes = this.blink.step(covered ? 0 : ms);
     const mouth = this.mouth.step(covered ? 0 : ms, talking);
     const now: Record<RigPart, string | null> = {

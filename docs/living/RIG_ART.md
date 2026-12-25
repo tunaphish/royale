@@ -6,7 +6,7 @@ Every picture a rigged character needs, how to draw each one, and prompts for ma
 
 **Rena is out of date.** She was the first rig, cut off at mid-thigh with her hair painted on. She stays in the game as she is until she's redrawn to these rules. Copy her drawing style and how detailed her face is, not her canvas or her layers.
 
-> **The game can't show a full-body rig, zoom, or show hair layers yet.** See [What the code still needs](#what-the-code-still-needs) before drawing more than one character.
+> **The game shows full-body rigs with hair layers in the FX lab** (`?scene=FxLab&art=thief`, the rig tab's `full body`). The thief is the first; her fight shows her as a close-up. Zooming in stories and fights isn't built: see [What the code still needs](#what-the-code-still-needs).
 
 ## The list
 
@@ -21,7 +21,7 @@ Every picture a rigged character needs, how to draw each one, and prompts for ma
 | 7 | `face-hurt.png` | A wince: eyes, brows and mouth together | Yes |
 | 8 | `hair-back.png` | Hair behind the head, neck and shoulders | If any shows |
 | 9 | `hair-front.png` | Bangs, side locks, anything in front of the face or body | Yes |
-| 10 | `hair-front-1.png`, `-2`, … (same for `back`) | The hair moving, frame by frame | Later: the still hair works without it |
+| 10 | `hair-sway.png` | How far and how late each part of the hair moves. A script makes it from the [hair plan](CHARACTER_ART.md#plan-the-split) | Yes, but you don't draw it |
 
 Files 1, 2, 8, 9 and 10 use the full canvas. Files 3 to 7 use the [face tile](#the-face-tile).
 
@@ -149,9 +149,20 @@ More expressions work the same way: `face-<name>.png`, one picture each.
 
 ### 10. Hair, moving
 
-Get the still hair into the game first. It's frame 1's starting point, and the character is playable without the rest.
+**By default the game moves the still hair,** as it does breathing: while lighting it, it slides each row of hair pixels sideways. One drawing per layer, no frames.
 
-**By hand, for big movement:**
+- **The sway map** is an image over the hair layers, made by `scripts/rigs/layers.py` from the hair plan (`columns` in the character's `config.json`). It says how far each pixel moves (nothing at the root, most at the tip) and how late (tips trail the middle). It changes across the head, so the hair doesn't slide as one solid wig.
+- **Whole drawn pixels only,** so it stays crisp. The normal map slides with it, so the light does too.
+- **Front and back hair move together,** the back a little less and a little later.
+- **Being hit pushes harder:** the same map, one big swing that dies down.
+- **Start small:** a few pixels for bangs, more for a braid or ponytail. Far enough sideways and a lock looks stretched, because it slides and doesn't turn.
+- Check the widest swing each way over the base **and** over `face-hurt`: no gaps, and never both eyes hidden.
+
+It can't flip, lift, or cross the face. Draw those as one special picture for the moment.
+
+#### Frames by hand, only if the sway can't do it
+
+The exception, for one character or one moment that's worth 8 to 12 drawings.
 
 - **Draw on the full canvas, 640 × 1440,** one file per frame. Only the part where the hair is goes in the game, so hair to the knees costs more memory than a bob.
 - **Rough it first.** Block the hair in as flat shapes, play the loop, and only then draw the strands. Changing the movement after that means redrawing everything.
@@ -164,7 +175,7 @@ Get the still hair into the game first. It's frame 1's starting point, and the c
 - **Watch the eyes.** Bangs that swing across them shouldn't hide both at once for more than a frame or two.
 - Check every frame over the base **and** over `face-hurt`: big swings show parts of the scalp, ears and neck that the still hair never does.
 
-**From the still drawing, for a small sway:** a script slides each lock sideways, more toward the tip, and makes the frames and their normal maps. This is how Rena's bangs move. It's good for a couple of drawn pixels each way, not for big movement, but it can fill in until the hand-drawn frames are ready.
+Rena's bangs are frames too, made by a script (`sway.py`) from her painted hair. New characters use the sway map instead.
 
 ## Normal maps
 
@@ -172,9 +183,8 @@ They tell the light which way each part faces. Make them last: any change to the
 
 | For | How |
 |---|---|
-| Base | `scripts/rigs/portrait.py` with Sprite Fusion, as in [its README](../../scripts/rigs/README.md). The face is one smooth shape, with nothing for the nose, eyes or mouth |
-| Hair, still | Sprite Fusion's normal map tool, from a copy at half size, then enlarged. Do the head and the body separately if it won't take the whole canvas |
-| Hair, moving | One for each frame, so the light moves with it. Don't make them by hand: this needs a script (see [What the code still needs](#what-the-code-still-needs)) |
+| Base, hair | `scripts/rigs/layers.py` with Sprite Fusion, as in [its README](../../scripts/rigs/README.md#a-rig-in-layers). The face is one smooth shape, with nothing for the nose, eyes or mouth |
+| Hair, moving | None of its own: the still hair's map slides with it |
 | Eyes, mouth, hurt | None: they use the base's |
 
 ## Making them with an AI tool
@@ -207,13 +217,9 @@ For every tile:
 
 **For the eyes, mouth and hurt face, small changes elsewhere don't matter:** only that area is cut out and used.
 
-**Moving hair is the hard one.** Image tools redraw the strands every time, so frames made one by one flicker. If you try a generator that makes animation, give it the still hair on green and check that:
+**All five faces fit in one image.** Copy the base's face into six equal cells (3 × 2, 512 × 512 each, enlarged 4×), leave the first alone, and ask for the other five to be repainted in place, using the wording of prompts 3 to 7. The untouched cell shows how much the tool shifted the colors. The thief's five came out this way, and no head moved.
 
-- the roots and canvas don't drift, and the last frame leads back into the first
-- locks keep their number, shape and color from frame to frame
-- frames survive being shrunk to the tile's size without crawling edges
-
-Even one that fails can be good **motion reference** to draw over.
+**Don't make moving hair with an image tool.** It redraws the strands every time, so the frames flicker. The game [sways the still hair](#10-hair-moving) instead.
 
 ### The rules block
 
@@ -468,7 +474,7 @@ REPLACE WITH GREEN
 - [ ] All layers stacked look like the design, with no scalp or gaps showing
 - [ ] The base has both eyes and brows finished, under the bangs too
 - [ ] With the hair on, half-closed, closed and hurt each still read at phone size
-- [ ] Moving hair: no gaps on any frame, roots still, and the loop has no jump
+- [ ] Moving hair, at its widest swing each way: no gaps, and the roots stay still
 - [ ] No light, shine or shadow from any one side
 
 Put them together in one folder named after the character. Cutting the parts out, measuring where they go and making the glow is the code side's job.
@@ -482,19 +488,13 @@ For whoever puts them in the game. Each rig has a folder, `src/assets/images/rig
 | Base | `base.png`, `base_n.png` |
 | Eyes, mouth, hurt | `<part>-<frame>.png`, cut to where they differ from the base |
 | Glow | `glow.png`, `glow-half.png`, `glow-hurt.png` |
-| Hair | Not settled: see below |
+| Hair, front and back | `hair.png` (side by side), `hair_n.png`, `hair-sway.png` |
 
 Where the parts and the face are goes in `src/data/rigs/<name>.ts`, listed in `index.ts` there. From then on the character uses the rig everywhere. Keep their picture in `characters/`: it's what shows if a rig image is missing.
 
 ## What the code still needs
 
-- **Full-body rigs at drawn size.** Rena's art is enlarged 3× in its file, and the breathing and light assume it. A full body enlarged like that would be 1920 × 4320, about 130 MB of memory with its normal map and working copies, and taller than some phones can load. At drawn size it's about 15 MB, less than Rena takes now.
 - **A camera for the stage.** The stage has one fixed close-up for stories (`CLOSE_UP`) and one for fights (`FIGHT_CLOSE_UP`). It needs shots it can move between smoothly, a way for stories to ask for one (a tag), and somewhere for the message box to go in a full shot. Effects aimed at the character have to follow.
 - **Clean shrinking.** A full shot draws the art smaller than it was made, which can make fine lines shimmer as they breathe or zoom.
-- **Hair layers.** A rig draws its parts over the base, and the only hair part is `bangs`. It needs hair in front and hair behind, each with its own frames, normal maps and timing, and a gust that plays once.
-- **The glow under the hair.** It's added on top of everything now, so it would shine through bangs over an eye. The hair in front has to cover it, on every frame.
-- **Hair frames cut to where the hair is.** A frame and its normal map the size of the whole canvas take about 7.4 MB: 88 MB for twelve, too much for a phone. Cut to the size of the face tile it's about 1.4 MB, or 17 MB for twelve.
 - **Rena, redrawn** to the full canvas with hair layers. Until then the game has to show both kinds.
-- **Normal maps for hand-drawn hair.** A script that makes one from each frame's strands, the same way every time, or the light will flicker.
-- **The normal map scripts.** `portrait.py` expects the hair to be painted on the base, and `sway.py` cuts its locks out of the base too. Both need to work from separate layers.
-- **A tool to join the tiles** and to cut the parts out. Rena's were cut with a one-off script that isn't in the repo.
+- **A tool to join the tiles.** Not needed when the head in the full-body picture is already 162 px or more, as the thief's was.

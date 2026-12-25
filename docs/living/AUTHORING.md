@@ -199,6 +199,7 @@ Options combine: `#fx heal-burst 800 at thief`.
 | `moon-behind` | The moon behind the character: lights the background and outlines them in blue. |
 | `rim-light` | Pale, cool light from behind, high on the right: a thin outline on the edges facing it, the background left dark. Every battle has it. |
 | `sigil-light` | Amber mana burning behind someone: a hot outline on both sides, stronger on the right, and a glow on what's behind them. Rena's sword in a fight. |
+| `sigil-light-violet` | The same in light purple: the thief's. |
 | `neon-signs` | Pink and cyan signs, one in front, one to the upper right. |
 | `hanging-lamp` | A lamp swinging overhead. |
 | `street-lights` | Passenger seat at night: street lights passing overhead, again and again. |

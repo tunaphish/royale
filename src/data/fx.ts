@@ -71,6 +71,16 @@ export const FX: Record<string, FxDef> = {
     ],
   },
 
+  /** The same in light purple: the thief's. */
+  'sigil-light-violet': {
+    duration: 'infinite',
+    layers: [
+      { kind: 'light', color: '#c4a8ff', intensity: 1.3, radius: 560, height: 0.2, offset: [0.25, -0.25], behind: true, rimOnly: true, fade: 200, flicker: { amount: 0.15, speed: 0.6 } },
+      { kind: 'light', color: '#9a78f0', intensity: 0.9, radius: 480, height: 0.2, offset: [-0.75, -0.08], behind: true, rimOnly: true, fade: 200, flicker: { amount: 0.15, speed: 0.6 } },
+      { kind: 'light', color: '#7a5cc8', intensity: 0.5, radius: 420, height: 0.3, offset: [0.13, -0.18], behind: true, fade: 200 },
+    ],
+  },
+
   /** A small flame catching: sparks and embers thrown up from a point. The indicator, as a fight starts. */
   ignite: {
     duration: 350,

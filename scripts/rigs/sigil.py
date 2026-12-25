@@ -2,12 +2,15 @@
 
   python3 scripts/rigs/sigil.py rena [--angle 0] [--size 1014]
 
+`sigil` in `<name>/config.json` says how it differs from Rena's: `flip` (hers is mirrored), `thicken` (thin strokes, in the
+drawing's pixels), `solid` (outlines, in the drawing's pixels, of what's metal and not open), `body` and `heat` (its colors).
+
 Needs pillow, numpy and scipy. Writes images/sigils/<name>.png (dark, half see-through, unlit), _n (its normal map), -glow
 (the drawing's lines burning, painted on black like the eyes' in glow.py), -halo (the soft bloom around them, to add over
 the stage) and -shards (its pieces, at a third of the size).
 `--size`: the sword's length in pixels.
 """
-import argparse, os
+import argparse, json, os
 import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage as nd
@@ -25,17 +28,26 @@ args = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.Raw
 args.add_argument('name'); args.add_argument('--angle', type=float, default=0); args.add_argument('--size', type=int, default=1014)
 args = args.parse_args()
 
+path = f'{HERE}/{args.name}/config.json'
+look = json.load(open(path)).get('sigil', {}) if os.path.exists(path) else {}
+BODY = tuple(look.get('body', BODY)); HEAT = look.get('heat', HEAT)
 ink = Image.open(f'{HERE}/{args.name}/sigil.png').getchannel('A')
 a = np.asarray(ink) > 90
+if 'thicken' in look: a = nd.distance_transform_edt(~a) <= look['thicken']
 # under the lines, solid metal: the blade (a long taper, from `sigil.png`) and the hilt; the wing stays open
-under = Image.new('L', ink.size); ImageDraw.Draw(under).polygon(BLADE_SHAPE, fill=255)
-hilt = np.zeros_like(a); hilt[30:410, 125:262] = True
-solid = (np.asarray(under) > 0) | (nd.binary_closing(a & hilt, iterations=16) & hilt)
+under = Image.new('L', ink.size)
+for outline in look.get('solid', [BLADE_SHAPE]): ImageDraw.Draw(under).polygon([tuple(p) for p in outline], fill=255)
+solid = np.asarray(under) > 0
+if 'solid' not in look:
+    hilt = np.zeros_like(a); hilt[30:410, 125:262] = True
+    solid |= nd.binary_closing(a & hilt, iterations=16) & hilt
 
 
 def drawn(mask):
     """Turned, and down to size, 0 to 1."""
-    im = Image.fromarray((mask * 255).astype('uint8')).transpose(Image.FLIP_LEFT_RIGHT).rotate(-args.angle, expand=True, resample=Image.BICUBIC)
+    im = Image.fromarray((mask * 255).astype('uint8'))
+    if look.get('flip', True): im = im.transpose(Image.FLIP_LEFT_RIGHT)
+    im = im.rotate(-args.angle, expand=True, resample=Image.BICUBIC)
     k = args.size / a.shape[0]
     return np.pad(np.asarray(im.resize((round(im.width * k), round(im.height * k)), Image.BOX)) / 255., PAD)
 

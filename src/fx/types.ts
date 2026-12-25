@@ -272,3 +272,14 @@ export interface StopOptions {
 }
 
 export type FxQuality = 'high' | 'low';
+
+/** Part of a picture and where it goes on the art, in the art's pixels: `left` is its left edge in the picture, its top is the picture's. */
+export type HairSheetPart = { x: number; y: number; width: number; height: number; left: number };
+
+/**
+ * Hair drawn apart from the art it goes on, in front of it and behind, and
+ * swayed as it's lit (`stage/rig/hairSway.ts`). Both are in one picture (`key`), with a
+ * normal map (`<key>_n`) and a sway map (`<key>-sway`): red is how far a pixel
+ * moves, as a share of `reach`, green how late, as a share of a loop.
+ */
+export type HairLayers = { key: string; front: HairSheetPart; back: HairSheetPart };

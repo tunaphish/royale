@@ -42,6 +42,17 @@ In `face_normal`: `far` is where the dark side starts and `near` where the brigh
 
 `SWAY_MS` in `src/stage/rig/sway.ts` is the speed. Run it again whenever the art or its normal map changes: the frames are cut from both.
 
+## A rig in layers
+
+`layers.py <name>` puts a full-body character in the game: base, face parts, and hair in front and behind, from the finished layers outside the repo (`source` in `<name>/config.json`; how they're drawn is in `docs/living/RIG_ART.md`). It writes the art, the normal maps and the hair's sway map, and prints the numbers for `src/data/rigs/<name>.ts`. It takes about 20 seconds.
+
+1. Fill in `<name>/config.json` as above, from `thief/`. `origin` is the top left of the 128 x 128 box around the face. `skinWarmth`: how much redder than green skin is, so pale cloth isn't taken for skin.
+2. `--small s` writes a half-size copy of each layer. Run them through Sprite Fusion as in step 3 above (side by side in one picture is fine) and save the results as `<name>/normal-start-<layer>.png`.
+3. `hair.front` and `hair.back` have `columns`, the hair plan: `[x, root, tip, reach, lag]` on the canvas. Between columns it blends. `root` is the row that's still, `tip` the row that moves most, `reach` how far next to the others (0 to 1), `lag` how late (0 to 1 of a loop). `pad` is the room either side: at least 2.2 times the `reach` in `src/data/rigs/<name>.ts`.
+4. How far, in pixels, is `hair.reach` in `src/data/rigs/<name>.ts`; how fast is `HAIR_SWAY_MS` in `src/stage/rig/hairSway.ts`; the wave and the swing from a blow are in `slideAt` in `src/fx/shaders/front.ts`.
+
+Until the character is ready, `draft: true` keeps the rig to the FX lab.
+
 ## Glowing eyes
 
 `glow.py <name>` paints a ring of light on each iris, open at the top, and a faint glow close around it, on black; the rest is her own eye. The game adds it over the lit art, so it shines in the dark. Keep it to the eyes: nothing further out on the face or hair, and no light is added to the scene. `glow-half.png` and `glow-hurt.png` are the same with whatever `eyes-half.png` or `face-hurt.png` paints over cut out; closed eyes have no glow. Run it again when either changes.
@@ -49,8 +60,8 @@ In `face_normal`: `far` is where the dark side starts and `near` where the brigh
 1. In `<name>/config.json`, `glow` has `irises`: middle, radii and first row under the lash (from `origin`, in drawn pixels); `covers`: each frame that covers part of the eyes, with its `x`, `y` in `src/data/rigs/<name>.ts` (in the art's pixels); `rimMiddle`: the middle of the ring's lit part, in degrees (0 right, 90 down, 180 left), and `rimHalf`: how far it goes either way (135 is three quarters of the way round).
 2. `--preview p.png` draws it over the darkened art. Then run it without, and put the `x`, `y` it prints in `src/data/rigs/<name>.ts`.
 
-`HEAT` in the script is the ring's color, `HALO` the glow's tones and how far each reaches. The timing is in `src/data/rigs/eyeGlow.ts`.
+`HEAT` in the script is the ring's color, `HALO` the glow's tones and how far each reaches: amber, unless the config's `glow` has its own `heat` (six tones) and `halo` (three), like the thief's light purple. `lidded`: the lash cuts across the iris, so no ring is drawn along the cut. The timing is in `src/data/rigs/eyeGlow.ts`.
 
 ## A technique behind them, and the ring's sigil
 
-`sigil.py <name>` makes the sword that floats behind an enemy in a fight from white ink on nothing (`<name>/sigil.png`): dark glass, its normal map, its lines burning in the eyes' colors, and the bloom round them, in `src/assets/images/sigils/`. The blade's outline (`BLADE_SHAPE`) is measured from Rena's drawing. `ring.py` makes the sigil round the battle's ring from `ring.jpg`. Both need pillow, numpy and scipy, unlike the rest.
+`sigil.py <name>` makes the sword that floats behind an enemy in a fight from white ink on nothing (`<name>/sigil.png`): dark glass, its normal map, its lines burning in the eyes' colors, and the bloom round them, in `src/assets/images/sigils/`. The blade's outline (`BLADE_SHAPE`) is measured from Rena's drawing; anyone else's `sigil` in `<name>/config.json` has its own: `solid` (outlines of what's metal), `flip`, `thicken` (thin strokes), `body` and `heat` (its colors). The thief's was made with `--size 1090`. Then add it to `SIGILS` in `src/data/sigils.ts`, with a light in its color in `src/data/fx.ts`. `ring.py` makes the sigil round the battle's ring from `ring.jpg`. Both need pillow, numpy and scipy, unlike the rest.

@@ -139,6 +139,8 @@ export class FxLabStore {
   panelOpen = true;
   /** The character shown, a rig or an image in `images/characters/` (or `STILL_ART`). */
   art: string = Object.keys(RIGS)[0] ?? STILL_ART;
+  /** The whole figure instead of a close-up. */
+  fullShot = false;
   /** Mouth shut at first: talking without a stop gets in the way of tuning. */
   rig: RigSettings = { hold: { mouth: null }, swayMs: SWAY_MS, breath: { ...BREATHS.calm }, glow: 0 };
 
@@ -243,6 +245,10 @@ export class FxLabStore {
 
   applyPreset(name: string) {
     this.settings = copy(moodToSettings(PRESETS[name], this.settings));
+  }
+
+  setFullShot(on: boolean) {
+    this.fullShot = on;
   }
 
   setArt(art: string) {

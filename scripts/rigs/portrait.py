@@ -113,7 +113,8 @@ def facet(nx, ny):
 def build(cfg, art, base):
     """Normals per art pixel, None where the art is clear."""
     h, w = len(art), len(art[0]); bh, bw = len(base), len(base[0]); ox, oy = cfg['origin']
-    skin = lambda p: p[0] > cfg['skin'][0] and p[1] > cfg['skin'][1]
+    # skinWarmth: how much redder than green skin is, to tell it from pale cloth
+    skin = lambda p: p[0] > cfg['skin'][0] and p[1] > cfg['skin'][1] and p[0] - p[1] >= cfg.get('skinWarmth', 0)
     eyes = {(x, y) for y, a, b in cfg['eyes'] for x in range(a, b + 1)}
     neck = cfg['neck']; hx, hy = cfg['headCentre']
     raw = [[((p[0] - 128) / 127, (p[1] - 128) / 127) if p[3] > 127 else None for p in row] for row in base]

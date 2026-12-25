@@ -1,7 +1,7 @@
 import * as Phaser from 'phaser';
 import type { Framing } from '../data/framing';
 import type { FxSystem } from '../fx/FxSystem';
-import type { LitMaterial } from '../fx/LitMaterial';
+import type { LitMaterial, LitOptions } from '../fx/LitMaterial';
 import { DEPTH } from '../fx/types';
 import { BREATHS, type BreathId } from '../data/rigs/breathing';
 import { characterArt } from '../data/rigs';
@@ -191,9 +191,9 @@ export class Stage {
     if (!portrait) return;
     const { character, emotion } = portrait;
     const art = `${character}${emotion ? `-${emotion}` : ''}`;
-    const { texture, framing, rig } = characterArt(art, (key) => this.scene.textures.exists(key));
+    const { texture, framing, hair, rig } = characterArt(art, (key) => this.scene.textures.exists(key));
     if (!this.exists(texture, `#enter ${character}${emotion ? ` ${emotion}` : ''}`)) return;
-    const layer = this.addLayer(texture, DEPTH.characters);
+    const layer = this.addLayer(texture, DEPTH.characters, { hair });
     this.portrait = { ...layer, portrait, framing, rig: rig && new Rig(this.scene, art, rig, layer.material) };
     this.updateCovered();
     layer.image.setAlpha(0);
@@ -288,7 +288,7 @@ export class Stage {
   }
 
   private showForeground(texture: string): void {
-    this.foreground = this.addLayer(texture, DEPTH.foreground, this.foregroundBacklit ? 'backlit' : 'front');
+    this.foreground = this.addLayer(texture, DEPTH.foreground, { material: this.foregroundBacklit ? 'backlit' : 'front' });
     this.updateCovered();
     this.layout();
   }
@@ -322,9 +322,9 @@ export class Stage {
     return false;
   }
 
-  private addLayer(texture: string, depth: number, material: 'front' | 'backlit' = 'front'): Layer {
+  private addLayer(texture: string, depth: number, options?: LitOptions): Layer {
     const image = this.scene.add.image(0, 0, texture).setDepth(depth);
-    return { image, material: this.fx.lit(image, { material }) };
+    return { image, material: this.fx.lit(image, options) };
   }
 
   private removeLayer(layer: Layer | undefined): void {

@@ -18,4 +18,15 @@ export const SIGILS: Record<string, SigilLook> = {
     formMs: 700,
     shatterMs: 1100,
   },
+  // the owner's drawing: a needle of a cross, wound with thorned wire
+  thief: {
+    art: 'sigils/thief',
+    at: [0.735, 0.46],
+    height: 0.94,
+    light: 'sigil-light-violet',
+    float: { rise: 0.008, ms: 4200 },
+    pulse: { share: 0.22, ms: 2600 },
+    formMs: 700,
+    shatterMs: 1100,
+  },
 };

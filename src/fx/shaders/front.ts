@@ -1,5 +1,102 @@
 import { LIGHTING_HEADER } from './lighting';
 
+/** The art on its own. `bare`: how much of a pixel no hair covers. */
+const PLAIN = `
+const float bare = 1.0;
+
+vec4 artAt (vec2 uv) {
+  return texture2D(uTexture, uv - vec2(0.0, breathAt(uv.y * uTexSize.y) / uTexSize.y));
+}
+
+vec3 normalAt (vec2 texel) {
+  return texture2D(uNormal, clamp(breathed(texel) / uTexSize, 0.0, 1.0)).rgb * 2.0 - 1.0;
+}
+
+float coverAt (vec2 texel) {
+  return alphaAt(breathed(texel));
+}
+`;
+
+/**
+ * The art with hair over and under it. Each hair pixel slides sideways by the
+ * sway map, in whole pixels, its normal with it. What's on top at a pixel lights it.
+ */
+const HAIR = `
+uniform sampler2D uHair;
+uniform sampler2D uHairNormal;
+uniform sampler2D uHairSway;
+uniform vec2 uHairSize;
+// Where each layer goes on the art (left, top, width, height: pixels from its top left), and its left edge in the sheet.
+uniform vec4 uHairFront;
+uniform vec4 uHairBack;
+uniform vec2 uHairLeft;
+// How far the tips of each layer go, in pixels.
+uniform vec2 uHairReach;
+// Where in the loop the sway is, in radians, and how long since a blow, in seconds.
+uniform float uHairPhase;
+uniform float uHairHit;
+
+float bare = 1.0;
+// 0 the art, 1 hair in front, 2 hair behind
+float layer = 0.0;
+vec2 slide = vec2(0.0);
+
+// Keeps drawn pixels crisp when they're enlarged: only a screen pixel on an edge blends.
+vec2 crisp (vec2 at) {
+  float zoom = max(uRect.z / uTexSize.x, 1.0);
+  vec2 edge = floor(at + 0.5);
+  return edge + clamp((at - edge) * zoom, -0.5, 0.5);
+}
+
+// How far the hair at a point (pixels from the top left) has slid.
+float slideAt (vec2 at, vec4 rect, float left, float reach) {
+  vec2 local = floor(at - rect.xy) + 0.5;
+  if (local.x < 0.0 || local.y < 0.0 || local.x > rect.z || local.y > rect.w) return 0.0;
+  vec4 sway = texture2D(uHairSway, vec2((local.x + left) / uHairSize.x, 1.0 - local.y / uHairSize.y));
+  float at1 = uHairPhase - sway.g * 6.2831853;
+  float wave = 0.8 * sin(at1) + 0.2 * sin(2.0 * at1 + 1.0);
+  float since = uHairHit - sway.g * 0.35;
+  if (since > 0.0) wave += 1.8 * exp(-2.4 * since) * sin(6.0 * since);
+  return floor(reach * sway.r * wave + 0.5);
+}
+
+vec4 hairAt (sampler2D sheet, vec2 at, vec4 rect, float left, float moved) {
+  vec2 local = at - rect.xy - vec2(moved, 0.0);
+  if (local.x < 0.0 || local.y < 0.0 || local.x > rect.z || local.y > rect.w) return vec4(0.0);
+  return texture2D(sheet, vec2((local.x + left) / uHairSize.x, 1.0 - local.y / uHairSize.y));
+}
+
+vec2 fromTop (vec2 texel) {
+  return vec2(texel.x, uTexSize.y - texel.y);
+}
+
+vec4 artAt (vec2 uv) {
+  vec2 texel = uv * uTexSize;
+  vec2 at = fromTop(texel);
+  slide = vec2(slideAt(at, uHairFront, uHairLeft.x, uHairReach.x), slideAt(at, uHairBack, uHairLeft.y, uHairReach.y));
+  vec4 front = hairAt(uHair, crisp(at), uHairFront, uHairLeft.x, slide.x);
+  vec4 body = texture2D(uTexture, crisp(breathed(texel)) / uTexSize);
+  vec4 back = hairAt(uHair, crisp(at), uHairBack, uHairLeft.y, slide.y);
+  bare = 1.0 - front.a;
+  layer = front.a > 0.5 ? 1.0 : body.a > 0.5 ? 0.0 : back.a > 0.0 ? 2.0 : 0.0;
+  return front + (body + back * (1.0 - body.a)) * bare;
+}
+
+// Nothing where its layer isn't, so an edge isn't lit by what's past it.
+vec3 normalAt (vec2 texel) {
+  vec4 found;
+  if (layer < 0.5) found = texture2D(uNormal, clamp(breathed(texel) / uTexSize, 0.0, 1.0));
+  else if (layer < 1.5) found = hairAt(uHairNormal, fromTop(texel), uHairFront, uHairLeft.x, slide.x);
+  else found = hairAt(uHairNormal, fromTop(texel), uHairBack, uHairLeft.y, slide.y);
+  return found.rgb * 2.0 - found.a;
+}
+
+float coverAt (vec2 texel) {
+  vec2 at = fromTop(texel);
+  return max(alphaAt(breathed(texel)), max(hairAt(uHair, at, uHairFront, uHairLeft.x, slide.x).a, hairAt(uHair, at, uHairBack, uHairLeft.y, slide.y).a));
+}
+`;
+
 /**
  * Art lit from the front, the default: characters, backgrounds. Point lights
  * use the normal map; the light map adds flat colored light on top.
@@ -9,7 +106,7 @@ import { LIGHTING_HEADER } from './lighting';
  * on layers in front of them (uInFront) they only add a rim on edges facing the light.
  * Rim-only ones (uLightBehind 2) skip the layers behind.
  */
-export const FRONT_FRAG = `${LIGHTING_HEADER}
+const frontFrag = (hair: boolean): string => `${LIGHTING_HEADER}
 uniform sampler2D uNormal;
 // 0 lights the art as if it were flat.
 uniform float uUseNormalMap;
@@ -50,8 +147,9 @@ vec2 breathed (vec2 texel) {
   return vec2(texel.x, texel.y - breathAt(texel.y));
 }
 
+${hair ? HAIR : PLAIN}
 void main () {
-  vec4 albedo = texture2D(uTexture, outTexCoord - vec2(0.0, breathAt(outTexCoord.y * uTexSize.y) / uTexSize.y));
+  vec4 albedo = artAt(outTexCoord);
   if (albedo.a <= 0.0) {
     gl_FragColor = vec4(0.0);
     return;
@@ -64,17 +162,16 @@ void main () {
     vec3 sum = vec3(0.0);
     for (int sx = -1; sx <= 1; sx++) {
       for (int sy = -1; sy <= 1; sy++) {
-        vec2 offset = vec2(float(sx), float(sy)) * uPixelSize / 3.0;
-        sum += texture2D(uNormal, clamp(breathed(cell + offset) / uTexSize, 0.0, 1.0)).rgb * 2.0 - 1.0;
+        sum += normalAt(cell + vec2(float(sx), float(sy)) * uPixelSize / 3.0);
       }
     }
-    normal = normalize(sum);
+    normal = dot(sum, sum) > 0.0 ? normalize(sum) : normal;
   }
 
   vec2 screen = toScreen(cell);
   vec3 light = uAmbient + band3(mapLight(screen));
   vec3 rim = vec3(0.0);
-  float alphaHere = alphaAt(breathed(cell));
+  float alphaHere = coverAt(cell);
   for (int i = 0; i < POINT_SLOTS; i++) {
     if (uLightIntensity[i] <= 0.0) continue;
     if (uLightBehind[i] > 1.5 && uInFront < 0.5) continue;
@@ -85,7 +182,7 @@ void main () {
     if (uLightBehind[i] > 0.5 && uInFront > 0.5) {
       // An edge faces the light when the art runs out in the light's direction.
       vec2 toward = toLight.xy / max(length(toLight.xy), 0.0001);
-      float edge = clamp(alphaHere - alphaAt(breathed(cell + toward * RIM_WIDTH * uPixelSize)), 0.0, 1.0);
+      float edge = clamp(alphaHere - coverAt(cell + toward * RIM_WIDTH * uPixelSize), 0.0, 1.0);
       rim += uLightColor[i] * bandWith(edge * attenuation(dist, uLightRadius[i]) * uLightIntensity[i] * RIM, uLightBands[i], uLightBandSoftness[i]);
       continue;
     }
@@ -96,7 +193,11 @@ void main () {
   // albedo is premultiplied, so this keeps transparency intact.
   vec3 color = albedo.rgb * light + rim * albedo.a;
   // Its own light fills what's left to white, so it shines in the dark and doesn't blow out in the light.
-  color += glowAt(outTexCoord) * albedo.a * (1.0 - clamp(color, 0.0, 1.0));
+  color += glowAt(outTexCoord) * bare * albedo.a * (1.0 - clamp(color, 0.0, 1.0));
   gl_FragColor = vec4(color, albedo.a) * uAlpha;
 }
 `;
+
+/** Lit art, and the same with hair in front of it and behind (`HairLayers`). */
+export const FRONT_FRAG = frontFrag(false);
+export const FRONT_HAIR_FRAG = frontFrag(true);

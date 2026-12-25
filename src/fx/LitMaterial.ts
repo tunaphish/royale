@@ -1,8 +1,8 @@
 import * as Phaser from 'phaser';
 import { BACKLIT_FRAG } from './shaders/backlit';
-import { FRONT_FRAG } from './shaders/front';
+import { FRONT_FRAG, FRONT_HAIR_FRAG } from './shaders/front';
 import type { FxSystem } from './FxSystem';
-import { DEPTH } from './types';
+import { DEPTH, type HairLayers, type HairSheetPart } from './types';
 
 export interface BacklitSettings {
   /** Direct light on the side we see, on top of ambient. */
@@ -28,7 +28,11 @@ export interface LitOptions {
   pixelSize?: number;
   gridOffset?: [number, number];
   backlit?: Partial<BacklitSettings>;
+  /** Hair drawn over and under the art, and swayed (`hairSway`). Front only. */
+  hair?: HairLayers;
 }
+
+const rectOf = ({ x, y, width, height }: HairSheetPart): number[] => [x, y, width, height];
 
 /**
  * Draws an image through a lit shader. The image stays in the scene as the
@@ -47,6 +51,10 @@ export class LitMaterial {
   visible = true;
   /** Rows of the art lifted by a breath (`data/rigs/`), and how far now, in texture pixels. Front only. */
   readonly breath = { rows: [0, 1, 2, 3], pixel: 1, lift: 0 };
+
+  /** How the hair moves: how far the tips go in front and behind, in the art's pixels, where in the loop it is, in radians, and seconds since a blow. */
+  readonly hairSway = { reach: [0, 0], phase: 0, hit: 1000 };
+  private readonly hair?: { layers: HairLayers; size: number[]; front: number[]; back: number[]; left: number[] };
 
   /** Bends the art as if in a breeze: how far, as a share of its width, and where in the sway it is, in radians. Its sides hold still. Backlit only. */
   readonly sway = { amount: 0, phase: 0 };
@@ -72,18 +80,20 @@ export class LitMaterial {
     this.backlit = { ...DEFAULT_BACKLIT, ...options.backlit };
     this.artKey = textureKey;
     this.texSize = [source.frame.width, source.frame.height];
+    if (options.hair && this.kind === 'front') {
+      const { key, front, back } = options.hair;
+      const { width, height } = scene.textures.getFrame(key);
+      this.hair = { layers: options.hair, size: [width, height], front: rectOf(front), back: rectOf(back), left: [front.left, back.left] };
+    }
 
-    const textures = this.kind === 'front'
-      ? [textureKey, this.normalMap ?? '__DEFAULT', fx.lightMapKey]
-      : [textureKey, fx.lightMapKey];
     const samplers = this.kind === 'front'
-      ? { uTexture: 0, uNormal: 1, uLightMap: 2 }
+      ? { uTexture: 0, uNormal: 1, uLightMap: 2, ...(this.hair && { uHair: 3, uHairNormal: 4, uHairSway: 5 }) }
       : { uTexture: 0, uLightMap: 1 };
 
     this.shader = scene.add.shader(
       {
-        name: this.kind === 'front' ? 'FxFront' : 'FxBacklit',
-        fragmentSource: this.kind === 'front' ? FRONT_FRAG : BACKLIT_FRAG,
+        name: this.kind !== 'front' ? 'FxBacklit' : this.hair ? 'FxFrontHair' : 'FxFront',
+        fragmentSource: this.kind !== 'front' ? BACKLIT_FRAG : this.hair ? FRONT_HAIR_FRAG : FRONT_FRAG,
         initialUniforms: { ...samplers, uTexSize: this.texSize },
         setupUniforms: (setUniform: (name: string, value: unknown) => void) => this.setupUniforms(setUniform),
       },
@@ -91,7 +101,7 @@ export class LitMaterial {
       source.y,
       source.displayWidth,
       source.displayHeight,
-      textures,
+      this.textures(),
     );
     source.setVisible(false);
     this.sync();
@@ -117,9 +127,18 @@ export class LitMaterial {
   }
 
   private bindTextures(): void {
-    this.shader.setTextures(this.kind === 'front'
-      ? [this.artKey, this.normalMap ?? '__DEFAULT', this.fx.lightMapKey, ...(this.glowMap ? [this.glowMap.key] : [])]
-      : [this.artKey, this.fx.lightMapKey]);
+    this.shader.setTextures(this.textures());
+  }
+
+  /** In the order of the samplers. The glow is last: it comes and goes. */
+  private textures(): string[] {
+    if (this.kind !== 'front') return [this.artKey, this.fx.lightMapKey];
+    const hair = this.hair?.layers.key;
+    return [
+      this.artKey, this.normalMap ?? '__DEFAULT', this.fx.lightMapKey,
+      ...(hair ? [hair, `${hair}_n`, `${hair}-sway`] : []),
+      ...(this.glowMap ? [this.glowMap.key] : []),
+    ];
   }
 
   /** Copies the source image's place on screen. `FxSystem` calls this every frame. */
@@ -151,9 +170,18 @@ export class LitMaterial {
     setUniform('uAlpha', this.source.alpha);
     if (this.kind === 'front') {
       // without a glow the sampler has to point at something: the art
-      setUniform('uGlowMap', this.glowMap ? 3 : 0);
+      setUniform('uGlowMap', this.glowMap ? (this.hair ? 6 : 3) : 0);
       setUniform('uGlow', this.glowMap ? this.glow : 0);
       if (this.glowMap) setUniform('uGlowRect', this.glowMap.rect);
+      if (this.hair) {
+        setUniform('uHairSize', this.hair.size);
+        setUniform('uHairFront', this.hair.front);
+        setUniform('uHairBack', this.hair.back);
+        setUniform('uHairLeft', this.hair.left);
+        setUniform('uHairReach', this.hairSway.reach);
+        setUniform('uHairPhase', this.hairSway.phase);
+        setUniform('uHairHit', this.hairSway.hit);
+      }
       setUniform('uBreathRows', this.breath.rows);
       setUniform('uBreathPixel', this.breath.pixel);
       setUniform('uBreathLift', this.breath.lift);

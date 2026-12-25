@@ -66,6 +66,7 @@ export const RigPanel = observer(({ scene }: { scene: FxLab }) => {
         {[...Object.keys(RIGS), STILL_ART].map((art) => (
           <Toggle key={art} on={store.art === art} onClick={() => scene.showArt(art)}>{art}</Toggle>
         ))}
+        <Toggle on={store.fullShot} onClick={() => scene.setFullShot(!store.fullShot)}>full body</Toggle>
         {/* they can sit right over a face */}
         <Toggle on={store.foreground.on} onClick={() => store.setForeground('on', !store.foreground.on)}>petals</Toggle>
       </div>

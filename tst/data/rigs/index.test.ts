@@ -17,8 +17,19 @@ describe('characterArt', () => {
   });
 
   it('uses the still picture for everyone else, and for emotions', () => {
-    expect(characterArt('thief', exists)).toEqual({ texture: 'characters/thief', framing: undefined });
+    expect(characterArt('knight', exists)).toEqual({ texture: 'characters/knight', framing: undefined });
     expect(characterArt('rena-angry', exists).texture).toBe('characters/rena-angry');
+  });
+
+  it('gives a rig its hair', () => {
+    expect(characterArt('thief', exists).hair).toMatchObject({ key: 'rigs/thief/hair', front: RIGS.thief.hair!.front });
+  });
+
+  it('uses a draft only when asked for', () => {
+    RIGS.rena.draft = true;
+    expect(characterArt('rena', exists).texture).toBe('characters/rena');
+    expect(characterArt('rena', exists, { drafts: true }).texture).toBe('rigs/rena/base');
+    delete RIGS.rena.draft;
   });
 
   it('falls back to the still picture when a part is missing, and says which', () => {

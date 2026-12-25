@@ -3,7 +3,8 @@
   python3 scripts/rigs/glow.py rena                  write the pictures (open eyes, and one for each frame that covers them), print where they go
   python3 scripts/rigs/glow.py rena --preview p.png  draw it over the art, darkened, instead
 
-The config's `glow`: each iris (centre, radii and its first row under the lash), and how the ring opens.
+The config's `glow`: each iris (centre, radii and its first row under the lash), how the ring opens, and its
+colors if they aren't amber (`heat`, six from barely lit to hottest; `halo`, three from the iris out).
 """
 import argparse, json, math, os
 from portrait import ART, HERE, load, save, shrink
@@ -20,6 +21,8 @@ def main():
     args.add_argument('name'); args.add_argument('--preview')
     args = args.parse_args()
     cfg = json.load(open(f'{HERE}/{args.name}/config.json')); s = cfg['pixel']; ox, oy = cfg['origin']; g = cfg['glow']
+    heats = [None] + [tuple(c) for c in g['heat']] if 'heat' in g else HEAT
+    halos = [(reach, tuple(c)) for (reach, _), c in zip(HALO, g['halo'])] if 'halo' in g else HALO
     art = shrink(load(f'{ART}/{args.name}/base.png')[2], s)
     at = lambda x, y: art[y + oy][x + ox]
 
@@ -28,7 +31,7 @@ def main():
         if at(x, y)[3] == 0 or sum(at(x, y)[:3]) < 230: return None
         # how far outside the nearest iris
         off = min((math.hypot((x + .5 - cx) / rx, (y + .5 - cy) / ry) - 1) * (rx + ry) / 2 for cx, cy, rx, ry, _ in g['irises'])
-        return next((tone for reach, tone in HALO if 0 < off <= reach), None)
+        return next((tone for reach, tone in halos if 0 < off <= reach), None)
 
     colour = lambda x, y: lit.get((x, y), (0, 0, 0))
 
@@ -39,14 +42,16 @@ def main():
             if iris(x, y):
                 # a ring open at the top, hottest in its middle, softer just inside it; the rest is the eye's own paint
                 sides = ((1, 0), (-1, 0), (0, 1), (0, -1))
-                rim = lambda px, py: iris(px, py) and not all(iris(px + a, py + b) for a, b in sides)
+                # `lidded`: the lash cuts across the iris, and there's no ring along the cut
+                inner = lambda px, py: iris(px, py) or (g.get('lidded') and py < top and iris(px, top))
+                rim = lambda px, py: iris(px, py) and not all(inner(px + a, py + b) for a, b in sides)
                 off = abs((math.degrees(math.atan2((y + .5 - cy) / ry, (x + .5 - cx) / rx)) - g['rimMiddle'] + 180) % 360 - 180)
                 if off > g['rimHalf']: return 0
                 if rim(x, y): return 6 if off < g['rimHalf'] * .65 else 5 if off < g['rimHalf'] * .85 else 4
                 return 4 if off < g['rimHalf'] * .6 and any(rim(x + a, y + b) for a, b in sides) else 0
         return 0
 
-    lit = {(x, y): tone for y in range(0, 100) for x in range(4, 124) if (tone := HEAT[heat(x, y)] or halo(x, y))}
+    lit = {(x, y): tone for y in range(0, 100) for x in range(4, 124) if (tone := heats[heat(x, y)] or halo(x, y))}
     if args.preview:
         rows = []
         for y in range(8, 100):

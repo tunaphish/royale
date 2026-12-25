@@ -13,7 +13,7 @@ This doc covers the design. [`RIG_ART.md`](RIG_ART.md) covers the rig pictures: 
 | 4 | [Reference sheet](#4-reference-sheet) | The head, and one sheet: three views, expressions, details | Every drawing is the same person |
 | 5 | [Rig pose](#5-rig-pose) | `design.png`, the whole body in the pose the game shows | It passes the zoom check |
 | 6 | [Base and face](#6-base-and-face) | Bald base, blink, mouth, hurt | Flicking between them, only the face changes |
-| 7 | [Hair layers](#7-hair-layers) | Front hair, back hair, and later their moving frames | Stacked on the base, they look like `design.png` |
+| 7 | [Hair layers](#7-hair-layers) | Front hair and back hair, drawn once, and a plan of how they sway | Stacked on the base, they look like `design.png` |
 | 8 | [Into the game](#8-into-the-game) | A character who moves | They blink, talk and wince in dialogue and a fight |
 
 **Images, if all goes well:** 2 for silhouettes, 3 for concept art, 2 for the reference sheet. **When Claude makes them, it asks before each step,** saying how many it would use, and changes only what it was asked to.
@@ -402,19 +402,20 @@ Stack back hair, base, front hair.
 
 ### Make it move
 
-Do this after the still layers are right.
+Do this after the still layers are right. **By default the hair is drawn once and the game sways it,** the way it does breathing: rows of pixels slide sideways, more toward the tips and a little later further down. There are no frames to draw.
 
-- **A small sway needs no drawing.** A script can slide each lock, using the roots, tips and swings from your plan.
-- **Big movement is drawn by hand:** 8 to 12 frames, front and back together, named `hair-front-1.png`, `hair-back-1.png` and so on. The rules are in [`RIG_ART.md`](RIG_ART.md#10-hair-moving). Image tools redraw the strands every time, so their frames flicker: use them as motion reference at most.
+- **What you supply is the plan above:** each lock's root, tip and how far it swings. Claude makes the sway map from it with a script, so it costs no image. How it works is in [`RIG_ART.md`](RIG_ART.md#10-hair-moving).
+- **Long hair hanging from one point** (a braid, a ponytail, a side lock) can swing far. Bangs move a few pixels.
+- **It can't flip, lift or whip across the face.** For a moment that needs that, draw one special picture. Hand-drawn frames are the exception, not a step.
 
-**The game can't show full bodies, zoom or hair layers yet.** Keep making them this way. The code gets built when the first student's still layers are ready, so there's real art to test it with.
+See it move in the FX lab: `?scene=FxLab&art=<name>`, rig tab.
 
 ## 8. Into the game
 
 Claude's part. Hand over the folder, hair plan included, and it will:
 
-- build full-body rigs, the zooming camera and hair layers into the game, the first time (what's missing is in [`RIG_ART.md`](RIG_ART.md#what-the-code-still-needs))
-- make the small sway from the still hair
+- build the zooming camera into the game, the first time (what's missing is in [`RIG_ART.md`](RIG_ART.md#what-the-code-still-needs))
+- make the sway map from the hair plan, and set how far and how fast it moves
 - cut the parts out and measure where they go
 - make the normal maps and the eye glow
 - set up breathing, blinking and talking (`src/data/rigs/<name>.ts`)
