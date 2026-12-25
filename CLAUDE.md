@@ -42,7 +42,7 @@ Dev-only URL params (ignored in production builds):
 - `public/` — only files that need a fixed URL (`favicon.ico`)
 - `tst/` — Vitest tests, in folders that mirror `src/`
 - `docs/` — `living/` docs (each system's rules, `design.md`, `battle-changelog.md`, `AUTHORING.md`) and `features/` docs (`docs/README.md`)
-- `.claude/skills/` — the feature workflow's skills (`feature-1-spec` … `feature-6-wrap`), and `student` (a character from idea to rig)
+- `.claude/skills/` — the feature workflow's skills (`feature-1-spec` … `feature-6-wrap`), `student` (a character from idea to rig), and `scene` (a cutscene or click-through scene from stills and rigs)
 
 ## Conventions
 
@@ -110,6 +110,7 @@ Each system's rules live in its own living doc, not here. **Before working on on
 | Working on | Read |
 |---|---|
 | Stories, tags, text effects, ink functions, voices, `scenes/story/` | `docs/living/ink.md` (writers: `docs/living/AUTHORING.md`) |
+| Making a scene: stills, cuts, cutscenes, click-through scenes | the `/scene` skill; `docs/living/SCENE_ART.md` (rules, shot list, prompt) |
 | Making a student, from brief to rig | the `/student` skill; `docs/living/CHARACTER_ART.md` (design rules, steps, prompts) |
 | Art for a character rig (`data/rigs/`, `images/rigs/`) | `docs/living/RIG_ART.md` (what to draw, AI prompts), `scripts/rigs/README.md` |
 | FX, lights, moods, lit art, the FX lab (`src/fx/`) | `docs/living/fx.md` |
