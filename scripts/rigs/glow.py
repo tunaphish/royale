@@ -70,7 +70,16 @@ def main():
     # nothing shines through what a frame of the eyes or face paints over
     for name, (part, px, py) in g['covers'].items():
         over = shrink(load(f'{out}/{part}.png')[2], s); hx, hy = px // s - ox, py // s - oy
-        covered = lambda x, y: 0 <= y - hy < len(over) and 0 <= x - hx < len(over[0]) and over[y - hy][x - hx][3] > 0
+        on = lambda x, y: over[y - hy][x - hx] if 0 <= y - hy < len(over) and 0 <= x - hx < len(over[0]) and over[y - hy][x - hx][3] else None
+        if not g.get('repainted'): covered = lambda x, y: on(x, y) is not None
+        else:
+            # the frame paints the whole eye again: the ring shows but under its lids and lashes, the glow round it but on
+            # its lashes, and neither for an eye that's shut
+            dark = lambda p: sum(p[:3]) < 230
+            under = lambda x, y: (p := on(x, y)) is not None and (dark(p) or p[0] - p[2] > 30)
+            nearest = lambda x, y: min(range(len(g['irises'])), key=lambda i: math.hypot(x - g['irises'][i][0], y - g['irises'][i][1]))
+            left = [sum(1 for x, y in lit if heat(x, y) and nearest(x, y) == i and not under(x, y)) for i in range(len(g['irises']))]
+            covered = lambda x, y: left[nearest(x, y)] < 6 or (under(x, y) if heat(x, y) else (p := on(x, y)) is not None and dark(p))
         write(f'glow-{name}', lambda x, y: (0, 0, 0, 255) if covered(x, y) else cell(x, y))
     print(f'glow: x {(x0 + ox) * s}, y {(y0 + oy) * s}')
 

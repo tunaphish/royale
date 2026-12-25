@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { observer } from 'mobx-react-lite';
 import { BREATHS, type BreathId } from '../../data/rigs/breathing';
-import { RIG_FRAMES, RIG_PARTS, RIGS, type RigPart } from '../../data/rigs';
+import { hasFrame, RIG_FRAMES, RIG_PARTS, RIGS, type RigPart } from '../../data/rigs';
 import type { FxLab } from './FxLab';
 import { STILL_ART } from './fxLabStore';
 import { Slider, Toggle } from './controls';
@@ -27,7 +27,7 @@ const PartControls = observer(({ scene, part }: { scene: FxLab; part: RigPart })
         {/* expressions don't run on their own */}
         {part !== 'face' && <Toggle on={held === undefined} onClick={() => store.holdPart(part, undefined)}>{runs}</Toggle>}
         <Toggle on={held === null || (part === 'face' && !held)} onClick={() => store.holdPart(part, null)}>{rest}</Toggle>
-        {RIG_FRAMES[part].map((frame) => (
+        {RIG_FRAMES[part].filter((frame) => hasFrame(RIGS[store.art], frame)).map((frame) => (
           <Toggle key={frame} on={held === frame} onClick={() => store.holdPart(part, frame)}>{frame}</Toggle>
         ))}
       </div>

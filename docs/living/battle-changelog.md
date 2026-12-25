@@ -2,6 +2,13 @@
 
 Patch notes for the battle (`docs/living/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.36.26 (2026-12-24)
+
+**Added**
+- **The thief is redrawn:** a rig that blinks, talks, breathes and winces, her hair and braid swaying, more when she's hit.
+- **Her sigil**, a thorned cross in light purple, floats behind her and lights her. It shatters while she's staggered and when she's beaten. Her eyes glow the same color.
+- **She's smug for 1.1s when a blow of hers hurts you.** Hurting her wipes it off.
+
 ## 0.36.25 (2026-12-23)
 
 **Added**

@@ -95,6 +95,8 @@ export class Stage {
   private glow = 0;
   /** How much longer they look hurt, in ms. */
   private hurtMs = 0;
+  /** How much longer they look like their blow landed, in ms. */
+  private landedMs = 0;
   private foreground?: Layer;
   private foregroundKey: string | null = null;
   private foregroundBacklit = false;
@@ -214,6 +216,13 @@ export class Stage {
   /** The character on stage is hurt: it shows on their face for this long, if their art can. A shorter one doesn't cut a longer one off. */
   hurt(ms: number): void {
     this.hurtMs = Math.max(this.hurtMs, ms);
+    // it wipes the look off their face
+    this.landedMs = 0;
+  }
+
+  /** The character on stage has hurt the player: it shows on their face for this long, if their art can and they aren't hurt themselves. */
+  landed(ms: number): void {
+    this.landedMs = ms;
   }
 
   /** How much the eyes of the character on stage should glow, 0 to 1 (`data/rigs/eyeGlow.ts`), if their art can. */
@@ -391,8 +400,9 @@ export class Stage {
       this.offset.y += this.velocity.y * dt;
     }
     this.place();
-    this.portrait?.rig?.step(delta, { talking: this.talking, breath: BREATHS[this.breath], glow: this.glow, hurt: this.hurtMs > 0 });
+    this.portrait?.rig?.step(delta, { talking: this.talking, breath: BREATHS[this.breath], glow: this.glow, expression: this.hurtMs > 0 ? 'hurt' : this.landedMs > 0 ? 'landed' : null });
     this.hurtMs = Math.max(0, this.hurtMs - delta);
+    this.landedMs = Math.max(0, this.landedMs - delta);
   }
 
   private destroy(): void {

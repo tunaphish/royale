@@ -32,6 +32,12 @@ describe('characterArt', () => {
     delete RIGS.rena.draft;
   });
 
+  it('needs a face for a blow that landed only from rigs that have one', () => {
+    const without = (key: string) => exists(key) && !key.endsWith('-landed');
+    expect(missingParts('thief', RIGS.thief, without)).toEqual(['rigs/thief/face-landed', 'rigs/thief/glow-landed']);
+    expect(missingParts('rena', RIGS.rena, without)).toEqual([]);
+  });
+
   it('falls back to the still picture when a part is missing, and says which', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     expect(characterArt('rena', (key) => exists(key) && key !== 'rigs/rena/mouth-open')).toEqual({ texture: 'characters/rena', framing: undefined });

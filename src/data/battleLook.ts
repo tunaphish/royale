@@ -32,6 +32,9 @@ export const STRIKE_JUICE: Record<'hit' | 'crit' | 'charged', Juice> = {
 /** How long the enemy looks hurt, in ms, for art that can (`face` in `data/rigs/`): from a blow, a crit or a charged one, and being staggered or dazed. */
 export const HURT_FACE_MS = { hit: 450, big: 700, stagger: 1100 } as const;
 
+/** How long the enemy looks like its blow landed, in ms, once it has hurt the player, for art that can (`landed` in `data/rigs/`). */
+export const LANDED_FACE_MS = 1100;
+
 /** The light behind the enemy in every fight, outlining it: an FX from `data/fx.ts`. */
 export const RIM_FX = 'rim-light';
 

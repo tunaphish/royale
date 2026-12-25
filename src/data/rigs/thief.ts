@@ -8,6 +8,7 @@ export const THIEF_RIG: RigDef = {
   face: { x: 265, y: 184 },
   // from under her chin to her waist
   chest: { from: 290, top: 345, bottom: 420, to: 510, pixel: 1 },
+  landed: true,
   glow: { x: 286, y: 207 },
   hair: {
     front: { x: 221, y: 118, width: 190, height: 190, left: 0 },

@@ -1,5 +1,6 @@
 {
   "source": "~/Documents/royale/art/thief/rig",
+  "canvas": {"hairTop": 22, "chin": 231, "centre": 517},
   "pixel": 1,
   "face": [320, 237],
   "scale": 1.63,
@@ -14,10 +15,11 @@
   "skin": [185, 118],
   "skinWarmth": 25,
   "eyes": [],
-  "parts": ["eyes-half", "eyes-closed", "mouth-half", "mouth-open", "face-hurt"],
+  "parts": ["eyes-half", "eyes-closed", "mouth-half", "mouth-open", "face-hurt", "face-landed"],
   "glow": {
     "irises": [[46.6, 58, 6.8, 7, 58], [93.4, 56.8, 6.4, 6.8, 57]],
-    "covers": { "half": ["eyes-half", 265, 196], "hurt": ["face-hurt", 265, 184] },
+    "covers": { "half": ["eyes-half", 265, 196], "hurt": ["face-hurt", 265, 184], "landed": ["face-landed", 265, 184] },
+    "repainted": true,
     "rimMiddle": 90,
     "rimHalf": 135,
     "lidded": true,

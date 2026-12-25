@@ -32,6 +32,8 @@ Each stage is a skill, and each ends with the owner's go-ahead before the next s
 | **Playtest** | `/feature-5-playtest <feature> [notes]` | The owner plays; it logs their notes under **Playtests** and sorts each: bugs and approved tuning are fixed now, rule changes become new slices, spec changes go back to the owner. Repeats with building until the owner says it's fun. | `building` |
 | **Wrap** | `/feature-6-wrap <feature>` | Moves what lasts into the living docs (and CLAUDE.md, only for what every session needs), writes what was built differently from the doc, and freezes it. | `shipped` |
 
+**Characters have their own pipeline:** `/student <name>`, from a brief to a rig in their fight (`living/CHARACTER_ART.md`). No feature doc.
+
 **Scale the stages to the feature:**
 
 - **Small** (a tag, a technique, a tuning pass): no feature doc. A plan in chat, then the changelog if it's the battle.

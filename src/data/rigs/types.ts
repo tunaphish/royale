@@ -11,13 +11,15 @@ import type { Framing } from '../framing';
  */
 export const RIG_PARTS = ['eyes', 'mouth', 'face', 'bangs'] as const;
 export type RigPart = (typeof RIG_PARTS)[number];
+export type Expression = (typeof RIG_FRAMES.face)[number];
 
 /** Each part's frames besides the picture's own (open eyes, a closed mouth, hair at rest). */
 export const RIG_FRAMES = {
   eyes: ['half', 'closed'],
   mouth: ['half', 'open'],
-  // an expression: eyes, brows and mouth in one. While one is up, the eyes and mouth hold still under it
-  face: ['hurt'],
+  // an expression: eyes, brows and mouth in one. While one is up, the eyes and mouth hold still under it.
+  // `hurt`: hit. `landed`: their own blow just hurt the player (only if the rig has it, `RigDef.landed`)
+  face: ['hurt', 'landed'],
   // drawn by scripts/rigs/sway.py
   bangs: ['1', '2', '3', '4', '5', '6', '7', '8'],
 } as const satisfies Record<RigPart, readonly string[]>;
@@ -48,6 +50,8 @@ export type RigDef = Partial<Record<RigPart, { x: number; y: number }>> & {
   framing: Framing;
   chest?: ChestDef;
   hair?: HairDef;
+  /** They have a face for hurting the player (`face-landed.png`, and `glow-landed.png` if their eyes glow). Without it their face stays as it is. */
+  landed?: true;
   /** Still being made: only the FX lab uses it, and the character keeps their still picture everywhere else. */
   draft?: boolean;
   /** Eyes that can glow (`eyeGlow.ts`): where `glow.png` and the ones for covered eyes (`GLOW_COVERS`) go. */
@@ -67,6 +71,9 @@ export const partKey = (name: string, part: RigPart, frame: string): string => `
 /** The light on and around glowing eyes, painted on black by scripts/rigs/glow.py. `covered`: with what that frame covers cut out. */
 export const glowKey = (name: string, covered?: GlowCover): string => `rigs/${name}/glow${covered ? `-${covered}` : ''}`;
 
-/** Frames that leave part of a glowing eye showing: lids half down, and a hurt face. */
-export const GLOW_COVERS = ['half', 'hurt'] as const;
+/** Frames that leave part of a glowing eye showing: lids half down, and the expressions. */
+export const GLOW_COVERS = ['half', 'hurt', 'landed'] as const;
 export type GlowCover = (typeof GLOW_COVERS)[number];
+
+/** Whether a rig has a frame: all of a part's, but for the expressions it can do without. */
+export const hasFrame = (def: RigDef, frame: string): boolean => frame !== 'landed' || !!def.landed;

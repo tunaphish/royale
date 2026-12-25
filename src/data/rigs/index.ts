@@ -2,7 +2,7 @@ import { FRAMING, type Framing } from '../framing';
 import type { HairLayers } from '../../fx/types';
 import { RENA_RIG } from './rena';
 import { THIEF_RIG } from './thief';
-import { baseKey, GLOW_COVERS, glowKey, hairKey, hairLayers, partKey, RIG_FRAMES, RIG_PARTS, SHAPED_PARTS, type RigDef } from './types';
+import { baseKey, GLOW_COVERS, glowKey, hairKey, hairLayers, hasFrame, partKey, RIG_FRAMES, RIG_PARTS, SHAPED_PARTS, type RigDef } from './types';
 
 export * from './types';
 
@@ -20,11 +20,11 @@ export const RIGS: Record<string, RigDef> = {
 export const missingParts = (name: string, def: RigDef, exists: (key: string) => boolean): string[] =>
   [baseKey(name), `${baseKey(name)}_n`]
     .concat(RIG_PARTS.filter((part) => def[part])
-      .flatMap((part) => RIG_FRAMES[part].flatMap((frame) => {
+      .flatMap((part) => RIG_FRAMES[part].filter((frame) => hasFrame(def, frame)).flatMap((frame) => {
         const key = partKey(name, part, frame);
         return SHAPED_PARTS.includes(part) ? [key, `${key}_n`] : [key];
       })))
-    .concat(def.glow ? [glowKey(name), ...GLOW_COVERS.map((cover) => glowKey(name, cover))] : [])
+    .concat(def.glow ? [glowKey(name), ...GLOW_COVERS.filter((cover) => hasFrame(def, cover)).map((cover) => glowKey(name, cover))] : [])
     .concat(def.hair ? ['', '_n', '-sway'].map((suffix) => hairKey(name) + suffix) : [])
     .filter((key) => !exists(key));
 

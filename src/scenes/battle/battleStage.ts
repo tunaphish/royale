@@ -26,6 +26,7 @@ import {
   HURT_JUICE,
   HIT_FLARE,
   HURT_FACE_MS,
+  LANDED_FACE_MS,
   IGNITE_FLARE,
   IGNITE_JUICE,
   IMPACT,
@@ -535,6 +536,7 @@ export class BattleStage {
       case 'hurt':
         // a blow Block only took some off still hurts, and says how much
         this.takeHit(event.hit, event.damage === 0, event.damage === 0 ? BATTLE_TEXT.popup.blocked : BATTLE_TEXT.popup.hurt(event.damage));
+        if (event.damage > 0) this.stage.landed(LANDED_FACE_MS);
         return;
       case 'ward':
         // the slot shows it's up

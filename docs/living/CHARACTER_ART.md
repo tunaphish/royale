@@ -3,6 +3,8 @@
 Everything a new student needs, from first idea to a character that blinks and talks in the game, with prompts to paste into ChatGPT.
 This doc covers the design. [`RIG_ART.md`](RIG_ART.md) covers the rig pictures: sizes, layers and their prompts.
 
+**Claude can run all of it:** `/student mage` starts a character or carries on where they stopped, one step at a time, and asks before every image. `/student mage silhouettes` goes to a step.
+
 ## The steps
 
 | # | Step | You end with | Go on when |
@@ -12,11 +14,11 @@ This doc covers the design. [`RIG_ART.md`](RIG_ART.md) covers the rig pictures: 
 | 3 | [Concept art](#3-concept-art) | One full body in the game's style, `front.png` | You like it. Not: nothing could be better |
 | 4 | [Reference sheet](#4-reference-sheet) | The head, and one sheet: three views, expressions, details | Every drawing is the same person |
 | 5 | [Rig pose](#5-rig-pose) | `design.png`, the whole body in the pose the game shows | It passes the zoom check |
-| 6 | [Base and face](#6-base-and-face) | Bald base, blink, mouth, hurt | Flicking between them, only the face changes |
+| 6 | [Base and face](#6-base-and-face) | Bald base, blink, mouth, hurt, and their face when they hit you | Flicking between them, only the face changes |
 | 7 | [Hair layers](#7-hair-layers) | Front hair and back hair, drawn once, and a plan of how they sway | Stacked on the base, they look like `design.png` |
-| 8 | [Into the game](#8-into-the-game) | A character who moves | They blink, talk and wince in dialogue and a fight |
+| 8 | [Into the game](#8-into-the-game) | A character who moves, with a color, glowing eyes and a sigil | They blink, talk and wince in the FX lab, then in a fight |
 
-**Images, if all goes well:** 2 for silhouettes, 3 for concept art, 2 for the reference sheet. **When Claude makes them, it asks before each step,** saying how many it would use, and changes only what it was asked to.
+**Images, if all goes well:** 2 for silhouettes, 3 for concept art, 2 for the reference sheet, 4 for the rig (base, faces, front hair, back hair). About 11 in all. **When Claude makes them, it asks before each step,** saying how many it would use, and changes only what it was asked to.
 
 **Don't start a step early.** A change to the outfit at step 3 is one picture. From step 6 on it's all of them.
 
@@ -78,6 +80,7 @@ Each step has to work before you go on to the next.
 | Cardboard shoulders | The prompt said "stiff", "square", "box" | Ask for natural, sloping shoulders, and stiffness in the hem and folds |
 | Giraffe neck | The chin was up, and the figure 8+ heads tall | Level head, short neck, height given in heads |
 | Shirt clinging under the bust | The tool's default | "One taut plane from the fullest point straight down to the waistband" |
+| Smug, with holes in it | Cut from the reference sheet, where bangs hid half of it | Draw faces on the bald base, in the one image with the others |
 | Too happy, or too angry | "Almost smiling" and "stern" were taken too far | Describe the mouth and brows, not the feeling |
 
 ## 1. Brief
@@ -106,6 +109,7 @@ BUILD:            [height in heads, shoulders, figure]
 HAIR:             [color, shape, bangs, locks]
 FACE:             [eyes, brows, lips, makeup, marks]
 RESTING FACE:     [mouth: … brows: … lids: …]
+WHEN THEY HIT YOU: [mouth: … brows: … lids: …, about a second, in a fight]
 POSE:             [what the body does, and what it says about them]
 ```
 
@@ -291,7 +295,7 @@ LEFT HALF: three full-body views in a row, same height, feet on the same line, s
 2. Side: strict profile, standing naturally, arms relaxed, no props
 3. Back: from directly behind, standing naturally, arms relaxed, no props. [How the hair is tied and hangs. The back of the main garment]
 
-RIGHT HALF, TOP: four head-and-shoulders drawings in one row, same size and angle as the second image: [resting face]; talking, mouth a little open; [an expression of their own]; wincing in pain with one eye shut, no sweat or tears. Restrained, clearly the same person
+RIGHT HALF, TOP: four head-and-shoulders drawings in one row, same size and angle as the second image: [resting face]; talking, mouth a little open; [their face when they've just hit the player]; wincing in pain with one eye shut, no sweat or tears. Restrained, clearly the same person
 
 RIGHT HALF, BOTTOM: five separate close-ups, evenly spaced
 - [the main garment's detail]
@@ -347,7 +351,7 @@ FRAMING
 - No ground, no shadow under the feet
 ```
 
-The face comes out rough at this size. Next, redraw it [tile by tile](RIG_ART.md#how-it-works) (prompt 1b), so it holds up close.
+If the head comes out under 162 px tall, redraw it [tile by tile](RIG_ART.md#how-it-works) (prompt 1b), so it holds up close.
 
 **The zoom check:** look at it three ways on a phone. You should know who they are, what class they are and what mood they're in each time.
 
@@ -359,15 +363,13 @@ Save it as `design.png`.
 
 ## 6. Base and face
 
-The prompts are in [`RIG_ART.md`](RIG_ART.md). In this order:
+Two images. The prompts and the script that places them are in [`RIG_ART.md`](RIG_ART.md#making-them-from-whole-pictures). In this order:
 
-1. **Put `design.png` on the canvas:** 640 × 1440, hair top at y 120, chin at y 282 ([where things go](RIG_ART.md#where-things-go)). Do this first, or nothing after it lines up.
-2. `base.png`: the whole body, **bald**, eyes open, mouth closed (prompt 2)
-3. `eyes-half.png`, `eyes-closed.png` (prompts 3 and 4), on the [face tile](RIG_ART.md#the-face-tile), like 4 and 5
-4. `mouth-half.png`, `mouth-open.png` (prompts 5 and 6)
-5. `face-hurt.png` (prompt 7)
+1. **Measure the head on `front.png`** (or `design.png`, saved as `front.png`): the rows of the hair's top and the chin, and the column of the face's middle. They're what lines everything up.
+2. **The base:** the whole body, **bald**, eyes open, mouth closed (prompt A)
+3. **All six faces in one image:** blink, mouth, hurt, and how they look when they've hit you, repainted on a grid of the base's own face (prompt B)
 
-Always edit from the **base**, never from another edit. Lay each one over the base at half opacity: if the head moved, throw it away.
+Faces are always edited from the **base**, never from another edit. The script says if a head moved: then make that picture again.
 
 ## 7. Hair layers
 
@@ -384,20 +386,20 @@ On a copy of `design.png`, before making anything:
 
 ### Make the still layers
 
-1. `hair-front.png`: bangs, side locks, the top of the head, anything over the shoulders (prompt 8)
-2. `hair-back.png`: everything behind the head, neck and shoulders (prompt 9). Skip it if none shows
-3. Put both on the grid and cut out the green, as in [`RIG_ART.md`](RIG_ART.md#how-it-works)
+1. `hair-front.png`: bangs, side locks, the top of the head, anything over the shoulders (prompt C)
+2. `hair-back.png`: everything behind the head, neck and shoulders (prompt D). Skip it if none shows
+3. `art.py hair-front` and `art.py hair-back` cut them out and match their colors ([`RIG_ART.md`](RIG_ART.md#making-them-from-whole-pictures))
 
 Both keep the full canvas and never move on it.
 
 ### Check them
 
-Stack back hair, base, front hair.
+`art.py check` stacks back hair, base and front hair, and draws them next to the design. Then look:
 
 - [ ] It looks like `design.png`, with no scalp or gaps
 - [ ] Nudge the front hair 3 pixels left, then right: no bald edge, no hole
 - [ ] Hide the base: the back hair is one solid mass, with no body-shaped hole
-- [ ] Swap in each eye picture and `face-hurt.png`: they still read under the bangs
+- [ ] Swap in each eye picture, `face-hurt.png` and `face-landed.png`: they still read under the bangs
 - [ ] No skin, face or shadow is left in either hair picture
 
 ### Make it move
@@ -412,12 +414,16 @@ See it move in the FX lab: `?scene=FxLab&art=<name>`, rig tab.
 
 ## 8. Into the game
 
-Claude's part. Hand over the folder, hair plan included, and it will:
+Claude's part, and no images. It needs two things from you: **their color** (one, for their eyes, their light and their sigil), and **a drawing for the sigil** that floats behind them in a fight, dark lines on white. Without a drawing they get the plain light every fight has.
+
+The thief: light purple, and a needle of a cross wound with thorns. The sigil is made from the drawing itself, so its lines are the ones you'll see. Bold shapes and long points read best; it stands beside and behind the head, so the right side shows most.
+
+Hand over the folder, hair plan included, and it will:
 
 - build the zooming camera into the game, the first time (what's missing is in [`RIG_ART.md`](RIG_ART.md#what-the-code-still-needs))
 - make the sway map from the hair plan, and set how far and how fast it moves
 - cut the parts out and measure where they go
-- make the normal maps and the eye glow
+- make the normal maps, the eye glow and the sigil
 - set up breathing, blinking and talking (`src/data/rigs/<name>.ts`)
 - check them in dialogue, in a fight, and in dark and bright moods
 
@@ -434,6 +440,8 @@ Keep each student's art together, outside the repo until it's ready for the game
   design.png                                                step 5
   rig/  base.png  eyes-half.png  …                          step 6
         hair-plan.png  hair-front.png  hair-back.png        step 7
+  raw/  every picture as the tool made it, and its prompt   steps 6 to 8
+  ask/  check/  what the scripts make: safe to delete
 ```
 
 ## Working with ChatGPT

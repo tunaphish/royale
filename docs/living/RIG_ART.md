@@ -19,11 +19,12 @@ Every picture a rigged character needs, how to draw each one, and prompts for ma
 | 5 | `mouth-half.png` | Mouth a little open | Yes |
 | 6 | `mouth-open.png` | Mouth open, talking | Yes |
 | 7 | `face-hurt.png` | A wince: eyes, brows and mouth together | Yes |
+| 7b | `face-landed.png` | How they look when their blow has just hurt the player | Yes, for every new character. Rena has none yet |
 | 8 | `hair-back.png` | Hair behind the head, neck and shoulders | If any shows |
 | 9 | `hair-front.png` | Bangs, side locks, anything in front of the face or body | Yes |
 | 10 | `hair-sway.png` | How far and how late each part of the hair moves. A script makes it from the [hair plan](CHARACTER_ART.md#plan-the-split) | Yes, but you don't draw it |
 
-Files 1, 2, 8, 9 and 10 use the full canvas. Files 3 to 7 use the [face tile](#the-face-tile).
+Files 1, 2, 8, 9 and 10 use the full canvas. Files 3 to 7b use the [face tile](#the-face-tile).
 
 **You don't need to draw** breathing (the game moves the chest), the eye glow (`glow.py` paints it) or the normal maps (made from the finished art, below).
 
@@ -34,7 +35,7 @@ From back to front:
 1. `hair-back`
 2. `base`
 3. eyes, mouth
-4. `face-hurt` (while it's up, blinking and talking stop)
+4. `face-hurt` or `face-landed` (while one is up, blinking and talking stop)
 5. the eye glow, during a cast
 6. `hair-front`, so bangs over an eye cover its glow too
 
@@ -136,6 +137,14 @@ From a copy of the base's face tile, change the brows, eyes and mouth.
 - **Leave part of one iris showing,** so it can go on glowing if they're hit in the middle of a cast. If the bangs cover one eye, that's the one to shut.
 - It's up for as little as 0.45 s, so make it bold. Don't move the head or change its outline.
 
+### 7b. Their blow landed
+
+From the same copy, change the brows, eyes and mouth. It's up for about a second each time they hurt the player, so players see it as often as the wince.
+
+- **It's the character's own, not always a grin.** The thief is smug: a brow up and a lopsided smirk. Someone stern might let one corner of the mouth give; someone kind might wince for you. Decide it in the [brief](CHARACTER_ART.md#1-brief).
+- Change at least two of brows, eyes and mouth, or it won't be noticed in a fight.
+- Leave part of both irises showing, for the glow.
+
 More expressions work the same way: `face-<name>.png`, one picture each.
 
 ### 8–9. Hair, still
@@ -187,7 +196,123 @@ They tell the light which way each part faces. Make them last: any change to the
 | Hair, moving | None of its own: the still hair's map slides with it |
 | Eyes, mouth, hurt | None: they use the base's |
 
-## Making them with an AI tool
+## Making them from whole pictures
+
+**The way to do it:** four images, as the thief's rig was made. Each picture is the whole figure (or the whole head), edited from finished concept art, and `scripts/rigs/art.py` does the rest: it cuts out the green, puts everything on the canvas, matches the colors to the design and says if something moved.
+
+It needs a head at least 162 px tall (hair top to chin) in `front.png`, which a 1024 × 1536 full body has. If it's smaller, use [the tiles](#making-them-from-tiles).
+
+| | Picture | Attach, in this order | Save as | Then run |
+|---|---|---|---|---|
+| | The head measured: `canvas` in `scripts/rigs/<name>/config.json` | | | `art.py place` |
+| A | Bald base | `front.png`, `head.png` | `raw/base.png` | `art.py place`, `art.py ask` |
+| B | All six faces | `ask/faces.png`, `reference-sheet.png` | `raw/faces.png` | `art.py faces` |
+| C | Front hair | `ask/with-hair.png`, `ask/bald.png` | `raw/hair-front.png` | `art.py hair-front`, `art.py check` |
+| D | Back hair | `front.png`, `raw/base.png` | `raw/hair-back.png` | `art.py hair-back`, `art.py check` |
+
+Everything is in `~/Documents/royale/art/<name>/`. `check` draws `check/whole.png` (design, rig, back hair) and `check/faces.png` (each face with the hair on, and the hair nudged 3 px each way).
+
+**`front.png` settles every argument.** Where the back hair is in plain view, the script uses the design's own pixels, so a braid the tool half forgot comes back by itself. What it can't put back is hair that was hidden, so look at that part.
+
+**If the script says a head moved or a layer is off,** make that picture again. Nudging it never quite works. If hair in front reaches below the chin's level by more than a little, make its square bigger: `frontHair: [x, y, side]` in `canvas` (the thief's is 192, 96, 256).
+
+### Prompt A: bald base
+
+```text
+Edit the FIRST attached image. Remove all of the character's hair: [bangs, side locks, back hair, the braid, and every ornament tied to it]. This is the bottom layer of a layered game sprite: the hair is a separate layer placed on top later, so the character must be completely bald here. The second image shows the same face larger, for detail only: do not use its framing.
+
+DRAW WHAT THE HAIR WAS HIDING
+- Both eyes and both eyebrows complete and fully visible, matching the visible ones in style, color and size
+- A smooth, bald scalp in the same skin color with a natural skull shape, its top slightly lower than the top of the hair was
+- No hairline, stubble, scalp shadow, cap or wig
+- The whole forehead, both ears, sides of the face, neck, collar, [the shoulder, sleeve and clothes the hair was covering], finished in full detail
+
+KEEP EXACTLY THE SAME
+- Canvas 1024x1536 portrait, framing, scale, pose, head angle and the position of every part. Do not re-center, crop, zoom or rotate
+- The face: eyes, lashes, brows, nose, [the mouth as it is], skin color
+- [Every garment, the hands, props, shoes], all colors
+- The detailed modern anime pixel-art style with crisp stepped edges and thin dark outlines
+- Even, neutral lighting. No new shadows or glow
+
+BACKGROUND
+- One flat, solid #00FF00 green, including every gap [between arm, body and legs]. Hard edges, no halo, no green on the character, no ground, no shadow
+
+No text, no extra figures.
+```
+
+### Prompt B: all six faces
+
+```text
+Edit the FIRST attached image. It is a 1536x1024 grid, 3 columns by 2 rows, of six IDENTICAL 512x512 close-ups of the same bald character's face. They are animation frames for a game sprite. Repaint ONLY the eyes, brows or mouth in each cell, as listed. The second image shows the same character's expressions, for how their [smug] and pain faces look: do not copy its layout, hair or framing.
+
+CELLS
+1. Top left, THEIR BLOW LANDED: [how they look when they've just hurt the player, by what brows, eyes and mouth do. The thief: smug, the brow on the right of the picture raised high in an arch, the other flat and low, upper lids lowered so the lower half of each iris shows, a wide lopsided smirk rising to the right with a sliver of teeth]. Clear at a small size
+2. Top middle, HALF BLINK: only the eyes change. Both upper lash lines come down to the middle of each eye; the lower half of each iris still shows, unchanged; smooth skin-colored lid above. Brows and mouth unchanged
+3. Top right, EYES CLOSED: only the eyes change. Each eye is one dark lash line curving gently downward, low in the eye, smooth skin-colored lid above, no iris or white. Relaxed. Brows and mouth unchanged
+4. Bottom left, MOUTH HALF OPEN: only the mouth changes. A small dark opening at the same place, corners where they are. Eyes and brows unchanged
+5. Bottom middle, MOUTH OPEN: only the mouth changes. Open and talking, taller than the half-open one, a row of upper teeth and a bit of tongue, corners where they are, chin does not move. Eyes and brows unchanged
+6. Bottom right, HURT: a bold wince. The eye on the [left] of the picture squeezed tightly shut, the eye on the [right] narrowed with part of its iris still showing, brows pulled hard down toward the nose, mouth wider with clenched teeth bared. Clearly pain, bigger than on the sheet. No tears, sweat or blood
+
+IN EVERY CELL, KEEP EXACTLY THE SAME
+- The head: its outline, size, position, angle, ears, chin, neck and collar. Nothing moves, not even by a pixel
+- The bald head: no hair, no hairline
+- Skin color, nose, line weight, the crisp stepped-edge pixel-art style with visible square pixels, the flat even lighting
+- The flat green background, the grid, and the exact 1536x1024 canvas. No borders, gutters, labels or text
+```
+
+The eye that shuts when they're hurt is the one the bangs cover more.
+
+### Prompt C: front hair
+
+```text
+Edit the FIRST attached image (square). Keep ONLY the character's FRONT HAIR and erase everything else to flat solid #00FF00 green. The result is one layer of a layered game sprite: it will be laid over the SECOND image, which is the same character bald in exactly the same position, so alignment matters more than anything.
+
+KEEP: FRONT HAIR, exactly as in the first image, same place, size, shape, color and strands
+- The whole top of the head from the crown down, covering the entire bald scalp of the second image down to the ears on both sides
+- [The bangs, and where they fall]
+- [The side locks and outer locks, down to their tips]
+
+ERASE TO GREEN
+- The face, forehead skin, eyes, eyebrows, ears, neck, clothes and the background
+- [Every bit of hair behind the neck]: that is a separate layer
+- Every gap between locks where skin or background showed: green shows through
+
+DRAWING
+- Close any gap over the scalp with more hair of the same kind: no bald skin may show above the forehead when it is laid over the second image
+- Each lock is a clean, solid shape with a dark outline, a root and a tip. No wispy, blurred or see-through strands
+- Both eyes stay as visible as they are in the first image. Do not add bangs
+- Same detailed modern anime pixel-art style: crisp stepped edges, visible square pixels, [hair color] with the same soft band of shine, flat even lighting
+- No shadow of the hair, no skin, no eyes, no face, no head shape drawn
+
+Same square canvas, framing and scale as the first image: do not re-center, crop or zoom. Hard edges against the green, no halo, no green tint on the hair. No text.
+```
+
+### Prompt D: back hair
+
+```text
+Edit the FIRST attached image. Keep ONLY the character's BACK HAIR and erase everything else to flat solid #00FF00 green. The result is the rearmost layer of a layered game sprite: it goes BEHIND the SECOND image, which is the same character bald in exactly the same position, so alignment matters more than anything.
+
+KEEP: BACK HAIR, exactly as in the first image, same place, size, shape, color and strands
+- [The braid, ponytail or loose hair: where it starts, where it runs, where it ends, and what's tied to it]
+- A solid mass of hair behind the neck and the lower back of the head, which it grows out of
+
+COMPLETE WHAT THE BODY WAS HIDING
+- [It is ONE continuous, unbroken shape. Where the shoulder and sleeve covered it, draw the missing part, with an even width]
+- Behind the head, fill the space solidly from ear to ear, from the middle of the head down to the nape, about as wide as the bald head in the second image but never wider. No head, face or neck shape cut out of it
+
+ERASE TO GREEN
+- The face, skin, ears, bangs, side locks, loose locks at both sides of the head, neck, every piece of clothing, arms, legs, shoes and the background
+
+DRAWING
+- Same detailed modern anime pixel-art style: crisp stepped edges, visible square pixels, thin dark outlines, [hair color], muted shine, flat even lighting
+- Clean solid edges, no wispy loose strands, no shadows on or from anything
+
+Same 1024x1536 portrait canvas, framing and scale as the first image: do not re-center, crop or zoom. Hard edges against the green, no halo, no green tint. No text.
+```
+
+## Making them from tiles
+
+**Only if the whole-picture way can't work:** the head in the full body is too small, or the face came out rough.
 
 ### How it works
 
@@ -217,7 +342,7 @@ For every tile:
 
 **For the eyes, mouth and hurt face, small changes elsewhere don't matter:** only that area is cut out and used.
 
-**All five faces fit in one image.** Copy the base's face into six equal cells (3 × 2, 512 × 512 each, enlarged 4×), leave the first alone, and ask for the other five to be repainted in place, using the wording of prompts 3 to 7. The untouched cell shows how much the tool shifted the colors. The thief's five came out this way, and no head moved.
+**All six faces fit in one image** here too: [prompt B](#prompt-b-all-six-faces) in place of prompts 3 to 7.
 
 **Don't make moving hair with an image tool.** It redraws the strands every time, so the frames flicker. The game [sways the still hair](#10-hair-moving) instead.
 
@@ -477,7 +602,7 @@ REPLACE WITH GREEN
 - [ ] Moving hair, at its widest swing each way: no gaps, and the roots stay still
 - [ ] No light, shine or shadow from any one side
 
-Put them together in one folder named after the character. Cutting the parts out, measuring where they go and making the glow is the code side's job.
+Put them together in one folder named after the character. `art.py check` finds most of what's on this list that a script can see. Cutting the parts out, measuring where they go and making the glow is the code side's job.
 
 ## Where they end up
 
@@ -487,7 +612,7 @@ For whoever puts them in the game. Each rig has a folder, `src/assets/images/rig
 |---|---|
 | Base | `base.png`, `base_n.png` |
 | Eyes, mouth, hurt | `<part>-<frame>.png`, cut to where they differ from the base |
-| Glow | `glow.png`, `glow-half.png`, `glow-hurt.png` |
+| Glow | `glow.png`, `glow-half.png`, `glow-hurt.png`, `glow-landed.png` |
 | Hair, front and back | `hair.png` (side by side), `hair_n.png`, `hair-sway.png` |
 
 Where the parts and the face are goes in `src/data/rigs/<name>.ts`, listed in `index.ts` there. From then on the character uses the rig everywhere. Keep their picture in `characters/`: it's what shows if a rig image is missing.

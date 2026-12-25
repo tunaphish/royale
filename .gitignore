@@ -4,3 +4,6 @@ dist
 /.claude/*
 !/.claude/skills/
 .DS_Store
+
+# the rig scripts' Python (scripts/rigs/README.md)
+scripts/rigs/.venv/
