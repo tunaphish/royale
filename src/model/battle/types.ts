@@ -25,6 +25,16 @@ export interface StanceDef {
   counter?: number;
   /** A crit evade in it gives back this many bars. */
   critEvadeAtb?: number;
+  /** An attack from it that does at least `from` (before what a Stagger adds) puts off the enemy's next action by `ms`. */
+  offBalance?: { from: number; ms: number };
+  /** Blocking in it (Block, Absorb, Anchor) drains this many times the ATB. */
+  blockDrain?: number;
+  /** While it's exhausted, attacks from the player's other stances do this many times their damage. */
+  debt?: number;
+  /** Each attack from it that lands makes the next do `each` more of its damage, up to `most` more. A miss, or getting hurt, starts it over. */
+  streak?: { each: number; most: number };
+  /** The player takes this many times the damage while holding an attack in it (a charge, Cleave), or cutting through one (Cut Through). */
+  holdingTakes?: number;
   /** The player deals this many times the damage from it. */
   deals?: number;
   /** Blows that hurt do this many times the damage while it's the active stance. */
@@ -89,6 +99,8 @@ export interface BlowDef {
   critOnly?: boolean;
   /** What it counts as toward a cast's threshold, whatever makes the player's blows stronger (Disrupt); its damage if left out. */
   castDamage?: number;
+  /** On an enemy cast's arc, it does this much more (Spellcutter). It counts toward the cast's threshold without it. */
+  castBonus?: number;
   /** Landing, it takes this many ms off every cast the player is channelling (Conduit). */
   quickens?: number;
   /** Landing as a crit, it breaks one thing the enemy built: what's there, else the nearest (Crack). */
@@ -98,8 +110,19 @@ export interface BlowDef {
 /** What a tap does. */
 export type TapDef =
   | { kind: 'blow'; blow: BlowDef }
-  /** Evade: inside an enemy hit's arc it dodges that hit (not a cast), giving back `refund` bars; outside one, a miss. */
-  | { kind: 'evade'; refund?: number }
+  /**
+   * Evade: inside an enemy hit's arc it dodges that hit (not a cast), giving back `refund` bars; outside one, a miss.
+   * `opens`: dodging, an attack on the zone the indicator comes to next does this many times its damage, until it has gone by (Foresight).
+   * `weaves`: dodging, the indicator goes at `indicatorSpeed` until it's out of that hit's arc, and every more tap in it is free and does `damage` (Weave).
+   */
+  | { kind: 'evade'; refund?: number; opens?: number; weaves?: { damage: number; indicatorSpeed: number } }
+  /**
+   * Retort: a blow of `times` the damage of the last blow the player blocked (`critBonus` more on a crit), whatever
+   * got through; used up, landing or not. With none, a blow of `weak`.
+   */
+  | { kind: 'retort'; times: number; weak: number; critBonus: number }
+  /** Flicker: a blow. Landing on a zone, the indicator goes at `indicatorSpeed` until it's past it, and every more tap on it is free. */
+  | { kind: 'flicker'; blow: BlowDef; indicatorSpeed: number }
   /**
    * Cadence: a blow that does more for each zone struck in a row, going round
    * the ring: `damage`, blow by blow (`critBonus` more on a crit). After the
@@ -111,8 +134,28 @@ export type TapDef =
 
 /** What a hold does, for as long as it's held. */
 export type HoldDef =
-  /** Block: every blow that lands does `reduction` less (`PlayerTuning.block`'s if left out), and gives back `gives` bars (Absorb; none if left out). */
-  | { kind: 'block'; reduction?: number; gives?: number }
+  /** Block: every blow that lands does `reduction` less (`PlayerTuning.block`'s if left out), and gives back `gives` bars (Absorb; none if left out). `anchors`: the indicator stops where it was as the slot went down, until it's let go (Anchor). */
+  | { kind: 'block'; reduction?: number; gives?: number; anchors?: boolean }
+  /**
+   * Grit: damage that reaches the player while it's held is held back, added
+   * together. Their next attack cancels as much of it as it deals, and they
+   * take the rest; hurt before then (not holding it), they take it all.
+   */
+  | { kind: 'grit' }
+  /**
+   * Cleave: a stroke from one zone to the next round the ring. Pressed on
+   * one and let go on the next, a blow of `damage` (`critDamage` on a crit)
+   * there; with only one end on a zone, or any other two, a blow of `weak`.
+   * It can be held round the ring for a better moment, its drain running.
+   */
+  | { kind: 'cleave'; damage: number; critDamage: number; weak: number }
+  /**
+   * Cut Through: pressed as the indicator comes into an enemy hit's arc (not
+   * a cast's) and let go as it leaves, both within `slack` degrees of the
+   * edge, it dodges that hit and does `damage` back. The hit waits for the
+   * stroke to finish. Mistimed, it's a miss.
+   */
+  | { kind: 'cut'; damage: number; slack: number }
   /**
    * A charge: let go, a blow where the indicator is, from `damage` to
    * `maxDamage`, building exponentially over `chargeMs`; the indicator speeds
@@ -126,12 +169,24 @@ export type HoldDef =
 export type PlayerTechniqueEffect =
   /** The player's damage (blows and Magic) is this many times as much: each one up multiplies. */
   | { kind: 'damage'; multiplier: number }
+  /** The player's next attack does this many times its damage, and uses it up, landing or not (Overload). */
+  | { kind: 'overload'; multiplier: number }
+  /** The player's attacks do this many times their damage while an enemy attack is announced or on the ring (Punish). */
+  | { kind: 'punish'; multiplier: number }
   /** Every stance's bar refills this many times as fast: each one up multiplies. */
   | { kind: 'haste'; multiplier: number }
   /** Every crit band is this many times as wide, at most its arc: the enemy's zones', and its hits' (for evades). */
   | { kind: 'crits'; multiplier: number }
   /** Enemy Magic takes it before any other, however new it is. */
   | { kind: 'decoy' }
+  /** An attack on the zone the last one landed on does `each` more of its damage for each time round it's been struck, up to `most` more (Soft Spot). */
+  | { kind: 'soft-spot'; each: number; most: number }
+  /** Letting go of a block that met at least one blow strikes where the indicator is, `damage` for each, if there's something there to hit (Shield Bash). */
+  | { kind: 'bash'; damage: number }
+  /** Every attack that lands (and every cut of Weave's) does this much more, the same whatever makes it stronger or weaker. */
+  | { kind: 'bleed'; damage: number }
+  /** Every hit the player dodges does this much to the enemy (Untouchable). */
+  | { kind: 'untouchable'; damage: number }
   /** Every hit that lands on the player, blocked or not, does this much back to the enemy. */
   | { kind: 'thorns'; damage: number }
   /** The enemy loses `damage` HP every `everyMs`. */
@@ -140,11 +195,16 @@ export type PlayerTechniqueEffect =
 /**
  * How an action is used, from its slot:
  * - `tap`: it goes off as the slot goes down (Attack, Evade).
- * - `hold`: it runs while the slot is held (Block, Charge, Sprint).
+ * - `hold`: it runs while the slot is held (Block, Grit, Charge, Sprint, Cleave, Cut Through).
  * - `ready`: the first tap readies it (the indicator at `indicatorSpeed`), the next strikes (Deathblow).
  * - `magic`: tapped, it channels for `channelMs`; cast, a tap of its slot fires it where the indicator is. If it breaks the last
  *   thing the enemy built, the Stagger lasts `staggerMs` longer (Pin). `breaks`: what it breaks of the enemy's
- *   (what's built where it lands, if left out): `all` of it (Quake), or `nothing` (Comet). `wards`: it isn't fired but goes up as it's
+ *   (what's built where it lands, if left out): `all` of it (Quake), or `nothing` (Comet), or a `pair`: cast, its slot is
+ *   held, and it breaks what's where the indicator was as it went down and as it's let go, those two alone (Sever).
+ *   `nextAttack`: if it breaks anything, the player's next attack does this many times its damage, landing or not (Shatter). `shots`: cast,
+ *   it's fired this many times, a tap each (Twin Fangs; once if left out). `blockMs`: each blow
+ *   the player blocks while it channels takes this much off it (Stonework). `kindles`: while it channels (not once it's cast), the player's
+ *   attacks do this many times their damage (Kindle). `wards`: it isn't fired but goes up as it's
  *   cast, and the next hit to get through to the player does nothing (Ward), until the stance is switched.
  * - `technique`: tapped, it channels for `channelMs`; cast, it's up until enemy Magic disables it.
  *
@@ -156,7 +216,7 @@ export type ActionUse =
   | { kind: 'tap'; tap: TapDef }
   | { kind: 'hold'; hold: HoldDef }
   | { kind: 'ready'; blow: BlowDef; indicatorSpeed: number }
-  | { kind: 'magic'; channelMs: number; damage: number; threshold?: number; staggerMs?: number; breaks?: 'all' | 'nothing'; wards?: boolean }
+  | { kind: 'magic'; channelMs: number; damage: number; threshold?: number; staggerMs?: number; breaks?: 'all' | 'nothing' | 'pair'; nextAttack?: number; kindles?: number; shots?: number; blockMs?: number; wards?: boolean }
   | { kind: 'technique'; channelMs: number; effect: PlayerTechniqueEffect; threshold?: number };
 
 /**

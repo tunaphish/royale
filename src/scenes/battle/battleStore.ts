@@ -16,12 +16,12 @@ const step = (fraction: number): number => Math.round(Math.min(1, Math.max(0, fr
 const stepAtb = (value: number): number => Math.round(value * 50) / 50;
 
 const emptySlot = (): SlotView => ({ kind: null, ready: false, channelling: 0, cast: false, readied: false, holding: false, up: false, cost: 0, short: false, curse: null, primed: false, chainOf: 0, chain: 0 });
-const emptyStance = (): StanceView => ({ value: 0, bars: 6, exhausted: false, channelling: false, leaden: false });
+const emptyStance = (): StanceView => ({ value: 0, bars: 6, exhausted: false, streak: 0, channelling: false, leaden: false });
 
 const sameSlot = (a: SlotView, b: SlotView): boolean =>
   a.kind === b.kind && a.ready === b.ready && a.channelling === b.channelling && a.cast === b.cast && a.readied === b.readied && a.holding === b.holding && a.up === b.up && a.cost === b.cost && a.short === b.short && a.curse === b.curse && a.primed === b.primed && a.chainOf === b.chainOf && a.chain === b.chain;
 
-const sameStance = (a: StanceView, b: StanceView): boolean => a.value === b.value && a.bars === b.bars && a.exhausted === b.exhausted && a.channelling === b.channelling && a.leaden === b.leaden;
+const sameStance = (a: StanceView, b: StanceView): boolean => a.value === b.value && a.bars === b.bars && a.exhausted === b.exhausted && a.streak === b.streak && a.channelling === b.channelling && a.leaden === b.leaden;
 
 /**
  * The battle's state, and only state: the scene writes it every frame from
@@ -45,6 +45,8 @@ export class BattleStore {
   clock = 0;
   health = 0;
   maxHealth = 0;
+  /** Damage Grit holds back, not yet off `health`. */
+  held = 0;
   enemyHealth = 0;
   enemyMaxHealth = 0;
   enemyName = '';
@@ -112,6 +114,10 @@ export class BattleStore {
   setHealth(health: number, max = this.maxHealth): void {
     this.health = Math.ceil(health);
     this.maxHealth = max;
+  }
+
+  setHeld(held: number): void {
+    this.held = Math.ceil(held);
   }
 
   setEnemy(name: string, health: number, max = this.enemyMaxHealth): void {
@@ -211,6 +217,7 @@ export class BattleStore {
 
   /** An HP bar is over: nothing of it stays on the ring or the slots, and the enemy's HP is full again for the next. */
   clearRound(): void {
+    this.held = 0;
     this.slots = Array.from({ length: SLOT_COUNT }, emptySlot);
     this.stances = this.stances.map((s) => ({ ...emptyStance(), bars: s.bars }));
     this.staggered = false;
@@ -228,6 +235,7 @@ export class BattleStore {
     this.paused = null;
     this.menu = false;
     this.clock = 0;
+    this.held = 0;
     this.phase = 'between';
     this.round = 1;
     this.rounds = 1;

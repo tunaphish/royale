@@ -465,6 +465,17 @@ export class Enemy {
     this.daze += ms;
   }
 
+  /**
+   * Knocked off balance: the action it does next comes `ms` later. Waiting to
+   * act (`ringClear`), that's the one it's waiting for; mid-attack, the one
+   * after it; staggered, its first once it's up.
+   */
+  putOff(ms: number, ringClear: boolean): void {
+    const waiting = ringClear && !this.staggered && !this.announced && !this.stance && !this.rest;
+    if (waiting) this.nextActionAt = Math.max(this.nextActionAt, this.clock) + ms;
+    else this.dazeFor(ms);
+  }
+
   /** Staggered at `clock` for `ms`: whatever it had announced or under way is called off. */
   stagger(clock: number, ms: number): void {
     this.staggeredAt = clock;
@@ -507,7 +518,8 @@ export class Enemy {
       this.staggeredUntil = null;
       this.rebuild();
       this.movesLeft = [];
-      this.nextActionAt = clock + randomBetween(this.random, this.def.behavior.openingMs);
+      this.nextActionAt = clock + randomBetween(this.random, this.def.behavior.openingMs) + this.daze;
+      this.daze = 0;
       return [{ kind: 'stagger-end' }];
     }
     for (const string of this.strings) string.heldFrom = !string.def.when || this.holds(string.def.when) ? string.heldFrom ?? this.stringsBegun : null;

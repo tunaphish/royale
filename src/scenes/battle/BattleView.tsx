@@ -99,15 +99,15 @@ const StageOverlay = observer(({ battle }: { battle: Battle }): React.JSX.Elemen
 
 /**
  * The run's HUD (`ui/Hud`), as on every screen of the week: the player's HP
- * (shaking on a hurt, glowing on a heal), the run's relics, gold and potions if a run
+ * (shaking on a hurt, glowing on a heal, what Grit holds back greyed), the run's relics, gold and potions if a run
  * started the fight (potions can't be drunk in it yet), and the menu button, dimmed until the fight is over.
  */
 const BattleHud = observer(({ battle }: { battle: Battle }): React.JSX.Element => {
-  const { health, maxHealth, hurtCount, menu, canMenu } = battle.store;
+  const { health, maxHealth, held, hurtCount, menu, canMenu } = battle.store;
   const { hud } = battle;
   return (
     <Hud
-      hp={{ label: BATTLE_TEXT.hud.hp, value: Math.ceil(health), max: maxHealth }}
+      hp={{ label: BATTLE_TEXT.hud.hp, value: Math.ceil(health), max: maxHealth, held }}
       // a new key on each hurt replays its animation
       hpKey={String(hurtCount)}
       hpClassName={hurtCount > 0 ? styles.hurtBar : undefined}
@@ -266,6 +266,7 @@ const StanceBars = observer(({ battle }: { battle: Battle }): React.JSX.Element 
   const { stances, active } = battle.store;
   const front = stances[active];
   if (!front) return null;
+  const name = battle.store.stanceNames[active] ?? BATTLE_TEXT.hud.stance(active);
   const behind = (stance: number, side: string) => (
     <div className={`${styles.stanceBehind} ${STANCE_COLORS[stance]} ${side} ${stances[stance].exhausted ? styles.stanceExhausted : ''} ${stances[stance].leaden ? styles.stanceLeaden : ''}`} data-stance={stance}>
       <AtbBar value={stances[stance].value} bars={stances[stance].bars} locked={stances[stance].exhausted} />
@@ -277,7 +278,7 @@ const StanceBars = observer(({ battle }: { battle: Battle }): React.JSX.Element 
       {behind((active + 1) % stances.length, styles.stanceRight)}
       <div className={`${styles.stanceFront} ${front.exhausted ? styles.stanceExhausted : ''} ${front.channelling ? styles.stanceChannelling : ''} ${front.leaden ? styles.stanceLeaden : ''}`}>
         <AtbBar value={front.value} bars={front.bars} locked={front.exhausted} />
-        <span className={front.exhausted ? styles.lockedText : styles.stanceNumber}>{front.exhausted ? BATTLE_TEXT.hud.exhausted : battle.store.stanceNames[active] ?? BATTLE_TEXT.hud.stance(active)}</span>
+        <span className={front.exhausted ? styles.lockedText : styles.stanceNumber}>{front.exhausted ? BATTLE_TEXT.hud.exhausted : front.streak > 0 ? BATTLE_TEXT.hud.streak(name, front.streak) : name}</span>
       </div>
     </div>
   );
@@ -295,7 +296,7 @@ const AtbCost = ({ atb, short = false, className = '' }: { atb: number; short?: 
  * color. Pressed, it does its action: a tap goes off, a hold runs while it's
  * held, a cast (hollow until it's cast) starts channelling, its slot filling
  * up, and Magic that's ready is lit solid and fires on the next tap. A readied Deathblow
- * glows gold, and so does an attack a block has made stronger (Counter); Cadence's rising marks light for each zone struck in a row; a curse on what it does edges it in the curse's color; a Technique that's up is dark with a green edge, and can't be pressed; one with an injury in it is dull red, and can't be either.
+ * glows gold, and so does an attack something has made stronger (Counter, Shatter, Overload); Cadence's rising marks light for each zone struck in a row; a curse on what it does edges it in the curse's color; a Technique that's up is dark with a green edge, and can't be pressed; one with an injury in it is dull red, and can't be either.
  */
 const SlotButton = observer((props: { battle: Battle; slot: number; fighting: boolean }): React.JSX.Element => {
   const { battle, slot: index, fighting } = props;
@@ -333,7 +334,7 @@ const SlotButton = observer((props: { battle: Battle; slot: number; fighting: bo
       {slot.channelling > 0 && <span className={styles.slotCasting} style={{ transform: `scaleX(${slot.channelling})` }} />}
       <span className={styles.slotName}>{injury ?? name}</span>
       {slot.chainOf > 0 && (
-        <span className={`${styles.slotCost} ${styles.chain}`} aria-label={`${slot.chain} in a row`}>
+        <span className={`${styles.slotCost} ${styles.chain}`} aria-label={`${slot.chain} of ${slot.chainOf}`}>
           {Array.from({ length: slot.chainOf }, (_, i) => <span key={i} className={i < slot.chain ? styles.chainLit : ''} />)}
         </span>
       )}

@@ -279,7 +279,7 @@ describe('a duel week', () => {
 
   it('offers actions the player has too, and gives another copy', () => {
     const offered = new Set<string>();
-    for (let seed = 1; seed <= 40; seed++) {
+    for (let seed = 1; seed <= 150; seed++) {
       const offer = techniqueOffer(newWeekRun(seed, WEEK), WEEK);
       expect(offer).toHaveLength(WEEK.tuning.offer);
       expect(new Set(offer).size).toBe(offer.length);

@@ -26,7 +26,7 @@ export const WEEK_INJURIES: WeekData['injuries'] =
   Object.fromEntries(Object.entries(INJURIES).map(([id, { name, description }]) => [id, { name, description }]));
 
 /** Where each named stance goes when it's picked: the starting stance (0 to 2) whose actions it suits. */
-const STANCE_HOMES: Record<keyof typeof STANCES, number> = { counter: 0, reckless: 0, execution: 0, arcane: 1, flow: 2, swift: 2 };
+const STANCE_HOMES: Record<keyof typeof STANCES, number> = { counter: 0, reckless: 0, 'off-balance': 0, poise: 0, 'spirit-blade': 0, 'blood-debt': 0, 'steady-arm': 0, execution: 0, arcane: 1, flow: 2, swift: 2 };
 
 /** The named stances, from Battle's data. */
 export const WEEK_STANCES: WeekData['stances'] =

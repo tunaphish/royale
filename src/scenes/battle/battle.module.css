@@ -245,7 +245,7 @@ background: linear-gradient(115deg, var(--kind) 0 48%, var(--kind-mid) 48% 76%, 
   border-color: #6a2a32;
 }
 
-/* an attack that does more after a block (Counter): a steady gold edge */
+/* an attack that does more (after a block in Counter, after Shatter, with Overload up): a steady gold edge */
 .slotPrimed { border-color: #ffd25e; }
 
 

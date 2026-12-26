@@ -26,7 +26,8 @@ export type HudBag = {
  * story, a round under way).
  */
 export const Hud = ({ hp, bag, menu, hpKey, hpClassName, goldKey, fresh, onDrink, drinkLabel }: {
-  hp: { label: string; value: number; max: number };
+  /** `held`: how much of `value` is about to go (Grit, in Battle), shown grey at the bar's end. */
+  hp: { label: string; value: number; max: number; held?: number };
   bag?: HudBag;
   menu: { open: boolean; onToggle: () => void; labels: { open: string; close: string }; disabled: boolean };
   /** A new key replays the health's animation (`hpClassName`), e.g. on each hurt. */
@@ -41,6 +42,7 @@ export const Hud = ({ hp, bag, menu, hpKey, hpClassName, goldKey, fresh, onDrink
   drinkLabel?: string;
 }): React.JSX.Element => {
   const share = hp.max ? Math.min(100, Math.max(0, (hp.value / hp.max) * 100)) : 0;
+  const heldShare = hp.max ? Math.min(share, ((hp.held ?? 0) / hp.max) * 100) : 0;
   const [open, setOpen] = React.useState<string | null>(null);
 
   // a tooltip stays up until something else is tapped
@@ -98,7 +100,8 @@ export const Hud = ({ hp, bag, menu, hpKey, hpClassName, goldKey, fresh, onDrink
         {/* both keys are counters: prefixed, or two that match leave a second bar behind */}
         <div key={`hp-${hpKey}`} className={`${styles.hp} ${hpClassName ?? ''}`} aria-label={`${hp.label} ${hp.value}/${hp.max}`}>
           <span className={styles.track}>
-            <span className={styles.fill} style={{ width: `${share}%` }} />
+            <span className={styles.fill} style={{ width: `${share - heldShare}%` }} />
+            {heldShare > 0 && <span className={styles.held} style={{ width: `${heldShare}%` }} />}
           </span>
           <span>{hp.value}/{hp.max}</span>
         </div>

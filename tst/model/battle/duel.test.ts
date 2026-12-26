@@ -878,6 +878,6 @@ describe('what the view asks', () => {
     duel.stances[1].atb.value = 1.5;
     expect(duel.slotView(1, BUFF.slot)).toMatchObject({ ready: true, cost: 2, short: true });
     expect(duel.slotView(1, MAGIC.slot)).toMatchObject({ ready: true, cost: 1, short: false });
-    expect(duel.stanceView(1)).toEqual({ value: 1.5, bars: 3, exhausted: false, channelling: false, leaden: false });
+    expect(duel.stanceView(1)).toEqual({ value: 1.5, bars: 3, exhausted: false, streak: 0, channelling: false, leaden: false });
   });
 });

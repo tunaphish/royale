@@ -51,6 +51,11 @@ The duel week calls it through `BattleData`.
   - **Reckless:** deals 50% more, takes 50% more.
   - **Swift:** evades cost half (0.5 bars).
   - **Arcane:** Magic channels 33% faster (6s; not Techniques).
+  - **Off Balance:** an attack from it that does 10 or more (before Stagger's own bonus; Magic doesn't count) **dazes** the enemy: its next action comes 1.5s later. Waiting to act, that's the one it's waiting for; mid-attack, the one after; staggered, its first once it's up.
+  - **Steady Arm:** blocking (Block, Absorb, Anchor) drains half the ATB. Grit isn't a block.
+  - **Blood Debt:** while it's exhausted, attacks from the other two stances do 1.75 times their damage (blows that hurt the player still do double). The one passive that works from outside its stance.
+  - **Spirit Blade:** each attack from it that lands makes the next do 15% more, up to 60%. An attack that misses (or is parried), or any damage taken, starts it over. The count shows by the stance's name on its bar.
+  - **Poise:** takes a third less damage while holding an attack (a charge, Cleave) or cutting through one, and from a hit whose Cut Through was mistimed.
   - **Execution:** a staggered enemy takes 4 times the damage, not 3 (Magic fired from it too).
 - **An injury** (`INJURIES`, by ID; `Loadout.injuries`, by slot) sits in a slot, which can't be used, and weakens that stance alone; several multiply. Its name shows in the slot, dull red. They come from a duel week's events:
   - **Cracked Rib:** takes 20% more damage. **Torn Grip:** deals 20% less. **Concussion:** the indicator goes 20% faster. (All three while it's the active stance.)
@@ -66,11 +71,11 @@ The duel week calls it through `BattleData`.
 
 | Use | How | Actions |
 | --- | --- | --- |
-| **Tap** | Goes off where the indicator was as the finger went down. | Attack, Disrupt, Cadence, Conduit, Crack, Burnout, Evade |
-| **Hold** | Runs while the slot is held; ends when it's let go (or the stance switches). | Block, Absorb, Charge, Sprint |
+| **Tap** | Goes off where the indicator was as the finger went down. | Attack, Retort, Flicker, Disrupt, Spellcutter, Cadence, Conduit, Crack, Burnout, Evade, Foresight, Weave |
+| **Hold** | Runs while the slot is held; ends when it's let go (or the stance switches). | Block, Absorb, Anchor, Grit, Charge, Sprint, and the timed strokes: Cleave, Cut Through |
 | **Ready** | A tap readies it, the next tap uses it. | Deathblow |
-| **Magic** | A tap channels it; once cast, the next tap fires it at the indicator (Ward goes up by itself). | Magic, Pin, Quake, Comet, Ward |
-| **Technique** | A tap channels it; once channelled, it's up until enemy Magic disables it. | Buff, Haste, Decoy, Keen Edge, Thorns, Poison |
+| **Magic** | A tap channels it; once cast, the next tap fires it at the indicator (Ward goes up by itself; Sever is held from one thing to another). | Magic, Pin, Shatter, Sever, Kindle, Twin Fangs, Stonework, Quake, Comet, Ward |
+| **Technique** | A tap channels it; once channelled, it's up until enemy Magic disables it. | Buff, Overload, Punish, Untouchable, Bleed, Soft Spot, Shield Bash, Haste, Decoy, Keen Edge, Thorns, Poison |
 
 | Basic | ATB | What it does |
 | --- | --- | --- |
@@ -100,6 +105,32 @@ The duel week calls it through `BattleData`.
 | **Crack** | 2 | A blow of 4 (8). On a crit it breaks one thing the enemy built, what's there or else the nearest: the only blow that breaks what only Magic could. |
 | **Burnout** | 1 | A blow of 6 (9) for each of the player's Techniques up (a Buff's share still counts); all of them are used up, even on a miss. With none up, it can't be pressed. |
 | **Poison** | 2 | A Technique (5s): the enemy loses 1 HP every 3s, no more in a Stagger. It can win the HP bar. |
+| **Shatter** | 2 | Magic (8s, 4). If it breaks anything the enemy built, the player's next attack does double, from any stance, hit or miss. |
+| **Overload** | 2 | A Technique (5s) for one attack: the next does 2.5 times its damage, and uses it up, **a miss too**. Magic doesn't use it. It multiplies with Shatter. |
+| **Grit** | 0, 1 a second held | Damage that reaches the player while it's held is held back, added together (grey at the end of the HP bar). **Their next attack cancels as much as it deals, and they take the rest**; a miss cancels nothing. Hurt before then, not holding it, they take it all. |
+| **Cleave** | 2 when let go, 1 a second held | A timed stroke: press on one zone, let go on the next round the ring. Both timed, 12 (16 on a crit) where it's let go; one end off, or any other two zones, 3; both off, a miss. It can be held round the ring to wait for a crit, but the drain makes a lap dear. |
+| **Cut Through** | 1 | A timed stroke through an enemy hit's arc (not a cast's): press as the indicator comes in, let go as it leaves, each within 8° of the edge. The hit is dodged and the enemy takes 6. Mistimed, it's a miss. |
+| **Sever** | 2 | Magic (10s, 4), fired by holding: it breaks what's where the indicator was as the slot went down, and as it's let go, those two alone. With one end on nothing, it breaks one. |
+| **Punish** | 2 | A Technique (5s): attacks do 1.75 times their damage while an enemy attack is announced or a hit of one is still to land. Not in a Stagger: nothing is coming then. |
+| **Spellcutter** | 1 | A blow of 4 (8 on a crit) that does 6 more on an enemy cast's arc. Toward the cast's threshold it counts as the plain blow: Disrupt stops casts, this profits from them. |
+| **Foresight** | 1 | Evade that opens a zone: dodging, the next zone the indicator comes to (the one it's in, if it's still in its first half) is open, and an attack there does double. Spent by that attack, gone once the indicator is past; attacks elsewhere leave it. |
+| **Kindle** | 2 | Magic (10s, 4). While it channels, attacks do 1.5 times their damage. Once cast it's plain Magic, so holding it ready gains nothing. |
+| **Untouchable** | 2 | A Technique (5s): every hit dodged (Evade, Foresight, a sprint's dodge, Cut Through) does 4 to the enemy. It can win the HP bar. |
+| **Flicker** | 1 | A blow of 2 (4 on a crit). On a zone, the indicator slows to 60°/s until it's past it, and every more tap of it there is free: a zone takes 0.14s to cross at full speed, no time for a second tap. |
+| **Weave** | 1 | Evade that, dodging, slows the indicator to 60°/s until it's out of that hit's arc; every more tap of it in the arc is free and does 2. Another hit there is dodged (and paid for) first. |
+| **Twin Fangs** | 2 | Magic (12s, 2) fired twice, a tap each, breaking what's where each lands. Marks on its slot show the shots left; the second is as fragile as the first until it's fired. |
+| **Bleed** | 2 | A Technique (5s): every attack that lands, and every cut of Weave's, does 2 more, not multiplied by anything (a Stagger neither). Grit counts it. |
+| **Soft Spot** | 2 | A Technique (5s): attacks on the zone the last one landed on do 50% more for each time round it's been struck, up to 150%. An attack landing on another zone starts over there; a miss doesn't. Several in one pass (Flicker) count as one. Marks on its slot show how far it is. |
+| **Retort** | 1 | A blow as hard as the last blow the player blocked was before Block (4 more on a crit): 6 after Grip Jab, 12 after Longsword Cut. Used up hit or miss, and kept through a switch of stance; 2 with none. Its slot glows while it has one. |
+| **Anchor** | 0, 1 a second held | A stronger Block, 10 off every blow, but the indicator stops where it was as the slot went down, until it's let go. Stopped on a zone, the next attack is aimed. |
+| **Stonework** | 1 | Magic (14s, 4). Each blow blocked while it channels, whatever gets through, brings it 4s closer. |
+| **Shield Bash** | 2 | A Technique (5s): letting go of a block (or its running out, or a switch of stance) strikes where the indicator is, 4 for each blow that block met. An attack like any other. Nothing if it met none, or there's nothing there to hit (it isn't a miss). |
+
+- **Free taps** (Flicker's, Weave's) need nothing held: Anchor would keep them coming for good.
+- **A hit being cut waits for the stroke to finish** (a moment), so even one the indicator only just reaches (Grip Jab) can be cut.
+- **Cut Through's damage isn't an attack's:** Buff adds to it, but Shatter, Overload and Punish don't, and it settles nothing for Grit.
+- **What makes attacks stronger now** (Shatter, Overload, Punish while the enemy attacks, Kindle channelling, a zone Foresight opened, a Blood Debt stance exhausted) edges every attack's slot in gold, in every stance.
+- **Grit, in detail:** damage dealt is the final number (plate, Stagger and all). Magic, evades and hits blocked whole leave what's held alone, and so does a switch of stance. The player's casts only feel what's taken in the end. Enemy Magic still takes a Technique through it. Emptying the enemy's HP bar clears it; fleeing takes it, down to 1 HP at most.
 
 **Every action has an upgrade** (`UPGRADES`; its ID is the action's with a `+`, its name too), at the same cost:
 
@@ -113,7 +144,26 @@ The duel week calls it through `BattleData`.
 | **Haste+** | ×1.75 refill (doesn't stack with Haste) |
 | **Deathblow+** | 28 |
 | **Charge+** | Up to 20 (+4 on a crit) |
-| **Sprint+** | Drains half a bar a second |
+| **Sprint+**, **Grit+** | Drains half a bar a second |
+| **Shatter+** | Channels in 6s |
+| **Overload+** | 3 times the damage |
+| **Cleave+** | 16 (22 on a crit), 4 when weak |
+| **Cut Through+** | 10 back |
+| **Sever+** | Channels in 8s |
+| **Punish+** | Twice the damage |
+| **Spellcutter+** | 6 (12), 9 more on a cast |
+| **Foresight+** | Three times the damage on the open zone |
+| **Kindle+** | 1.75 times the damage |
+| **Untouchable+** | 6 a hit |
+| **Flicker+** | 3 (6 on a crit) |
+| **Weave+** | 3 a cut |
+| **Twin Fangs+** | Channels in 10s |
+| **Bleed+** | 3 more |
+| **Retort+** | Half as hard again as the blow blocked; 3 with none |
+| **Anchor+** | 14 off |
+| **Stonework+** | 6s closer a blow |
+| **Shield Bash+** | 6 a blow |
+| **Soft Spot+** | 75% more each time, up to 225% |
 
 **The starting kit** (`OPENING_LOADOUT`): three plain stances, two actions each. **1:** Attack, Block. **2:** Magic, Evade. **3:** Buff, Evade. What repeats sits in the same slot each time: Evade bottom right, Block bottom left. The rest is empty, to fill with what a week deals, each for good. A test fight (`TEST_LOADOUT`) has the same, its empty slots filled with the newest actions.
 
@@ -310,6 +360,7 @@ Battle → moments (events) → BattleStage
 - **The enemy's picks are random or set for now**; its adds are shown, its drops aren't. The knight's are set.
 
 - **Basics are meant to be replaced** (0.36.1): Attack, Block, Evade, Magic and Buff are what a week starts with, not what a build ends with. An action found later may simply be better than the basic it stands in for, above all if it's harder to use (Cadence over Attack). Don't hold finds down to keep a basic worth its slot.
+- **Actions are designed in themed sets** (0.37.0): an attack, a defence, Magic, a Technique and a stance's passive that suit each other. The first is big attacks: Charge, Grit, Shatter, Overload, Off Balance, and Soft Spot (0.41.0). The second is timed strokes, pressed on one spot and let go on another: Cleave, Cut Through, Sever, Punish, Poise. The third is answering well, going from one action to the next: Spellcutter, Foresight, Kindle, Untouchable, Spirit Blade. The fourth is frenzy, many light hits and ATB to burn: Flicker, Weave, Twin Fangs, Bleed, Blood Debt. The fifth is the wall, blocking to attack: Retort, Anchor, Stonework, Shield Bash, Steady Arm. **A relic's passive is mild, a stance's medium, a Technique big.** The six named stances before Off Balance were placeholders.
 - **Stances are played, not danced between** (0.24.0): switching loses the casts under way, and each stance has a job.
 - **Block takes a flat amount off** (0.24.0): it answers jabs whole, big attacks only in part, so those are worth evading.
 

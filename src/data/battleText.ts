@@ -13,6 +13,8 @@ export const BATTLE_TEXT = {
     exhausted: 'EXHAUSTED',
     /** A stance's tab, by its number. */
     stance: (stance: number) => `${stance + 1}`,
+    /** A stance's name with the attacks landed in a row in it (Spirit Blade). */
+    streak: (name: string, streak: number) => `${name} x${streak}`,
   },
 
   flee: { label: 'Flee', note: '(costs gold, HP and ELO)' },
@@ -37,15 +39,19 @@ export const BATTLE_TEXT = {
     evade: (crit: boolean) => `${crit ? 'CRIT ' : ''}EVADE`,
     /** A blow blocked. */
     blocked: 'blocked',
+    /** A blow's damage held back by Grit. */
+    held: (damage: number) => `${Math.round(damage)}`,
     /** Crack breaking something the enemy built. */
     crack: 'CRACK',
+    /** Cut Through: the damage it did back. */
+    cut: (damage: number) => `CUT ${damage}`,
     /** The player's Ward going up, and a hit meeting it. */
     ward: 'WARD',
     warded: 'warded',
     /** A blow that hurt. */
     hurt: (damage: number) => `-${Math.round(damage)}`,
     thorns: 'thorns!',
-    /** A crit evade on a draw. */
+    /** The enemy's next action put off: a crit evade on a draw, a big attack in Off Balance. */
     daze: 'DAZED!',
     /** Everything the enemy built broken. */
     stagger: 'STAGGER!',

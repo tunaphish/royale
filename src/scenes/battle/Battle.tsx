@@ -66,7 +66,7 @@ export type BattleData = {
   maxHp?: number;
   /** The player's loadout: three stances of four action IDs (a duel week's run); `TEST_LOADOUT` if left out. */
   stances?: (string | null)[][];
-  /** The named stance each of the three is (keys in `STANCES`); all plain if left out. */
+  /** The named stance each of the three is (keys in `STANCES`); all plain if left out (`TEST_LOADOUT`'s with its stances). */
   named?: (string | null)[];
   /** The injury in each slot (keys in `INJURIES`); none if left out. */
   injuries?: (string | null)[][];
@@ -86,10 +86,15 @@ const plainHitStop = (event: DuelEvent): number => {
       return event.charged ? HIT_STOP_MS.charged : event.crit ? HIT_STOP_MS.crit : HIT_STOP_MS.hit;
     case 'evade':
       return HIT_STOP_MS.evade;
+    case 'cut':
+      return HIT_STOP_MS.crit;
     case 'hurt':
       return event.blocked ? HIT_STOP_MS.blocked : HIT_STOP_MS.hurt;
     case 'warded':
+    case 'held':
       return HIT_STOP_MS.blocked;
+    case 'settled':
+      return event.damage > 0 ? HIT_STOP_MS.hurt : 0;
     case 'daze':
       return HIT_STOP_MS.daze;
     case 'stagger':
@@ -200,7 +205,7 @@ export class Battle extends Phaser.Scene {
     this.exit.fadeIn();
 
     const hp = Number(this.setup.hp);
-    this.match = new Match(narrowContent(MATCH_CONTENT, { maxHp: this.setup.maxHp }), this.enemy, { stances: this.setup.stances ?? TEST_LOADOUT.stances, named: this.setup.named, injuries: this.setup.injuries }, {
+    this.match = new Match(narrowContent(MATCH_CONTENT, { maxHp: this.setup.maxHp }), this.enemy, { stances: this.setup.stances ?? TEST_LOADOUT.stances, named: this.setup.stances ? this.setup.named : this.setup.named ?? TEST_LOADOUT.named, injuries: this.setup.injuries }, {
       health: Number.isFinite(hp) && hp > 0 ? hp : undefined,
       ambush: this.setup.ambush,
     });
@@ -431,7 +436,7 @@ export class Battle extends Phaser.Scene {
     let ended = false;
     for (const event of events) {
       hitStop = Math.max(hitStop, hitStopFor(event));
-      if (event.kind === 'hurt' && event.damage > 0) this.store.hurt();
+      if ((event.kind === 'hurt' || event.kind === 'settled') && event.damage > 0) this.store.hurt();
       if (event.kind === 'end') ended = true;
     }
     if (hitStop > 0) this.hitStopUntil = Math.max(this.hitStopUntil, performance.now() + hitStop);
@@ -501,6 +506,7 @@ export class Battle extends Phaser.Scene {
     view.update();
     store.setClock(duel.clock);
     store.setHealth(duel.health, player.health);
+    store.setHeld(duel.held);
     store.setEnemy(this.enemy.name, duel.enemy.health);
     store.setActive(duel.active);
     for (let i = 0; i < STANCE_COUNT; i++) store.setStance(i, duel.stanceView(i));

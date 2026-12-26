@@ -11,7 +11,7 @@ import type { ActionDef, InjuryDef, Loadout, PlayerTuning, StanceDef, ZoneDef } 
  * The battle's version. Bump the patch number with every change to the battle
  * (the minor for a restructuring) and add its notes to `docs/living/battle-changelog.md`.
  */
-export const BATTLE_VERSION = '0.36.28';
+export const BATTLE_VERSION = '0.42.1';
 
 /** The patch notes, rendered on GitHub; the main menu links to them. */
 export const PATCH_NOTES_URL = 'https://github.com/tunaphish/royale/blob/main/docs/living/battle-changelog.md';
@@ -47,6 +47,13 @@ export const STANCES: Record<string, StanceDef> = {
   reckless: { name: 'Reckless', description: 'You deal 50% more damage, and take 50% more.', deals: 1.5, takes: 1.5 },
   swift: { name: 'Swift', description: 'Evades cost half.', evadeCost: 0.5 },
   arcane: { name: 'Arcane', description: 'Magic channels 33% faster.', magicSpeed: 4 / 3 },
+  // 10: a Charge most of the way, a Deathblow, Cadence's last
+  'off-balance': { name: 'Off Balance', description: "Your attacks of 10 damage or more put off the enemy's next action by 1.5s.", offBalance: { from: 10, ms: 1500 } },
+  'steady-arm': { name: 'Steady Arm', description: 'Blocking drains half the ATB.', blockDrain: 0.5 },
+  // short: a stance a bar below empty is back in 3s, and the player takes double all the while
+  'blood-debt': { name: 'Blood Debt', description: 'While this stance is exhausted, attacks from your other stances do three quarters as much again.', debt: 1.75 },
+  'spirit-blade': { name: 'Spirit Blade', description: 'Each attack you land makes the next one stronger. Miss, or get hurt, and it starts over.', streak: { each: 0.15, most: 0.6 } },
+  poise: { name: 'Poise', description: 'You take a third less damage while holding an attack, or cutting through one.', holdingTakes: 2 / 3 },
   execution: { name: 'Execution', description: 'Staggered enemies take 4 times the damage, not 3.', staggerTakes: 4 },
 };
 
@@ -135,12 +142,63 @@ const BASE_ACTIONS: Record<string, ActionDef> = {
     atb: 1,
     use: { kind: 'tap', tap: { kind: 'burnout', damage: 6, critDamage: 9 } },
   },
+  retort: {
+    // Grip Jab gives it 6, Longsword Cut 12: worth blocking a big one for
+    name: 'Retort',
+    description: 'A blow as hard as the last one you blocked, used up hit or miss. Weak until you block another.',
+    atb: 1,
+    use: { kind: 'tap', tap: { kind: 'retort', times: 1, weak: 2, critBonus: 4 } },
+  },
+  flicker: {
+    // a zone goes by in 0.14s, no time to tap twice: at 60°/s it's about 0.35s, three or four taps
+    name: 'Flicker',
+    description: 'A very light blow that slows the ring. Keep tapping: every more tap on that zone is free, until you pass it.',
+    atb: 1,
+    use: { kind: 'tap', tap: { kind: 'flicker', blow: { damage: 2, critDamage: 4 }, indicatorSpeed: 60 } },
+  },
+  spellcutter: {
+    // Attack, and the answer to casts: worth hitting one for, where Disrupt is for stopping it (this counts as a plain 4)
+    name: 'Spellcutter',
+    description: 'A light blow that hits much harder on an enemy cast.',
+    atb: 1,
+    use: { kind: 'tap', tap: { kind: 'blow', blow: { damage: 4, critDamage: 8, castBonus: 6 } } },
+  },
+  cleave: {
+    // two zones to time, 0.56s apart, for what two Attacks do and half again: a blow heavy enough for plate. Held on
+    // for another lap (2.25s), its drain makes that dear
+    name: 'Cleave',
+    description: 'Press on one zone, let go on the next. Time both and it hits hard; miss either and it is weak. Holding it drains your ATB.',
+    atb: 2,
+    atbPerSecond: 1,
+    use: { kind: 'hold', hold: { kind: 'cleave', damage: 12, critDamage: 16, weak: 3 } },
+  },
+  'cut-through': {
+    // Evade, timed at both ends, that hurts them. 8° either side of an edge: a tenth of a second
+    name: 'Cut Through',
+    description: "Press as you enter an attack's arc, let go as you leave it. Time both and it misses you and hurts them.",
+    atb: 1,
+    use: { kind: 'hold', hold: { kind: 'cut', damage: 6, slack: 8 } },
+  },
   evade: {
     // tapped inside an enemy hit's arc it dodges that hit; anywhere else a miss
     name: 'Evade',
     description: "Tap inside an attack's arc to dodge it.",
     atb: 1,
     use: { kind: 'tap', tap: { kind: 'evade' } },
+  },
+  weave: {
+    // Flicker, on their attack
+    name: 'Weave',
+    description: "Tap inside an attack's arc to dodge it, slowing the ring. Keep tapping: every more tap in that arc is free and cuts the enemy.",
+    atb: 1,
+    use: { kind: 'tap', tap: { kind: 'evade', weaves: { damage: 2, indicatorSpeed: 60 } } },
+  },
+  foresight: {
+    // an evade to attack from: the zone is at most a quarter turn away (0.6s)
+    name: 'Foresight',
+    description: "Tap inside an attack's arc to dodge it. The next zone you reach is open: an attack there does double, until you pass it.",
+    atb: 1,
+    use: { kind: 'tap', tap: { kind: 'evade', opens: 2 } },
   },
   block: {
     // free to raise, a bar a second held: 6 off every blow (`PLAYER.block`)
@@ -150,6 +208,14 @@ const BASE_ACTIONS: Record<string, ActionDef> = {
     atbPerSecond: 1,
     use: { kind: 'hold', hold: { kind: 'block' } },
   },
+  anchor: {
+    // most of a big one, but nothing comes round while it's held. Stopped on a zone, what's next is already aimed
+    name: 'Anchor',
+    description: 'Hold to take 10 off every blow. The ring stops until you let go.',
+    atb: 0,
+    atbPerSecond: 1,
+    use: { kind: 'hold', hold: { kind: 'block', reduction: 10, anchors: true } },
+  },
   absorb: {
     // half of Block, but each hit is worth a bar: health for ATB, best against many small blows
     name: 'Absorb',
@@ -157,6 +223,14 @@ const BASE_ACTIONS: Record<string, ActionDef> = {
     atb: 0,
     atbPerSecond: 1,
     use: { kind: 'hold', hold: { kind: 'block', reduction: 3, gives: 1 } },
+  },
+  grit: {
+    // defence by hitting back: a string of the knight's (24) needs a big swing to answer it, a light one barely helps
+    name: 'Grit',
+    description: 'Hold to put off the damage you take. Your next attack cancels as much as it deals, and you take the rest. Get hurt before then and you take it all.',
+    atb: 0,
+    atbPerSecond: 1,
+    use: { kind: 'hold', hold: { kind: 'grit' } },
   },
   magic: {
     // channelled over 8s (lost if the stance is switched), then fired where the indicator is: never misses, never crits, straight
@@ -172,6 +246,41 @@ const BASE_ACTIONS: Record<string, ActionDef> = {
     description: "Magic. If it's what staggers the enemy, the Stagger lasts 3s longer.",
     atb: 2,
     use: { kind: 'magic', channelMs: 8000, damage: 4, staggerMs: 3000 },
+  },
+  stonework: {
+    // far slower than Magic, until blows are blocked: a string of three leaves 2s
+    name: 'Stonework',
+    description: 'Magic that channels slowly. Every blow you block brings it 4s closer.',
+    atb: 1,
+    use: { kind: 'magic', channelMs: 14000, damage: 4, blockMs: 4000 },
+  },
+  'twin-fangs': {
+    // Sever breaks two in one go; this breaks two whenever they're wanted, slower to channel and fragile between
+    name: 'Twin Fangs',
+    description: 'Magic that fires twice, a tap each. Each does less, and breaks what the enemy built where it lands.',
+    atb: 2,
+    use: { kind: 'magic', channelMs: 12000, damage: 2, shots: 2 },
+  },
+  kindle: {
+    // long to channel, on purpose: that's when it helps. A hit that breaks it ends that too
+    name: 'Kindle',
+    description: 'Magic. While it channels, your attacks do half as much again.',
+    atb: 2,
+    use: { kind: 'magic', channelMs: 10000, damage: 4, kindles: 1.5 },
+  },
+  sever: {
+    // two Magics in one: the knight's first HP bar staggers to it alone, for 10s of channelling and two things to aim at
+    name: 'Sever',
+    description: 'Magic. Once cast, press on one thing the enemy built and let go on another: it breaks both, and nothing between.',
+    atb: 2,
+    use: { kind: 'magic', channelMs: 10000, damage: 4, breaks: 'pair' },
+  },
+  shatter: {
+    // Magic that sets up a big attack, in whatever stance: Charge's 15 to 30
+    name: 'Shatter',
+    description: 'Magic. If it breaks anything, your next attack does double, hit or miss.',
+    atb: 2,
+    use: { kind: 'magic', channelMs: 8000, damage: 4, nextAttack: 2 },
   },
   ward: {
     // 5s: started as Meteor's announced (6.7s before it lands), it's up in time. It goes up by itself, not fired
@@ -200,6 +309,48 @@ const BASE_ACTIONS: Record<string, ActionDef> = {
     description: 'Tap to channel. Once it\'s up, you deal a third more damage until enemy magic takes it.',
     atb: 2,
     use: { kind: 'technique', channelMs: 5000, effect: { kind: 'damage', multiplier: 1.33 } },
+  },
+  'shield-bash': {
+    // a string of three blocked is 12; nothing for a block that met nothing, or tapping Block would be a free attack
+    name: 'Shield Bash',
+    description: "Tap to channel. Once it's up, letting go of a block strikes where you are, 4 for each blow it met, until enemy magic takes it.",
+    atb: 2,
+    use: { kind: 'technique', channelMs: 5000, effect: { kind: 'bash', damage: 4 } },
+  },
+  'soft-spot': {
+    // a lap (2.25s) between hits, for up to 2.5 times: the other three zones go by unused
+    name: 'Soft Spot',
+    description: "Tap to channel. Once it's up, each time you come back to the zone you last hit, attacks there do half as much again, until you hit another or enemy magic takes it.",
+    atb: 2,
+    use: { kind: 'technique', channelMs: 5000, effect: { kind: 'soft-spot', each: 0.5, most: 1.5 } },
+  },
+  bleed: {
+    // the same on every attack, and not multiplied, a Stagger's bonus included: for many light ones
+    name: 'Bleed',
+    description: "Tap to channel. Once it's up, every attack you land does 2 more, however light, until enemy magic takes it.",
+    atb: 2,
+    use: { kind: 'technique', channelMs: 5000, effect: { kind: 'bleed', damage: 2 } },
+  },
+  untouchable: {
+    // Thorns for a player who isn't hit: an evade that's as good as an Attack
+    name: 'Untouchable',
+    description: "Tap to channel. Once it's up, every hit you dodge does 4 to the enemy, until enemy magic takes it.",
+    atb: 2,
+    use: { kind: 'technique', channelMs: 5000, effect: { kind: 'untouchable', damage: 4 } },
+  },
+  punish: {
+    // a Technique for between their blows, not for Staggers: nothing's coming in one
+    name: 'Punish',
+    description: "Tap to channel. Once it's up, your attacks do much more while an enemy attack is announced or on the ring, until enemy magic takes it.",
+    atb: 2,
+    use: { kind: 'technique', channelMs: 5000, effect: { kind: 'punish', multiplier: 1.75 } },
+  },
+  overload: {
+    // a Technique for one attack: a full Charge does 38. A miss wastes it, on purpose
+    name: 'Overload',
+    description: "Tap to channel. Once it's up, your next attack does two and a half times the damage. A miss uses it up too.",
+    atb: 2,
+    use: { kind: 'technique', channelMs: 5000, effect: { kind: 'overload', multiplier: 2.5 } },
   },
   haste: {
     // a Technique: every stance's bar refills half as fast again
@@ -275,6 +426,26 @@ const UPGRADES: Record<string, Pick<ActionDef, 'description' | 'use'> & Partial<
   absorb: { description: 'Hold to take 5 off every blow, and get 1 bar back for each that hits you.', use: { kind: 'hold', hold: { kind: 'block', reduction: 5, gives: 1 } } },
   magic: { description: 'Magic that channels in 6s, not 8.', use: { kind: 'magic', channelMs: 6000, damage: 4 } },
   pin: { description: "Magic. If it's what staggers the enemy, the Stagger lasts 5s longer.", use: { kind: 'magic', channelMs: 8000, damage: 4, staggerMs: 5000 } },
+  grit: { description: 'Hold to put off the damage you take, for half the ATB. Your next attack cancels as much as it deals, and you take the rest. Get hurt before then and you take it all.', atbPerSecond: 0.5, use: { kind: 'hold', hold: { kind: 'grit' } } },
+  retort: { description: 'A blow half as hard again as the last one you blocked, used up hit or miss. Weak until you block another.', use: { kind: 'tap', tap: { kind: 'retort', times: 1.5, weak: 3, critBonus: 6 } } },
+  anchor: { description: 'Hold to take 14 off every blow. The ring stops until you let go.', use: { kind: 'hold', hold: { kind: 'block', reduction: 14, anchors: true } } },
+  stonework: { description: 'Magic that channels slowly. Every blow you block brings it 6s closer.', use: { kind: 'magic', channelMs: 14000, damage: 4, blockMs: 6000 } },
+  'shield-bash': { description: "Once it's up, letting go of a block strikes where you are, 6 for each blow it met, until enemy magic takes it.", use: { kind: 'technique', channelMs: 5000, effect: { kind: 'bash', damage: 6 } } },
+  'soft-spot': { description: "Once it's up, each time you come back to the zone you last hit, attacks there do three quarters as much again, until you hit another or enemy magic takes it.", use: { kind: 'technique', channelMs: 5000, effect: { kind: 'soft-spot', each: 0.75, most: 2.25 } } },
+  flicker: { description: 'A light blow, half as hard again, that slows the ring. Keep tapping: every more tap on that zone is free, until you pass it.', use: { kind: 'tap', tap: { kind: 'flicker', blow: { damage: 3, critDamage: 6 }, indicatorSpeed: 60 } } },
+  weave: { description: "Tap inside an attack's arc to dodge it, slowing the ring. Keep tapping: every more tap in that arc is free and cuts the enemy, half as hard again.", use: { kind: 'tap', tap: { kind: 'evade', weaves: { damage: 3, indicatorSpeed: 60 } } } },
+  'twin-fangs': { description: 'Channels in 10s, not 12. Magic that fires twice, a tap each, breaking what the enemy built where it lands.', use: { kind: 'magic', channelMs: 10000, damage: 2, shots: 2 } },
+  bleed: { description: "Once it's up, every attack you land does 3 more, however light, until enemy magic takes it.", use: { kind: 'technique', channelMs: 5000, effect: { kind: 'bleed', damage: 3 } } },
+  spellcutter: { description: 'A blow, half as hard again, that hits much harder on an enemy cast.', use: { kind: 'tap', tap: { kind: 'blow', blow: { damage: 6, critDamage: 12, castBonus: 9 } } } },
+  foresight: { description: "Tap inside an attack's arc to dodge it. The next zone you reach is open: an attack there does triple, until you pass it.", use: { kind: 'tap', tap: { kind: 'evade', opens: 3 } } },
+  kindle: { description: 'Magic. While it channels, your attacks do three quarters as much again.', use: { kind: 'magic', channelMs: 10000, damage: 4, kindles: 1.75 } },
+  untouchable: { description: "Once it's up, every hit you dodge does 6 to the enemy, until enemy magic takes it.", use: { kind: 'technique', channelMs: 5000, effect: { kind: 'untouchable', damage: 6 } } },
+  cleave: { description: 'Press on one zone, let go on the next. Time both and it hits a third harder; miss either and it is weak.', use: { kind: 'hold', hold: { kind: 'cleave', damage: 16, critDamage: 22, weak: 4 } } },
+  'cut-through': { description: "Press as you enter an attack's arc, let go as you leave it. Time both and it misses you and hurts them badly.", use: { kind: 'hold', hold: { kind: 'cut', damage: 10, slack: 8 } } },
+  sever: { description: 'Channels in 8s, not 10. Press on one thing the enemy built and let go on another: it breaks both, and nothing between.', use: { kind: 'magic', channelMs: 8000, damage: 4, breaks: 'pair' } },
+  punish: { description: "Once it's up, your attacks do twice as much while an enemy attack is announced or on the ring, until enemy magic takes it.", use: { kind: 'technique', channelMs: 5000, effect: { kind: 'punish', multiplier: 2 } } },
+  shatter: { description: 'Magic that channels in 6s, not 8. If it breaks anything, your next attack does double, hit or miss.', use: { kind: 'magic', channelMs: 6000, damage: 4, nextAttack: 2 } },
+  overload: { description: "Once it's up, your next attack does three times the damage. A miss uses it up too.", use: { kind: 'technique', channelMs: 5000, effect: { kind: 'overload', multiplier: 3 } } },
   ward: { description: 'Channels in 3s, not 5. The next hit that would hurt does nothing, enemy magic too. Lost if you switch stance.', use: { kind: 'magic', channelMs: 3000, damage: 0, wards: true } },
   quake: { description: 'Magic that breaks everything the enemy built at once. Channels in 9s, not 12.', use: { kind: 'magic', channelMs: 9000, damage: 4, breaks: 'all' } },
   comet: { description: 'Magic that hits a third harder, and breaks nothing. Hold it for when the enemy staggers.', use: { kind: 'magic', channelMs: 10000, damage: 19, breaks: 'nothing' } },
@@ -312,13 +483,14 @@ export const OPENING_LOADOUT: Loadout = {
   ],
 };
 
-/** A test fight's loadout (the main menu's Battle): the starting kit where it always is, its empty slots filled with actions to try: the newest, and Charge for its lens and impact frame. */
+/** A test fight's loadout (the main menu's Battle): what's new, to try. A stance for each weapon's whole set: the Lance's (Steady Arm), the Hammer's (Off Balance), the Dual Blades' (Blood Debt). */
 export const TEST_LOADOUT: Loadout = {
   stances: [
-    ['attack', 'charge', 'block', 'burnout'],
-    ['magic', 'conduit', 'quake', 'evade'],
-    ['buff', 'poison', 'keen-edge', 'evade'],
+    ['retort', 'stonework', 'anchor', 'shield-bash'],
+    ['charge', 'shatter', 'soft-spot', 'grit'],
+    ['flicker', 'twin-fangs', 'bleed', 'weave'],
   ],
+  named: ['steady-arm', 'off-balance', 'blood-debt'],
 };
 
 /** Everything a fight (`Match`) reads: the data above. */
@@ -359,7 +531,7 @@ export const HIT_STOP_MS = {
   magic: 140,
   hurt: 80,
   blocked: 40,
-  /** A crit evade on a draw: the enemy dazed. */
+  /** The enemy dazed: a crit evade on a draw, or a big attack in Off Balance. */
   daze: 160,
   /** The enemy staggered. */
   stagger: 240,

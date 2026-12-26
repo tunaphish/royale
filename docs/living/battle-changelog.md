@@ -2,6 +2,96 @@
 
 Patch notes for the battle (`docs/living/battle.md`). Every change to the battle bumps the patch number in `BATTLE_VERSION` (`data/battle.ts`) and adds its notes here, newest first.
 
+## 0.42.1 (2026-12-25)
+
+**Changed**
+- **Sprint is a defence,** not an attack: its slot and card are blue.
+
+## 0.42.0 (2026-12-25)
+
+A set for blocking: stand still, take it, hit back.
+
+**Added**
+- **Retort** (1 bar): a blow as hard as the last one you blocked, used up hit or miss. 2 without one.
+- **Anchor** (hold, 1 bar a second): 10 off every blow, and the ring stops while you hold it.
+- **Stonework** (1 bar): Magic, 14s, 4 damage. Every blow you block brings it 4s closer.
+- **Shield Bash** (2 bars): a Technique, 5s. Letting go of a block strikes where you are, 4 for each blow it met.
+- **Steady Arm**, a named stance: blocking drains half the ATB.
+- **Their upgrades:** Retort+ half as hard again, Anchor+ 14 off, Stonework+ 6s closer, Shield Bash+ 6 a blow.
+
+**Changed**
+- **Free taps** (Flicker, Weave) stop while you hold another slot.
+- **The main menu's fights:** Steady Arm's set, then Off Balance's and Blood Debt's. Spirit Blade's is out of that loadout (still in the game).
+
+## 0.41.0 (2026-12-25)
+
+**Added**
+- **Soft Spot** (2 bars): a Technique, 5s. Each time you come back to the zone you last hit, attacks there do 50% more, up to 150%. Hitting another zone starts it over there.
+- **Soft Spot+:** 75% more each time, up to 225%.
+
+**Changed**
+- **The main menu's fights:** stance 1 is Off Balance with Charge, Shatter, Soft Spot and Grit; then Blood Debt's and Spirit Blade's sets. Poise's is out of that loadout (still in the game).
+
+## 0.40.0 (2026-12-25)
+
+A set for frenzy: tap fast, burn your ATB.
+
+**Added**
+- **Flicker** (1 bar): a blow of 2 (4 on a crit) that slows the ring. More taps on that zone are free until you pass it.
+- **Weave** (1 bar): an evade that slows the ring. More taps in that attack's arc are free and do 2 each.
+- **Twin Fangs** (2 bars): Magic, 12s, that fires twice, 2 damage each, each breaking where it lands.
+- **Bleed** (2 bars): a Technique, 5s. Every attack you land does 2 more, never multiplied.
+- **Blood Debt**, a named stance: while it's exhausted, attacks from your other stances do 1.75 times the damage.
+- **Their upgrades:** Flicker+ 3 (6), Weave+ 3 a cut, Twin Fangs+ channels in 10s, Bleed+ 3 more.
+
+**Changed**
+- **The main menu's fights:** a stance for each new set, whole: Blood Debt, Spirit Blade, Poise. Attack, Block, Evade and Overload are out of that loadout (still in the game).
+
+## 0.39.0 (2026-12-25)
+
+A set for answering well: evade, strike where it leaves you, cut casts.
+
+**Added**
+- **Spellcutter** (1 bar): a blow of 4 (8 on a crit), 6 more on an enemy cast.
+- **Foresight** (1 bar): an evade. Dodging, the next zone you reach is open: an attack there does double, until you pass it.
+- **Kindle** (2 bars): Magic, 10s, 4 damage. While it channels, your attacks do 1.5 times the damage.
+- **Untouchable** (2 bars): a Technique, 5s. Every hit you dodge does 4 to the enemy.
+- **Spirit Blade**, a named stance: each attack you land makes the next do 15% more, up to 60%. A miss, or getting hurt, starts it over.
+- **Their upgrades:** Spellcutter+ 6 (12) and 9 more on a cast, Foresight+ triples, Kindle+ 1.75 times, Untouchable+ 6.
+
+**Changed**
+- **The main menu's fights:** stance 1 is this set, stance 2 the timed strokes, stance 3 Techniques. Charge, Magic, Shatter and Grit are out of that loadout (still in the game).
+
+## 0.38.0 (2026-12-25)
+
+A set of timed strokes: press here, let go there.
+
+**Added**
+- **Cleave** (2 bars, and 1 a second held): press on one zone, let go on the next. Both timed, 12 (16 on a crit); one end off, 3.
+- **Cut Through** (1 bar): press as you enter an attack's arc, let go as you leave it. It misses you and does 6 back.
+- **Sever** (2 bars): Magic, 10s, 4 damage. Press on one thing the enemy built, let go on another: it breaks both, and nothing between.
+- **Punish** (2 bars): a Technique, 5s. Your attacks do 1.75 times the damage while an enemy attack is announced or on the ring.
+- **Poise**, a named stance: a third less damage while holding an attack or cutting through one.
+- **Their upgrades:** Cleave+ 16 (22), Cut Through+ 10, Sever+ channels in 8s, Punish+ doubles.
+
+**Changed**
+- **The main menu's fights** hold both new sets, stance 1 as Poise. Attack, Buff, Quake and Keen Edge are out of that loadout (still in the game).
+
+## 0.37.0 (2026-12-25)
+
+A set for big attacks, to go with Charge.
+
+**Added**
+- **Grit** (hold, 1 bar a second): puts off the damage you take. Your next attack cancels as much as it deals, and you take the rest. Get hurt before then and you take it all. What's held back is grey on your HP bar.
+- **Shatter** (2 bars): Magic, 8s, 4 damage. If it breaks anything, your next attack does double, hit or miss.
+- **Overload** (2 bars): a Technique, 5s. Your next attack does 2.5 times the damage. A miss uses it up too.
+- **Off Balance**, a named stance: an attack that does 10 or more (before Stagger's bonus) puts off the enemy's next action by 1.5s.
+- **Their upgrades:** Grit+ drains half a bar a second, Shatter+ channels in 6s, Overload+ does 3 times.
+
+**Changed**
+- **The main menu's fights** hold the new set, stance 1 as Off Balance. Burnout, Conduit and Poison are out of that loadout (still in the game).
+- **Sprint's slot no longer glows** after a block in Counter: it isn't an attack.
+
 ## 0.36.28 (2026-12-25)
 
 **Changed**

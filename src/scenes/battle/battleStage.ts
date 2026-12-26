@@ -442,7 +442,7 @@ export class BattleStage {
         this.popup(BATTLE_TEXT.popup.broken(event.name), 'broken');
         return;
       case 'daze':
-        this.juice(STAGGER_JUICE, this.ring.placeAt(event.hit.angle, 0));
+        this.juice(STAGGER_JUICE, this.ring.placeAt(event.at.angle, 0));
         this.shakeFor(STAGGER_JUICE);
         this.stage.hurt(HURT_FACE_MS.stagger);
         this.popup(BATTLE_TEXT.popup.daze, 'broken');
@@ -541,6 +541,18 @@ export class BattleStage {
         this.takeHit(event.hit, event.damage === 0, event.damage === 0 ? BATTLE_TEXT.popup.blocked : BATTLE_TEXT.popup.hurt(event.damage));
         if (event.damage > 0) this.stage.landed(LANDED_FACE_MS);
         return;
+      case 'cut':
+        this.answer(event.hit, DEFEND_JUICE.evade, FLASH.crit, BATTLE_TEXT.popup.cut(event.damage), 'crit');
+        this.stage.hurt(HURT_FACE_MS.hit);
+        this.scene.sound.play(SOUNDS.strike);
+        return;
+      case 'held':
+        this.takeHit(event.hit, true, BATTLE_TEXT.popup.held(event.damage));
+        return;
+      case 'settled':
+        // cancelled whole, the HP bar's held part just goes
+        if (event.damage > 0) this.popup(BATTLE_TEXT.popup.hurt(event.damage), 'hurt');
+        return;
       case 'ward':
         // the slot shows it's up
         this.scene.sound.play(SOUNDS.guard);
@@ -557,7 +569,8 @@ export class BattleStage {
         this.popup(BATTLE_TEXT.popup.crack, 'broken');
         return;
       case 'poison':
-        // quiet: it comes every couple of seconds
+      case 'bleed':
+        // quiet: it comes every couple of seconds, or with every blow
         this.popup(BATTLE_TEXT.popup.damage(event.damage, false, 0), 'heal', this.ringCentre());
         return;
       case 'thorns-back':
@@ -570,6 +583,7 @@ export class BattleStage {
         this.takeHit(event.hit, true, BATTLE_TEXT.popup.warded);
         return;
       case 'block':
+      case 'grit':
         this.scene.sound.play(SOUNDS.guard);
         return;
       case 'charge':
@@ -582,6 +596,7 @@ export class BattleStage {
         this.scene.sound.play(SOUNDS.uncommit);
         return;
       case 'ready':
+      case 'swing':
         this.scene.sound.play(SOUNDS.commit);
         return;
       case 'switch':

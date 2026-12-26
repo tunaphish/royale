@@ -116,9 +116,19 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
   positive('PLAYER.castThreshold', player.castThreshold);
   for (const [id, stance] of Object.entries(content.stances)) {
     if (!stance.description.trim()) fail(`STANCES.${id}.description`, 'needs a description: the card and the menu show it');
-    for (const key of ['evadeCost', 'magicSpeed', 'staggerTakes', 'counter', 'critEvadeAtb', 'deals', 'takes'] as const) {
+    for (const key of ['evadeCost', 'magicSpeed', 'staggerTakes', 'counter', 'critEvadeAtb', 'deals', 'takes', 'holdingTakes'] as const) {
       const value = stance[key];
       if (value !== undefined) positive(`STANCES.${id}.${key}`, value);
+    }
+    if (stance.blockDrain !== undefined) positive(`STANCES.${id}.blockDrain`, stance.blockDrain);
+    if (stance.debt !== undefined) positive(`STANCES.${id}.debt`, stance.debt);
+    if (stance.streak) {
+      positive(`STANCES.${id}.streak.each`, stance.streak.each);
+      positive(`STANCES.${id}.streak.most`, stance.streak.most);
+    }
+    if (stance.offBalance) {
+      positive(`STANCES.${id}.offBalance.from`, stance.offBalance.from);
+      positive(`STANCES.${id}.offBalance.ms`, stance.offBalance.ms);
     }
   }
   for (const [id, injury] of Object.entries(content.injuries)) {
@@ -138,6 +148,7 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
     notNegative(`${where}.damage`, def.damage);
     notNegative(`${where}.critDamage`, def.critDamage);
     if (def.castDamage !== undefined) positive(`${where}.castDamage`, def.castDamage);
+    if (def.castBonus !== undefined) positive(`${where}.castBonus`, def.castBonus);
     if (def.quickens !== undefined) positive(`${where}.quickens`, def.quickens);
   };
   /** An action: its costs in whole bars, and what it does in range. */
@@ -155,12 +166,26 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
     switch (use.kind) {
       case 'tap':
         if (use.tap.kind === 'blow') blow(`${where}.use.tap.blow`, use.tap.blow);
-        else if (use.tap.kind === 'burnout') blow(`${where}.use.tap`, use.tap);
+        else if (use.tap.kind === 'retort') {
+          positive(`${where}.use.tap.times`, use.tap.times);
+          notNegative(`${where}.use.tap.weak`, use.tap.weak);
+          notNegative(`${where}.use.tap.critBonus`, use.tap.critBonus);
+        } else if (use.tap.kind === 'flicker') {
+          blow(`${where}.use.tap.blow`, use.tap.blow);
+          positive(`${where}.use.tap.indicatorSpeed`, use.tap.indicatorSpeed);
+        } else if (use.tap.kind === 'burnout') blow(`${where}.use.tap`, use.tap);
         else if (use.tap.kind === 'cadence') {
           if (use.tap.damage.length < 2) fail(`${where}.use.tap.damage`, 'needs at least two blows, or there is nothing to build');
           use.tap.damage.forEach((damage, i) => notNegative(`${where}.use.tap.damage[${i}]`, damage));
           notNegative(`${where}.use.tap.critBonus`, use.tap.critBonus);
-        } else if (use.tap.refund !== undefined) notNegative(`${where}.use.tap.refund`, use.tap.refund);
+        } else {
+          if (use.tap.refund !== undefined) notNegative(`${where}.use.tap.refund`, use.tap.refund);
+          if (use.tap.weaves) {
+            notNegative(`${where}.use.tap.weaves.damage`, use.tap.weaves.damage);
+            positive(`${where}.use.tap.weaves.indicatorSpeed`, use.tap.weaves.indicatorSpeed);
+          }
+          if (use.tap.opens !== undefined) positive(`${where}.use.tap.opens`, use.tap.opens);
+        }
         return;
       case 'hold':
         if (use.hold.kind === 'charge') {
@@ -171,6 +196,15 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
           notNegative(`${where}.use.hold.critBonus`, charge.critBonus);
           positive(`${where}.use.hold.maxIndicatorSpeed`, charge.maxIndicatorSpeed);
         }
+        if (use.hold.kind === 'cleave') {
+          blow(`${where}.use.hold`, use.hold);
+          notNegative(`${where}.use.hold.weak`, use.hold.weak);
+          if (!(def.atbPerSecond! > 0)) fail(`${where}.atbPerSecond`, 'Cleave needs a drain, or it holds forever');
+        }
+        if (use.hold.kind === 'cut') {
+          notNegative(`${where}.use.hold.damage`, use.hold.damage);
+          positive(`${where}.use.hold.slack`, use.hold.slack);
+        }
         if (use.hold.kind === 'sprint') {
           positive(`${where}.use.hold.indicatorSpeed`, use.hold.indicatorSpeed);
           if (use.hold.evadeAtb !== undefined) positive(`${where}.use.hold.evadeAtb`, use.hold.evadeAtb);
@@ -179,6 +213,7 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
         if (use.hold.kind === 'block' && use.hold.reduction !== undefined) notNegative(`${where}.use.hold.reduction`, use.hold.reduction);
         if (use.hold.kind === 'block' && use.hold.gives !== undefined) positive(`${where}.use.hold.gives`, use.hold.gives);
         if (use.hold.kind === 'block' && !(def.atbPerSecond! > 0)) fail(`${where}.atbPerSecond`, 'Block needs a drain, or it holds forever');
+        if (use.hold.kind === 'grit' && !(def.atbPerSecond! > 0)) fail(`${where}.atbPerSecond`, 'Grit needs a drain, or it holds forever');
         return;
       case 'ready':
         blow(`${where}.use.blow`, use.blow);
@@ -187,6 +222,10 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
       case 'magic':
         positive(`${where}.use.channelMs`, use.channelMs);
         notNegative(`${where}.use.damage`, use.damage);
+        if (use.blockMs !== undefined) positive(`${where}.use.blockMs`, use.blockMs);
+        if (use.shots !== undefined && !(Number.isInteger(use.shots) && use.shots >= 1)) fail(`${where}.use.shots`, `must be a whole number, at least 1 (is ${use.shots})`);
+        if (use.kindles !== undefined) positive(`${where}.use.kindles`, use.kindles);
+        if (use.nextAttack !== undefined) positive(`${where}.use.nextAttack`, use.nextAttack);
         if (use.staggerMs !== undefined) positive(`${where}.use.staggerMs`, use.staggerMs);
         if (use.threshold !== undefined) positive(`${where}.use.threshold`, use.threshold);
         return;
@@ -194,6 +233,10 @@ export function checkBattleData(content: BattleContent, assets: BattleAssets): s
         positive(`${where}.use.channelMs`, use.channelMs);
         if ('multiplier' in use.effect) positive(`${where}.use.effect.multiplier`, use.effect.multiplier);
         if ('damage' in use.effect) positive(`${where}.use.effect.damage`, use.effect.damage);
+        if (use.effect.kind === 'soft-spot') {
+          positive(`${where}.use.effect.each`, use.effect.each);
+          positive(`${where}.use.effect.most`, use.effect.most);
+        }
         if (use.effect.kind === 'poison') positive(`${where}.use.effect.everyMs`, use.effect.everyMs);
         if (use.threshold !== undefined) positive(`${where}.use.threshold`, use.threshold);
         return;
